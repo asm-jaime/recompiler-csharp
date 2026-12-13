@@ -67,21 +67,29 @@ internal sealed class ProgramWriter
         var key = banked switch
         {
             true => "machine.ProgramOffset(0)",
-            false => "machine.ProgramCounter, machine.ProgramOffset(0)"
+            false => "machine.ProgramCounter"
         };
         var cases = instructions.Select(instruction =>
         {
-            var match = banked switch
+            if (!banked)
             {
-                true => $"0x{instruction.ProgramOffset:X5}",
-                false => $"(0x{instruction.Address:X4}, 0x{instruction.ProgramOffset:X4})"
-            };
+                var offsets = $"0x{instruction.ProgramOffset:X4}";
+                if (instruction.OperandOffset is int operand)
+                {
+                    offsets += $", 0x{operand:X4}";
+                }
+                if (instruction.HighOffset is int high)
+                {
+                    offsets += $", 0x{high:X4}";
+                }
+                return $"            case 0x{instruction.Address:X4}: machine.RequireMapping({offsets}); {statement(instruction)} return;";
+            }
             var guard = "";
-            if (!banked || instruction.NextAddress > 8192)
+            if (instruction.NextAddress > 8192)
             {
                 guard = MappingGuard(instruction);
             }
-            return $"            case {match}{guard}: {statement(instruction)} return;";
+            return $"            case 0x{instruction.ProgramOffset:X5}{guard}: {statement(instruction)} return;";
         });
         return $$"""
                 private void {{name}}(RecompiledMachine machine)

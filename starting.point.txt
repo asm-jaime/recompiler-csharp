@@ -77,10 +77,15 @@ Working baseline
   NES 6502 opcodes. See fixtures/nes6502/source.txt and howto.prove-an-instruction.txt.
   NROM reads support RAM and PRG including mirrors. Writes support internal RAM
   and mirrors. Unimplemented I/O reads and writes fail at the bus.
-  NROM discovery starts at reset and follows both branch paths, JSR targets and continuations.
+  Static NROM discovery starts at reset and follows both branch paths, JSR targets and continuations.
   RTS, RTI, BRK and indirect jumps end a path. The live PC determines the next
   dispatch. Uncompiled targets stop explicitly. A visited location ends only
   that path. Unsupported instructions on either path stop compilation.
+  For NROM --trace, CompileGame instead prepares documented candidates
+  throughout PRG-backed CPU space. Keep distinct mirror PCs and exclude
+  operands that wrap into RAM. Dispatch switches on the live PC and calls
+  RequireMapping before executing each instruction. Unvisited candidates
+  can serve later indirect jumps. Only traced code enters named methods.
   IRQ entry uses a scripted signal in tests. A handler must already be compiled.
   NesPipeline.CompileGame adds NMI and IRQ vectors that point into PRG and accepts
   extra entry addresses. Generated dispatch splits methods by CPU page.
@@ -94,6 +99,7 @@ Working baseline
   tests.e2e/comparator/compare-game.sh as described in howto.comparator.txt.
   Run dotnet run -c Release --project /tmp/nes-project -- input.nes --play
   with SDL2. The host queues 48 kHz audio, reads keyboard and two gamepads
+  with D-pad and left-stick movement
   and saves battery-backed PRG RAM on normal exit. Pulse, triangle and noise
   channels are implemented. DMC playback stops explicitly. See README.md
   for keys. Verify the window under Xvfb with tests.e2e/standalone/check-window.sh.

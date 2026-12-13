@@ -57,4 +57,18 @@ public sealed class EntryPointTests
         Assert.That(machine.State.X, Is.EqualTo(0x13));
         Assert.That(machine.ProgramCounter, Is.EqualTo(0x8105));
     }
+
+    [Test]
+    public void nrom_dispatch_should_switch_on_pc_and_check_all_origins_inside_the_case()
+    {
+        // Arrange
+        var cartridge = new InstructionFixture().Cartridge([0x4C, 0x00, 0x80]);
+
+        // Act
+        var source = new NesPipeline().CompileGame(cartridge).Source;
+
+        // Assert
+        Assert.That(source, Does.Contain("switch (machine.ProgramCounter)"));
+        Assert.That(source, Does.Contain("case 0x8000: machine.RequireMapping(0x0000, 0x0001, 0x0002);"));
+    }
 }

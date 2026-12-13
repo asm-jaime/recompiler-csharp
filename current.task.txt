@@ -1,9 +1,9 @@
 STATUS  Ready for user edits
 
-Completed resources.history/task.single-game-selection.txt. The second
-private project boots the selected base game directly. See trace-input.txt
-in that project for its reproduction command, resources/index.html for the
-tile finder and editing.txt for code and data. No remote deployment ran.
+Completed resources.history/task.nrom-trace-and-left-stick.txt. The third
+private NES project includes a tested source edit example in editing.txt.
+Open resources/index.html for the tile finder. All three private projects
+have left-stick movement for both pads. No remote deployment ran.
 
-Await feedback on editing or gameplay. For a mismatch, keep the original
-cartridge, selected rom.nes and input script. See howto.comparator.txt.
+For a mismatch, keep the cartridge and replay inputs. See
+resources.howto/howto.comparator.txt. Await the next agreed task.

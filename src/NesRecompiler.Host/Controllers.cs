@@ -4,6 +4,7 @@ namespace NesRecompiler.Host;
 
 internal sealed partial class GameWindow
 {
+    private const int StickThreshold = 12000;
     private readonly nint[] controllers = new nint[2];
 
     private void RefreshControllers()
@@ -57,14 +58,30 @@ internal sealed partial class GameWindow
                 buttons |= masks[button];
             }
         }
+        if ((buttons & 0xC0) == 0)
+        {
+            buttons |= StickDirection(SDL_GameControllerGetAxis(controller, 0), 64, 128);
+        }
+        if ((buttons & 0x30) == 0)
+        {
+            buttons |= StickDirection(SDL_GameControllerGetAxis(controller, 1), 16, 32);
+        }
         return buttons;
     }
+
+    private byte StickDirection(short position, byte negative, byte positive) => position switch
+    {
+        <= -StickThreshold => negative,
+        >= StickThreshold => positive,
+        _ => 0
+    };
 
     [DllImport(Library)] private static extern int SDL_SetHint(string name, string value);
     [DllImport(Library)] private static extern int SDL_NumJoysticks();
     [DllImport(Library)] private static extern int SDL_IsGameController(int index);
     [DllImport(Library)] private static extern nint SDL_GameControllerOpen(int index);
     [DllImport(Library)] private static extern int SDL_GameControllerGetAttached(nint controller);
+    [DllImport(Library)] private static extern short SDL_GameControllerGetAxis(nint controller, int axis);
     [DllImport(Library)] private static extern byte SDL_GameControllerGetButton(nint controller, int button);
     [DllImport(Library)] private static extern void SDL_GameControllerClose(nint controller);
 }

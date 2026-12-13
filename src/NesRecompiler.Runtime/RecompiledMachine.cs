@@ -37,6 +37,15 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
 
     public int ProgramOffset(int displacement) => bus.ProgramOffset((ushort)(ProgramCounter + displacement));
 
+    public void RequireMapping(int opcode, int operand = -1, int high = -1)
+    {
+        if (ProgramOffset(0) != opcode || (operand >= 0 && ProgramOffset(1) != operand) ||
+            (high >= 0 && ProgramOffset(2) != high))
+        {
+            throw new InvalidOperationException($"Unexpected instruction mapping at CPU ${ProgramCounter:X4}.");
+        }
+    }
+
     public void RequireImage(string expected)
     {
         if (bus.ImageSha256 != expected)

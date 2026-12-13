@@ -3,6 +3,7 @@ using NesRecompiler.Host;
 using NesRecompiler.Runtime;
 
 new ControllerProbe().Run();
+new LeftStickProbe().Run();
 
 internal sealed class ControllerProbe : IRecompiledProgram
 {

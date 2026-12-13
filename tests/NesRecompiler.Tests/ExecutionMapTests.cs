@@ -74,4 +74,31 @@ public sealed class ExecutionMapTests
         Assert.That(files["resources/index.html"], Does.Contain("chr-000.png"));
         Assert.That(files["resources/graphics/sprites.tsv"], Does.Contain("chr-000.png\t2\t0\t00020"));
     }
+
+    [Test]
+    public void nrom_trace_should_follow_live_indirect_jumps_past_data_and_preserve_mirrored_entries()
+    {
+        // Arrange
+        var image = new NromImage();
+        Array.Fill(image.Bytes, (byte)2, 16, 16384);
+        byte[] reset = [0xAD, 5, 0xC0, 0xD0, 1, 0x80, 0x6C, 0x10, 0xC0];
+        reset.CopyTo(image.Bytes, 16);
+        new byte[] { 0x20, 0x80 }.CopyTo(image.Bytes, 16 + 0x10);
+        new byte[] { 0x85, 2, 0x4C, 0x22, 0x80 }.CopyTo(image.Bytes, 16 + 0x20);
+        new byte[] { 0, 0xC0, 0, 0xAD }.CopyTo(image.Bytes, 16 + 0x3FFC);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var pipeline = new NesPipeline();
+
+        // Act
+        var compilation = pipeline.CompileGame(cartridge, forTrace: true);
+        var map = new ExecutionMap(cartridge, compilation.Instructions);
+        map.Run(new SourceCompiler().Compile(compilation.Source), 1, []);
+
+        // Assert
+        Assert.That(map.Data.Keys, Is.EquivalentTo(new[] { 5, 16, 17 }));
+        Assert.That(map.Visited.Keys.Select(i => i.Address), Is.EquivalentTo(new[] { 0xC000, 0xC003, 0xC006, 0x8020, 0x8022 }));
+        Assert.That(compilation.Instructions.Any(i => i.Address == 0xC020), Is.True);
+        Assert.That(compilation.Instructions.Any(i => i.Address == 0xFFFF), Is.False);
+        Assert.That(() => pipeline.CompileGame(cartridge), Throws.TypeOf<NotSupportedException>().With.Message.Contains("$C005"));
+    }
 }

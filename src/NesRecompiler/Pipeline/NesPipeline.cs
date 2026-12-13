@@ -9,8 +9,13 @@ public sealed record Compilation(string Source, IReadOnlyList<Instruction> Instr
 
 public sealed class NesPipeline
 {
-    public Compilation CompileGame(NromCartridge cartridge, IEnumerable<ushort>? additionalEntries = null)
+    public Compilation CompileGame(NromCartridge cartridge, IEnumerable<ushort>? additionalEntries = null, bool forTrace = false)
     {
+        if (forTrace && !cartridge.UsesMmc3)
+        {
+            var candidates = new InstructionDecoder(cartridge).DecodeNromCandidates();
+            return new Compilation(new ProgramWriter().Write(candidates, cartridge.ImageSha256), candidates);
+        }
         var entries = new List<ushort>();
         if (cartridge.NmiVector >= 0x8000)
         {

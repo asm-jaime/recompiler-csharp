@@ -1,0 +1,32 @@
+TASK  Trace NROM games with embedded data and support left-stick movement
+STATUS  Done 2026-12-14
+
+Static discovery reached a bitmask table after a conditional branch.
+For --trace, the compiler now prepares documented instruction candidates
+across PRG-backed NROM CPU space. Both addresses of a mirrored byte stay
+distinct. The live PC can select indirect jump targets and unseen paths.
+Static discovery still rejects unknown opcodes on either branch. Generated
+NROM C# switches on PC, then checks physical origins before any fetch.
+The trace test initially had no candidate mode. The source shape test
+initially saw a tuple switch. Existing byte-remapping tests still pass.
+
+The new SDL probe initially saw only the face buttons on both pads.
+Both left sticks now drive the same directions as the D-pad. The threshold
+is 12000 per axis. D-pad input takes priority on that axis. The prior two
+private NES projects had identical controller sources before the update.
+Only those controller sources were updated. Both built and launched.
+
+All 113 NUnit tests passed with the extended vectors. Release build,
+formatting, nine Dendy probes, six standalone scripts and both virtual
+controller checks passed. The private NROM project launched under Xvfb.
+The tile finder opened in Chrome. Its 2400-frame Dendy replay matched
+NesHawk 2.11 for RAM and pixels. All 710262 recorded events matched with
+the known one-cycle offset for 605696 DMA writes. See howto.comparator.txt.
+The comparison covers the recorded path. No independent PCM check ran.
+
+A temporary source edit changed the starting counter and its visible value.
+The private project retains the original behavior. It includes editing.txt
+and trace-input.txt. A local win-x64 release included the correct cartridge
+and a second publish found no changes. Nothing was deployed remotely.
+The NES host does not load gameplay DLLs. Gameplay logic edits require
+rebuilding the generated C#.

@@ -110,6 +110,20 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
             ?? throw new NotSupportedException($"Unsupported opcode ${cartridge.Read(address):X2} at CPU ${address:X4}.");
     }
 
+    public IReadOnlyList<Instruction> DecodeNromCandidates()
+    {
+        var candidates = new List<Instruction>();
+        for (var pc = 0x8000; pc <= 0xFFFF; pc++)
+        {
+            var address = (ushort)pc;
+            if (DecodeAt(address, cartridge.ProgramOffset(address), null) is { } instruction)
+            {
+                candidates.Add(instruction);
+            }
+        }
+        return candidates;
+    }
+
     public IReadOnlyList<Instruction> DecodeBanks()
     {
         var candidates = new List<Instruction>();
@@ -317,6 +331,10 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
         }
 
         var wide = mode is AddressMode.Absolute or AddressMode.AbsoluteX or AddressMode.AbsoluteY or AddressMode.Indirect;
+        if (address == 0xFFFF || (wide && address == 0xFFFE))
+        {
+            return null;
+        }
         var low = Resolve(1);
         ushort operand = cartridge.ProgramRom.Span[low];
         location = location with { OperandOffset = low };

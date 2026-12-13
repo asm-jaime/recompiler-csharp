@@ -54,8 +54,10 @@ offsets, and runtime and host sources. Keep generated projects private. The
 original image stays separate and is verified at runtime. The Linux window
 requires SDL2 (`libSDL2-2.0.so.0`). Use Enter for Start, Shift for Select, arrows
 for movement, X for A and Z for B. Space pauses, M mutes and Esc exits.
-Two SDL2 game controllers can connect during play. Use the D-pad to move,
+Two SDL2 game controllers can connect during play. Use the D-pad or left stick to move,
 Start to start and Back for Select. A or Y presses NES A. B or X presses NES B.
+Each stick axis activates at 12000 in either direction, about 37% of full
+travel. Diagonals work. The D-pad takes priority on each pressed axis.
 Keyboard and controller input combine for each player.
 Battery-backed game saves go under the local application data directory
 in `NesRecompiler/saves`, keyed by the image digest.
@@ -113,6 +115,12 @@ Use the same frame and button syntax as `--record`. MMC3 defaults to 120 boot
 frames. NROM defaults to static discovery. Pass `--static` to skip execution.
 Static output has no replay frames or data read evidence. On MMC3 it labels
 the power-on vectors and keeps other candidates in the fallback files.
+
+Use `--trace` for NROM games with indirect jumps or data directly after a
+branch. The compiler prepares candidates at each CPU address backed by PRG,
+including mirrored entries. Only executed candidates become observed code.
+An unsupported opcode on the live path still stops the trace. Keep the
+unresolved files so paths outside the recording can run.
 
 Start with `editing.txt`, `Recompiled/Reset.cs` and `Recompiled/Interrupts.cs`.
 `Routines/` groups low-level C# methods by entry bank. `Data/` holds RAM

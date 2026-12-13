@@ -41,7 +41,7 @@ try
         [] => null,
         _ => throw new FormatException("Expected --trace frames [frame=buttons ...] or --static.")
     };
-    var compilation = new NesPipeline().CompileGame(cartridge, entries);
+    var compilation = new NesPipeline().CompileGame(cartridge, entries, forTrace: replay is not null);
     var map = new ExecutionMap(cartridge, compilation.Instructions);
     if (replay is null)
     {
