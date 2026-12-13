@@ -182,6 +182,18 @@ permissions. Only approve DLLs you trust. The game checks the local
 Use `--no-mods` to skip DLLs. Use `--original` to also bypass graphics,
 palettes and data table overrides. Direct source edits and saves still apply.
 
+Each mod lives in a separate project. Copy the skill's
+[`command.release.sh`](skills/nes-recompiler/templates/command.release.sh)
+into that project beside its matching `.csproj` and `.json` files.
+`bash command.release.sh package` builds a DLL and profile ZIP.
+The mod's `release` command installs and approves only that mod using
+its own `command.release.settings`. The game's release stays independent.
+
+Normal launch loads all approved mods for the image. Move a mod's DLL
+and JSON between `mods/` and `mods-disabled/` and restart to toggle it.
+Use `play-no-mods.bat` or `play-no-mods.sh` for one clean session without
+gameplay DLLs. Older builds can pass `--no-mods` to the regular launcher.
+
 ## Play and release scripts
 
 Place a private copy of the same image beside `Game.csproj` as `rom.nes`.

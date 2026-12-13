@@ -1,0 +1,27 @@
+TASK  Release independent mods and provide no-mods launchers
+STATUS  Done 2026-12-14
+
+Keep a separate project and command.release.settings for each mod. The
+skill supplies templates/command.release.sh. Package creates a two-file
+archive. Release installs the DLL and JSON beside the game under mods/
+and appends the verified DLL digest to the target trust file as needed.
+Use only for code approved for the target. The game keeps no list of
+individual projects. Its release creates empty folders, preserving active
+and parked files. The game and the mod have separate release commands.
+
+The new standalone test first failed because no mod release script existed.
+It now releases two independent projects without the game image, runs both,
+moves one aside through a full game update, checks the other still works,
+then restores both and replays. The new package verifier initially missed
+the script in the old skill archive. Fresh local CLI and skill packages
+passed. The installed skill was refreshed. The published v1.0.0 archives
+are unchanged.
+
+Release build, formatting, 118 tests with extended vectors, nine Dendy
+probes, eight standalone checks and virtual pad checks passed. A private
+mod project was moved out of the game and released to the authorized
+Windows installation and local development output. Both Windows launchers
+ran. The no-mods replay and moving both files out of mods/ each reproduced
+the prior 1320-frame baseline. Moving the pair back restored the modded
+replay. Temporary comparison data was removed. No game-specific files
+belong in this repository.

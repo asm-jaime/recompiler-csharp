@@ -118,10 +118,12 @@ release() {
     local sdl
     sdl=$(set -e; sdl_for_windows)
     cp "$sdl/SDL2.dll" "$sdl/README-SDL.txt" "$stage/"
+    printf '@call "%%~dp0play.bat" %%* --no-mods\r\n' > "$stage/play-no-mods.bat"
     printf '@echo off\r\ncd /d "%%~dp0"\r\nGame.exe rom.nes --play %%*\r\nif errorlevel 1 (\r\n  echo.\r\n  echo Game stopped with an error.\r\n  pause\r\n)\r\n' > "$stage/play.bat"
   else
     printf '#!/usr/bin/env bash\ncd -- "$(dirname -- "${BASH_SOURCE[0]}")" && exec ./Game rom.nes --play "$@"\n' > "$stage/play.sh"
-    chmod +x "$stage/play.sh" "$stage/Game"
+    printf '#!/usr/bin/env bash\nexec "$(dirname -- "${BASH_SOURCE[0]}")/play.sh" "$@" --no-mods\n' > "$stage/play-no-mods.sh"
+    chmod +x "$stage/play.sh" "$stage/play-no-mods.sh" "$stage/Game"
   fi
 
   mkdir -p "$manifests"
@@ -145,7 +147,8 @@ release() {
   fi
 
   local package="$work/update-$key.tar"
-  tar -cf "$package" -C "$stage" -T "$changed"
+  mkdir -p "$stage/mods" "$stage/mods-disabled"
+  tar -cf "$package" -C "$stage" -T "$changed" --no-recursion mods mods-disabled
   echo "push: $count changed files ($(du -h "$package" | cut -f1)) to ${target_host:-local}:$target_folder"
   if [[ -z $target_host ]]; then
     mkdir -p "$target_folder"

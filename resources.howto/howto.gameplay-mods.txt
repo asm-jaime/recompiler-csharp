@@ -75,16 +75,41 @@ approved DLL SHA-256 digest per line. Use sha256sum mods/Assist.dll or
 (Get-FileHash mods/Assist.dll -Algorithm SHA256).Hash in PowerShell.
 Copy only the hex digits. Approve a changed build separately and remove
 obsolete digests. The loader hashes and loads the same bytes. Missing
-approval disables the DLL. Keep trust local to the machine. Release scripts
-leave installation and approval to each player.
+approval disables the DLL. Keep trust local to the machine.
 
-Launch and hold Select. The example adds Right. Rename Assist.json to
-Assist.json.disabled to turn it off. Restart after every change.
+Launch and hold Select. The example adds Right. At startup the game loads
+all approved, matching DLL and JSON pairs in mods/. To disable just Assist,
+move Assist.dll and Assist.json to mods-disabled/ beside mods/. Move them
+back to re-enable it. Restart after each change. Game updates leave the
+two folders and the trust list alone.
+
+Use play.bat or play.sh for normal play in a published folder. For one
+session without gameplay mods use play-no-mods.bat or play-no-mods.sh.
+Development projects provide command.play-no-mods.sh and .ps1. Older
+projects support the same switch on their regular launcher.
 Use --no-mods to bypass all DLLs for one launch. Use --original to bypass
 DLLs, generated table overrides and external graphics and palette edits.
 Compiled source changes and existing saves still apply. For example,
   ./command.play.sh --no-terminal --no-mods
   dotnet bin/Release/net10.0/Game.dll rom.nes --record baseline 180 --original
+
+Separate mod releases
+---------------------
+
+Give each mod its own project, unique name and settings outside the game.
+Copy templates/command.release.sh from the NES skill beside the mod's
+matching .csproj and .json files. Run it with Bash, zip and the .NET 10 SDK.
+The script sources command.release.settings in the mod folder. For example,
+  target_host="local"
+  target_folder="/absolute/path/to/published-game"
+  target_runtime="linux-x64"
+
+Use the folder containing the game executable. The script adds mods/ itself.
+For an SSH target set target_host to user@host. Use win-x64 for Windows.
+Check the destination with bash command.release.sh show. Run package to
+build artifacts/Assist.zip containing just the DLL and profile. Run release
+or push only for an authorized install. This copies the two files and
+approves that DLL digest on the target. The game build and ROM are unused.
 
 Callback contract
 -----------------

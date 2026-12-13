@@ -37,4 +37,14 @@ OnFrame receives a 1-based frame, work RAM and the current two controller masks.
 1. Calculate lowercase SHA-256 over the exact .nes file including its header. Use sha256sum or PowerShell Get-FileHash. Put the digest in the JSON profile key. Settings and selected offsets are editable without rebuilding.
 2. Beside the running Game.dll or published executable, create mods/. Copy the built DLL from the template's bin/Release/net10.0 and its same-stem JSON there. For a development game use the game's bin/Release/net10.0/mods/.
 3. DLLs have full process permissions. Review code and settings. Only with authorization, add the approved DLL's SHA-256 alone on a new line of trusted-mods.txt beside the executable, outside mods/. Preserve existing approvals. Never import another person's trust list. Recheck changed builds.
-4. Restart and check stderr for the load or skip reason. Change the manifest suffix to .json.disabled to undo one mod. Remove obsolete approvals after checking for other users of the same DLL. After regeneration copy reviewed packages and verify approvals for the new folder.
+4. Restart and check stderr for the load or skip reason. All matching approved pairs in mods/ load on launch. Move both files to the sibling mods-disabled/ folder to disable one mod. Move them back to restore it. Restart after each move. For a single session use play-no-mods.bat or play-no-mods.sh when present, or pass --no-mods to the ordinary launcher.
+
+## Release one mod
+
+Give each mod its own sibling folder and unique assembly name. Keep mod source, settings and release commands out of the game project. Copy templates/command.release.sh from this skill into the mod project. Make it executable on Linux. Name the project and manifest after the DLL, for example Assist.csproj and Assist.json. Keep a single project per mod folder.
+
+In the mod folder create a private command.release.settings with target_host, target_folder and target_runtime. Use the game executable's directory as target_folder. The script appends mods/ itself. Use local or user@host and linux-x64 or win-x64. The settings file is sourced as Bash. Inspect before use.
+
+- Run `bash command.release.sh package` to build artifacts/Assist.zip with just the DLL and JSON. This uses Bash, zip and the .NET 10 SDK.
+- Check `bash command.release.sh show` before deployment. Only with approval to install and trust this code, use `bash command.release.sh release` or `push`. It installs this pair and adds the DLL digest to the destination's trust file. A local test can override settings with `--host local --folder "/path/to/game/bin/Release/net10.0"`.
+- Keep the game's release command separate. It can send the private ROM. No game release is needed for a mod update.

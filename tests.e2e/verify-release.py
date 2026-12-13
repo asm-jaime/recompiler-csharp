@@ -34,6 +34,7 @@ def release_should_ship_two_clis_and_a_portable_skill(release, work):
                 assert all(item.startswith("nes-recompiler/") for item in entries)
                 assert not any(item.endswith((".dll", ".exe")) for item in entries)
                 archive.extractall(work)
+                assert "nes-recompiler/templates/command.release.sh" in entries
                 for reference in ("investigate", "mods", "graphics", "verification"):
                     assert f"nes-recompiler/references/{reference}.md" in entries
             else:

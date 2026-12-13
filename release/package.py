@@ -12,7 +12,8 @@ skill = root / "skills/nes-recompiler"
 
 
 def package_skill(folder):
-    files = ["SKILL.md", "VERSION", "agents/openai.yaml", "scripts/install.py", "scripts/inspect_game.py"]
+    files = ["SKILL.md", "VERSION", "agents/openai.yaml", "scripts/install.py", "scripts/inspect_game.py",
+             "templates/command.release.sh"]
     files.extend(path.relative_to(skill) for path in sorted((skill / "references").glob("*.md")))
     for name in ("Decision", "Follow"):
         files.extend([f"templates/{name}/{name}.csproj", f"templates/{name}/GameplayV1.cs"])

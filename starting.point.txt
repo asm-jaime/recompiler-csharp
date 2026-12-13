@@ -115,6 +115,10 @@ Working baseline
   a run without DLLs or --original to also skip graphics and data overrides.
   Keep DLL approvals local. See resources.howto/howto.gameplay-mods.txt and
   run tests.e2e/standalone/check-mods.sh after changing the host or dispatch.
+  Keep each mod in a separate project with its own command.release.sh and
+  settings. The skill supplies its release template. Normal play loads all
+  approved pairs from mods/. The play-no-mods launchers bypass DLLs. Test
+  installation and moving pairs with tests.e2e/standalone/check-mod-release.sh.
 
   As hardware develops, keep timed PPU and APU operations visible in generated code.
   Preserve CHR tile and palette origins. Expose sound commands and data used by CPU routines.
