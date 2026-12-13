@@ -1,0 +1,18 @@
+TASK  Ship NES Recompiler v1.0.1
+STATUS  Done 2026-12-14
+
+Updated the shared CLI and skill version. The skill carries the independent
+mod release template. Both CLI archives include the no-mods launchers and
+generate projects that can publish them. The gameplay ABI stays at
+nes.gameplay/1. Existing games can use --no-mods without regeneration.
+
+The new launcher check failed against v1.0.0 as expected. Both candidate
+archives passed the structural checks. The Linux offline install, mod
+examples, map lookups and replay restoration passed. The extracted skill
+passed validation. A private regenerated game loaded its existing DLL and
+matched the earlier 180-frame recordings with mods enabled and bypassed.
+
+Build, format, 118 tests with extended vectors, nine probes, eight
+standalone checks and virtual pads passed. One MSBuild worker stopped
+during restore. Rerunning with node reuse disabled succeeded. Native
+Windows and Linux release checks are in GitHub Actions for v1.0.1.

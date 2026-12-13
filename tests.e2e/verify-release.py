@@ -15,6 +15,12 @@ def run(*command, success=True):
     return (result.stdout if success else result.stderr).strip()
 
 
+def cli_should_ship_both_no_mods_launchers(entries):
+    for extension in ("sh", "ps1"):
+        launcher = f"Templates/command.play-no-mods.{extension}"
+        assert launcher in entries, f"Missing {launcher}"
+
+
 def release_should_ship_two_clis_and_a_portable_skill(release, work):
     names = {f"nes-recompiler-{suffix}.zip" for suffix in ("linux-x64", "win-x64", "skill")}
     assert {p.name for p in release.iterdir()} == names | {"checksums.txt"}
@@ -38,6 +44,7 @@ def release_should_ship_two_clis_and_a_portable_skill(release, work):
                 for reference in ("investigate", "mods", "graphics", "verification"):
                     assert f"nes-recompiler/references/{reference}.md" in entries
             else:
+                cli_should_ship_both_no_mods_launchers(entries)
                 assert "Templates/Host/GameMods.cs" in entries and "Templates/Runtime/GameplayHooks.cs" in entries
                 assert {"LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT", "Roslyn-ThirdPartyNotices.rtf"} <= set(entries)
                 if name.endswith("win-x64.zip"):
@@ -79,6 +86,8 @@ def packaged_mods_should_change_and_restore_a_replay(work, skill, cli):
     rom.write_bytes(image)
     game = work / "test game"
     run(cli, rom, game, "--trace", "3")
+    for extension in ("sh", "ps1"):
+        assert (game / f"command.play-no-mods.{extension}").is_file()
     run(cli, rom, game, success=False)
     run("dotnet", "build", game / "Game.csproj", "-c", "Release", "-warnaserror")
     base = game / "bin/Release/net10.0"

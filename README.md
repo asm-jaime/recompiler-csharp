@@ -4,7 +4,11 @@ Turn a supported NES, Famicom or Dendy image into a standalone, editable C# game
 The runtime targets Dendy timing. Support covers NROM and selected MMC3 cartridges.
 See [limits](#limits) before choosing a game. Supply your own cartridge image.
 
-## Release 1.0
+## Release 1.0.1
+
+Release mods from their own projects with the skill's `templates/command.release.sh`.
+New games include dedicated launchers for playing without gameplay DLLs.
+Existing `nes.gameplay/1` mods remain compatible. See [gameplay mods](#gameplay-mods).
 
 Use the [release archives](https://github.com/asm-jaime/recompiler-nes-csharp/releases)
 or a local release folder. Check the ZIP against `checksums.txt` using `sha256sum`

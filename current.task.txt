@@ -1,10 +1,9 @@
 STATUS  Ready for user edits
 
-See resources.history/task.separate-mod-releases.txt. Keep each mod
-in a sibling project with its own release script. Read
-resources.howto/howto.gameplay-mods.txt for the loader and approvals.
-The installed skill has the separate release template. Published
-v1.0.0 predates the template and no-mods launchers.
+See resources.history/task.release-1.0.1.txt for the CLI and skill release.
+Keep mods in sibling projects with their own command.release.sh and settings.
+See resources.howto/howto.gameplay-mods.txt for nes.gameplay/1 and
+resources.howto/howto.release.txt for verification and packaging.
 
 For a mismatch, keep the cartridge and replay inputs. See
 resources.howto/howto.comparator.txt. Await the next agreed task.

@@ -7,14 +7,15 @@ nes.gameplay/1 ABI independent of the application release number.
 
 With Python 3.9+ and the .NET 10 SDK, use a fresh destination.
   dotnet test -c Release
-  python3 release/package.py artifacts/release --tag v1.0.0
-  python3 tests.e2e/verify-release.py artifacts/release
+  python3 release/package.py artifacts/v1.0.1 --tag v1.0.1
+  python3 tests.e2e/verify-release.py artifacts/v1.0.1
 
 Run the verifier on both Windows x64 and Linux x64. It checks all ZIPs,
 installs the host CLI offline, tests refusal to overwrite and refusal of
 damaged downloads, traces a synthetic NROM image and builds the game.
 The two skill templates change an instruction result and input mask.
-The verifier also checks RAM differences, instruction lookups and undo.
+The verifier also checks RAM differences, instruction lookups, the
+standalone mod release script, both no-mods launchers and undo.
 No game assets or machine trust files belong in the packages.
 
 For a local Codex test, extract nes-recompiler-skill.zip into a fresh

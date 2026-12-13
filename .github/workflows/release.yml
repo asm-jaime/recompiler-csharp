@@ -66,6 +66,11 @@ jobs:
           Recompile your own supported NROM or MMC3 image into an editable C# game.
           Choose the Linux x64 or Windows x64 CLI. Keep its Templates folder beside the executable.
 
+          Release each mod from its own project with the skill's templates/command.release.sh.
+          Move an approved DLL and its JSON profile between mods/ and mods-disabled/ to toggle it.
+          Generated game releases include play-no-mods.bat and play-no-mods.sh for a single session
+          without gameplay DLLs. Existing nes.gameplay/1 mods remain compatible.
+
           Extract nes-recompiler-skill.zip into your Codex skills directory for guided modding,
           replay analysis and two nes.gameplay/1 examples. The skill can install the matching CLI.
 
