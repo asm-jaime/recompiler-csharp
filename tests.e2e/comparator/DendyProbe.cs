@@ -12,7 +12,10 @@ public sealed class DendyProbe : ICoreFileProvider
     {
         Database.InitializeDatabase(args[0], args[1], true);
         BootGodDb.Initialize(args[0]);
-        new DendyProbe().dendy_should_repeat_the_write_and_detect_a_changed_marker(args[2]);
+        var probe = new DendyProbe();
+        probe.dendy_should_repeat_the_write_and_detect_a_changed_marker(args[2]);
+        probe.dendy_sei_should_read_the_next_opcode_twice();
+        probe.neshawk_uxrom_should_resume_in_the_new_bank();
     }
 
     private void dendy_should_repeat_the_write_and_detect_a_changed_marker(string traceFile)
@@ -33,12 +36,69 @@ public sealed class DendyProbe : ICoreFileProvider
         }
     }
 
+    private void dendy_sei_should_read_the_next_opcode_twice()
+    {
+        // Arrange
+        var expected = new[]
+        {
+            "8 Read 8000 78", "9 Read 8001 4C", "10 Read 8001 4C",
+            "11 Read 8002 00", "12 Read 8003 80"
+        };
+
+        // Act
+        var observed = Observe(0, new byte[] { 0x78, 0x4C, 0x00, 0x80 });
+
+        // Assert
+        if (!observed.Trace.Take(expected.Length).SequenceEqual(expected))
+        {
+            throw new InvalidOperationException("Dendy SEI and JMP trace mismatch");
+        }
+    }
+
+    private void neshawk_uxrom_should_resume_in_the_new_bank()
+    {
+        // Arrange
+        var image = new byte[16 + 65536];
+        new byte[] { 0x4E, 0x45, 0x53, 0x1A, 4, 0, 0x20 }.CopyTo(image, 0);
+        new byte[] { 0x20, 0, 0xC0, 0xA9, 0x11, 0x4C, 5, 0x80 }.CopyTo(image, 16);
+        new byte[] { 0x5A, 0xA9, 0x22, 0x4C, 5, 0x80 }.CopyTo(image, 16 + 0x4002);
+        new byte[] { 0xA9, 1, 0x8D, 0, 0x80, 0x60 }.CopyTo(image, 16 + 0xC000);
+        image[16 + 0xFFFD] = 0x80;
+        var expected = new[]
+        {
+            "8 Read 8000 20", "9 Read 8001 00", "10 Read 8002 C0", "11 Write 01FD 80",
+            "12 Write 01FC 02", "13 Read 8002 C0", "14 Read C000 A9", "15 Read C001 01",
+            "16 Read C002 8D", "17 Read C003 00", "18 Read C004 80", "19 Write 8000 01",
+            "20 Read C005 60", "21 Read C006 00", "22 Read 01FB 00", "23 Read 01FC 02",
+            "24 Read 01FD 80", "25 Read 8002 5A", "26 Read 8003 A9", "27 Read 8004 22"
+        };
+
+        // Act
+        var observed = RunFrame(image, "UxROM", 0x22, 0, 27);
+
+        // Assert
+        if (!observed.Trace.SequenceEqual(expected))
+        {
+            throw new InvalidOperationException("NesHawk UxROM call and return trace mismatch");
+        }
+    }
+
     private (string State, string[] Trace) Observe(byte marker)
+    {
+        return Observe(marker, new byte[] { 0xA9, marker, 0x85, 0x02, 0x4C, 0x04, 0x80 });
+    }
+
+    private (string State, string[] Trace) Observe(byte marker, byte[] program)
     {
         var image = new byte[16 + 16384 + 8192];
         new byte[] { 0x4E, 0x45, 0x53, 0x1A, 1, 1 }.CopyTo(image, 0);
-        new byte[] { 0xA9, marker, 0x85, 0x02, 0x4C, 0x04, 0x80 }.CopyTo(image, 16);
+        program.CopyTo(image, 16);
         image[16 + 0x3FFD] = 0x80;
+        return RunFrame(image, "NROM", marker, marker, 15);
+    }
+
+    private (string State, string[] Trace) RunFrame(byte[] image, string board, byte accumulator, byte marker, int lastCycle)
+    {
         using (var hash = SHA256.Create())
         {
             Console.WriteLine("SHA256 " + BitConverter.ToString(hash.ComputeHash(image)).Replace("-", ""));
@@ -57,7 +117,7 @@ public sealed class DendyProbe : ICoreFileProvider
             {
                 core.MemoryCallbacks.Add(new MemoryCallback("System Bus", kind, "trace", (address, value, flags) =>
                 {
-                    if (core.TotalExecutedCycles >= 8 && core.TotalExecutedCycles <= 15)
+                    if (core.TotalExecutedCycles >= 8 && core.TotalExecutedCycles <= lastCycle)
                     {
                         trace.Add($"{core.TotalExecutedCycles} {kind} {address:X4} {value:X2}");
                     }
@@ -75,8 +135,8 @@ public sealed class DendyProbe : ICoreFileProvider
             var result = $"{core.Region} {core.BoardName} frame={core.Frame} A={registers["A"].Value:X2} PC={registers["PC"].Value:X4} RAM[2]={observed:X2} cycles={core.TotalExecutedCycles}";
             Console.WriteLine(result);
             Console.WriteLine(string.Join("\n", trace));
-            if (core.Region != DisplayType.Dendy || core.BoardName != "NROM" || core.Frame != 1 ||
-                observed != marker || registers["A"].Value != marker)
+            if (core.Region != DisplayType.Dendy || core.BoardName != board || core.Frame != 1 ||
+                observed != marker || registers["A"].Value != accumulator)
             {
                 throw new InvalidOperationException("Unexpected Dendy state");
             }

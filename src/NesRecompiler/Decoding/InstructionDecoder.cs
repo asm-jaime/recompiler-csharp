@@ -6,10 +6,19 @@ public enum Operation
 {
     LoadAccumulatorImmediate,
     StoreAccumulatorZeroPage,
-    JumpAbsolute
+    JumpAbsolute,
+    SetInterruptDisable
 }
 
-public sealed record Instruction(ushort Address, int ProgramOffset, Operation Operation, ushort Operand);
+public readonly record struct CodeLocation(ushort Address, int ProgramOffset, int? OperandOffset, int? HighOffset);
+
+public sealed record Instruction(CodeLocation Location, Operation Operation, ushort Operand)
+{
+    public ushort Address => Location.Address;
+    public int ProgramOffset => Location.ProgramOffset;
+    public int? OperandOffset => Location.OperandOffset;
+    public int? HighOffset => Location.HighOffset;
+}
 
 internal sealed class InstructionDecoder(NromCartridge cartridge)
 {
@@ -18,18 +27,31 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
         var opcode = cartridge.Read(address);
         var operation = opcode switch
         {
+            0x78 => Operation.SetInterruptDisable,
             0xA9 => Operation.LoadAccumulatorImmediate,
             0x85 => Operation.StoreAccumulatorZeroPage,
             0x4C => Operation.JumpAbsolute,
             _ => throw new NotSupportedException($"Unsupported opcode ${opcode:X2} at CPU ${address:X4}.")
         };
 
-        ushort operand = cartridge.Read((ushort)(address + 1));
-        if (operation is Operation.JumpAbsolute)
+        if (operation is Operation.SetInterruptDisable)
         {
-            operand |= (ushort)(cartridge.Read((ushort)(address + 2)) << 8);
+            var implied = new CodeLocation(address, cartridge.ProgramOffset(address), null, null);
+            return new Instruction(implied, operation, 0);
         }
 
-        return new Instruction(address, cartridge.ProgramOffset(address), operation, operand);
+        var operandAddress = (ushort)(address + 1);
+        ushort operand = cartridge.Read(operandAddress);
+        int? highOffset = null;
+        if (operation is Operation.JumpAbsolute)
+        {
+            var highAddress = (ushort)(address + 2);
+            operand |= (ushort)(cartridge.Read(highAddress) << 8);
+            highOffset = cartridge.ProgramOffset(highAddress);
+        }
+
+        var location = new CodeLocation(address, cartridge.ProgramOffset(address),
+            cartridge.ProgramOffset(operandAddress), highOffset);
+        return new Instruction(location, operation, operand);
     }
 }

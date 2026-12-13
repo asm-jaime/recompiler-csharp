@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/reference/">
+    <Project Path="reference/NesRecompiler.Reference/NesRecompiler.Reference.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/NesRecompiler.Runtime/NesRecompiler.Runtime.csproj" />
     <Project Path="src/NesRecompiler/NesRecompiler.csproj" />

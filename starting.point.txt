@@ -36,13 +36,22 @@ Working baseline
   compile generated C# with Roslyn and compare a Dendy trace without installing an emulator.
   To verify the trace independently, see resources.howto/howto.comparator.txt.
 
-  NromCartridge.FromINes validates section bounds and maps 16 or 32 KiB of PRG.
-  NesPipeline.Compile starts at reset, discovers code by CPU address and returns C# source
-  and instruction origins. RecompiledProgram.Step dispatches by PC to named runtime calls.
-  RecompiledMachine counts bus cycles after reset and exposes a trace. Use the same cartridge
-  for compilation and execution. Image identity checks belong to the future standalone loader.
-  Current forms are LDA immediate, STA zero page and JMP absolute. Timing is CPU-only.
-  There is no playable host, PPU, APU, reference interpreter or project generator yet.
+  NromCartridge.FromINes validates section bounds, hashes the entire iNES image and maps
+  16 or 32 KiB of PRG. NesPipeline.Compile starts at reset. Instruction records carry the
+  CPU address and the physical PRG offset of each encoded byte. Preserve these records for
+  both baseline and future readable output. Avoid parsing the generated C# for analysis.
+
+  Generated Step verifies the image digest, handles a latched IRQ or dispatches one
+  instruction using PC and physical offsets. The next Step uses the live PC. Fetches
+  check the actual bus bytes against compiled expectations. No extra reads are allowed.
+  A mapper change needs a compiled entry for the new mapping. Unrecognized code stops.
+  Only NROM is implemented. There is no code execution from RAM or source edit protocol.
+
+  RecompiledMachine starts after reset and records each CPU bus access. Current forms are
+  LDA immediate, STA zero page, JMP absolute and SEI. IRQ entry uses a scripted signal in
+  tests. Discovery only follows reset paths, so a handler must already be compiled.
+  The test-only reference CPU implements SEI. See fixtures/nes6502/source.txt for vectors.
+  There is no playable host, PPU, APU, DMA, NMI or standalone project generator yet.
 
   As hardware develops, keep timed PPU and APU operations visible in generated code.
   Preserve CHR tile and palette origins. Expose sound commands and data used by CPU routines.

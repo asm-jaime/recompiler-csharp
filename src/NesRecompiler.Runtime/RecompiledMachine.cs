@@ -13,49 +13,129 @@ public enum BusAccessKind
 
 public readonly record struct BusAccess(long Cycle, BusAccessKind Kind, ushort Address, byte Value);
 
-public sealed class RecompiledMachine(NromCartridge cartridge)
+public sealed class RecompiledMachine(ICpuBus bus, CpuState initialState)
 {
-    private readonly byte[] zeroPage = new byte[256];
+    private const byte InterruptDisable = 0x04;
+    private bool irqPending;
 
-    public ushort ProgramCounter { get; private set; } = cartridge.ResetVector;
+    public RecompiledMachine(NromCartridge cartridge)
+        : this(new NromBus(cartridge), new CpuState(cartridge.ResetVector, 0xFD, 0, 0, 0, 0x24))
+    {
+    }
+
+    public CpuState State { get; private set; } = initialState;
+    public ushort ProgramCounter => State.ProgramCounter;
+    public byte Accumulator => State.Accumulator;
+    public bool Negative => (State.Status & 0x80) != 0;
+    public bool Zero => (State.Status & 0x02) != 0;
     public long Cycles { get; private set; }
-    public byte Accumulator { get; private set; }
-    public bool Negative { get; private set; }
-    public bool Zero { get; private set; }
     public event Action<BusAccess>? BusAccessed;
 
-    public byte PeekZeroPage(byte address) => zeroPage[address];
+    public int ProgramOffset(int displacement) => bus.ProgramOffset((ushort)(ProgramCounter + displacement));
+
+    public void RequireImage(string expected)
+    {
+        if (bus.ImageSha256 != expected)
+        {
+            throw new InvalidDataException($"Image SHA-256 mismatch, expected {expected}, loaded {bus.ImageSha256}.");
+        }
+    }
+
+    public byte PeekZeroPage(byte address) => bus.Peek(address);
 
     public void LoadAccumulatorImmediate(byte value)
     {
-        FetchInstruction(2);
-        Accumulator = value;
-        Negative = (value & 0x80) != 0;
-        Zero = value == 0;
+        Fetch(0xA9);
+        PollIrq();
+        Fetch(value);
+        var status = (State.Status & ~0x82) | (value & 0x80);
+        if (value == 0)
+        {
+            status |= 0x02;
+        }
+        State = State with { Accumulator = value, Status = (byte)status };
     }
 
     public void StoreAccumulatorZeroPage(byte address)
     {
-        FetchInstruction(2);
-        zeroPage[address] = Accumulator;
-        Record(BusAccessKind.Write, address, Accumulator);
+        Fetch(0x85);
+        Fetch(address);
+        PollIrq();
+        Write(address, Accumulator);
+    }
+
+    public void SetInterruptDisable()
+    {
+        Fetch(0x78);
+        PollIrq();
+        Read(ProgramCounter);
+        State = State with { Status = (byte)(State.Status | InterruptDisable) };
     }
 
     public void JumpAbsolute(ushort target)
     {
-        FetchInstruction(3);
-        ProgramCounter = target;
+        Fetch(0x4C);
+        Fetch((byte)target);
+        PollIrq();
+        Fetch((byte)(target >> 8));
+        State = State with { ProgramCounter = target };
     }
 
-    private void FetchInstruction(int size)
+    public bool TryEnterIrq()
     {
-        for (var index = 0; index < size; index++)
+        if (!irqPending)
         {
-            var address = ProgramCounter;
-            var value = cartridge.Read(address);
-            ProgramCounter++;
-            Record(BusAccessKind.Read, address, value);
+            return false;
         }
+
+        irqPending = false;
+        Read(ProgramCounter);
+        Read(ProgramCounter);
+        Push((byte)(ProgramCounter >> 8));
+        Push((byte)ProgramCounter);
+        Push((byte)((State.Status & ~0x10) | 0x20));
+        State = State with { Status = (byte)(State.Status | InterruptDisable) };
+        var low = Read(0xFFFE);
+        var high = Read(0xFFFF);
+        State = State with { ProgramCounter = (ushort)(low | (high << 8)) };
+        return true;
+    }
+
+    private void PollIrq()
+    {
+        irqPending = bus.IrqAsserted && (State.Status & InterruptDisable) == 0;
+    }
+
+    private void Push(byte value)
+    {
+        Write((ushort)(0x0100 | State.StackPointer), value);
+        State = State with { StackPointer = (byte)(State.StackPointer - 1) };
+    }
+
+    private void Fetch(byte expected)
+    {
+        var address = ProgramCounter;
+        var value = Read(address);
+        if (value != expected)
+        {
+            throw new InvalidDataException(
+                $"Code mismatch at CPU ${address:X4}, PRG ${bus.ProgramOffset(address):X4}, " +
+                $"cycle {Cycles}, expected ${expected:X2}, fetched ${value:X2}.");
+        }
+        State = State with { ProgramCounter = (ushort)(address + 1) };
+    }
+
+    private byte Read(ushort address)
+    {
+        var value = bus.Read(address);
+        Record(BusAccessKind.Read, address, value);
+        return value;
+    }
+
+    private void Write(ushort address, byte value)
+    {
+        bus.Write(address, value);
+        Record(BusAccessKind.Write, address, value);
     }
 
     private void Record(BusAccessKind kind, ushort address, byte value)

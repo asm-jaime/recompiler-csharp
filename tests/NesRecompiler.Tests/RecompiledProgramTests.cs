@@ -1,6 +1,3 @@
-using System.Reflection;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using NesRecompiler.Runtime;
 
 namespace NesRecompiler.Tests;
@@ -25,7 +22,7 @@ public sealed class RecompiledProgramTests
 
         // Act
         var compilation = new NesPipeline().Compile(cartridge);
-        var generated = CompileSource(compilation.Source);
+        var generated = new SourceCompiler().Compile(compilation.Source);
         generated.Step(machine);
         generated.Step(machine);
         generated.Step(machine);
@@ -54,7 +51,7 @@ public sealed class RecompiledProgramTests
         var machine = new RecompiledMachine(cartridge);
 
         // Act
-        var generated = CompileSource(new NesPipeline().Compile(cartridge).Source);
+        var generated = new SourceCompiler().Compile(new NesPipeline().Compile(cartridge).Source);
         generated.Step(machine);
         generated.Step(machine);
         generated.Step(machine);
@@ -122,16 +119,133 @@ public sealed class RecompiledProgramTests
         Assert.That(generate, Throws.TypeOf<NotSupportedException>().With.Message.Contains("$0234"));
     }
 
-    private IRecompiledProgram CompileSource(string source)
+    [Test]
+    public void generated_program_should_reject_a_different_image_before_the_first_fetch()
     {
-        var references = new[] { typeof(object).Assembly, Assembly.Load("System.Runtime"), typeof(RecompiledMachine).Assembly }
-            .Select(assembly => MetadataReference.CreateFromFile(assembly.Location));
-        var compilation = CSharpCompilation.Create("NromProgram", [CSharpSyntaxTree.ParseText(source)], references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-        using var stream = new MemoryStream();
-        var result = compilation.Emit(stream);
-        Assert.That(result.Success, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
-        var type = Assembly.Load(stream.ToArray()).GetType("RecompiledProgram", throwOnError: true)!;
-        return (IRecompiledProgram)Activator.CreateInstance(type)!;
+        // Arrange
+        var image = new NromImage();
+        image.Bytes[0x400D] = 0x80;
+        byte[] program = [0xA9, 0x2A, 0x4C, 0x00, 0x80];
+        program.CopyTo(image.Bytes, image.ProgramStart);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var generated = new SourceCompiler().Compile(new NesPipeline().Compile(cartridge).Source);
+        image.Bytes[^1] = 1;
+        var machine = new RecompiledMachine(NromCartridge.FromINes(image.Bytes));
+
+        // Act
+        Action run = () => generated.Step(machine);
+
+        // Assert
+        Assert.That(run, Throws.TypeOf<InvalidDataException>().With.Message.Contains("SHA-256"));
+        Assert.That(machine.Cycles, Is.Zero);
+        Assert.That(machine.ProgramCounter, Is.EqualTo(0x8000));
+    }
+
+    [Test]
+    public void rom_byte_mismatch_should_stop_before_using_the_embedded_operand()
+    {
+        // Arrange
+        var image = new NromImage();
+        image.Bytes[0x400D] = 0x80;
+        image.Bytes[image.ProgramStart] = 0xA9;
+        image.Bytes[image.ProgramStart + 1] = 0x2B;
+        var machine = new RecompiledMachine(NromCartridge.FromINes(image.Bytes));
+        var accesses = new List<BusAccess>();
+        machine.BusAccessed += accesses.Add;
+
+        // Act
+        Action load = () => machine.LoadAccumulatorImmediate(0x2A);
+
+        // Assert
+        Assert.That(load, Throws.TypeOf<InvalidDataException>()
+            .With.Message.Contains("$8001").And.Message.Contains("PRG $0001")
+            .And.Message.Contains("expected $2A").And.Message.Contains("fetched $2B"));
+        Assert.That(machine.Accumulator, Is.Zero);
+        Assert.That(machine.Cycles, Is.EqualTo(2));
+        Assert.That(accesses, Is.EqualTo(new[]
+        {
+            new BusAccess(1, BusAccessKind.Read, 0x8000, 0xA9),
+            new BusAccess(2, BusAccessKind.Read, 0x8001, 0x2B)
+        }));
+    }
+
+    [Test]
+    public void a_mismatched_opcode_should_stop_before_fetching_the_operand()
+    {
+        // Arrange
+        var image = new NromImage();
+        image.Bytes[0x400D] = 0x80;
+        image.Bytes[image.ProgramStart] = 0xA9;
+        var machine = new RecompiledMachine(NromCartridge.FromINes(image.Bytes));
+
+        // Act
+        Action store = () => machine.StoreAccumulatorZeroPage(0x02);
+
+        // Assert
+        Assert.That(store, Throws.TypeOf<InvalidDataException>().With.Message.Contains("expected $85"));
+        Assert.That(machine.Cycles, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void instruction_crossing_an_nrom_mirror_should_preserve_each_byte_origin()
+    {
+        // Arrange
+        var image = new NromImage();
+        image.Bytes[0x400C] = 0xFF;
+        image.Bytes[0x400D] = 0xBF;
+        image.Bytes[image.ProgramStart + 0x3FFF] = 0x4C;
+        image.Bytes[image.ProgramStart] = 0xFF;
+        image.Bytes[image.ProgramStart + 1] = 0xBF;
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var machine = new RecompiledMachine(cartridge);
+
+        // Act
+        var compilation = new NesPipeline().Compile(cartridge);
+        new SourceCompiler().Compile(compilation.Source).Step(machine);
+
+        // Assert
+        var jump = compilation.Instructions.Single();
+        Assert.That(jump.ProgramOffset, Is.EqualTo(0x3FFF));
+        Assert.That(jump.OperandOffset, Is.Zero);
+        Assert.That(jump.HighOffset, Is.EqualTo(1));
+        Assert.That(machine.ProgramCounter, Is.EqualTo(0xBFFF));
+        Assert.That(machine.Cycles, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void dispatch_should_reject_a_remap_of_any_instruction_byte_even_if_values_match()
+    {
+        // Arrange
+        var image = new NromImage();
+        image.Bytes[0x400D] = 0x80;
+        byte[] jump = [0x4C, 0x00, 0x80];
+        jump.CopyTo(image.Bytes, image.ProgramStart);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var generated = new SourceCompiler().Compile(new NesPipeline().Compile(cartridge).Source);
+        ushort remapped = 0;
+        var bus = new FlatBus
+        {
+            ImageSha256 = cartridge.ImageSha256,
+            Map = address =>
+            {
+                if (address == remapped)
+                {
+                    return 0x2000;
+                }
+                return cartridge.ProgramOffset(address);
+            }
+        };
+        jump.CopyTo(bus.Memory, 0x8000);
+        var machine = new RecompiledMachine(bus, new CpuState(0x8000, 0xFD, 0, 0, 0, 0x24));
+
+        // Act
+        Action run = () => generated.Step(machine);
+
+        // Assert
+        for (remapped = 0x8000; remapped <= 0x8002; remapped++)
+        {
+            Assert.That(run, Throws.TypeOf<InvalidOperationException>().With.Message.Contains("$8000"));
+            Assert.That(machine.Cycles, Is.Zero);
+        }
     }
 }

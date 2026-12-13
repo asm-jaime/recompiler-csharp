@@ -1,0 +1,50 @@
+TASK  Bind generated code to its cartridge and prove SEI
+STATUS  Done 2026-12-14
+
+Review issues-to-digger-ai.answers.txt at revision 36208ad. Address A2 and the
+NROM portion of A3 before adding SEI. Check instructions against the existing
+bus reads, keep per-byte origins and verify the image before execution.
+Use pinned NES 6502 vectors for SEI on a flat bus. Check the dummy read and
+IRQ polling independently. Keep the Dendy trace green.
+
+Findings and decisions
+  A1-A3. Share the instruction representation. Discovery keys use PC and the physical
+  origin of each encoded byte. Dispatch uses PC and opcode offset with guards for
+  operand offsets. The guard can reject a changed mapping. Only NROM has a compiler.
+  Hash the complete user image including trainer and board metadata. A PRG+CHR key
+  can serve a future board database, but is insufficient for exact image identity.
+  Actual fetch comparisons run in all builds. Intentional code edits need a future
+  explicit patch contract. The mirror crossing test covers $BFFF through $C001.
+
+  A4. Keep Step as a single dispatcher boundary. The live machine PC is the continuation.
+  No generated C# calls nest. Defer multi-instruction blocks, shadow frames, RAM code
+  and a separate exit type until their first use. Unknown paths still stop explicitly.
+
+  A5-A6. Generated SEI and the independent reference CPU passed 10,000 cases each
+  in fixtures/nes6502/78.json.gz. Removing an expected dummy read is detected at
+  cycle 2. Separate scripted bus checks cover IRQ at the opcode and one cycle later.
+  The early case pushes $8001 and P=$24, then fetches the handler at cycle 10 with
+  reset excluded. IRQ entry takes its own Step. No NMI, DMA or device IRQ source.
+  https://www.nesdev.org/wiki/CPU_interrupts
+  https://www.nesdev.org/wiki/Visual6502wiki/6502_Timing_of_Interrupt_Handling
+
+  Reproduced in the separate Dendy probe with BizHawk 2.11. SEI and JMP read $8001
+  at cycles 9 and 10 including reset. The UxROM fixture from A4 returned into bank 1
+  with A=$22. SHA-256 C97435011896156A38C06E1D9F2FA51676D16A576D0B42A325B8EBC4327FA3DA.
+  NesHawk reads $8002 at cycle 10, the third JSR cycle. All 10,000 pinned JSR cases
+  instead read $0100+S on that cycle ($01FD with this SP). The probe records the
+  core's behavior. Keep the difference visible for future JSR work. No hardware
+  measurement or production JSR implementation is claimed.
+  https://raw.githubusercontent.com/SingleStepTests/65x02/2f6980a2d95757486c7bee24355c360e40e2a224/nes6502/v1/20.json
+  SHA-256 c012080ae8e7874f10eb039429640ab951fc08a0de5a83fe394abc4312953c46
+
+  C1-C3 remain proposals. Use the pinned NesHawk Dendy profile for these comparisons.
+  The specific physical clone, release policy for partial builds and first editable
+  resource remain undecided. None is required for the CPU experiment.
+
+Checks
+  Verified failing tests for unchecked image and code bytes, missing physical
+  origins, SEI support and IRQ entry before fixes. The original 13 tests still pass.
+  dotnet test runs 24 fast tests. See howto.comparator.txt for the independent probe.
+  Local NROM discovery, 23 images, no full program. First unsupported opcodes were
+  $8D (11), $D8 (10), $02 (1) and $A2 (1). No game files or paths are required.

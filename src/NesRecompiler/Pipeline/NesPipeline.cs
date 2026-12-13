@@ -12,7 +12,7 @@ public sealed class NesPipeline
     public Compilation Compile(NromCartridge cartridge)
     {
         var instructions = new RoutineDiscovery().Discover(cartridge);
-        var source = new ProgramWriter().Write(instructions);
+        var source = new ProgramWriter().Write(instructions, cartridge.ImageSha256);
         return new Compilation(source, instructions);
     }
 }

@@ -11,7 +11,11 @@ Run the independent Dendy check
 
   Use the extracted Linux x64 release and Mono with mcs and .NET 4.7.2 references.
   The script checks the core DLL hash and builds in a temporary directory. It exercises
-  three fresh cores and checks fixtures/dendy-nrom.txt against System Bus callbacks.
+  five fresh cores. Three check the NROM marker and fixtures/dendy-nrom.txt.
+  A fourth checks the SEI dummy read and the following JMP fetch. A fifth checks
+  the NesHawk UxROM JSR, bank change and RTS sequence. This last probe measures the
+  external core only. Do not reuse its JSR cycle 3 as a CPU vector. See
+  resources.history/task.sei.txt for the disagreement.
   dotnet test uses this same text file to compare the recompiled program after reset.
   Investigate discrepancies before changing the file. See recommendation.nes-recompiler.txt.
 

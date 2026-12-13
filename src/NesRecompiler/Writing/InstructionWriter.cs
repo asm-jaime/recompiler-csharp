@@ -1,0 +1,18 @@
+using NesRecompiler.Decoding;
+
+namespace NesRecompiler.Writing;
+
+public sealed class InstructionWriter
+{
+    public string Write(Instruction instruction)
+    {
+        return instruction.Operation switch
+        {
+            Operation.LoadAccumulatorImmediate => $"machine.LoadAccumulatorImmediate(0x{instruction.Operand:X2});",
+            Operation.StoreAccumulatorZeroPage => $"machine.StoreAccumulatorZeroPage(0x{instruction.Operand:X2});",
+            Operation.SetInterruptDisable => "machine.SetInterruptDisable();",
+            Operation.JumpAbsolute => $"machine.JumpAbsolute(0x{instruction.Operand:X4});",
+            _ => throw new NotSupportedException(instruction.Operation.ToString())
+        };
+    }
+}

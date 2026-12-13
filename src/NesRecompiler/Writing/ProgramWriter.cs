@@ -4,7 +4,9 @@ namespace NesRecompiler.Writing;
 
 internal sealed class ProgramWriter
 {
-    public string Write(IReadOnlyList<Instruction> instructions)
+    private readonly InstructionWriter instructionWriter = new();
+
+    public string Write(IReadOnlyList<Instruction> instructions, string imageSha256)
     {
         var cases = string.Join(Environment.NewLine, instructions.Select(WriteCase));
         return $$"""
@@ -15,11 +17,17 @@ internal sealed class ProgramWriter
             {
                 public void Step(RecompiledMachine machine)
                 {
-                    switch (machine.ProgramCounter)
+                    machine.RequireImage("{{imageSha256}}");
+                    if (machine.TryEnterIrq())
+                    {
+                        return;
+                    }
+
+                    switch (machine.ProgramCounter, machine.ProgramOffset(0))
                     {
             {{cases}}
                         default:
-                            throw new InvalidOperationException($"No compiled code at ${machine.ProgramCounter:X4}.");
+                            throw new InvalidOperationException($"No compiled code at CPU ${machine.ProgramCounter:X4}, PRG ${machine.ProgramOffset(0):X4}.");
                     }
                 }
             }
@@ -28,15 +36,19 @@ internal sealed class ProgramWriter
 
     private string WriteCase(Instruction instruction)
     {
-        var statement = instruction.Operation switch
+        var guard = "";
+        if (instruction.OperandOffset is int operand)
         {
-            Operation.LoadAccumulatorImmediate => $"machine.LoadAccumulatorImmediate(0x{instruction.Operand:X2});",
-            Operation.StoreAccumulatorZeroPage => $"machine.StoreAccumulatorZeroPage(0x{instruction.Operand:X2});",
-            Operation.JumpAbsolute => $"machine.JumpAbsolute(0x{instruction.Operand:X4});",
-            _ => throw new NotSupportedException(instruction.Operation.ToString())
-        };
+            guard = $" when machine.ProgramOffset(1) == 0x{operand:X4}";
+        }
+        if (instruction.HighOffset is int high)
+        {
+            guard += $" && machine.ProgramOffset(2) == 0x{high:X4}";
+        }
+
+        var statement = instructionWriter.Write(instruction);
         return $"""
-                        case 0x{instruction.Address:X4}:
+                        case (0x{instruction.Address:X4}, 0x{instruction.ProgramOffset:X4}){guard}:
                             {statement}
                             return;
             """;

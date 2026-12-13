@@ -1,12 +1,17 @@
+using System.Security.Cryptography;
+
 namespace NesRecompiler.Runtime;
 
 public sealed class NromCartridge
 {
     private readonly byte[] program;
 
-    private NromCartridge(byte[] program)
+    public string ImageSha256 { get; }
+
+    private NromCartridge(byte[] program, string imageSha256)
     {
         this.program = program;
+        ImageSha256 = imageSha256;
     }
 
     public static NromCartridge FromINes(ReadOnlySpan<byte> image)
@@ -47,7 +52,7 @@ public sealed class NromCartridge
 
         var program = TakeSection("PRG", image, offset, image[4] * 16384);
         TakeSection("CHR", image, offset + program.Length, image[5] * 8192);
-        return new NromCartridge(program.ToArray());
+        return new NromCartridge(program.ToArray(), Convert.ToHexString(SHA256.HashData(image)));
 
         ReadOnlySpan<byte> TakeSection(string name, ReadOnlySpan<byte> data, int start, int length)
         {

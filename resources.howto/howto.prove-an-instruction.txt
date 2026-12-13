@@ -17,3 +17,12 @@ Use the NES-specific SingleStepTests corpus
    flag set. Keep a separate record of unsupported opcodes. A refusal does not prove equivalence.
 5. Before claiming support for a family, run all its available cases and include negative tests.
    Add multi-instruction and interrupt tests outside the single-step harness.
+
+Working example
+  See tests/NesRecompiler.Tests/SeiTests.cs. SEI has no operand. The writer emits
+  one location-independent statement, which Roslyn compiles once for all 10,000
+  initial PCs and states. Single-step runs bypass cartridge dispatch. Separate tests
+  compile and execute the whole NROM program. Keep instruction-dependent constants
+  distinct when extending the harness to other addressing modes.
+  See fixtures/nes6502/source.txt for the exact revision, checksum and license.
+  InterruptTests.cs uses scripted IRQ assertions. The vector corpus has no IRQ line.

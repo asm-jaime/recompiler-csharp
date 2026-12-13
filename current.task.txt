@@ -3,9 +3,11 @@ STATUS  No open task
 Completed
   resources.history/task.research.txt
   resources.history/task.nrom-three-instructions.txt
+  resources.history/task.sei.txt
 
 Suggested next task for agreement
-  Prove SEI ($78) on a flat CPU bus with pinned NES 6502 vectors. It was the most
-  common first blocker in the local NROM sample. Check the dummy read, I flag,
-  preserved state and two cycles. Test IRQ polling separately at instruction boundaries.
+  Prove STA absolute ($8D) on the flat bus with the pinned NES vectors. It is now
+  the most common first blocker in the NROM sample. Check little-endian addressing,
+  registers, flags and the final write cycle. Exercise the console bus separately.
+  Do not ignore unimplemented I/O writes. Follow with CLD ($D8).
   See resources.howto/howto.prove-an-instruction.txt and howto.write-tests.txt.
