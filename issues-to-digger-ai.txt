@@ -1,0 +1,229 @@
+NES / Famicom / Dendy to C# | Questions for independent research
+================================================================
+
+We want a player to turn a cartridge into a standalone, editable .NET 10 game.
+Please challenge the proposed design. Which assumption would break a real game
+first, how could we reproduce the failure, and what should we change now?
+
+If time is short, take ONE question from A1-A6. Keep its ID in your reply.
+A compiler researcher can start with A1 and A2, a mapper specialist with A3
+and A4, and a hardware or emulator researcher with A5 and A6. Section B can
+wait for the corresponding feature. Section C asks for human decisions.
+No checkout or private game data is needed.
+
+Project constraints and evidence
+--------------------------------
+
+Generated C# executes the game. The runtime models hardware. CPU interpreters
+and independent emulators are test tools only. The finished project must build
+outside our checkout and verify the player's original image. Edits must be
+reversible. Keep the Genesis project independent. Use synthetic byte sequences
+or link to licensed public tests. Do not request, upload or attach game dumps.
+
+Proposed two stages, open to challenge
+
+  1. Emit simple C# with explicit CPU operations and observable bus timing.
+  2. Recover named data, routines, loops and hardware operations where safe.
+     Both writers would use a shared intermediate representation (IR).
+     A failed transformation can retain the original compiled block.
+     An instruction we never compiled is a separate, unresolved problem.
+
+Measured at revision cc7fb1c
+
+  Classic iNES mapper 0 (NROM), 16 or 32 KiB program ROM. Discovery starts
+  at reset, visits each CPU address once and records one program offset per
+  instruction. Generated Step switches on the program counter (PC). The
+  runtime reads instruction bytes for the trace but uses constants embedded
+  in generated C# for the operation and operands. Zero page is a byte array.
+
+  At $8000, A9 2A 85 02 4C 04 80 loads $2A, stores it at $0002 and jumps
+  to $8004. The eight accesses after reset matched BizHawk 2.11 NesHawk in
+  Dendy mode. The write was cycle 12 including seven reset cycles. No other
+  instruction forms, bank switching, graphics, audio or IRQ timing are proven.
+  Of 23 locally mapped examples, 14 first stopped at SEI ($78). None ran
+  through discovery. These counts describe one sample, not the NES library.
+
+A. Decisions that could force a rewrite
+---------------------------------------
+
+A1  What must survive both stages of compilation?
+
+  Compare a shared instruction IR with a second pass over emitted C#.
+  Where should bus events, flags, interrupt polling points, possible entries
+  and physical byte origins live? Which facts belong only in the runtime?
+  Show the smallest representation and both outputs for this loop at $8000.
+
+      AD 02 20    LDA $2002
+      10 FB       BPL $8000
+
+  Can we emit WaitForVBlank() here? Give the exact preconditions or a
+  counterexample involving a status read, flag use, another entry or an NMI.
+  How can one unsafe block remain low-level inside a readable routine?
+
+A2  When can generated code trust embedded bytes?
+
+  Compile A9 2A, then arrange for the CPU to fetch A9 2B at the same PC.
+  Today's trace could report $2B while A receives $2A. Distinguish a wrong
+  cartridge, a legitimate remap, a changed RAM operand and an intentional
+  source edit. What should each case do and what should the trace record?
+
+  Compare verifying an image once, guarding a compiled block at entry and
+  consuming operands at fetch time. Show where a guard can become stale.
+  How do we avoid adding extra reads with side effects? Give a policy for
+  code copied to RAM, later patched through a mirror, then restored. What
+  happens if the new bytes have no precompiled version?
+
+A3  What makes two instruction locations equivalent?
+
+  Distinguish a discovery key, a reusable compiled block and a live dispatch
+  key. Compare PC alone, physical offset alone, PC plus bank, and PC plus
+  the mapping facts actually used. Try to break each proposed key.
+
+  * On 16 KiB NROM, enter the same bytes at $8000 and $C000. What changes
+    if a relative branch or a pushed return address exposes the PC?
+  * On a board with adjacent 8 KiB windows, put an opcode at $9FFF. Keep
+    its physical byte fixed and remap the operand at $A000.
+  * Two mapper states show the same PRG bytes today but react differently
+    to the next register write. Must they duplicate the compiled block?
+
+  Give a concrete merge rule for analysis, a runtime dispatch rule and a
+  way to bound code growth. Explain which CHR or IRQ state can stay out
+  of the key and what evidence would overturn that choice.
+
+A4  When is a direct C# call or return safe?
+
+  Work through this synthetic mapper 2 (UxROM) case. Assume no bus conflicts,
+  four 16 KiB PRG banks, bank 0 initially at $8000, bank 3 fixed at $C000,
+  PC=$8000, stack pointer=$FD and no interrupts. Offsets exclude the header.
+
+      Bank 0  $8000    20 00 C0          JSR $C000
+      Bank 0  $8003    A9 11             LDA #$11
+      Bank 1  $8003    A9 22             LDA #$22
+      Fixed   $C000    A9 01 8D 00 80 60 LDA #$01, STA $8000, RTS
+
+  Give the stack bytes, return PC, selected physical offset and final A after
+  the resumed LDA. Then move the bank write into switchable code. Which bank
+  supplies the very next opcode without a jump?
+
+  Extend the rule to manually pushed RTS targets, indirect JMP, a modified
+  return address and RTI after a handler changes banks. What must force a
+  return to dispatch? How do we report a previously unseen target and use
+  that evidence on regeneration without assuming one replay found all paths?
+
+A5  What is the smallest timing model that survives interrupts and DMA?
+
+  Can Step finish one instruction while the bus advances hardware internally,
+  or must execution be resumable between accesses? Show one timeline that
+  separates the choices. Include the ordering of reads, writes, device
+  updates, stalls, interrupt sampling and the next opcode fetch.
+
+  Start with SEI followed by two NOPs (78 EA EA) at $8000, I initially
+  clear, IRQ vector $C000. Move IRQ assertion one cycle at a time and
+  hold it active. Give the dummy read address, status changes, polling
+  point and first handler fetch for each relevant alignment.
+  Which facts can single-step vectors establish? What needs a second test?
+
+  Check the proposed interface against an NMI near a $2002 read and DMC DMA
+  during an OAM transfer or controller read. What clock phase and pending
+  state must a deterministic replay preserve? Separate Dendy, NTSC and PAL.
+
+A6  What would count as proof, and how could the tests agree while wrong?
+
+  Propose a small independent test matrix for CPU vectors, generated code
+  versus a reference CPU on our bus, and full console comparison. Identify
+  any shared implementations or data that could hide a common defect.
+  Can NesHawk callbacks observe dummy reads, repeated accesses, DMA ownership
+  and interrupt edges? Identify blind spots and an independent way to test one.
+
+  Give a reproducible Dendy comparison with reset type, initial RAM, clock
+  alignment, input and observation boundary. The existing first frame ended
+  mid-JMP. How should we compare instruction and frame boundaries separately?
+  Specify exact fields, justified tolerances for output, and one deliberate
+  defect the comparison must detect. How should we resolve conflicting cores
+  or a difference between a core's Dendy mode and a particular physical clone?
+
+B. Questions to settle before the corresponding feature
+-------------------------------------------------------
+
+B1  Board identification and mapper order
+  How should iNES, NES 2.0 submappers, UNIF, dirty headers and user overrides
+  identify a board? Give one ambiguous case and a safe diagnostic. Which
+  smallest set of boards exercises the distinct behaviors we need? Evaluate
+  NROM, UxROM, CNROM, AxROM, MMC1 and MMC3 before tackling multicarts.
+
+B2  Mapper signals
+  What must a mapper observe beyond CPU writes? Give minimal tests for bus
+  conflicts, two consecutive writes from a read-modify-write instruction on
+  MMC1, and MMC3 IRQ counting from filtered PPU A12 transitions. Show a case
+  where counting scanlines gives the wrong answer. Identify board revisions.
+
+B3  CPU variants and unusual programs
+  Which undocumented opcodes, halts, decimal-flag behaviors, open-bus reads
+  and reset assumptions are reproducible on each target? Separate measured
+  behavior from emulator conventions. Which cases deserve explicit refusal?
+  How should discovery handle mixed code and data or overlapping instructions?
+
+B4  Readable graphics and sound
+  When can a raw access become a named PPU or APU operation? Include mirrors,
+  latch state, buffered reads and computed addresses. Trace one tile through
+  CHR ROM banking or CHR RAM upload, and one sound through a CPU driver or
+  DMC sample fetch. Which edits can be overlays and which change game-visible
+  memory or timing? Give an unchanged, edited and restored replay check.
+
+B5  Readable gameplay and durable edits
+  What evidence justifies naming a RAM field, typing a zero-page pointer or
+  folding a branch into a loop? Show one unsafe inference. How should source
+  locations, user labels and patches survive regeneration when a routine
+  splits or a new entry appears? How should conflicting edits be reported?
+
+B6  Scale and public validation
+  How would you measure generated source size, build time, dispatch cost and
+  real-time playback before optimizing? Propose a small redistributable test
+  or homebrew for each major risk. Provide a pinned source, build steps,
+  expected result and separate terms for code, test data and assets.
+  Identify a practical case where the design must admit incomplete coverage.
+
+C. Human decisions to bring back
+--------------------------------
+
+C1  Which Dendy model or reference profile should define our first release?
+    If physical hardware is available, what can actually be measured on it?
+C2  For an unknown execution target, should generation reject the project
+    up front or allow a clearly marked partial build that stops on that path?
+    What diagnostic would let a user reproduce and report the failure?
+C3  What should a user edit first in the generated project? Pick a gameplay
+    rule, graphic or sound and describe the desired change and undo workflow.
+    Which behavior must stay identical after that intentional edit?
+
+Reply format
+------------
+
+Use one answer per ID. Partial answers and unresolved disagreements are useful.
+
+  ID and short recommendation
+  Assumptions, affected hardware or board revision, and confidence
+  Evidence with exact URL, section, commit or hardware measurement method
+  Smallest counterexample to the tempting shortcut
+  Reproducer with initial state, bytes or input, and expected observations
+  One named regression test and the first wrong cycle or value it would catch
+  What to implement now, what to defer, and what would change your answer
+
+Label measurements, sourced facts and proposals separately. If you cannot run
+a test, mark it proposed. If sources disagree, retain both and suggest an
+experiment that distinguishes them. A trace proves the path exercised.
+
+Optional starting points
+------------------------
+
+  https://www.nesdev.org/wiki/UOROM
+  https://www.nesdev.org/wiki/MMC1
+  https://www.nesdev.org/wiki/MMC3
+  https://www.nesdev.org/wiki/CPU_interrupts
+  https://www.nesdev.org/wiki/DMA
+  https://www.nesdev.org/wiki/PPU_registers
+  https://www.nesdev.org/wiki/Cycle_reference_chart
+  https://github.com/SingleStepTests/65x02/tree/2f6980a2d95757486c7bee24355c360e40e2a224/nes6502
+  https://github.com/TASEmulators/BizHawk/tree/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES
+
+With the checkout, see starting.point.txt, fixtures/dendy-nrom.txt,
+resources.howto/recommendation.nes-recompiler.txt and tests.e2e/comparator/.
