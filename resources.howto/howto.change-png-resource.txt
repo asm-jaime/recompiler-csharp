@@ -1,0 +1,13 @@
+PLANNING REVERSIBLE NES GRAPHICS EDITS
+=======================================
+
+Design guide for future implementation. No graphics extractor or loader is assumed.
+
+Trace the visible pattern through PPU state, the active CHR mapping, palette and tile usage.
+For CHR RAM, capture the upload that supplied the pixels. For CHR ROM, retain the bank and offset.
+Record the frame, background or sprite use, flips and priority. Check whether other objects share it.
+
+Propose an indexed PNG representation that preserves the four pattern values of each 8 by 8 tile.
+Keep palettes and layout metadata separate. Test unchanged export and reload first, then replace
+one tile and compare a replay. Check transparency, palette changes, scrolling and bank switches.
+Removing the replacement must restore the original captured frames without changing cartridge data.

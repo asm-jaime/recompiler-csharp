@@ -1,0 +1,188 @@
+NES / Dendy recompiler recommendation
+=====================================
+
+Proceed with fixed-bank translation. The independent core can observe the exact reads
+and write of a small generated program. The largest remaining risk is preserving the
+instant of each I/O access relative to PPU activity, DMA and interrupts. A program can
+end with the right RAM and still miss an NMI. Test that boundary before attempting a
+complete game. Bank switching adds a separate problem of identifying which code runs.
+
+Measured baseline (2026-12-14)
+------------------------------
+
+Run BIZHAWK=/path/to/BizHawk-2.11-linux-x64 tests.e2e/comparator/check-dendy.sh
+from this checkout. The isolated adapter uses Mono 6.8, mcs with the 4.7.2 reference
+assemblies and netstandard facade, the release dll directory (including native libraries)
+and gamedb with NesCarts.xml. The script pins the core DLL by SHA-256 and uses a temporary
+user database. No UI, game file, FDS firmware or production dependency is needed.
+
+The in-memory iNES image has PRG 16 KiB, CHR 8 KiB, mapper 0, no trainer or battery.
+SHA-256 7E6E77C17A484E89D42C5424A8491CEACB01E51B63C4AF8B48DCA72CED65B573
+Each trial constructs a fresh core, forces and reads back Dendy, starts with the zero
+work RAM pattern, no save and neutral input, and advances one frame with rendering
+and sound output disabled. The RAM domain wraps a byte array. PeekByte there avoids
+a CPU register read [1]. System Bus callbacks captured the following sequence.
+
+  Cycles 1-7    Power-on sequence ending in reads $FFFC=00 and $FFFD=80
+  Cycles 8-9    Read $8000=A9 and $8001=2A              LDA #$2A
+  Cycles 10-12  Read $8002=85 and $8003=02, write $0002=2A
+  Cycles 13-15  Read $8004=4C, $8005=04, $8006=80       JMP $8004
+  Cycle 16      Next fetch at $8004
+
+Two runs agreed on the eight accesses in fixtures/dendy-nrom.txt and frame 1 state
+(A=$2A, RAM[2]=$2A, PC=$8006 at cycle 27392). Changing the immediate to $2B changed
+both the write and RAM[2]. Frame 1 ends partway through another jump. Compare PC=$8004
+at the three-instruction boundary, never against this frame-end PC. The first frame is
+partial. No picture, audio, interrupt, input handling or real hardware accuracy is proven.
+
+Address walkthrough [2]
+-----------------------
+
+Require a 16-byte header starting 4E 45 53 1A. Identify NES 2.0 before using classic
+fields. For clean iNES, mapper = (byte6 >> 4) | (byte7 & $F0). PRG starts at file $10
+or $210 if byte6 bit 2 specifies a 512-byte trainer. Byte4 counts 16 KiB PRG units,
+byte5 counts 8 KiB CHR units. CHR follows PRG. Zero CHR ROM can indicate CHR RAM.
+For NROM, PRG offset = (CPU address - $8000) modulo PRG size, for $8000 through $FFFF.
+
+  CPU             NROM-128 PRG   file         NROM-256 PRG   file       (no trainer)
+  $8000           $0000          $0010        $0000          $0010
+  $C000           $0000          $0010        $4000          $4010
+  $FFFC/$FFFD     $3FFC/$3FFD    $400C/$400D  $7FFC/$7FFD    $800C/$800D
+
+With a trainer add $200 only to file offsets. The low byte $00 then high byte $80
+selects $8000. Resolve NMI ($FFFA) and IRQ/BRK ($FFFE) separately as support grows.
+Report short sections with required and actual lengths, bad signatures as invalid
+data, unsupported format, board or size by name or number. Reject ambiguous headers
+rather than guessing. The local sample directory includes .unf files and iNES headers
+claiming mapper 0 with more than two PRG banks. Never fold these into NROM silently.
+
+For a four-bank UxROM example, fix bank 3 at $C000-$FFFF. In fixed code write 0
+then 1 to a bank-select register, calling $8000 after each write. Use a conflict-free
+board for this test. Bank 0 can contain LDA #$11 at offset $0000 and bank 1 LDA #$22
+at $4000. Both entries have PC=$8000. Original boards may combine CPU and ROM values
+on writes. Model the board's bus conflict rule. Re-resolve the next fetch after each
+mapping change, including fallthrough, interrupts and returns. Key discovery by CPU PC
+and mapping context, retain physical offsets and dispatch on live mapping at ambiguous
+calls. Resolve indirect transfers with proven pointer data or runtime address checks.
+Handle the NMOS indirect JMP page wrap. Enter RAM code only when current bytes match
+a compiled version. Invalidate on writes and stop with PC, bank and reason for unknown
+targets. Never fall through to a production interpreter.
+
+CPU and console boundaries [3-5]
+--------------------------------
+
+Use 2A03/2A07 semantics. The D flag is writable but ADC and SBC remain binary.
+Separate official instructions, stable unofficial forms, unstable results and halts.
+A CMOS 65C02 has different opcodes and indirect jump behavior. Refuse unproven forms
+with opcode and location. Verify clone-specific behavior against the selected model.
+
+  Profile       CPU MHz approx   dots/CPU   lines   vblank starts   CPU cycles/frame
+  NTSC NES      1.790            3          262     241             29780.5 average*
+  PAL NES       1.663            3.2        312     241             33247.5
+  Dendy         1.773            3          312     291             35464
+  * With rendering enabled and odd-frame dot skip. Without it, 29780 2/3.
+
+Track integer master-clock phase. The vblank flag normally rises at dot 1 of the
+listed line. NMI depends on its enable and edge, IRQ on level and CPU masking.
+Model instruction polling, including delayed effects of interrupt-mask changes.
+A $2002 read clears vblank and resets the scroll/address latch. Near vblank it can
+suppress NMI. A Dendy polling loop can stay phase locked and miss every frame.
+Preserve $2005/$2006 sequencing, $2007 buffering and increments, even for typed calls.
+
+OAM DMA after $4014 normally steals 513 or 514 cycles. DMC fetches compete for bus
+time and can repeat controller reads on NTSC. Verify PAL and clone behavior separately.
+Latch buttons via $4016 and shift on reads of $4016/$4017. Schedule APU sequencer,
+IRQ, sample reads and mixing independently of video frames. Start with NTSC noise
+and DMC tables at Dendy CPU frequency as a hypothesis [5]. Test pitch and IRQ phase
+against the chosen core and, where possible, hardware before generalizing to clones.
+
+Genesis design review (local revision 8c40b1a)
+----------------------------------------------
+
+Reusable design. Recompiler.Core/RecompilationPipeline.cs separates decoding, independent
+analysis passes and resolution. Introduce the generic layer when there are multiple
+passes. Keep a baseline writer. RecompiledVectorTests.cs and ProjectWriterTests.cs show
+how to compile source with Roslyn and verify output outside the checkout.
+
+Adapt. GenesisPipeline.cs chooses passes. FieldGrouping.cs assumes sorted numeric storage
+and overlapping routine sets. Canonicalize $0000-$1FFF RAM mirrors to 2 KiB for storage
+while preserving bus addresses. Include bank context in routine IDs. ProjectWriter.cs,
+ProjectFiles.cs and EmbeddedSources.cs suggest embedding Runtime and Host sources in the
+CLI, generating a standalone project and verifying a player-supplied image by digest.
+Replace Genesis header titles and offsets. GameComparison.cs suggests three synchronized
+runs, first divergence diagnostics and separate audio/video evidence.
+
+Console-specific. Replace 68000 decoding, vectors, memory map, video ports, Z80 and
+chip timing. No separate Z80 drives ordinary NES sound. Expose proven PPU writes as
+timed operations over one store. Trace CHR banks or uploads, export indexed 8x8 tiles
+with separate palettes and layout, then overlay edits by identity. Trace APU writes back
+to CPU sound commands and tables. Offer editable sequences or sample replacements while
+preserving DMC bus activity. Retain raw access for computed addresses. Verify unedited,
+changed and restored replays after regeneration. See howto.change-*.txt.
+
+No sibling source copied. No root license was found there and the m68000 vector notice
+does not license the project. Keep independent projects and tests. No need for its
+assertion library or SDL to prove translation. BizHawk's original work is MIT but its
+distribution has mixed third-party terms [1]. Use a separately installed test process.
+Do not bundle it. Record and review notices before redistributing any external material.
+
+Verification and effort
+-----------------------
+
+First test nrom_128_should_read_the_reset_vector_from_the_mirrored_program_bank.
+Then recompiled_program_should_store_the_accumulator_in_zero_page must compile emitted
+C#, execute three instructions and check A, PC, RAM, eight cycles and the independent
+trace above. Also reject mapper 2. Treat reset vector reads separately.
+
+Next, pin SingleStepTests/65x02 [6] on a flat 64 KiB bus. Compare A, X, Y, SP, PC,
+status, touched memory and each ordered read/write including dummy accesses. Run all
+cases per claimed family. Compare generated code and a test-only CPU on identical
+runtime snapshots. Then replay a fixed button script in NesHawk. Align power state,
+save, RAM seed and timing. Compare at instruction and frame boundaries, logging the
+first difference with mapping, cycle and PPU position. Preserve raw frames and compare
+normalized crop/palette, RAM and matched-rate audio separately.
+
+Homebrew candidate HonkeyPong [7] uses NROM. The README grants MIT terms for code and
+tools unless marked otherwise and identifies Boxy Bold and FamiTone as public domain.
+Keep copyright and license notices with any redistributed MIT portions. Check individual
+asset terms and build locally before use. Build, Dendy compatibility and play remain
+unverified. No ROM or third-party asset belongs in this repository.
+
+Estimates for one experienced developer, incremental focused work, not deadlines.
+  Tiny fixed program     1-3 days including adapter and tests. High confidence after
+                         the observed trace. Revisit for nonstandard headers.
+  Playable NROM example  6-12 weeks assuming one known game, standard pads, basic SDL
+                         host, PPU/APU, standalone build and scripted proof. Low confidence
+                         until opcode inventory and first stable NMI, DMA and audio replay.
+  UxROM                  1-3 more weeks for one board with known bank writes. Medium-low
+                         confidence until two-bank calls and changed-bank returns pass.
+                         RAM code, bus conflicts and IRQ-driven boards can add weeks per
+                         family. No estimate for arbitrary multicarts or a full editor.
+
+Sources
+  [1] BizHawk 2.11, region override, memory domains and licensing
+      https://github.com/TASEmulators/BizHawk/blob/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES/NES.cs
+      https://github.com/TASEmulators/BizHawk/blob/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES/NES.IMemoryDomains.cs
+      https://github.com/TASEmulators/BizHawk/blob/2.11/LICENSE
+  [2] Header, CPU banks and bus conflicts
+      https://www.nesdev.org/wiki/INES
+      https://www.nesdev.org/wiki/NROM
+      https://www.nesdev.org/wiki/UOROM
+  [3] CPU variants, unofficial instructions and polling
+      https://www.nesdev.org/wiki/CPU_ALL
+      https://www.nesdev.org/wiki/CPU_unofficial_opcodes
+      https://www.nesdev.org/wiki/CPU_interrupts
+  [4] Frame timing and register effects
+      https://www.nesdev.org/wiki/Cycle_reference_chart
+      https://www.nesdev.org/wiki/PPU_power_up_state
+      https://www.nesdev.org/wiki/PPU_registers
+  [5] DMA, input, sound and Dendy observations
+      https://www.nesdev.org/wiki/DMA
+      https://www.nesdev.org/wiki/Controller_reading
+      https://www.nesdev.org/wiki/APU
+      https://forums.nesdev.org/viewtopic.php?t=20931
+  [6] NES-specific vectors, MIT, copyright 2024 Thomas Harte et al.
+      https://github.com/SingleStepTests/65x02/tree/2f6980a2d95757486c7bee24355c360e40e2a224/nes6502
+      https://github.com/SingleStepTests/65x02/blob/2f6980a2d95757486c7bee24355c360e40e2a224/LICENSE
+  [7] Mapper and license, credits and exceptions
+      https://github.com/HonkeyKong/HonkeyPong/blob/f9ab7ad450ffebabec15623aa811a7564f079168/README.md

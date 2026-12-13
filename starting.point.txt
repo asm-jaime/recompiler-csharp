@@ -1,0 +1,49 @@
+recompiler-nes-csharp
+=====================
+
+Goal
+  Turn the program in a player's NES / Famicom / Dendy cartridge image into a standalone
+  C# project that a person can read, change, build and play. The generated methods execute
+  the game code. A C# runtime supplies the console hardware. A reference emulator is a test tool.
+  Target Dendy explicitly. Make the selected console timing visible in every comparison.
+
+Priorities
+  1. Equal. Prove CPU state, memory operations, timing and observable output with tests.
+  2. Readable. Recover routines, named data and structured control flow where supported by evidence.
+  3. General. Keep cartridge rules in mapper implementations and game-specific facts in input files.
+  4. Playable. Picture, audio, controllers and persistent saves, with windowless scripted replay.
+  5. Standalone. The generated project builds outside this checkout and reads the player's original
+     image after verifying its identity. Keep the original intact and make edits reversible.
+
+Proposed design
+  Cartridge   Parse the image, validate sizes and identify the board. Start with fixed NROM.
+              Distinguish CPU addresses, physical program offsets and graphics storage.
+  CPU         Decode the NES 6502 variant. Account for addressing, flags, stack, interrupt entry,
+              page crossings and bus accesses. Make unsupported operations visible.
+  Discovery   Resolve reset, NMI and IRQ vectors through the mapper. Follow branches, calls and
+              indirect transfers. Record the bank context that makes a target valid.
+  Writer      Emit executable C# and map each instruction back to its origin. Preserve distinct
+              entry addresses for mirrored code when control flow depends on the program counter.
+  Runtime     Provide RAM, mapper state, controllers, DMA, interrupts and a shared clock.
+              Schedule PPU graphics and APU audio against CPU activity for the selected region.
+  Host        Plan windowed play, deterministic button scripts, screenshots, sound and saves.
+  Proof       First compare compiled instructions against independent vectors. Then compare
+              generated execution and a reference CPU on the same bus. Finally compare complete
+              frames with an independent NES core to find mistakes shared by the first two runs.
+
+Planned layout
+  src/NesRecompiler/                  Cartridge loading, decoding, discovery and C# generation
+  src/NesRecompiler.Runtime/          CPU operations, bus, mappers, video and audio
+  src/NesRecompiler.Host/             Play, scripted replay and resource handling
+  src/NesRecompiler.Cli/              Project generation and analysis
+  reference/NesRecompiler.Reference/  Test-only CPU reference
+  tests/NesRecompiler.Tests/          Fast equivalence and generation tests
+  tests.e2e/comparator/               Independent console comparisons and reports
+  resources.howto/                    Project guides, .txt only
+  resources.history/                  Completed task records
+
+Where to start
+  Read AGENTS.md, current.task.txt and resources.howto/howto.roadmap.txt.
+  See howto.genesis-reference.txt for parallels with ../recompiler-genesis-to-csharp.
+  Keep this project independent. Treat the sibling as optional reading with no build dependency.
+  The proposed layout describes the target. Check the active task for what exists and what to do.

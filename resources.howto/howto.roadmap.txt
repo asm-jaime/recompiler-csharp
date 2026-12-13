@@ -1,0 +1,29 @@
+NES / DENDY ROADMAP
+====================
+
+Proposed milestones. Each has an observable check.
+
+1. Research feasibility and the reference tools
+   Estimate fixed-bank translation, playable homebrew and bank switching separately.
+   Identify independent CPU and console references. See howto.comparator.txt.
+
+2. Translate a tiny fixed-bank program
+   Build an NROM fixture in memory, resolve reset, emit C#, compile it and compare the
+   result with an independent trace. Reject unsupported formats with a precise reason.
+
+3. Extend CPU coverage
+   Prove addressing modes, ordered bus activity, flags, stack, branches, interrupts and
+   indirect calls. Track unofficial opcodes separately. See howto.prove-an-instruction.txt.
+
+4. Generate a playable standalone project
+   Connect PPU, APU, controller input and saves. Verify a redistributable homebrew example
+   from reset to player input. Build outside the repository. Replay with Dendy timing and
+   compare against an independent core. Record NTSC and PAL as separate targets.
+
+5. Add bank switching
+   Start with a small UxROM example. Execute two different routines at the same CPU address
+   after a bank change. Expand by board family with a separate test for each new rule.
+
+6. Improve readability and editing
+   Preserve traceability through data grouping and structured control flow. Verify reversible
+   graphics, sound and gameplay edits after regeneration. Keep user tools out of generated games.

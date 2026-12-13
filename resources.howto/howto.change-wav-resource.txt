@@ -1,0 +1,12 @@
+PLANNING REVERSIBLE NES AUDIO EDITS
+===================================
+
+Design guide for future implementation. No audio extractor or loader is assumed.
+
+Record timed APU writes and the audible result of a short deterministic input sequence.
+Distinguish pulse, triangle, noise and DMC activity from the final mix. Look for reuse across
+events. Decide whether a requested change belongs to a sample, channel event or music sequence.
+
+For a WAV experiment, preserve rate, length and trigger identity. Check the unedited round trip,
+change one event and compare unrelated sounds. Preserve CPU-visible timing and DMC reads.
+Restore the baseline by removing the edit and replaying the same input.

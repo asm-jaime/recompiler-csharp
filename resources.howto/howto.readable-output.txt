@@ -1,0 +1,14 @@
+HOW TO CHECK READABLE NES OUTPUT
+================================
+
+Compare proposed transformations with a simple instruction-by-instruction C# baseline.
+Keep a map from emitted methods to CPU addresses, program offsets and mapping context.
+
+1. Identify zero-page pointers, tables, RAM fields and controller reads from actual uses.
+   Check mirrors and wrapping before grouping fields. A byte can have multiple uses.
+2. Name typed views only when width, signedness and indexing are supported by evidence.
+   Keep uncertain data accessible by address. Avoid inventing game-specific names.
+3. Recover loops and conditions only when all known entries still work. Preserve flags,
+   ordered bus accesses, timing and interrupts. Keep explicit dispatch for unknown targets.
+4. Replay both versions from the same initial state. Report the first state or bus difference
+   and show representative C# before and after. Readability requires a human review too.

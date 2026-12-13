@@ -1,0 +1,21 @@
+HOW TO WRITE NES TESTS
+======================
+
+Use tests/NesRecompiler.Tests for fast NUnit tests when implemented. Follow AGENTS.md.
+Construct small programs in memory. Keep each test independent of local ROM paths and emulator installs.
+
+  nrom_128_should_read_the_reset_vector_from_the_mirrored_program_bank
+    Arrange a 16 KiB program with distinct sentinel bytes. Read $FFFC and $FFFD through the bus.
+    Check the little-endian address and the corresponding program offsets $3FFC and $3FFD.
+
+  recompiled_program_should_store_the_accumulator_in_zero_page
+    Start at $8000 with A9 2A 85 02 4C 04 80. Compile and run the emitted C# for three instructions.
+    Check A, PC, RAM, the ordered bus trace and cycle count against independent evidence.
+
+  bank_switch_should_select_different_code_at_the_same_cpu_address
+    Give each program bank a distinct action. Change the mapping in fixed code and call the same
+    address again. Assert the observed effects and physical origins of both calls.
+
+Separate a flat CPU test bus from cartridge and console tests. See howto.prove-an-instruction.txt.
+Long scripted runs belong in tests.e2e. Use identical input and initial state for comparisons.
+Investigate the first divergence before updating any expected result. See howto.comparator.txt.

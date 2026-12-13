@@ -1,0 +1,15 @@
+PLANNING REVERSIBLE NES GAMEPLAY MODS
+=====================================
+
+First prove the generated game works without edits. Link a proposed rule to the instructions,
+bank and RAM locations that implement it. Compare two situations that should produce different
+outcomes. Verify the prediction before deciding where to intervene.
+
+Prefer a narrow, versioned contract for repeatable changes. Identify the game revision and
+the expected routine or data layout. Define fallback behaviour for missing or conflicting mods.
+Review executable code before trusting it. Keep each mod and the player's approvals separate
+from the generated project. A source patch needs an explicit reverse and rebuild procedure.
+
+Test unchanged, changed and restored runs. Check the intended effect and unrelated state,
+then regenerate from the original image and apply the saved mod again. Keep comparisons local.
+This guide proposes future checks. The NES project has no mod loader yet.

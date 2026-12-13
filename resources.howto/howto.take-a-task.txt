@@ -1,0 +1,13 @@
+HOW TO TAKE A TASK
+==================
+
+1. Read AGENTS.md, starting.point.txt and current.task.txt. Use the guides relevant to the task.
+2. For research, distinguish measured results, sourced facts, proposals and open questions.
+   Record sources, versions and reproduction steps. No passing build claim without a build.
+3. For implementation, write the named test first, observe its failure, make the smallest fix,
+   and run the complete fast suite. Follow howto.write-tests.txt.
+4. Record unfinished checks and the exact next step in current.task.txt if interrupted.
+5. When the agreed checks pass, mark the task done and move it to resources.history/task.NAME.txt.
+   Commit verified work when a repository exists. Agree on the next task before opening it.
+6. Update starting.point.txt only when goals, architecture, layout or supported commands change.
+   Keep progress and dated results in the task record.

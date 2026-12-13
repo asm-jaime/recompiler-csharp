@@ -1,0 +1,53 @@
+TASK  Research a standalone NES / Dendy to C# recompiler
+STATUS  Done 2026-12-14
+
+Result
+  See resources.howto/recommendation.nes-recompiler.txt for evidence and estimates.
+  Dendy probe passed with BizHawk 2.11 and Mono 6.8. Reset took seven cycles.
+  The program took eight cycles. First differing marker was visible at cycle 9.
+  User approved the three-instruction implementation as the next task.
+
+First step
+  Read resources.howto/howto.comparator.txt and howto.prove-an-instruction.txt.
+  Check whether a C# test adapter can run the same synthetic cartridge in NesHawk under
+  Dendy timing and report a known memory write. Document any dependency or licensing issues.
+
+Evidence so far
+  The Genesis sibling has a C# comparator tied to its own CPU, bus and video.
+  Local BizHawk 2.11 assembly metadata confirms NesHawk, a Dendy region setting, frame
+  advance and register inspection. An NES comparison harness has yet to be built or run.
+  SingleStepTests/65x02 has separate nes6502 vectors with per-cycle bus operations.
+
+Decision
+  How hard is it to recompile a small fixed-bank program, run a playable homebrew game
+  and later support bank-switched cartridges? Estimate these separately. State assumptions,
+  uncertainty and the evidence that would change each estimate.
+
+Research
+  1. Review the sibling Genesis implementation using resources.howto/howto.genesis-reference.txt.
+     Classify the relevant parts as reusable, adaptable or console-specific. Check dependencies
+     and licensing before proposing any source reuse.
+  2. Trace one iNES mapper 0 (NROM) image from its header to the CPU reset vector at $FFFC.
+     Show the physical program offsets for 16 KiB mirrored and 32 KiB fixed layouts.
+     Explain how malformed images and unsupported formats should be reported.
+  3. Walk through a mapper 2 (UxROM) bank change. Show how the same CPU address can select
+     different instructions and how discovery and generated calls could preserve this.
+     Address indirect jumps, execution from RAM and unknown targets.
+  4. Separate CPU translation from playable hardware. Compare Dendy, NTSC NES and PAL NES
+     timing, especially interrupt delivery, video register effects, DMA, audio and controllers.
+     Investigate 6502 variants, decimal arithmetic and unofficial instructions.
+  5. Find independent CPU tests and a small redistributable homebrew example. Record sources,
+     redistribution terms and how to compare registers, flags, memory writes, cycles and frames.
+
+Proposed first experiment to evaluate
+  Build a small NROM image in memory. Set reset to $8000. Place A9 2A 85 02 4C 04 80 there.
+  Generate C# for LDA #$2A, STA $02 and JMP $8004. Stop after three instructions.
+  Expect A = $2A, RAM[$0002] = $2A and PC = $8004. Compare the write trace and cycle count
+  with an independent reference. Include a negative test for an unsupported mapper.
+  This is a proposal for the next task. No implementation is required in this research task.
+
+Done when
+  Write resources.howto/recommendation.nes-recompiler.txt with cited evidence, a worked
+  address example, reuse decisions, rough effort by milestone and the first test to implement.
+  Identify the largest remaining risk and recommend whether to proceed. Keep unverified
+  assumptions visible. Leave the Genesis repository unchanged.

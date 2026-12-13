@@ -1,0 +1,39 @@
+GENESIS DESIGN REFERENCE
+========================
+
+Read relative to ../recompiler-genesis-to-csharp. The v1.0.0 tag is a stable baseline.
+If the sibling is absent, browse https://github.com/asm-jaime/recompiler-genesis-to-csharp/tree/v1.0.0
+
+  starting.point.txt
+    Follow the path from input image through discovery and source generation to verification.
+
+  src/Recompiler.Core/RecompilationPipeline.cs
+  src/GenesisRecompiler/Pipeline/GenesisPipeline.cs
+    Compare the generic pass runner with its console-specific assembly. Can a pass identify a
+    program location with both a CPU address and the currently mapped cartridge bank?
+
+  src/Recompiler.Core/FieldGrouping.cs
+    Review assumptions behind address ordering and grouping fields by common routines.
+    Investigate RAM mirrors and aliases before considering this for NES.
+
+  src/GenesisRecompiler/Pipeline/ProjectWriter.cs
+  src/GenesisRecompiler/Writing/ProjectFiles.cs
+  src/GenesisRecompiler.Cli/EmbeddedSources.cs
+    Examine how the CLI packages runtime sources and writes a project that builds independently.
+
+  tests/GenesisRecompiler.Tests/RecompiledVectorTests.cs
+  tests/GenesisRecompiler.Tests/ProjectWriterTests.cs
+  tests.e2e/comparator/GameComparison.cs
+    Study how tests compile emitted methods, check machine state, build standalone output
+    and compare scripted runs. Select independent NES-specific inputs and reference results.
+
+Research leads
+  https://www.nesdev.org/wiki/INES
+  https://www.nesdev.org/wiki/NROM
+  https://www.nesdev.org/wiki/UOROM
+  https://www.nesdev.org/wiki/CPU_ALL
+  https://www.nesdev.org/wiki/PPU_power_up_state
+  https://www.nesdev.org/wiki/Cycle_reference_chart
+
+Verify claims and cite the relevant sections in the research report. In particular, check
+timing against the intended Dendy model before generalizing observations from other consoles.

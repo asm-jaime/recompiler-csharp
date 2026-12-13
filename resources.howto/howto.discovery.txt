@@ -1,0 +1,25 @@
+HOW TO DISCOVER NES CODE
+========================
+
+Start with an iNES NROM image. Validate the header and declared sections before decoding.
+Account for an optional trainer when locating the start of program data. Keep file offsets,
+program offsets and CPU addresses separate in every report.
+
+  CPU reset vector      16 KiB program offset     32 KiB program offset
+  $FFFC and $FFFD       $3FFC and $3FFD           $7FFC and $7FFD
+
+Read each vector little-endian through the mapping. Resolve reset, NMI and IRQ handlers.
+Follow both sides of conditional branches, calls and fallthroughs. End paths at proven
+returns and unconditional transfers. Treat jump tables as hypotheses until their uses agree.
+Record unresolved indirect jumps and the reason. Never silently skip them.
+
+For UxROM, test two different banks at $8000. The same CPU address can identify different
+instructions. A bank write can affect the next fetch. Track possible mappings at each entry,
+including returns and interrupt boundaries. Preserve the CPU address for relative branches.
+Treat execution from writable RAM as a separate case requiring proof about the current bytes.
+
+Sources
+  https://www.nesdev.org/wiki/INES
+  https://www.nesdev.org/wiki/NROM
+  https://www.nesdev.org/wiki/UOROM
+  https://www.nesdev.org/wiki/CPU_ALL

@@ -1,0 +1,47 @@
+# .NET build, publish and NuGet output
+[Bb]in/
+[Oo]bj/
+publish/
+artifacts/
+packages/
+*.nupkg
+*.snupkg
+*.binlog
+
+# Visual Studio, Rider and local settings
+.vs/
+.idea/
+_ReSharper*/
+*.DotSettings.user
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+
+# Tests, coverage and diagnostics
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+coverage/
+*.log
+*.tmp
+
+# Local tools, game inputs, generated projects and captures
+tools/bizhawk*/
+tools/oracle-vectors/
+resources.roms*/
+resources.games.*/
+captures/
+saves/
+*.[nN][eE][sS]
+*.[uU][nN][fF]
+*.[uU][nN][iI][fF]
+*.[fF][dD][sS]
+*.[bB][iI][nN]
+*.[sS][aA][vV]
+*.[sS][rR][aA][mM]
+*.state
+*.bk2
+*.fm2

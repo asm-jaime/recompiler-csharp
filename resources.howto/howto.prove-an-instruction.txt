@@ -1,0 +1,19 @@
+HOW TO PROVE AN NES INSTRUCTION
+===============================
+
+Use the NES-specific SingleStepTests corpus
+  https://github.com/SingleStepTests/65x02/tree/main/nes6502
+  https://github.com/SingleStepTests/65x02/blob/main/LICENSE
+
+1. Pin the source revision, record attribution and sample cases deterministically.
+   Read initial, final and cycles. Each case uses a flat 64 KiB RAM bus. Keep hardware mapping
+   and I/O side effects out of this test. Test those separately on the console bus.
+2. Restore A, X, Y, stack pointer, status, PC and initial memory. Record every ordered
+   read and write with address and value, including dummy accesses.
+3. Decode and emit the instruction. Compile the generated C# in memory and execute it once.
+   Compare the final state, expected memory and complete bus trace. Report the first mismatch
+   with the opcode, case and cycle. Run the test-only CPU against the same independent evidence.
+4. Cover wraparound, branches across pages, stack boundaries and arithmetic with the decimal
+   flag set. Keep a separate record of unsupported opcodes. A refusal does not prove equivalence.
+5. Before claiming support for a family, run all its available cases and include negative tests.
+   Add multi-instruction and interrupt tests outside the single-step harness.

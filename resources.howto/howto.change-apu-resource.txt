@@ -1,0 +1,11 @@
+PLANNING NES SOUND DRIVER EDITS
+===============================
+
+Follow writes to the APU back to the game CPU routine, its data and the active cartridge mapping.
+The game may update sound from an interrupt. Identify the playback command and the routines
+that advance it before labeling a table as a song. Include mapper-provided audio when present.
+
+Capture the command sequence, timed register writes, sample addresses and resulting audio.
+Preserve the original source and apply a separate reversible patch. Check starting, looping,
+stopping and interruption by another effect. Verify that controller input and video still agree.
+Treat this as a research plan until the runtime and trace tools exist.

@@ -1,0 +1,32 @@
+HOW TO COMPARE RECOMPILED NES CODE
+==================================
+
+Three distinct checks
+  CPU vectors check an instruction against independent expected data on a flat bus.
+  A reference CPU and generated C# on identical copies of our runtime isolate translation errors.
+  A separate console core exposes mistakes both runs share in the mapper, timing, video or sound.
+
+C# reference candidate
+  BizHawk 2.11 includes NesHawk in BizHawk.Emulation.Cores.dll. Its NES class exposes
+  NESSyncSettings.Region.Dendy, FrameAdvance and GetCpuFlagsAndRegisters. Verify the selected
+  region after loading. Confirm that memory inspection has no side effects. Check licensing
+  and host dependencies before choosing an integration. Keep third-party binaries outside Git.
+
+  https://github.com/TASEmulators/BizHawk/tree/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES
+  https://github.com/TASEmulators/BizHawk/blob/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES/NES.cs
+
+First adapter experiment
+  Try an isolated process with the pinned core and a synthetic NROM image. Record its ROM digest,
+  mapper, timing profile, reset type, RAM seed, save data and controller state. Advance one frame
+  with neutral input and read a known RAM marker. Repeat from a fresh start. Confirm that a changed
+  marker is detected and that both identical runs give the same observations.
+
+Comparator design
+  Follow the structure of tests.e2e/comparator/GameComparison.cs in the Genesis sibling.
+  Feed the same input sequence to each run. Align reset and frame boundaries before comparing.
+  Compare PC, registers, flags, RAM and mapper state where available. For timing failures include
+  the last agreed CPU cycle, instruction address, physical bank, PPU scanline and dot.
+  Normalize crop and palette before image comparison. Record raw and normalized output separately.
+  Compare audio events or PCM at matched sample rates. Report any unavailable observation explicitly.
+  Save a short report and the first mismatching frame with both pictures and a difference image.
+  A frame match alone cannot establish correct bus timing. Keep instruction tests independent.
