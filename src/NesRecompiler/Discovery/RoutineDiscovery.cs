@@ -20,7 +20,8 @@ internal sealed class RoutineDiscovery
                 continue;
             }
             instructions.Add(instruction);
-            if (instruction.Operation == Operation.ReturnFromSubroutine)
+            if (instruction.Operation is Operation.ReturnFromSubroutine or Operation.ReturnFromInterrupt
+                or Operation.JumpIndirect or Operation.Break)
             {
                 continue;
             }
@@ -35,7 +36,7 @@ internal sealed class RoutineDiscovery
                 pending.Push(instruction.Operand);
                 continue;
             }
-            if (instruction.Operation == Operation.BranchIfPositive)
+            if (instruction.Mode == AddressMode.Relative)
             {
                 pending.Push((ushort)(instruction.NextAddress + (sbyte)instruction.Operand));
             }

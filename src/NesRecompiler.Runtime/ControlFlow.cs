@@ -1,0 +1,89 @@
+namespace NesRecompiler.Runtime;
+
+public sealed partial class RecompiledMachine
+{
+    public void BranchIfPositive(byte offset) => Branch(0x10, offset, !Negative);
+    public void BranchIfNegative(byte offset) => Branch(0x30, offset, Negative);
+    public void BranchIfOverflowClear(byte offset) => Branch(0x50, offset, (State.Status & Overflow) == 0);
+    public void BranchIfOverflowSet(byte offset) => Branch(0x70, offset, (State.Status & Overflow) != 0);
+    public void BranchIfCarryClear(byte offset) => Branch(0x90, offset, (State.Status & Carry) == 0);
+    public void BranchIfCarrySet(byte offset) => Branch(0xB0, offset, (State.Status & Carry) != 0);
+    public void BranchIfNotEqual(byte offset) => Branch(0xD0, offset, !Zero);
+    public void BranchIfEqual(byte offset) => Branch(0xF0, offset, Zero);
+
+    public void JumpIndirect(ushort pointer)
+    {
+        Absolute(0x6C, pointer);
+        var low = Read(pointer);
+        PollIrq();
+        var high = Read((ushort)((pointer & 0xFF00) | (byte)(pointer + 1)));
+        State = State with { ProgramCounter = (ushort)((high << 8) | low) };
+    }
+
+    public void PushAccumulator()
+    {
+        Fetch(0x48);
+        Read(ProgramCounter);
+        PollIrq();
+        Push(Accumulator);
+    }
+
+    public void PushStatus()
+    {
+        Fetch(0x08);
+        Read(ProgramCounter);
+        PollIrq();
+        Push((byte)(State.Status | 0x30));
+    }
+
+    private void BeginPull(byte opcode)
+    {
+        Fetch(opcode);
+        Read(ProgramCounter);
+        Read((ushort)(0x0100 | State.StackPointer));
+    }
+
+    public void PullAccumulator()
+    {
+        BeginPull(0x68);
+        PollIrq();
+        LoadAccumulator(Pull());
+    }
+
+    public void PullStatus()
+    {
+        BeginPull(0x28);
+        PollIrq();
+        RestoreStatus();
+    }
+
+    private void RestoreStatus()
+    {
+        var status = Pull();
+        State = State with { Status = (byte)((status & 0xEF) | 0x20) };
+    }
+
+    public void ReturnFromInterrupt()
+    {
+        BeginPull(0x40);
+        RestoreStatus();
+        var low = Pull();
+        PollIrq();
+        var high = Pull();
+        State = State with { ProgramCounter = (ushort)(low | (high << 8)) };
+    }
+
+    public void Break()
+    {
+        Fetch(0);
+        Read(ProgramCounter);
+        State = State with { ProgramCounter = (ushort)(ProgramCounter + 1) };
+        Push((byte)(ProgramCounter >> 8));
+        Push((byte)ProgramCounter);
+        Push((byte)(State.Status | 0x30));
+        SetFlag(InterruptDisable, true);
+        var low = Read(0xFFFE);
+        var high = Read(0xFFFF);
+        State = State with { ProgramCounter = (ushort)(low | (high << 8)) };
+    }
+}

@@ -1,0 +1,19 @@
+TASK  Extend NROM CPU coverage for playable cartridges
+STATUS  Done 2026-12-14
+
+Results
+  Initial loop, ALU, indirect transfer and memory modification tests failed
+  at $8E, $F8, $6C and $FE. With user approval, the unknown-opcode diagnostic
+  test now uses $02. The separate NOP timing test failed at $EA before implementation.
+  The additional reference vector test failed at $00. A negative test exposed
+  an unwanted write on undocumented $02 in the reference. Reject it before decoding.
+
+  The compiler emits named operations with addressing helpers. The interpreter
+  remains independent in reference/. Both match the 151 documented NES opcodes
+  on all 1,510,000 pinned cases per implementation. See howto.prove-an-instruction.txt.
+  Nine synthetic Dendy probes passed with the documented JSR exception.
+
+  Reset-only discovery now finishes for six of 23 local NROM images. Fifteen
+  encounter code outside PRG and two encounter undocumented opcodes. Two
+  independent homebrew inputs yield 2,783 and 2,891 instructions. Static reset
+  discovery does not imply runtime coverage. No game files were committed.

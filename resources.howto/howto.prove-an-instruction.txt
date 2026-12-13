@@ -37,3 +37,20 @@ Working examples
   RTS uses a single emitted statement. Separate NROM tests
   run full generated dispatch. IRQ tests use scripted assertions because the
   vector corpus has no IRQ line. See fixtures/nes6502/source.txt for provenance.
+
+Full documented instruction suite
+  Run from the repository root with Python 3 and the .NET 10 SDK.
+
+  python3 tests.e2e/vectors/prepare.py
+  NES_FULL_VECTORS="$PWD/tools/oracle-vectors" dotnet test -c Release
+
+  The Python tool downloads the additional 142 pinned JSON files into the ignored
+  cache and checks their uncompressed digests against fixtures/nes6502/additional.sha256.
+  It rebuilds additional.json.gz inside the cache. Compare the decoded JSON with the
+  fast fixture before copying an intentional change. Only test vectors belong in Git.
+
+  dotnet test alone uses the nine complete fixtures and 32 additional cases per
+  remaining opcode. The environment variable adds every cached case to both
+  DocumentedOpcodeTests. The runner decodes three-byte slots independently, compiles
+  each distinct opcode and operand combination, then executes against original state
+  and compares every bus access. These cases use a flat memory bus with no devices.

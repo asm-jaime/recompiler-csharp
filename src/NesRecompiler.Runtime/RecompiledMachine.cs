@@ -13,7 +13,7 @@ public enum BusAccessKind
 
 public readonly record struct BusAccess(long Cycle, BusAccessKind Kind, ushort Address, byte Value);
 
-public sealed class RecompiledMachine(ICpuBus bus, CpuState initialState)
+public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState)
 {
     private const byte InterruptDisable = 0x04;
     private const byte DecimalFlag = 0x08;
@@ -121,12 +121,12 @@ public sealed class RecompiledMachine(ICpuBus bus, CpuState initialState)
         State = State with { StackPointer = State.X };
     }
 
-    public void BranchIfPositive(byte displacement)
+    private void Branch(byte opcode, byte displacement, bool taken)
     {
-        Fetch(0x10);
+        Fetch(opcode);
         PollIrq();
         Fetch(displacement);
-        if (Negative)
+        if (!taken)
         {
             return;
         }

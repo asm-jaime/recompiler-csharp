@@ -92,14 +92,14 @@ public sealed class RecompiledProgramTests
         // Arrange
         var image = new NromImage();
         image.Bytes[0x400D] = 0xC0;
-        image.Bytes[image.ProgramStart] = 0xEA;
+        image.Bytes[image.ProgramStart] = 0x02;
         var cartridge = NromCartridge.FromINes(image.Bytes);
 
         // Act
         Action generate = () => new NesPipeline().Compile(cartridge);
 
         // Assert
-        Assert.That(generate, Throws.TypeOf<NotSupportedException>().With.Message.Contains("$EA").And.Message.Contains("$C000"));
+        Assert.That(generate, Throws.TypeOf<NotSupportedException>().With.Message.Contains("$02").And.Message.Contains("$C000"));
     }
 
     [Test]

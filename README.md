@@ -19,20 +19,18 @@ No game files or emulator installation are needed. The optional
 2. [NesPipeline](src/NesRecompiler/Pipeline/NesPipeline.cs) discovers reachable instructions and emits C# with a CPU address and PRG offset map.
 3. [The tests](tests/NesRecompiler.Tests/RecompiledProgramTests.cs) compile the source in memory and execute it against the [runtime](src/NesRecompiler.Runtime/RecompiledMachine.cs).
 
-The compiler supports LDA immediate and absolute, LDX immediate, STA zero page
-and absolute, JMP absolute, SEI, CLD, TXS, BPL, JSR and RTS on NROM. Discovery follows
-both paths of BPL and emits each reachable instruction once, even in loops.
-RTS resumes from the live CPU stack. Loads can read internal RAM and mapped PRG,
-including mirrors. Stores can reach internal RAM and its mirrors.
-Accesses to unimplemented devices stop with the target address.
+The compiler handles all 151 documented NES 6502 opcodes on NROM. Discovery
+starts at reset, follows both branch paths, and queues subroutines and continuations.
+Returns use the live CPU stack. Indirect transfers can only resume at compiled entries.
+Unimplemented device accesses and undocumented opcodes stop with a diagnostic.
 Dispatch checks the image SHA-256 and each instruction byte's mapping. The runtime
-checks actual fetches against the generated code. Unsupported instructions stop discovery.
+checks actual fetches against the generated code.
 
-The fast suite checks generated C# and an independent test-only CPU against
-[10,000 vectors per opcode](fixtures/nes6502/source.txt) for SEI, STA absolute,
-CLD, LDX immediate, LDA absolute, TXS, BPL, JSR and RTS. Separate tests drive IRQ at adjacent cycles
-for each of these instructions. The optional NesHawk probe also exercises a UxROM return after
-a bank change. UxROM support in the compiler is still pending.
+The [CPU checks](resources.howto/howto.prove-an-instruction.txt) compare generated
+C# and an independent test-only CPU against pinned register, RAM and bus traces.
+The offline suite runs 94,544 cases per implementation. The extended suite runs
+all 10,000 cases for each documented opcode. The optional NesHawk probe also
+exercises a UxROM return after a bank change. Compiler support for UxROM is pending.
 
 Playable games, standalone project generation, graphics and
 audio editing are future work.

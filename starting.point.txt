@@ -47,16 +47,16 @@ Working baseline
   A mapper change needs a compiled entry for the new mapping. Unrecognized code stops.
   Only NROM is implemented. There is no code execution from RAM or source edit protocol.
 
-  RecompiledMachine starts after reset and records each CPU bus access. Current forms are
-  LDA immediate and absolute, LDX immediate, STA zero page and absolute, JMP absolute,
-  SEI, CLD, TXS, BPL, JSR and RTS. NROM reads support RAM and PRG including mirrors. Writes support
-  internal RAM and mirrors. Unimplemented I/O reads and writes fail at the bus.
-  Discovery starts at reset and follows both BPL paths, JSR targets and continuations.
-  RTS ends a path. At runtime it resumes via the live stack. A visited location ends
-  only that path. Unsupported instructions on either path stop compilation.
+  RecompiledMachine starts after reset and records each CPU bus access.
+  Generated operations and the independent test CPU cover the 151 documented
+  NES 6502 opcodes. See fixtures/nes6502/source.txt and howto.prove-an-instruction.txt.
+  NROM reads support RAM and PRG including mirrors. Writes support internal RAM
+  and mirrors. Unimplemented I/O reads and writes fail at the bus.
+  Discovery starts at reset and follows both branch paths, JSR targets and continuations.
+  RTS, RTI, BRK and indirect jumps end a path. The live PC determines the next
+  dispatch. Uncompiled targets stop explicitly. A visited location ends only
+  that path. Unsupported instructions on either path stop compilation.
   IRQ entry uses a scripted signal in tests. A handler must already be compiled.
-  The test-only reference CPU implements SEI, STA absolute, CLD, LDX immediate,
-  LDA absolute, TXS, BPL, JSR and RTS. See fixtures/nes6502/source.txt for vectors.
   There is no playable host, PPU, APU, DMA, NMI or standalone project generator yet.
 
   As hardware develops, keep timed PPU and APU operations visible in generated code.

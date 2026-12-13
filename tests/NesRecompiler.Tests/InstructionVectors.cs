@@ -60,6 +60,39 @@ internal sealed class InstructionVectors(byte opcode)
         return ram.EnumerateArray().Single(pair => pair[0].GetUInt16() == address)[1].GetByte();
     }
 
+    public int CheckDecoded(JsonElement cases)
+    {
+        var image = new NromImage(2);
+        var count = cases.GetArrayLength();
+        var offset = image.ProgramStart;
+        foreach (var test in cases.EnumerateArray())
+        {
+            var state = test.GetProperty("initial");
+            var pc = state.GetProperty("pc").GetUInt16();
+            foreach (var entry in state.GetProperty("ram").EnumerateArray())
+            {
+                var index = (ushort)(entry[0].GetUInt16() - pc);
+                if (index < 3)
+                {
+                    image.Bytes[offset + index] = entry[1].GetByte();
+                }
+            }
+            offset += 3;
+        }
+        var decoder = new InstructionDecoder(NromCartridge.FromINes(image.Bytes));
+        var instructions = Enumerable.Range(0, count)
+            .Select(index => decoder.Decode((ushort)(0x8000 + index * 3))).ToArray();
+        var unique = instructions.DistinctBy(i => (i.Opcode, i.Operand)).ToArray();
+        var slots = unique.Select((i, index) => (i.Opcode, i.Operand, index))
+            .ToDictionary(item => (item.Opcode, item.Operand), item => item.index);
+        var run = CompileBatch(unique);
+        return CheckGenerated(cases, (index, machine) =>
+        {
+            var instruction = instructions[index];
+            run(slots[(instruction.Opcode, instruction.Operand)], machine);
+        });
+    }
+
     private Action<int, RecompiledMachine> CompileCases(JsonElement cases, int instructionSize)
     {
         var image = new NromImage(2);
@@ -103,8 +136,14 @@ internal sealed class InstructionVectors(byte opcode)
             return new SourceCompiler().CompileSteps(statement);
         }
 
+        return CompileBatch(instructions.Take(count));
+    }
+
+    private Action<int, RecompiledMachine> CompileBatch(IEnumerable<Instruction> instructions)
+    {
+        var writer = new InstructionWriter();
         const int batchSize = 128;
-        var batches = instructions.Take(count)
+        var batches = instructions
             .Select((instruction, index) => $"case {index}: {writer.Write(instruction)} break;")
             .Chunk(batchSize).ToArray();
         var calls = batches.Select((_, batch) => $"case {batch}: Run{batch}(); break;");
@@ -129,8 +168,13 @@ internal sealed class InstructionVectors(byte opcode)
     public int CheckReference()
     {
         using var vectors = ReadVectors();
+        return CheckReference(vectors.RootElement);
+    }
+
+    public int CheckReference(JsonElement cases)
+    {
         var cpu = new ReferenceCpu();
-        return CheckVectors(vectors.RootElement, (_, bus, initial, trace) =>
+        return CheckVectors(cases, (_, bus, initial, trace) =>
         {
             cpu.ProgramCounter = initial.ProgramCounter;
             cpu.StackPointer = initial.StackPointer;
@@ -160,7 +204,7 @@ internal sealed class InstructionVectors(byte opcode)
         foreach (var test in cases.EnumerateArray())
         {
             count++;
-            var name = $"${opcode:X2} case {count} ({test.GetProperty("name").GetString()})";
+            var name = $"case {count} ({test.GetProperty("name").GetString()})";
             var initial = test.GetProperty("initial");
             var final = test.GetProperty("final");
             trace.Clear();

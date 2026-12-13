@@ -6,21 +6,57 @@ public sealed class InstructionWriter
 {
     public string Write(Instruction instruction)
     {
-        return instruction.Operation switch
+        var opcode = $"0x{instruction.Opcode:X2}";
+        var operand = instruction.Mode switch
         {
-            Operation.TransferXToStackPointer => "machine.TransferXToStackPointer();",
-            Operation.BranchIfPositive => $"machine.BranchIfPositive(0x{instruction.Operand:X2});",
-            Operation.LoadAccumulatorImmediate => $"machine.LoadAccumulatorImmediate(0x{instruction.Operand:X2});",
-            Operation.LoadAccumulatorAbsolute => $"machine.LoadAccumulatorAbsolute(0x{instruction.Operand:X4});",
-            Operation.LoadXImmediate => $"machine.LoadXImmediate(0x{instruction.Operand:X2});",
-            Operation.StoreAccumulatorZeroPage => $"machine.StoreAccumulatorZeroPage(0x{instruction.Operand:X2});",
-            Operation.StoreAccumulatorAbsolute => $"machine.StoreAccumulatorAbsolute(0x{instruction.Operand:X4});",
-            Operation.ClearDecimal => "machine.ClearDecimal();",
-            Operation.SetInterruptDisable => "machine.SetInterruptDisable();",
-            Operation.JumpAbsolute => $"machine.JumpAbsolute(0x{instruction.Operand:X4});",
-            Operation.JumpToSubroutine => $"machine.JumpToSubroutine(0x{instruction.Operand:X4});",
-            Operation.ReturnFromSubroutine => "machine.ReturnFromSubroutine();",
-            _ => throw new NotSupportedException(instruction.Operation.ToString())
+            AddressMode.Absolute or AddressMode.AbsoluteX or AddressMode.AbsoluteY or AddressMode.Indirect
+                => $"0x{instruction.Operand:X4}",
+            _ => $"0x{instruction.Operand:X2}"
         };
+        var operation = instruction.Operation;
+        if (instruction.Mode == AddressMode.Implied)
+        {
+            return $"machine.{operation}();";
+        }
+        if (instruction.Mode == AddressMode.Accumulator)
+        {
+            return $"machine.ModifyAccumulator({opcode}, machine.{operation});";
+        }
+        if (instruction.Mode == AddressMode.Relative || operation is Operation.JumpAbsolute or Operation.JumpIndirect
+            or Operation.JumpToSubroutine or Operation.LoadXImmediate or Operation.LoadAccumulatorImmediate
+            or Operation.LoadAccumulatorAbsolute or Operation.StoreAccumulatorZeroPage or Operation.StoreAccumulatorAbsolute)
+        {
+            return $"machine.{operation}({operand});";
+        }
+        if (instruction.Mode == AddressMode.Immediate)
+        {
+            return $"machine.{operation}(machine.Immediate({opcode}, {operand}));";
+        }
+
+        var store = operation is Operation.StoreAccumulator or Operation.StoreX or Operation.StoreY;
+        var modify = operation is Operation.ShiftLeft or Operation.ShiftRight or Operation.RotateLeft
+            or Operation.RotateRight or Operation.Increment or Operation.Decrement;
+        var arguments = $"{opcode}, {operand}";
+        if (instruction.Mode is AddressMode.AbsoluteX or AddressMode.AbsoluteY or AddressMode.IndirectIndexed
+            && (store || modify))
+        {
+            arguments += ", alwaysRead: true";
+        }
+        var address = $"machine.{instruction.Mode}({arguments})";
+        if (modify)
+        {
+            return $"machine.ModifyMemory({address}, machine.{operation});";
+        }
+        if (store)
+        {
+            var register = operation switch
+            {
+                Operation.StoreX => "X",
+                Operation.StoreY => "Y",
+                _ => "Accumulator"
+            };
+            return $"machine.Store({address}, machine.State.{register});";
+        }
+        return $"machine.{operation}(machine.ReadOperand({address}));";
     }
 }

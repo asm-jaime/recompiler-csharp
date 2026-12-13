@@ -2,11 +2,10 @@ GOAL  Run a recompiled NES game for the user's first manual playtest.
 Continue across milestones. Use unit tests, NesHawk Dendy and scripted input.
 Keep ROMs, gameplay captures and generated game projects outside Git.
 
-Completed through resources.history/task.jsr-rts.txt
+Completed through resources.history/task.documented-cpu.txt
 
-TASK  Extend NROM CPU coverage for playable cartridges
+TASK  Generate and exercise a standalone NROM project
 STATUS  In progress
-Exercise the remaining documented addressing modes and operations against
-pinned NES vectors. Keep strict diagnostics for unsupported code. Compare
-generated execution against NesHawk, then connect console timing, controls,
-picture, sound and standalone C# generation for a manual playtest.
+Build outside this repository, verify the input digest, handle interrupt and
+indirect entries, and run the generated code to the first unsupported device.
+Then connect Dendy timing, controls, picture, sound and the manual playtest host.
