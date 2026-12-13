@@ -32,6 +32,8 @@ Working examples
   For BPL, CheckGeneratedRelative decodes all 256 displacement bytes independently
   of discovery. Compiling them as a single program would follow branches into
   unrelated operands. Select the emitted statement by the operand from initial RAM
-  and run it at the original PC so page crossings stay visible. Separate NROM tests
+  and run it at the original PC so page crossings stay visible. For JSR, decode
+  the packed instructions individually so calls do not enter unrelated test cases.
+  RTS uses a single emitted statement. Separate NROM tests
   run full generated dispatch. IRQ tests use scripted assertions because the
   vector corpus has no IRQ line. See fixtures/nes6502/source.txt for provenance.

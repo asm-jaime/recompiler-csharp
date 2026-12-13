@@ -20,6 +20,16 @@ internal sealed class RoutineDiscovery
                 continue;
             }
             instructions.Add(instruction);
+            if (instruction.Operation == Operation.ReturnFromSubroutine)
+            {
+                continue;
+            }
+            if (instruction.Operation == Operation.JumpToSubroutine)
+            {
+                pending.Push(instruction.NextAddress);
+                pending.Push(instruction.Operand);
+                continue;
+            }
             if (instruction.Operation == Operation.JumpAbsolute)
             {
                 pending.Push(instruction.Operand);

@@ -30,6 +30,26 @@ public sealed class ReferenceCpu
                     ProgramCounter = (ushort)(ProgramCounter + offset);
                     break;
                 }
+            case 0x20:
+                {
+                    var low = read(ProgramCounter++);
+                    read((ushort)(0x100 + StackPointer));
+                    write((ushort)(0x100 + StackPointer--), (byte)(ProgramCounter >> 8));
+                    write((ushort)(0x100 + StackPointer--), (byte)ProgramCounter);
+                    var high = read(ProgramCounter);
+                    ProgramCounter = (ushort)((high << 8) | low);
+                    break;
+                }
+            case 0x60:
+                {
+                    read(ProgramCounter);
+                    read((ushort)(0x100 + StackPointer));
+                    var low = read((ushort)(0x100 + ++StackPointer));
+                    var high = read((ushort)(0x100 + ++StackPointer));
+                    ProgramCounter = (ushort)((high << 8) | low);
+                    read(ProgramCounter++);
+                    break;
+                }
             case 0x78:
                 read(ProgramCounter);
                 Status |= 1 << 2;

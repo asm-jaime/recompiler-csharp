@@ -1,0 +1,22 @@
+TASK  Prove JSR and RTS
+STATUS  Done 2026-12-14
+Check live stack behavior, mirrored continuations, IRQ polling and the
+known NesHawk cycle 3 discrepancy against all pinned NES cases.
+
+Results
+  All nine new tests initially failed on unsupported opcodes. All 70 tests
+  passed after adding calls and returns. Generated C# and the test CPU each
+  match all 10,000 pinned cases per opcode. Tests cover mirrored callers,
+  stack wrap, a changed return address, PC wrap and IRQ polling. Discovery
+  schedules callees and continuations. RTS always resumes from the live stack.
+
+  All nine NesHawk Dendy probes passed. The separate NROM test reproduces
+  the JSR difference found with UxROM. All 10,000 cases read $0100+S on
+  cycle 3. NesHawk 2.11 reads the high operand instead. The fast test
+  requires exactly this difference at cycle 10 including reset. All other
+  accesses match through RTS and the marker write at cycle 24. See
+  fixtures/dendy-jsr-rts.txt and resources.howto/howto.comparator.txt.
+
+  First unsupported opcodes across the 23 local NROM images were $A0 (11),
+  $30 (4), $A5 (2), $EA (2), $95 (2), $02 (1) and $AA (1). No local image
+  completed discovery. Two additional NROM homebrew inputs both reach $8E.

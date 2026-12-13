@@ -79,7 +79,23 @@ internal sealed class InstructionVectors(byte opcode)
         }
         byte[] loop = [0x4C, 0x00, 0x80];
         loop.CopyTo(image.Bytes, offset);
-        var instructions = new NesPipeline().Compile(NromCartridge.FromINes(image.Bytes)).Instructions;
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var count = cases.GetArrayLength();
+        IReadOnlyList<Instruction> instructions;
+        if (opcode == 0x20)
+        {
+            var decoder = new InstructionDecoder(cartridge);
+            instructions = Enumerable.Range(0, count)
+                .Select(index => decoder.Decode((ushort)(0x8000 + index * instructionSize))).ToArray();
+        }
+        else
+        {
+            instructions = new NesPipeline().Compile(cartridge).Instructions;
+            if (instructionSize > 1)
+            {
+                Assert.That(instructions.Count, Is.EqualTo(count + 1));
+            }
+        }
         var writer = new InstructionWriter();
         if (instructionSize == 1)
         {
@@ -87,9 +103,8 @@ internal sealed class InstructionVectors(byte opcode)
             return new SourceCompiler().CompileSteps(statement);
         }
 
-        Assert.That(instructions.Count, Is.EqualTo(cases.GetArrayLength() + 1));
         const int batchSize = 128;
-        var batches = instructions.Take(cases.GetArrayLength())
+        var batches = instructions.Take(count)
             .Select((instruction, index) => $"case {index}: {writer.Write(instruction)} break;")
             .Chunk(batchSize).ToArray();
         var calls = batches.Select((_, batch) => $"case {batch}: Run{batch}(); break;");

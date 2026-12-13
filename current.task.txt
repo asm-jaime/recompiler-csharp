@@ -1,16 +1,12 @@
-STATUS  No open task
+GOAL  Run a recompiled NES game for the user's first manual playtest.
+Continue across milestones. Use unit tests, NesHawk Dendy and scripted input.
+Keep ROMs, gameplay captures and generated game projects outside Git.
 
-Completed
-  resources.history/task.research.txt
-  resources.history/task.nrom-three-instructions.txt
-  resources.history/task.sei.txt
-  resources.history/task.sta-cld.txt
-  resources.history/task.ldx-lda.txt
-  resources.history/task.txs-bpl.txt
+Completed through resources.history/task.jsr-rts.txt
 
-Suggested next task for agreement
-  Prove JSR ($20) and RTS ($60) together. JSR blocks eight of 23 local NROM
-  images. Cover stack wraparound, return addresses, call targets and continuations.
-  Check the JSR cycle 3 discrepancy recorded in resources.history/task.sei.txt.
-  LDY immediate ($A0) is the next most frequent blocker at six images.
-  See resources.howto/howto.prove-an-instruction.txt and howto.write-tests.txt.
+TASK  Extend NROM CPU coverage for playable cartridges
+STATUS  In progress
+Exercise the remaining documented addressing modes and operations against
+pinned NES vectors. Keep strict diagnostics for unsupported code. Compare
+generated execution against NesHawk, then connect console timing, controls,
+picture, sound and standalone C# generation for a manual playtest.

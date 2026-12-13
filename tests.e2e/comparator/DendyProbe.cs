@@ -18,6 +18,7 @@ public sealed class DendyProbe : ICoreFileProvider
         probe.dendy_cld_and_sta_should_write_through_a_ram_mirror(args[3]);
         probe.dendy_ldx_and_lda_should_read_mirrored_program_data(args[4]);
         probe.dendy_txs_and_bpl_should_match_all_branch_timings(args[5]);
+        probe.dendy_jsr_and_rts_should_return_to_the_caller(args[6]);
         probe.neshawk_uxrom_should_resume_in_the_new_bank();
     }
 
@@ -103,6 +104,22 @@ public sealed class DendyProbe : ICoreFileProvider
         if (!observed.Trace.SequenceEqual(expected))
         {
             throw new InvalidOperationException("Dendy TXS and BPL trace mismatch");
+        }
+    }
+
+    private void dendy_jsr_and_rts_should_return_to_the_caller(string traceFile)
+    {
+        // Arrange
+        var expected = File.ReadAllLines(traceFile);
+        var program = new byte[] { 0x20, 8, 0x80, 0x85, 2, 0x4C, 5, 0x80, 0xA9, 0x42, 0x60 };
+
+        // Act
+        var observed = Observe(0x42, program, lastCycle: 24, expectedStack: 0xFD);
+
+        // Assert
+        if (!observed.Trace.SequenceEqual(expected))
+        {
+            throw new InvalidOperationException("Dendy JSR and RTS trace mismatch");
         }
     }
 

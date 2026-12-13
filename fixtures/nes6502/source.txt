@@ -3,6 +3,10 @@ Thomas Harte et al., 2024. MIT. See LICENSE.txt in this directory.
 https://github.com/SingleStepTests/65x02/tree/2f6980a2d95757486c7bee24355c360e40e2a224/nes6502
 https://raw.githubusercontent.com/SingleStepTests/65x02/2f6980a2d95757486c7bee24355c360e40e2a224/nes6502/v1/10.json
 10.json SHA-256 4cda4c89289048d11711dd77cc78fb173e99e3ad145c8f3a668cd5d61c25ad39
+https://raw.githubusercontent.com/SingleStepTests/65x02/2f6980a2d95757486c7bee24355c360e40e2a224/nes6502/v1/20.json
+20.json SHA-256 c012080ae8e7874f10eb039429640ab951fc08a0de5a83fe394abc4312953c46
+https://raw.githubusercontent.com/SingleStepTests/65x02/2f6980a2d95757486c7bee24355c360e40e2a224/nes6502/v1/60.json
+60.json SHA-256 9e0daebf2293839d2773f7a8b2ac36ad4b801626870afb95d0f0dce4308e6ea3
 https://raw.githubusercontent.com/SingleStepTests/65x02/2f6980a2d95757486c7bee24355c360e40e2a224/nes6502/v1/78.json
 78.json SHA-256 dd29520d80037cd7a2fe78d33739d0ae3eb7730bc1f84a113aa9ff8312a43278
 https://raw.githubusercontent.com/SingleStepTests/65x02/2f6980a2d95757486c7bee24355c360e40e2a224/nes6502/v1/8d.json
@@ -17,7 +21,7 @@ https://raw.githubusercontent.com/SingleStepTests/65x02/2f6980a2d95757486c7bee24
 d8.json SHA-256 370d47189cbb828a7edf4b26a2e391384b9ccf018bbbd75aa770fbc9928552ec
 
 Each file contains all 10,000 cases in upstream order. The opcodes are
-10 (BPL), 78 (SEI), 8d (STA absolute), 9a (TXS), a2 (LDX immediate),
+10 (BPL), 20 (JSR), 60 (RTS), 78 (SEI), 8d (STA absolute), 9a (TXS), a2 (LDX immediate),
 ad (LDA absolute) and d8 (CLD). Verify each uncompressed SHA-256
 before compressing with gzip -n -9 -c 8d.json > 8d.json.gz or equivalent.
 The flat RAM cases do not assert IRQ lines or model an NES cartridge.

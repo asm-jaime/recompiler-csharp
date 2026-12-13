@@ -13,7 +13,9 @@ public enum Operation
     JumpAbsolute,
     SetInterruptDisable,
     TransferXToStackPointer,
-    BranchIfPositive
+    BranchIfPositive,
+    JumpToSubroutine,
+    ReturnFromSubroutine
 }
 
 public readonly record struct CodeLocation(ushort Address, int ProgramOffset, int? OperandOffset, int? HighOffset);
@@ -40,6 +42,8 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
         var operation = opcode switch
         {
             0x10 => Operation.BranchIfPositive,
+            0x20 => Operation.JumpToSubroutine,
+            0x60 => Operation.ReturnFromSubroutine,
             0x9A => Operation.TransferXToStackPointer,
             0x8D => Operation.StoreAccumulatorAbsolute,
             0xD8 => Operation.ClearDecimal,
@@ -52,7 +56,8 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
             _ => throw new NotSupportedException($"Unsupported opcode ${opcode:X2} at CPU ${address:X4}.")
         };
 
-        if (operation is Operation.SetInterruptDisable or Operation.ClearDecimal or Operation.TransferXToStackPointer)
+        if (operation is Operation.SetInterruptDisable or Operation.ClearDecimal or Operation.TransferXToStackPointer
+            or Operation.ReturnFromSubroutine)
         {
             var implied = new CodeLocation(address, cartridge.ProgramOffset(address), null, null);
             return new Instruction(implied, operation, 0);
@@ -61,7 +66,8 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
         var operandAddress = (ushort)(address + 1);
         ushort operand = cartridge.Read(operandAddress);
         int? highOffset = null;
-        if (operation is Operation.JumpAbsolute or Operation.StoreAccumulatorAbsolute or Operation.LoadAccumulatorAbsolute)
+        if (operation is Operation.JumpAbsolute or Operation.StoreAccumulatorAbsolute or Operation.LoadAccumulatorAbsolute
+            or Operation.JumpToSubroutine)
         {
             var highAddress = (ushort)(address + 2);
             operand |= (ushort)(cartridge.Read(highAddress) << 8);

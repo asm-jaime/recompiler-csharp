@@ -151,6 +151,31 @@ public sealed class RecompiledMachine(ICpuBus bus, CpuState initialState)
         State = State with { ProgramCounter = target };
     }
 
+    public void JumpToSubroutine(ushort target)
+    {
+        Fetch(0x20);
+        Fetch((byte)target);
+        Read((ushort)(0x0100 | State.StackPointer));
+        Push((byte)(ProgramCounter >> 8));
+        Push((byte)ProgramCounter);
+        PollIrq();
+        Fetch((byte)(target >> 8));
+        State = State with { ProgramCounter = target };
+    }
+
+    public void ReturnFromSubroutine()
+    {
+        Fetch(0x60);
+        Read(ProgramCounter);
+        Read((ushort)(0x0100 | State.StackPointer));
+        var low = Pull();
+        var high = Pull();
+        PollIrq();
+        var address = (ushort)(low | (high << 8));
+        Read(address);
+        State = State with { ProgramCounter = (ushort)(address + 1) };
+    }
+
     public bool TryEnterIrq()
     {
         if (!irqPending)
@@ -180,6 +205,12 @@ public sealed class RecompiledMachine(ICpuBus bus, CpuState initialState)
     {
         Write((ushort)(0x0100 | State.StackPointer), value);
         State = State with { StackPointer = (byte)(State.StackPointer - 1) };
+    }
+
+    private byte Pull()
+    {
+        State = State with { StackPointer = (byte)(State.StackPointer + 1) };
+        return Read((ushort)(0x0100 | State.StackPointer));
     }
 
     private void Fetch(byte expected)

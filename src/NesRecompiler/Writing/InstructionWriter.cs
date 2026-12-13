@@ -18,6 +18,8 @@ public sealed class InstructionWriter
             Operation.ClearDecimal => "machine.ClearDecimal();",
             Operation.SetInterruptDisable => "machine.SetInterruptDisable();",
             Operation.JumpAbsolute => $"machine.JumpAbsolute(0x{instruction.Operand:X4});",
+            Operation.JumpToSubroutine => $"machine.JumpToSubroutine(0x{instruction.Operand:X4});",
+            Operation.ReturnFromSubroutine => "machine.ReturnFromSubroutine();",
             _ => throw new NotSupportedException(instruction.Operation.ToString())
         };
     }
