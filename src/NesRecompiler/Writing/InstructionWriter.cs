@@ -9,6 +9,8 @@ public sealed class InstructionWriter
         return instruction.Operation switch
         {
             Operation.LoadAccumulatorImmediate => $"machine.LoadAccumulatorImmediate(0x{instruction.Operand:X2});",
+            Operation.LoadAccumulatorAbsolute => $"machine.LoadAccumulatorAbsolute(0x{instruction.Operand:X4});",
+            Operation.LoadXImmediate => $"machine.LoadXImmediate(0x{instruction.Operand:X2});",
             Operation.StoreAccumulatorZeroPage => $"machine.StoreAccumulatorZeroPage(0x{instruction.Operand:X2});",
             Operation.StoreAccumulatorAbsolute => $"machine.StoreAccumulatorAbsolute(0x{instruction.Operand:X4});",
             Operation.ClearDecimal => "machine.ClearDecimal();",

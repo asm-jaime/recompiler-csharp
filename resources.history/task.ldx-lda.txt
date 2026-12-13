@@ -1,0 +1,22 @@
+TASK  Prove LDX immediate and LDA absolute
+STATUS  Done 2026-12-14
+
+Run the pinned $A2 and $AD NES vectors on generated C# and the reference CPU.
+Check flag updates, IRQ polling, RAM and PRG mirrors, and refusal of unsupported I/O.
+Compare a synthetic Dendy trace and repeat the local read-only discovery scan.
+
+Results
+  The new tests exposed unsupported opcodes $A2 and $AD. Generated C# and the
+  test-only reference CPU now match all 10,000 cases per opcode, including
+  register state, memory and ordered bus accesses. All 48 fast tests passed.
+  Separate tests check IRQ timing, PC wraparound on the flat bus, mirrored RAM
+  and PRG, and an explicit failure for an unimplemented PPU status read at $2002.
+
+  All seven NesHawk 2.11 Dendy probes passed. In fixtures/dendy-ldx-lda.txt
+  LDX sets X to $80. LDA reads $35 at $C00A on cycle 13 including reset.
+  STA writes $35 to $0002 on cycle 16. Generated C# matched all nine accesses.
+  See resources.howto/howto.comparator.txt to reproduce the check.
+
+  Read-only scan of 459 local files. All 23 mapped NROM images reached other
+  unsupported opcodes. First blockers were $9A (13), $10 (6), $EA (2), $02 (1)
+  and $20 (1). No local game completed discovery or was run.

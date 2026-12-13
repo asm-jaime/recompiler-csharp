@@ -49,12 +49,35 @@ public sealed class RecompiledMachine(ICpuBus bus, CpuState initialState)
         Fetch(0xA9);
         PollIrq();
         Fetch(value);
+        State = State with { Accumulator = value, Status = LoadStatus(value) };
+    }
+
+    public void LoadXImmediate(byte value)
+    {
+        Fetch(0xA2);
+        PollIrq();
+        Fetch(value);
+        State = State with { X = value, Status = LoadStatus(value) };
+    }
+
+    public void LoadAccumulatorAbsolute(ushort address)
+    {
+        Fetch(0xAD);
+        Fetch((byte)address);
+        Fetch((byte)(address >> 8));
+        PollIrq();
+        var value = Read(address);
+        State = State with { Accumulator = value, Status = LoadStatus(value) };
+    }
+
+    private byte LoadStatus(byte value)
+    {
         var status = (State.Status & ~0x82) | (value & 0x80);
         if (value == 0)
         {
             status |= 0x02;
         }
-        State = State with { Accumulator = value, Status = (byte)status };
+        return (byte)status;
     }
 
     public void StoreAccumulatorZeroPage(byte address)

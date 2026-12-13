@@ -5,9 +5,11 @@ Completed
   resources.history/task.nrom-three-instructions.txt
   resources.history/task.sei.txt
   resources.history/task.sta-cld.txt
+  resources.history/task.ldx-lda.txt
 
 Suggested next task for agreement
-  Prove LDX immediate ($A2), the first blocker in 14 of 23 local NROM images.
-  Test the X register, negative and zero flags, all preserved state and two reads.
-  Follow with LDA absolute ($AD). Keep unsupported device reads explicit.
+  Prove TXS ($9A), the first blocker in 13 of 23 local NROM images.
+  Check the stack pointer, flag preservation, dummy read and IRQ polling.
+  Follow with BPL ($10), the first blocker in six images. Test both paths,
+  signed offsets, page crossings and loop discovery.
   See resources.howto/howto.prove-an-instruction.txt and howto.write-tests.txt.

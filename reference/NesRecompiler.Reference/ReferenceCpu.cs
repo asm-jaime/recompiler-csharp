@@ -25,12 +25,37 @@ public sealed class ReferenceCpu
                     write((ushort)((high << 8) | low), Accumulator);
                     break;
                 }
+            case 0xA2:
+                X = read(ProgramCounter++);
+                UpdateNegativeAndZero(X);
+                break;
+            case 0xAD:
+                {
+                    var low = read(ProgramCounter++);
+                    var high = read(ProgramCounter++);
+                    Accumulator = read((ushort)((high << 8) | low));
+                    UpdateNegativeAndZero(Accumulator);
+                    break;
+                }
             case 0xD8:
                 read(ProgramCounter);
                 Status &= 0xF7;
                 break;
             default:
                 throw new NotSupportedException($"Unsupported reference opcode ${opcode:X2}.");
+        }
+    }
+
+    private void UpdateNegativeAndZero(byte value)
+    {
+        Status &= 0x7D;
+        if (value == 0)
+        {
+            Status |= 0x02;
+        }
+        else if (value >= 128)
+        {
+            Status |= 0x80;
         }
     }
 }

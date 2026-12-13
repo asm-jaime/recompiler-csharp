@@ -19,9 +19,10 @@ Use the NES-specific SingleStepTests corpus
    Add multi-instruction and interrupt tests outside the single-step harness.
 
 Working examples
-  See tests/NesRecompiler.Tests/InstructionVectors.cs, SeiTests.cs and
-  StoreAndDecimalTests.cs. For SEI and CLD a single emitted statement works
-  at every PC. STA absolute has an embedded operand. Pack the instruction bytes
+  See tests/NesRecompiler.Tests/InstructionVectors.cs, SeiTests.cs,
+  StoreAndDecimalTests.cs and LoadTests.cs. For SEI and CLD a single emitted
+  statement works at every PC. LDX immediate, LDA absolute and STA absolute
+  have embedded operands. Pack the instruction bytes
   from each initial RAM state into a synthetic NROM-256 program ending in a
   jump to reset. Decode once, then compile the emitted statements in batches of
   128 per method. Select by case index and execute at the original PC on flat RAM.

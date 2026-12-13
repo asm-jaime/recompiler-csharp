@@ -4,6 +4,8 @@ namespace NesRecompiler.Tests;
 
 public sealed class StoreAndDecimalTests
 {
+    private readonly InstructionFixture fixture = new();
+
     [Test]
     public void generated_sta_absolute_should_match_all_nes6502_vectors()
     {
@@ -60,7 +62,7 @@ public sealed class StoreAndDecimalTests
     public void sta_absolute_should_write_to_mirrored_ram_on_the_fourth_cycle()
     {
         // Arrange
-        var cartridge = Cartridge([0xA9, 0xA5, 0x8D, 0x02, 0x18, 0x4C, 0x05, 0x80]);
+        var cartridge = fixture.Cartridge([0xA9, 0xA5, 0x8D, 0x02, 0x18, 0x4C, 0x05, 0x80]);
         var machine = new RecompiledMachine(cartridge);
         var compilation = new NesPipeline().Compile(cartridge);
         var program = new SourceCompiler().Compile(compilation.Source);
@@ -89,7 +91,7 @@ public sealed class StoreAndDecimalTests
     public void sta_absolute_should_refuse_unimplemented_ppu_writes()
     {
         // Arrange
-        var cartridge = Cartridge([0x8D, 0x00, 0x20, 0x4C, 0x00, 0x80]);
+        var cartridge = fixture.Cartridge([0x8D, 0x00, 0x20, 0x4C, 0x00, 0x80]);
         var program = new SourceCompiler().Compile(new NesPipeline().Compile(cartridge).Source);
         var machine = new RecompiledMachine(cartridge);
 
@@ -104,7 +106,7 @@ public sealed class StoreAndDecimalTests
     public void cld_should_clear_only_decimal_and_read_the_next_opcode_without_consuming_it()
     {
         // Arrange
-        var cartridge = Cartridge([0xD8, 0x4C, 0x00, 0x80]);
+        var cartridge = fixture.Cartridge([0xD8, 0x4C, 0x00, 0x80]);
         var compilation = new NesPipeline().Compile(cartridge);
         var program = new SourceCompiler().Compile(compilation.Source);
         var bus = new FlatBus { ImageSha256 = cartridge.ImageSha256, Map = cartridge.ProgramOffset };
@@ -135,8 +137,8 @@ public sealed class StoreAndDecimalTests
         byte[] instruction = [0x8D, 0x34, 0x12];
 
         // Act
-        var early = RunWithIrq(instruction, 3);
-        var late = RunWithIrq(instruction, 4);
+        var early = fixture.RunWithIrq(instruction, 3);
+        var late = fixture.RunWithIrq(instruction, 4);
 
         // Assert
         Assert.That(early[3], Is.EqualTo(new BusAccess(4, BusAccessKind.Write, 0x1234, 0x5A)));
@@ -151,8 +153,8 @@ public sealed class StoreAndDecimalTests
         byte[] instruction = [0xD8];
 
         // Act
-        var early = RunWithIrq(instruction, 1);
-        var late = RunWithIrq(instruction, 2);
+        var early = fixture.RunWithIrq(instruction, 1);
+        var late = fixture.RunWithIrq(instruction, 2);
 
         // Assert
         Assert.That(early[6], Is.EqualTo(new BusAccess(7, BusAccessKind.Write, 0x01FB, 0x20)));
@@ -164,7 +166,7 @@ public sealed class StoreAndDecimalTests
     public void cld_and_sta_absolute_should_match_the_dendy_trace()
     {
         // Arrange
-        var cartridge = Cartridge([0xD8, 0xA9, 0xA5, 0x8D, 0x02, 0x18, 0x4C, 0x06, 0x80]);
+        var cartridge = fixture.Cartridge([0xD8, 0xA9, 0xA5, 0x8D, 0x02, 0x18, 0x4C, 0x06, 0x80]);
         var program = new SourceCompiler().Compile(new NesPipeline().Compile(cartridge).Source);
         var machine = new RecompiledMachine(cartridge);
         var trace = new List<string>();
@@ -223,32 +225,5 @@ public sealed class StoreAndDecimalTests
         // Assert
         Assert.That(machine.ProgramCounter, Is.Zero);
         Assert.That(trace[1], Is.EqualTo(new BusAccess(2, BusAccessKind.Read, 0, 0xEA)));
-    }
-
-    private List<BusAccess> RunWithIrq(byte[] instruction, int cycle)
-    {
-        byte[] bytes = [.. instruction, 0x4C, 0, 0x80];
-        var cartridge = Cartridge(bytes);
-        var program = new SourceCompiler().Compile(new NesPipeline().Compile(cartridge).Source);
-        var bus = new FlatBus { ImageSha256 = cartridge.ImageSha256, Map = cartridge.ProgramOffset };
-        bytes.CopyTo(bus.Memory, 0x8000);
-        var machine = new RecompiledMachine(bus, new CpuState(0x8000, 0xFD, 0x5A, 0, 0, 0x28));
-        var trace = new List<BusAccess>();
-        machine.BusAccessed += access =>
-        {
-            trace.Add(access);
-            bus.IrqAsserted = access.Cycle >= cycle;
-        };
-        program.Step(machine);
-        program.Step(machine);
-        return trace;
-    }
-
-    private NromCartridge Cartridge(byte[] program)
-    {
-        var image = new NromImage();
-        image.Bytes[0x400D] = 0x80;
-        program.CopyTo(image.Bytes, image.ProgramStart);
-        return NromCartridge.FromINes(image.Bytes);
     }
 }

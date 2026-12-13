@@ -19,15 +19,17 @@ No game files or emulator installation are needed. The optional
 2. [NesPipeline](src/NesRecompiler/Pipeline/NesPipeline.cs) discovers reachable instructions and emits C# with a CPU address and PRG offset map.
 3. [The tests](tests/NesRecompiler.Tests/RecompiledProgramTests.cs) compile the source in memory and execute it against the [runtime](src/NesRecompiler.Runtime/RecompiledMachine.cs).
 
-The compiler supports LDA immediate, STA zero page and absolute, JMP absolute, SEI
-and CLD on NROM. Stores can reach internal RAM and its mirrors. Writes to
-unimplemented devices stop with the target address.
+The compiler supports LDA immediate and absolute, LDX immediate, STA zero page
+and absolute, JMP absolute, SEI and CLD on NROM. Loads can read internal RAM
+and mapped PRG, including mirrors. Stores can reach internal RAM and its mirrors.
+Accesses to unimplemented devices stop with the target address.
 Dispatch checks the image SHA-256 and each instruction byte's mapping. The runtime
 checks actual fetches against the generated code. Unsupported instructions stop discovery.
 
 The fast suite checks generated C# and an independent test-only CPU against
-[10,000 vectors per opcode](fixtures/nes6502/source.txt) for SEI, STA absolute and CLD.
-Separate tests drive IRQ at adjacent cycles for each instruction. The optional NesHawk probe also exercises a UxROM return after
+[10,000 vectors per opcode](fixtures/nes6502/source.txt) for SEI, STA absolute,
+CLD, LDX immediate and LDA absolute. Separate tests drive IRQ at adjacent cycles
+for each of these instructions. The optional NesHawk probe also exercises a UxROM return after
 a bank change. UxROM support in the compiler is still pending.
 
 Playable games, standalone project generation, graphics and

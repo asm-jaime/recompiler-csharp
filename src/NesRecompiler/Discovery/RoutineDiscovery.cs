@@ -22,9 +22,10 @@ internal sealed class RoutineDiscovery
             address = instruction.Operation switch
             {
                 Operation.SetInterruptDisable or Operation.ClearDecimal => (ushort)(address + 1),
-                Operation.StoreAccumulatorAbsolute => (ushort)(address + 3),
+                Operation.StoreAccumulatorAbsolute or Operation.LoadAccumulatorAbsolute => (ushort)(address + 3),
                 Operation.JumpAbsolute => instruction.Operand,
-                Operation.LoadAccumulatorImmediate or Operation.StoreAccumulatorZeroPage => (ushort)(address + 2),
+                Operation.LoadAccumulatorImmediate or Operation.LoadXImmediate or
+                    Operation.StoreAccumulatorZeroPage => (ushort)(address + 2),
                 _ => throw new NotSupportedException(instruction.Operation.ToString())
             };
         }
