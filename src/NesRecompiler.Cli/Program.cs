@@ -6,13 +6,12 @@ using NesRecompiler.Runtime;
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: NesRecompiler.Cli image.nes output-directory [hex-entry ...] [--trace frames [frame=buttons ...] | --static]");
+    Console.Error.WriteLine("Usage: NesRecompiler.Cli image.nes output-directory [hex-entry ...] [--mmc3-banks first-prg count-prg first-chr count-chr] [--trace frames [frame=buttons ...] | --static]");
     return 2;
 }
 
 try
 {
-    var cartridge = NromCartridge.FromINes(File.ReadAllBytes(args[0]));
     var output = Path.GetFullPath(args[1]);
     if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
     {
@@ -21,6 +20,19 @@ try
 
     var entries = args.Skip(2).TakeWhile(value => !value.StartsWith("--")).Select(value => Convert.ToUInt16(value, 16)).ToArray();
     var options = args.Skip(2 + entries.Length).ToArray();
+    var image = File.ReadAllBytes(args[0]);
+    var selected = options is ["--mmc3-banks", ..];
+    if (selected)
+    {
+        if (options.Length < 5)
+        {
+            throw new FormatException("Expected --mmc3-banks first-prg count-prg first-chr count-chr.");
+        }
+        var selection = new Mmc3Selection(int.Parse(options[1]), int.Parse(options[2]), int.Parse(options[3]), int.Parse(options[4]));
+        image = selection.Extract(image);
+        options = options[5..];
+    }
+    var cartridge = NromCartridge.FromINes(image);
     Replay? replay = options switch
     {
         ["--trace", var frames, .. var changes] => Replay.Parse(frames, changes),
@@ -42,8 +54,12 @@ try
     }
     var files = new ProjectSource().Write(compilation, cartridge, map);
     Directory.CreateDirectory(output);
-    new GraphicsResources().Export(Path.Combine(output, "resources"), cartridge);
     File.WriteAllText(Path.Combine(output, ".gitignore"), "*\n");
+    if (selected)
+    {
+        File.WriteAllBytes(Path.Combine(output, "rom.nes"), image);
+    }
+    new GraphicsResources().Export(Path.Combine(output, "resources"), cartridge);
     var templates = Path.Combine(AppContext.BaseDirectory, "Templates");
     foreach (var file in Directory.EnumerateFiles(templates, "*.cs", SearchOption.AllDirectories))
     {

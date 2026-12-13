@@ -15,6 +15,10 @@ internal sealed partial class PictureUnit
     private byte mask;
     private byte status;
     private byte latch;
+    private const int DecayCycles = 1_786_841;
+    private int lowDecay = DecayCycles;
+    private int middleDecay = DecayCycles;
+    private int highDecay = DecayCycles;
     private byte buffer;
     private int address;
     private int temporary;
@@ -98,19 +102,41 @@ internal sealed partial class PictureUnit
         }
     }
 
+    public void ClockLatch()
+    {
+        if (--lowDecay == 0)
+        {
+            latch &= 0xE0;
+            lowDecay = DecayCycles;
+        }
+        if (--middleDecay == 0)
+        {
+            latch &= 0xDF;
+            middleDecay = DecayCycles;
+        }
+        if (--highDecay == 0)
+        {
+            latch &= 0x3F;
+            highDecay = DecayCycles;
+        }
+    }
+
     public byte ReadRegister(int register)
     {
         switch (register)
         {
             case 2:
+                middleDecay = highDecay = DecayCycles;
                 latch = (byte)((status & 0xE0) | (latch & 0x1F));
                 status &= 0x7F;
                 second = false;
                 break;
             case 4:
+                lowDecay = middleDecay = highDecay = DecayCycles;
                 latch = sprites[spriteAddress];
                 break;
             case 7:
+                lowDecay = middleDecay = DecayCycles;
                 var location = address & 0x3FFF;
                 var latchBeforePaletteRead = latch;
                 latch = buffer;
@@ -118,6 +144,10 @@ internal sealed partial class PictureUnit
                 {
                     latch = (byte)((latchBeforePaletteRead & 0xC0) | ReadMemory(location));
                     location -= 0x1000;
+                }
+                else
+                {
+                    highDecay = DecayCycles;
                 }
                 buffer = ReadMemory(location);
                 AdvanceAddress();

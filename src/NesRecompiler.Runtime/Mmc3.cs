@@ -11,7 +11,7 @@ internal sealed class Mmc3(NromCartridge cartridge)
     private byte ramControl = 0x80;
 
     public bool Interrupt { get; private set; }
-    public bool Vertical { get; private set; } = cartridge.VerticalMirroring;
+    public bool Vertical { get; private set; } = true;
     public bool RamEnabled => (ramControl & 0x80) != 0;
     public bool RamWritable => (ramControl & 0xC0) == 0x80;
 

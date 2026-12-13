@@ -167,6 +167,7 @@ public sealed class DendyConsole : IConsoleBus
     {
         Cycles++;
         audio.Clock();
+        picture.ClockLatch();
         if (Frame > 0)
         {
             picture.Clock();

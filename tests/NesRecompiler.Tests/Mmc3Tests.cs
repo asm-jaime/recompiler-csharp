@@ -118,4 +118,89 @@ public sealed class Mmc3Tests
         Assert.That(triggered, Is.True);
         Assert.That(console.IrqAsserted, Is.False);
     }
+
+    [Test]
+    public void mmc3_should_start_with_vertical_nametables_until_the_first_mirroring_write()
+    {
+        // Arrange
+        var console = DendyConsole.PowerOn(NromCartridge.FromINes(Image()));
+        foreach (byte page in new byte[] { 0x20, 0x24 })
+        {
+            console.Write(0x2006, page);
+            console.Write(0x2006, 0);
+            console.Write(0x2007, page);
+        }
+
+        // Act
+        console.Write(0x2006, 0x20);
+        console.Write(0x2006, 0);
+        console.Read(0x2007);
+        var first = console.Read(0x2007);
+        console.Write(0xA000, 1);
+        console.Write(0x2006, 0x24);
+        console.Write(0x2006, 0);
+        console.Read(0x2007);
+        var mirrored = console.Read(0x2007);
+
+        // Assert
+        Assert.That(first, Is.EqualTo(0x20));
+        Assert.That(mirrored, Is.EqualTo(first));
+    }
+
+    [Test]
+    public void mmc3_sprite_table_irq_should_match_the_dendy_acknowledgement_cycle()
+    {
+        // Arrange
+        var image = Image();
+        byte[] setup = [0x78, 0xA9, 0x40, 0x8D, 0x17, 0x40, 0xA9, 8, 0x8D, 0, 0x20,
+            0xA9, 0x18, 0x8D, 1, 0x20, 0xA9, 0x37, 0x8D, 0, 0xC0, 0x8D, 1, 0xC0,
+            0x8D, 1, 0xE0, 0x58, 0xEA, 0xEA, 0x4C, 0x1E, 0xE0];
+        setup.CopyTo(image, 16 + 24576);
+        new byte[] { 0x8D, 0, 0xE0, 0x40 }.CopyTo(image, 16 + 24832);
+        image[16 + 32766] = 0;
+        image[16 + 32767] = 0xE1;
+        var cartridge = NromCartridge.FromINes(image);
+        var console = DendyConsole.PowerOn(cartridge);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+        long acknowledged = 0;
+        console.Cpu.BusAccessed += access =>
+        {
+            if (access is { Address: 0xE000, Kind: BusAccessKind.Write })
+            {
+                acknowledged = console.Cycles;
+            }
+        };
+
+        // Act
+        console.RunFrame(program);
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(acknowledged, Is.EqualTo(36016));
+    }
+
+    [Test]
+    public void tall_sprites_using_only_lower_patterns_should_delay_the_mmc3_irq()
+    {
+        // Arrange
+        var console = DendyConsole.PowerOn(NromCartridge.FromINes(Image()));
+        console.Write(0x4017, 0x40);
+        console.Write(0x2000, 0x28);
+        console.Write(0x2001, 0x18);
+        console.Write(0xC000, 0x37);
+        console.Write(0xC001, 0x37);
+        console.Write(0xE001, 0x37);
+
+        // Act
+        while (console.Cycles < 37936)
+        {
+            console.Read(0);
+        }
+        var before = console.IrqAsserted;
+        console.Read(0);
+
+        // Assert
+        Assert.That(before, Is.False);
+        Assert.That(console.IrqAsserted, Is.True);
+    }
 }

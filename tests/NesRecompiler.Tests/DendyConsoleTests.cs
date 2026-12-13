@@ -215,4 +215,53 @@ public sealed class DendyConsoleTests
     {
         return new DendyConsole(new InstructionFixture().Cartridge([0x4C, 0, 0x80]));
     }
+
+    [Test]
+    public void sprite_overflow_should_scan_diagonally_after_eight_sprites()
+    {
+        // Arrange
+        var console = ConsoleWithLoop();
+        for (var index = 0; index < 64; index++)
+        {
+            var y = (byte)255;
+            if (index < 8)
+            {
+                y = 12;
+            }
+            console.Write(0x2004, y);
+            console.Write(0x2004, 12);
+            console.Write(0x2004, 0);
+            console.Write(0x2004, 0);
+        }
+        console.Write(0x2001, 0x18);
+
+        // Act
+        while (console.Frame < 2)
+        {
+            console.Read(0);
+        }
+
+        // Assert
+        Assert.That(console.Read(0x2002) & 0x20, Is.EqualTo(0x20));
+    }
+
+    [Test]
+    public void ppu_status_should_lose_unrefreshed_low_bits_after_the_neshawk_decay_interval()
+    {
+        // Arrange
+        var console = ConsoleWithLoop();
+        console.Write(0x2000, 8);
+        var initial = console.Read(0x2002);
+
+        // Act
+        while (console.Cycles < 1786900)
+        {
+            console.Read(0);
+        }
+        var after = console.Read(0x2002);
+
+        // Assert
+        Assert.That(initial & 31, Is.EqualTo(8));
+        Assert.That(after & 31, Is.Zero);
+    }
 }

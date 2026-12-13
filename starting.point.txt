@@ -47,7 +47,11 @@ Working baseline
   A mapper change needs a compiled entry for the new mapping. Unrecognized code stops.
   Execution from RAM is unsupported. Immediate replacements preserve fetch checks.
   Each MMC3 console owns its PRG/CHR selection, mirroring, PRG RAM control
-  and IRQ counter. Rendering approximates normal scanline counter clocks.
+  and IRQ counter. The Dendy profile starts MMC3 with vertical mirroring.
+  Rendering approximates scanline counter clocks, including 8x16 sprite
+  pattern table selection with the background in the lower table. The
+  status register models diagonal sprite overflow checks and NesHawk's
+  open bus decay interval.
   MMC3 compilation scans documented opcode candidates across all 8 KiB banks.
   Dispatch by physical PRG offset with the live CPU PC. Split instructions
   retain separate operand mappings. The map labels offsets within banks.
@@ -57,6 +61,10 @@ Working baseline
   --trace frames [frame=buttons ...] uses the same controller syntax as --record.
   MMC3 defaults to a 120-frame trace. NROM defaults to --static. ExecutionMap
   records mapped instruction visits, transfers, ROM operand reads and PPU samples.
+  For a known self-contained MMC3 game inside an iNES multicart, pass
+  --mmc3-banks first-prg count-prg first-chr count-chr before --trace.
+  Only this option writes a private rom.nes with selected banks. Use one
+  project per base game and keep parameter changes as mods. See README.md.
   ProjectSource emits partial classes in Recompiled/ for reset, interrupts,
   routines, data, dispatch and unresolved candidates. Keep fallbacks executable.
   The generated project has no Roslyn dependency. See howto.readable-output.txt.

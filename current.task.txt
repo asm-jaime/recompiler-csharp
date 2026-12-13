@@ -1,9 +1,9 @@
 STATUS  Ready for user edits
 
-Completed resources.history/task.graphics-and-routines.txt. In the private
-project, open resources/index.html to find sprites and palettes, or editing.txt
-for code and data. Restart the game after saving an edit. The release script
-includes graphics and palette resources. No remote deployment ran.
+Completed resources.history/task.single-game-selection.txt. The second
+private project boots the selected base game directly. See trace-input.txt
+in that project for its reproduction command, resources/index.html for the
+tile finder and editing.txt for code and data. No remote deployment ran.
 
-Await feedback on editing or gameplay. For any mismatch, retain the original
-image and replay input. See resources.howto/howto.comparator.txt.
+Await feedback on editing or gameplay. For a mismatch, keep the original
+cartridge, selected rom.nes and input script. See howto.comparator.txt.

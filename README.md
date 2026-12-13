@@ -65,6 +65,32 @@ Omit `--play` for a one-frame smoke test or use
 The [comparator](resources.howto/howto.comparator.txt) checks the generated project
 against NesHawk with the same input script.
 
+## Select one game from a multicart
+
+Generate one editable project for the base game. Keep parameter variants as
+edits to that project. For a classic iNES multicart with a known independent
+MMC3 game in contiguous banks, select its ranges explicitly. For example,
+this takes PRG banks 2 and 3 and CHR bank 1.
+
+```sh
+dotnet run -c Release --project src/NesRecompiler.Cli -- multi.nes /tmp/one-game \
+  --mmc3-banks 2 2 1 1 --trace 120
+/tmp/one-game/command.play.sh
+```
+
+The four decimal values give the first PRG bank, PRG count, first CHR bank
+and CHR count. Each section starts at bank zero. PRG units are 16 KiB and
+CHR units are 8 KiB. This option writes a private `rom.nes` containing only
+the selected banks and a fresh mapper 4 header. Its SHA-256 is checked at
+launch. Keep it with the project and use it for comparisons. The source
+cartridge stays unchanged.
+
+Determine the ranges from the menu's bank writes and verify the selected
+game's reset vector and gameplay. The CLI cannot infer a menu choice from
+the filename. This assumes a self-contained game with standard MMC3 ROM
+banking and no dependency on a trainer, battery, four-screen memory or
+the outer mapper after reset. See `tests.e2e/standalone/check-selection.sh`.
+
 ## Find and edit the graphics
 
 Open `resources/index.html` in the generated project. Click a pixel on a

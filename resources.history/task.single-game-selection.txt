@@ -1,0 +1,46 @@
+TASK  Generate one editable base game from an iNES multicart
+STATUS  Done 2026-12-14
+
+The private cartridge's header did not describe a playable board. A database
+lookup and a temporary corrected header allowed independent inspection of
+the menu and its bank writes. The selected game has a working reset vector
+and contiguous MMC3 banks. Its project boots directly from the selected
+PRG and CHR with no menu, secondary titles or dependency on a multicart
+emulator. Selection is explicit. Keep offsets and input scripts private.
+
+The synthetic selection tests first failed because Mmc3Selection was absent.
+The standalone fixture initially hit the outer image's unsupported size.
+The CLI now accepts --mmc3-banks before --trace, checks section bounds,
+skips an outer trainer and emits a private mapper 4 rom.nes. The generated
+host checks the selected image's digest. Ordinary generation still omits
+the cartridge. Run tests.e2e/standalone/check-selection.sh.
+
+Independent Dendy probes showed that MMC3 starts with vertical nametables
+and that the lower-background, upper-sprite IRQ was one CPU poll late.
+With the setup in Mmc3Tests, NesHawk acknowledged at cycle 36016 and the
+old runtime at 36019. Using tall sprites with all-zero OAM suppresses the
+upper pattern fetches in full rows. With zero, one and two NOPs before
+the JMP loop, NesHawk acknowledged at 37950, 37949 and 37951. The earliest
+poll was cycle 37937. New tests also reproduced missing sprite overflow
+and stale status bits. The PPU now scans diagonally after eight sprites
+and models the reference latch decay groups. Timing remains approximate
+outside the observed patterns. This does not implement the outer mapper.
+
+All 111 tests passed with NES_FULL_VECTORS. Release build, formatting,
+nine Dendy probes, six standalone scripts and SDL virtual gamepads passed.
+Two 2400-frame comparisons with NesHawk 2.11 matched every RAM byte and
+palette index, including a transition between rounds. The new game matched
+781336 events, including 610048 DMA writes one cycle later. The prior game
+matched 734820 events with 597504 such writes. See howto.comparator.txt.
+Audio equality and coverage of all inputs remain unverified.
+
+The private project's tile finder opened in Chrome. SDL play ran under Xvfb.
+A local Windows publish included the selected image, graphics and SDL2.
+The second publish found no changes. No remote deployment ran.
+
+References
+  https://github.com/SourMesen/Mesen2/blob/master/UI/Dependencies/MesenNesDB.txt
+  https://github.com/SourMesen/Mesen2/blob/master/Core/NES/Mappers/Waixing/Fk23C.h
+  https://github.com/TASEmulators/BizHawk/blob/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES/Boards/MMC3_family/MMC3.cs
+  https://github.com/TASEmulators/BizHawk/blob/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES/PPU.regs.cs
+  https://github.com/TASEmulators/BizHawk/blob/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES/PPU.run.cs

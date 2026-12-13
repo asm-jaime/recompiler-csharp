@@ -9,6 +9,7 @@ internal sealed partial class PictureUnit
     public GraphicsOverrides Graphics { get; } = new();
     private readonly int[] spriteRow = new int[8];
     private int spriteCount;
+    private int spriteEdges;
 
     private void RenderDot()
     {
@@ -20,11 +21,15 @@ internal sealed partial class PictureUnit
             }
             Pixels[line * 256 + dot - 1] = RenderPixel(dot - 1);
         }
+        if (mapper is not null && line < 240 && dot == 256)
+        {
+            spriteEdges = TallSpriteEdges();
+        }
         if ((mask & 0x18) == 0)
         {
             return;
         }
-        if (mapper != null && ((dot == 261 && (control & 0x18) == 8) || (dot == 325 && (control & 0x18) == 16)))
+        if (mapper is not null && dot >= 260 && MapperEdge())
         {
             mapper.ClockCounter();
         }
@@ -41,6 +46,43 @@ internal sealed partial class PictureUnit
         {
             address = (address & 0x041F) | (temporary & 0x7BE0);
         }
+    }
+
+    private bool MapperEdge()
+    {
+        if ((control & 0x10) != 0)
+        {
+            return dot == 325 && (control & 8) == 0;
+        }
+        if ((control & 0x20) == 0)
+        {
+            return dot == 260 && (control & 8) != 0;
+        }
+        var phase = dot - 260;
+        return phase is >= 0 and < 64 && phase % 8 == 0 && (spriteEdges & (1 << (phase / 8))) != 0;
+    }
+
+    private int TallSpriteEdges()
+    {
+        if ((mask & 0x18) == 0 || (control & 0x20) == 0)
+        {
+            return 1;
+        }
+        var upper = 0xFF;
+        var slot = 0;
+        for (var offset = 0; offset < sprites.Length && slot < 8; offset += 4)
+        {
+            var row = line - sprites[offset];
+            if (row is >= 0 and < 16)
+            {
+                if ((sprites[offset + 1] & 1) == 0)
+                {
+                    upper &= ~(1 << slot);
+                }
+                slot++;
+            }
+        }
+        return upper & ~(upper << 1);
     }
 
     private void AdvanceRow()
@@ -72,19 +114,23 @@ internal sealed partial class PictureUnit
             return;
         }
         var height = 8 + ((control >> 2) & 8);
-        for (var offset = 0; offset < sprites.Length; offset += 4)
+        var offset = 0;
+        for (; offset < sprites.Length && spriteCount < spriteRow.Length; offset += 4)
         {
             var y = line - sprites[offset] - 1;
-            if (y < 0 || y >= height)
+            if (y >= 0 && y < height)
             {
-                continue;
+                spriteRow[spriteCount++] = offset;
             }
-            if (spriteCount == 8)
+        }
+        for (; offset < sprites.Length; offset += 5)
+        {
+            var y = line - sprites[offset] - 1;
+            if (y >= 0 && y < height)
             {
                 status |= 0x20;
                 return;
             }
-            spriteRow[spriteCount++] = offset;
         }
     }
 
