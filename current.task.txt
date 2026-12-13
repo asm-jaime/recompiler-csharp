@@ -2,9 +2,10 @@ GOAL  Run a recompiled NES game for the user's first manual playtest.
 Continue across milestones. Use unit tests, NesHawk Dendy and scripted input.
 Keep ROMs, gameplay captures and generated game projects outside Git.
 
-Completed through resources.history/task.standalone.txt
+Completed through resources.history/task.dendy-bus.txt
 
-TASK  Run generated code on a timed Dendy bus
+TASK  Verify the first windowed NROM playtest
 STATUS  In progress
-Verify startup and frame timing against NesHawk. Connect PPU memory and rendering,
-NMI, OAM DMA, controllers, audio, scripted replay and a windowed playtest.
+Add audio, keyboard controls, saves and a windowed host. Exercise a generated
+project independently, rerun the scripted comparator, then notify the user
+with a local play command and controls.

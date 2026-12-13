@@ -44,9 +44,10 @@ dotnet run -c Release --project /tmp/nes-project -- input.nes
 
 The project includes the generated C#, instructions.tsv with CPU and physical
 offsets, and runtime and host sources. Keep generated projects private. The
-original image stays separate and is verified at runtime. The initial host
-runs 100,000 instructions and stops on unsupported I/O. Playable games, graphics
-and audio editing are future work.
+original image stays separate and is verified at runtime. The timed Dendy host
+runs a frame or accepts `--record directory frames [frame=buttons ...]`.
+The [comparator](resources.howto/howto.comparator.txt) checks the generated project
+against NesHawk with the same input script.
 
 See [starting.point.txt](starting.point.txt) for the architecture and
 [the research report](resources.howto/recommendation.nes-recompiler.txt) for timing,

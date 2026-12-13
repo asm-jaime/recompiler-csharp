@@ -1,0 +1,229 @@
+namespace NesRecompiler.Runtime;
+
+internal sealed partial class PictureUnit
+{
+    private readonly byte[] patterns = new byte[8192];
+    private readonly byte[] names = new byte[4096];
+    private readonly byte[] palette = new byte[32];
+    private readonly byte[] sprites = new byte[256];
+    private readonly bool writablePatterns;
+    private readonly bool fourScreen;
+    private readonly bool vertical;
+    private byte spriteAddress;
+    private byte control;
+    private byte mask;
+    private byte status;
+    private byte latch;
+    private byte buffer;
+    private int address;
+    private int temporary;
+    private int fineX;
+    private bool second;
+    private bool nmiSignal;
+    private bool nmiPending;
+    private int line = 291;
+    private int dot;
+
+    public PictureUnit(NromCartridge cartridge)
+    {
+        writablePatterns = cartridge.CharacterRom.IsEmpty;
+        cartridge.CharacterRom.Span.CopyTo(patterns);
+        fourScreen = cartridge.FourScreen;
+        vertical = cartridge.VerticalMirroring;
+    }
+
+    public byte[] Pixels { get; } = new byte[256 * 240];
+
+    public void InitializePalette()
+    {
+        ReadOnlySpan<byte> initial =
+        [
+            0x09, 0x01, 0x00, 0x01, 0x00, 0x02, 0x02, 0x0D, 0x08, 0x10, 0x08, 0x24, 0x00, 0x00, 0x04, 0x2C,
+            0x09, 0x01, 0x34, 0x03, 0x00, 0x04, 0x00, 0x14, 0x08, 0x3A, 0x00, 0x02, 0x00, 0x20, 0x2C, 0x08
+        ];
+        initial.CopyTo(palette);
+    }
+
+    public bool TakeNmi()
+    {
+        UpdateNmi();
+        var pending = nmiPending;
+        nmiPending = false;
+        return pending;
+    }
+
+    private void UpdateNmi()
+    {
+        var signal = (status & control & 0x80) != 0;
+        if (signal && !nmiSignal)
+        {
+            nmiPending = true;
+        }
+        nmiSignal = signal;
+    }
+
+    public void Clock()
+    {
+        UpdateNmi();
+        for (var tick = 0; tick < 3; tick++)
+        {
+            if (line == 291 && dot == 1)
+            {
+                status |= 0x80;
+            }
+            if (line == 311 && dot == 1)
+            {
+                status = 0;
+            }
+            if (line < 240 || line == 311)
+            {
+                RenderDot();
+            }
+            dot++;
+            if (dot == 341)
+            {
+                dot = 0;
+                line++;
+                if (line == 312)
+                {
+                    line = 0;
+                }
+            }
+        }
+    }
+
+    public byte ReadRegister(int register)
+    {
+        switch (register)
+        {
+            case 2:
+                latch = (byte)((status & 0xE0) | (latch & 0x1F));
+                status &= 0x7F;
+                second = false;
+                break;
+            case 4:
+                latch = sprites[spriteAddress];
+                break;
+            case 7:
+                var location = address & 0x3FFF;
+                var latchBeforePaletteRead = latch;
+                latch = buffer;
+                if (location >= 0x3F00)
+                {
+                    latch = (byte)((latchBeforePaletteRead & 0xC0) | ReadMemory(location));
+                    location -= 0x1000;
+                }
+                buffer = ReadMemory(location);
+                AdvanceAddress();
+                break;
+        }
+        return latch;
+    }
+
+    public void WriteRegister(int register, byte value)
+    {
+        latch = value;
+        switch (register)
+        {
+            case 0:
+                control = value;
+                temporary = (temporary & 0x73FF) | ((value & 3) << 10);
+                break;
+            case 1:
+                mask = value;
+                break;
+            case 3:
+                spriteAddress = value;
+                break;
+            case 4:
+                sprites[spriteAddress++] = value;
+                break;
+            case 5:
+                if (!second)
+                {
+                    temporary = (temporary & 0x7FE0) | (value >> 3);
+                    fineX = value & 7;
+                }
+                else
+                {
+                    temporary = (temporary & 0x0C1F) | ((value & 0xF8) << 2) | ((value & 7) << 12);
+                }
+                second = !second;
+                break;
+            case 6:
+                if (!second)
+                {
+                    temporary = (temporary & 0xFF) | ((value & 0x3F) << 8);
+                }
+                else
+                {
+                    temporary = (temporary & 0x7F00) | value;
+                    address = temporary;
+                }
+                second = !second;
+                break;
+            case 7:
+                WriteMemory(address & 0x3FFF, value);
+                AdvanceAddress();
+                break;
+        }
+    }
+
+    private void AdvanceAddress()
+    {
+        var increment = 1;
+        if ((control & 4) != 0)
+        {
+            increment = 32;
+        }
+        address = (address + increment) & 0x7FFF;
+    }
+
+    private int NameIndex(int location)
+    {
+        if (fourScreen)
+        {
+            return location & 0xFFF;
+        }
+        if (vertical)
+        {
+            return location & 0x7FF;
+        }
+        return (location & 0x3FF) | ((location >> 1) & 0x400);
+    }
+
+    private int PaletteIndex(int location)
+    {
+        if ((location & 3) == 0)
+        {
+            return location & 0x0F;
+        }
+        return location & 0x1F;
+    }
+
+    private byte ReadMemory(int location) => location switch
+    {
+        < 0x2000 => patterns[location],
+        < 0x3F00 => names[NameIndex(location)],
+        _ => palette[PaletteIndex(location)]
+    };
+
+    private void WriteMemory(int location, byte value)
+    {
+        if (location < 0x2000)
+        {
+            if (writablePatterns)
+            {
+                patterns[location] = value;
+            }
+        }
+        else if (location < 0x3F00)
+        {
+            names[NameIndex(location)] = value;
+        }
+        else
+        {
+            palette[PaletteIndex(location)] = (byte)(value & 63);
+        }
+    }
+}

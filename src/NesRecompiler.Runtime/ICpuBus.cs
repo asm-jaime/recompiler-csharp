@@ -10,4 +10,11 @@ public interface ICpuBus
     bool IrqAsserted { get; }
 }
 
+public interface IConsoleBus : ICpuBus
+{
+    bool TakeNmi();
+    bool TakeDma(out byte page);
+    long Cycles { get; }
+}
+
 public readonly record struct CpuState(ushort ProgramCounter, byte StackPointer, byte Accumulator, byte X, byte Y, byte Status);

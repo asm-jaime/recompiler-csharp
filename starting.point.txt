@@ -62,7 +62,12 @@ Working baseline
   dotnet run -c Release --project src/NesRecompiler.Cli -- input.nes /tmp/nes-project
   copies runtime and host sources into a standalone project with a CPU/PRG map.
   Run tests.e2e/standalone/check-project.sh to check the isolated build and digest.
-  There is no playable host, PPU, APU, DMA or NMI delivery yet.
+  DendyConsole.PowerOn provides a separate timed bus with a seeded PPU palette,
+  three dots per CPU cycle, NMI delivery, OAM DMA and two standard controllers.
+  First frame ends at cycle 27392 including reset, then 35464 cycles per frame.
+  The host can record scripted input, RAM, palette indices and I/O. Run
+  tests.e2e/comparator/compare-game.sh as described in howto.comparator.txt.
+  Audio synthesis and a windowed host are pending.
 
   As hardware develops, keep timed PPU and APU operations visible in generated code.
   Preserve CHR tile and palette origins. Expose sound commands and data used by CPU routines.

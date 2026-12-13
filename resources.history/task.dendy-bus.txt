@@ -1,0 +1,20 @@
+TASK  Run generated code on a timed Dendy bus
+STATUS  Done 2026-12-14
+
+The first generated homebrew stopped at $4017. Six new bus tests failed on
+unsupported writes. Two subsequent regressions exposed power-on palette and
+NMI phase differences. 88 tests now pass. The CPU-only bus stays strict.
+
+DendyConsole advances three PPU dots per CPU cycle, delivers NMI, transfers OAM,
+shifts controller bits and renders indexed background and sprite pixels. The
+power-on palette was read from the NesHawk 2.11 PALRAM domain before frame 1.
+The host uses this profile. Unit tests can construct zeroed video memory.
+The raster model reloads horizontal scroll after dot 257. It approximates sprite
+evaluation and does not model every register race or emphasis effect.
+
+The initial 360-frame scripted run disagreed on one RAM byte at frame 7 and six
+video frames. After phase and palette fixes the 360-frame trial matched. Another
+900 frames matched all RAM and pixels on a fixed-bank homebrew. 295,768 logged
+I/O events matched with 221,184 OAM writes one cycle later than NesHawk.
+All other recorded timestamps matched. The comparator caught the old trace at
+frame 7, RAM $01FA. See howto.comparator.txt for scope. No audio comparison yet.

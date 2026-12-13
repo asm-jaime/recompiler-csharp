@@ -19,7 +19,7 @@ internal sealed class ProgramWriter
                 public void Step(RecompiledMachine machine)
                 {
                     machine.RequireImage("{{imageSha256}}");
-                    if (machine.TryEnterIrq())
+                    if (machine.TryEnterInterrupt())
                     {
                         return;
                     }

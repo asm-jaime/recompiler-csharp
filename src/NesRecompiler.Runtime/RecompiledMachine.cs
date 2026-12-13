@@ -18,6 +18,8 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
     private const byte InterruptDisable = 0x04;
     private const byte DecimalFlag = 0x08;
     private bool irqPending;
+    private bool nmiPending;
+    private readonly IConsoleBus? console = bus as IConsoleBus;
 
     public RecompiledMachine(NromCartridge cartridge)
         : this(new NromBus(cartridge), new CpuState(cartridge.ResetVector, 0xFD, 0, 0, 0, 0x24))
@@ -176,6 +178,18 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
         State = State with { ProgramCounter = (ushort)(address + 1) };
     }
 
+    public bool TryEnterInterrupt()
+    {
+        if (!nmiPending)
+        {
+            return TryEnterIrq();
+        }
+        nmiPending = false;
+        irqPending = false;
+        EnterInterrupt(0xFFFA);
+        return true;
+    }
+
     public bool TryEnterIrq()
     {
         if (!irqPending)
@@ -184,20 +198,26 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
         }
 
         irqPending = false;
+        EnterInterrupt(0xFFFE);
+        return true;
+    }
+
+    private void EnterInterrupt(ushort vector)
+    {
         Read(ProgramCounter);
         Read(ProgramCounter);
         Push((byte)(ProgramCounter >> 8));
         Push((byte)ProgramCounter);
         Push((byte)((State.Status & ~0x10) | 0x20));
         State = State with { Status = (byte)(State.Status | InterruptDisable) };
-        var low = Read(0xFFFE);
-        var high = Read(0xFFFF);
+        var low = Read(vector);
+        var high = Read((ushort)(vector + 1));
         State = State with { ProgramCounter = (ushort)(low | (high << 8)) };
-        return true;
     }
 
     private void PollIrq()
     {
+        nmiPending |= console?.TakeNmi() == true;
         irqPending |= bus.IrqAsserted && (State.Status & InterruptDisable) == 0;
     }
 
@@ -227,6 +247,23 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
     }
 
     private byte Read(ushort address)
+    {
+        if (console != null && console.TakeDma(out var page))
+        {
+            ReadBus(address);
+            if ((console.Cycles & 1) != 0)
+            {
+                ReadBus(address);
+            }
+            for (var index = 0; index < 256; index++)
+            {
+                Write(0x2004, ReadBus((ushort)((page << 8) | index)));
+            }
+        }
+        return ReadBus(address);
+    }
+
+    private byte ReadBus(ushort address)
     {
         var value = bus.Read(address);
         Record(BusAccessKind.Read, address, value);

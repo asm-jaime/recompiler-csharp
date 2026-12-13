@@ -1,0 +1,144 @@
+namespace NesRecompiler.Runtime;
+
+public sealed class DendyConsole : IConsoleBus
+{
+    public const int FirstFrameCycles = 27392;
+    public const int CyclesPerFrame = 35464;
+    private readonly NromBus memory;
+    private readonly PictureUnit picture;
+    private readonly byte[] audioRegisters = new byte[24];
+    private bool strobe;
+    private byte firstShift;
+    private byte secondShift;
+    private byte openBus;
+    private byte? dmaPage;
+    private long nextFrame = FirstFrameCycles;
+
+    public static DendyConsole PowerOn(NromCartridge cartridge)
+    {
+        var console = new DendyConsole(cartridge);
+        console.picture.InitializePalette();
+        return console;
+    }
+
+    public DendyConsole(NromCartridge cartridge)
+    {
+        memory = new NromBus(cartridge);
+        picture = new PictureUnit(cartridge);
+        cartridge.Trainer.Span.CopyTo(ProgramRam.AsSpan(0x1000));
+        Cpu = new RecompiledMachine(this, new CpuState(cartridge.ResetVector, 0xFD, 0, 0, 0, 0x24));
+    }
+
+    public RecompiledMachine Cpu { get; }
+    public long Cycles { get; private set; } = 7;
+    public int Frame { get; private set; }
+    public byte PlayerOne { get; set; }
+    public byte PlayerTwo { get; set; }
+    public byte[] ProgramRam { get; } = new byte[8192];
+    public byte[] Pixels => picture.Pixels;
+    public bool IrqAsserted => false;
+    public string ImageSha256 => memory.ImageSha256;
+    public int ProgramOffset(ushort address) => memory.ProgramOffset(address);
+    public bool TakeNmi() => picture.TakeNmi();
+
+    public bool TakeDma(out byte page)
+    {
+        page = dmaPage.GetValueOrDefault();
+        if (!dmaPage.HasValue)
+        {
+            return false;
+        }
+        dmaPage = null;
+        return true;
+    }
+
+    public byte Peek(ushort address) => address switch
+    {
+        < 0x2000 or >= 0x8000 => memory.Peek(address),
+        >= 0x6000 => ProgramRam[address - 0x6000],
+        _ => throw new NotSupportedException($"No side-effect-free view at ${address:X4}.")
+    };
+
+    public byte Read(ushort address)
+    {
+        Clock();
+        openBus = address switch
+        {
+            < 0x2000 or >= 0x6000 => Peek(address),
+            < 0x4000 => picture.ReadRegister(address & 7),
+            0x4015 => (byte)(audioRegisters[0x15] & 0x0F),
+            0x4016 => ReadPad(PlayerOne, ref firstShift),
+            0x4017 => ReadPad(PlayerTwo, ref secondShift),
+            _ => openBus
+        };
+        return openBus;
+    }
+
+    public void Write(ushort address, byte value)
+    {
+        Clock();
+        openBus = value;
+        switch (address)
+        {
+            case < 0x2000:
+                memory.Write(address, value);
+                break;
+            case < 0x4000:
+                picture.WriteRegister(address & 7, value);
+                break;
+            case 0x4014:
+                dmaPage = value;
+                break;
+            case 0x4016:
+                if (strobe && (value & 1) == 0)
+                {
+                    firstShift = PlayerOne;
+                    secondShift = PlayerTwo;
+                }
+                strobe = (value & 1) != 0;
+                break;
+            case <= 0x4017:
+                audioRegisters[address - 0x4000] = value;
+                break;
+            case >= 0x6000 and < 0x8000:
+                ProgramRam[address - 0x6000] = value;
+                break;
+            default:
+                throw new NotSupportedException($"Unsupported Dendy bus write at ${address:X4}.");
+        }
+    }
+
+    private byte ReadPad(byte buttons, ref byte shift)
+    {
+        if (strobe)
+        {
+            shift = buttons;
+        }
+        var value = (byte)((openBus & 0xE0) | (shift & 1));
+        shift = (byte)((shift >> 1) | 0x80);
+        return value;
+    }
+
+    private void Clock()
+    {
+        Cycles++;
+        if (Frame > 0)
+        {
+            picture.Clock();
+        }
+        if (Cycles == nextFrame)
+        {
+            Frame++;
+            nextFrame += CyclesPerFrame;
+        }
+    }
+
+    public void RunFrame(IRecompiledProgram program)
+    {
+        var start = Frame;
+        while (Frame == start)
+        {
+            program.Step(Cpu);
+        }
+    }
+}

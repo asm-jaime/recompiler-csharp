@@ -7,11 +7,24 @@ public sealed class NromCartridge
     private readonly byte[] program;
 
     public string ImageSha256 { get; }
+    public ReadOnlyMemory<byte> CharacterRom { get; }
+    public bool VerticalMirroring { get; }
+    public bool FourScreen { get; }
+    public bool BatteryBacked { get; }
+    public ReadOnlyMemory<byte> Trainer { get; }
 
-    private NromCartridge(byte[] program, string imageSha256)
+    private NromCartridge(byte[] program, byte[] characters, ReadOnlySpan<byte> image)
     {
         this.program = program;
-        ImageSha256 = imageSha256;
+        ImageSha256 = Convert.ToHexString(SHA256.HashData(image));
+        CharacterRom = characters;
+        VerticalMirroring = (image[6] & 1) != 0;
+        FourScreen = (image[6] & 8) != 0;
+        BatteryBacked = (image[6] & 2) != 0;
+        if ((image[6] & 4) != 0)
+        {
+            Trainer = image.Slice(16, 512).ToArray();
+        }
     }
 
     public static NromCartridge FromINes(ReadOnlySpan<byte> image)
@@ -51,8 +64,8 @@ public sealed class NromCartridge
         }
 
         var program = TakeSection("PRG", image, offset, image[4] * 16384);
-        TakeSection("CHR", image, offset + program.Length, image[5] * 8192);
-        return new NromCartridge(program.ToArray(), Convert.ToHexString(SHA256.HashData(image)));
+        var characters = TakeSection("CHR", image, offset + program.Length, image[5] * 8192);
+        return new NromCartridge(program.ToArray(), characters.ToArray(), image);
 
         ReadOnlySpan<byte> TakeSection(string name, ReadOnlySpan<byte> data, int start, int length)
         {

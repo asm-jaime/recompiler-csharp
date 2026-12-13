@@ -51,3 +51,28 @@ Comparator design
   Compare audio events or PCM at matched sample rates. Report any unavailable observation explicitly.
   Save a short report and the first mismatching frame with both pictures and a difference image.
   A frame match alone cannot establish correct bus timing. Keep instruction tests independent.
+
+Full NROM cartridge replay
+  BIZHAWK=/path/to/BizHawk-2.11-linux-x64 tests.e2e/comparator/compare-game.sh \
+    input.nes /tmp/nes-project/bin/Release/net10.0/Game.dll 360 \
+    100=08 108=00 180=08 188=00 220=80 268=20 300=01 309=00
+
+  The script uses temporary files. Both sides use the same input bytes, Dendy
+  timing and zeroed CPU RAM. Frame numbers start at one. Player 1 button state
+  persists until the next change. Hex bits from low to high are A, B, Select,
+  Start, Up, Down, Left and Right. Use record-dendy.sh image.nes directory frames
+  or Game.dll image.nes --record directory frames to keep one side locally.
+
+  Compare 2 KiB RAM and full 256 x 240 palette indices on every frame. The
+  diagnostic NesHawk palette encodes each base color as its index in every RGB
+  component. It discards emphasis. Compare reads and writes at $2000 through
+  $4017 and reads of $FFFA. Log only reads with bit 7 set at $2002 to reduce
+  polling noise. DMA writes to $2004 can differ by one cycle in the measured
+  direction. Count those explicitly. The CPU can end a frame partway through
+  an instruction in NesHawk. The generated host finishes the instruction.
+  Keep frame register logs for diagnosis. No register or PCM equality is implied.
+
+  Timing references
+  https://www.nesdev.org/wiki/DMA
+  https://www.nesdev.org/wiki/PPU_scrolling
+  https://github.com/TASEmulators/BizHawk/blob/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES/PPU.run.cs

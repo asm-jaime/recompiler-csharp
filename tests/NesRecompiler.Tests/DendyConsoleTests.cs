@@ -1,0 +1,218 @@
+using NesRecompiler.Runtime;
+
+namespace NesRecompiler.Tests;
+
+public sealed class DendyConsoleTests
+{
+    [Test]
+    public void dendy_power_on_should_match_the_observed_initial_universal_background()
+    {
+        // Arrange
+        var cartridge = new InstructionFixture().Cartridge([0x4C, 0, 0x80]);
+        var console = DendyConsole.PowerOn(cartridge);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+
+        // Act
+        console.RunFrame(program);
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(console.Pixels, Is.All.EqualTo(9));
+    }
+
+    [Test]
+    public void nmi_should_be_visible_to_a_poll_at_the_end_of_the_first_vblank_cycle()
+    {
+        // Arrange
+        var console = ConsoleWithLoop();
+        console.Write(0x2000, 0x80);
+        while (console.Cycles < 27392)
+        {
+            console.Read(0);
+        }
+
+        // Act
+        console.Read(0);
+        var first = console.TakeNmi();
+        console.Read(0);
+        var second = console.TakeNmi();
+
+        // Assert
+        Assert.That(first, Is.True);
+        Assert.That(second, Is.False);
+    }
+
+    [Test]
+    public void dendy_bus_should_latch_pads_and_shift_in_ones_after_eight_reads()
+    {
+        // Arrange
+        var console = ConsoleWithLoop();
+        console.PlayerOne = 0xA5;
+        console.PlayerTwo = 0x02;
+        console.Write(0x4016, 1);
+        var repeated = console.Read(0x4016) & 1;
+        console.Write(0x4016, 0);
+        console.PlayerOne = 0;
+
+        // Act
+        var first = Enumerable.Range(0, 10).Select(_ => console.Read(0x4016) & 1).ToArray();
+        var second = Enumerable.Range(0, 3).Select(_ => console.Read(0x4017) & 1).ToArray();
+
+        // Assert
+        Assert.That(repeated, Is.EqualTo(1));
+        Assert.That(first, Is.EqualTo(new[] { 1, 0, 1, 0, 0, 1, 0, 1, 1, 1 }));
+        Assert.That(second, Is.EqualTo(new[] { 0, 1, 0 }));
+    }
+
+    [Test]
+    public void dendy_status_read_at_vblank_should_clear_the_flag_and_suppress_nmi()
+    {
+        // Arrange
+        var console = ConsoleWithLoop();
+        console.Write(0x2000, 0x80);
+        while (console.Cycles < 27392)
+        {
+            console.Read(0);
+        }
+
+        // Act
+        var first = console.Read(0x2002);
+        var second = console.Read(0x3FFA);
+        console.Read(0);
+
+        // Assert
+        Assert.That(console.Frame, Is.EqualTo(1));
+        Assert.That(first & 0x80, Is.EqualTo(0x80));
+        Assert.That(second & 0x80, Is.Zero);
+        Assert.That(console.TakeNmi(), Is.False);
+    }
+
+    [Test]
+    public void nmi_should_interrupt_a_masked_cpu_and_return_to_the_loop_once_per_vblank()
+    {
+        // Arrange
+        var image = new NromImage();
+        byte[] bytes = [0xA9, 0x80, 0x8D, 0, 0x20, 0x4C, 5, 0x80, 0xE6, 2, 0x40];
+        bytes.CopyTo(image.Bytes, 16);
+        byte[] vectors = [8, 0x80, 0, 0x80];
+        vectors.CopyTo(image.Bytes, 0x400A);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var console = new DendyConsole(cartridge);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+        var clocks = new List<long>();
+        console.Cpu.BusAccessed += access =>
+        {
+            if (access.Address == 0xFFFA)
+            {
+                clocks.Add(console.Cycles);
+            }
+        };
+
+        // Act
+        console.RunFrame(program);
+        console.RunFrame(program);
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(clocks, Has.Count.EqualTo(2));
+        Assert.That(clocks[0], Is.InRange(27399, 27404));
+        Assert.That(clocks[1] - clocks[0], Is.InRange(35462, 35466));
+        Assert.That(console.Peek(2), Is.EqualTo(2));
+        Assert.That(console.Cpu.State.StackPointer, Is.EqualTo(0xFD));
+        Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x8005));
+    }
+
+    [Test]
+    public void oam_dma_should_wait_for_a_read_and_copy_all_256_bytes_with_wrapping()
+    {
+        // Arrange
+        var console = ConsoleWithLoop();
+        for (var index = 0; index < 256; index++)
+        {
+            console.Write((ushort)(0x200 + index), (byte)index);
+        }
+        console.Write(0x2003, 0x80);
+        console.Write(0x4014, 2);
+        var before = console.Cycles;
+
+        // Act
+        console.Cpu.JumpAbsolute(0x8000);
+        var elapsed = console.Cycles - before;
+        console.Write(0x2003, 0x7F);
+        var last = console.Read(0x2004);
+        console.Write(0x2003, 0x81);
+        var second = console.Read(0x2004);
+
+        // Assert
+        Assert.That(elapsed, Is.EqualTo(516));
+        Assert.That(last, Is.EqualTo(255));
+        Assert.That(second, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ppu_data_should_buffer_nametable_reads_and_mirror_palette_entries()
+    {
+        // Arrange
+        var console = ConsoleWithLoop();
+        SetAddress(console, 0x2000);
+        console.Write(0x2007, 0x51);
+        SetAddress(console, 0x3F10);
+        console.Write(0x2007, 0x27);
+
+        // Act
+        SetAddress(console, 0x2400);
+        var first = console.Read(0x2007);
+        var next = console.Read(0x2007);
+        SetAddress(console, 0x3F00);
+        var color = console.Read(0x2007);
+
+        // Assert
+        Assert.That(first, Is.Zero);
+        Assert.That(next, Is.EqualTo(0x51));
+        Assert.That(color, Is.EqualTo(0x27));
+    }
+
+    [Test]
+    public void rendered_background_should_use_chr_bits_and_attribute_palette_with_vertical_mirroring()
+    {
+        // Arrange
+        var image = new NromImage();
+        image.Bytes[6] = 1;
+        image.Bytes[0x400D] = 0x80;
+        image.Bytes[0x4010 + 16] = 0x80;
+        new byte[] { 0x4C, 0, 0x80 }.CopyTo(image.Bytes, 16);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var console = new DendyConsole(cartridge);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+        SetAddress(console, 0x2800);
+        console.Write(0x2007, 1);
+        SetAddress(console, 0x23C0);
+        console.Write(0x2007, 2);
+        SetAddress(console, 0x3F09);
+        console.Write(0x2007, 0x32);
+        console.Write(0x2000, 0);
+        console.Write(0x2005, 0);
+        console.Write(0x2005, 0);
+        console.Write(0x2001, 0x0A);
+
+        // Act
+        console.RunFrame(program);
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(console.Pixels[0], Is.EqualTo(0x32));
+        Assert.That(console.Pixels[1], Is.Zero);
+        Assert.That(console.Pixels[256], Is.Zero);
+    }
+
+    private void SetAddress(DendyConsole console, ushort address)
+    {
+        console.Write(0x2006, (byte)(address >> 8));
+        console.Write(0x2006, (byte)address);
+    }
+
+    private DendyConsole ConsoleWithLoop()
+    {
+        return new DendyConsole(new InstructionFixture().Cartridge([0x4C, 0, 0x80]));
+    }
+}
