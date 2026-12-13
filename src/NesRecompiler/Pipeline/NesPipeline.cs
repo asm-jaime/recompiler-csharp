@@ -9,9 +9,29 @@ public sealed record Compilation(string Source, IReadOnlyList<Instruction> Instr
 
 public sealed class NesPipeline
 {
-    public Compilation Compile(NromCartridge cartridge)
+    public Compilation CompileGame(NromCartridge cartridge, IEnumerable<ushort>? additionalEntries = null)
     {
-        var instructions = new RoutineDiscovery().Discover(cartridge);
+        var entries = new List<ushort>();
+        if (cartridge.NmiVector >= 0x8000)
+        {
+            entries.Add(cartridge.NmiVector);
+        }
+        if (cartridge.IrqVector >= 0x8000)
+        {
+            entries.Add(cartridge.IrqVector);
+        }
+        if (additionalEntries is not null)
+        {
+            entries.AddRange(additionalEntries);
+        }
+        return CompileEntries(cartridge, entries);
+    }
+
+    public Compilation Compile(NromCartridge cartridge) => CompileEntries(cartridge, []);
+
+    private Compilation CompileEntries(NromCartridge cartridge, IEnumerable<ushort> entries)
+    {
+        var instructions = new RoutineDiscovery().Discover(cartridge, entries);
         var source = new ProgramWriter().Write(instructions, cartridge.ImageSha256);
         return new Compilation(source, instructions);
     }

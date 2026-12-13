@@ -8,7 +8,8 @@ internal sealed class ProgramWriter
 
     public string Write(IReadOnlyList<Instruction> instructions, string imageSha256)
     {
-        var cases = string.Join(Environment.NewLine, instructions.Select(WriteCase));
+        var pages = instructions.OrderBy(i => i.Address).GroupBy(i => i.Address >> 8).ToArray();
+        var dispatch = pages.Select(page => $"            case 0x{page.Key:X2}: Page{page.Key:X2}(machine); return;");
         return $$"""
             using System;
             using NesRecompiler.Runtime;
@@ -23,14 +24,35 @@ internal sealed class ProgramWriter
                         return;
                     }
 
-                    switch (machine.ProgramCounter, machine.ProgramOffset(0))
+                    switch (machine.ProgramCounter >> 8)
                     {
-            {{cases}}
-                        default:
-                            throw new InvalidOperationException($"No compiled code at CPU ${machine.ProgramCounter:X4}, PRG ${machine.ProgramOffset(0):X4}.");
+            {{string.Join(Environment.NewLine, dispatch)}}
+                        default: throw Missing(machine);
                     }
                 }
+
+                private InvalidOperationException Missing(RecompiledMachine machine)
+                {
+                    return new InvalidOperationException($"No compiled code at CPU ${machine.ProgramCounter:X4}, PRG ${machine.ProgramOffset(0):X4}.");
+                }
+
+            {{string.Join(Environment.NewLine, pages.Select(WritePage))}}
             }
+            """;
+    }
+
+    private string WritePage(IGrouping<int, Instruction> page)
+    {
+        return $$"""
+                private void Page{{page.Key:X2}}(RecompiledMachine machine)
+                {
+                    switch (machine.ProgramCounter, machine.ProgramOffset(0))
+                    {
+            {{string.Join(Environment.NewLine, page.Select(WriteCase))}}
+                        default: throw Missing(machine);
+                    }
+                }
+
             """;
     }
 

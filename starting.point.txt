@@ -57,7 +57,12 @@ Working baseline
   dispatch. Uncompiled targets stop explicitly. A visited location ends only
   that path. Unsupported instructions on either path stop compilation.
   IRQ entry uses a scripted signal in tests. A handler must already be compiled.
-  There is no playable host, PPU, APU, DMA, NMI or standalone project generator yet.
+  NesPipeline.CompileGame adds NMI and IRQ vectors that point into PRG and accepts
+  extra entry addresses. Generated dispatch splits methods by CPU page.
+  dotnet run -c Release --project src/NesRecompiler.Cli -- input.nes /tmp/nes-project
+  copies runtime and host sources into a standalone project with a CPU/PRG map.
+  Run tests.e2e/standalone/check-project.sh to check the isolated build and digest.
+  There is no playable host, PPU, APU, DMA or NMI delivery yet.
 
   As hardware develops, keep timed PPU and APU operations visible in generated code.
   Preserve CHR tile and palette origins. Expose sound commands and data used by CPU routines.

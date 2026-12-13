@@ -64,7 +64,11 @@ public sealed class NromCartridge
         }
     }
 
-    public ushort ResetVector => (ushort)(Read(0xFFFC) | (Read(0xFFFD) << 8));
+    public ushort NmiVector => ReadVector(0xFFFA);
+    public ushort ResetVector => ReadVector(0xFFFC);
+    public ushort IrqVector => ReadVector(0xFFFE);
+
+    private ushort ReadVector(ushort address) => (ushort)(Read(address) | (Read((ushort)(address + 1)) << 8));
 
     public int ProgramOffset(ushort address)
     {

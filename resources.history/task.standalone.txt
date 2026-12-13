@@ -1,0 +1,12 @@
+TASK  Generate and exercise a standalone NROM project
+STATUS  Done 2026-12-14
+
+The initial entry test failed at an uncompiled indirect target. CompileGame now
+accepts extra entries in addition to reset and PRG interrupt vectors. Page methods
+bound dispatch size. The CLI emits a project with a map, host and runtime sources.
+It requires an empty output directory to avoid overwriting edits.
+
+80 tests passed. tests.e2e/standalone/check-project.sh built and ran the synthetic
+program outside the repository. The altered image was rejected and attempted
+regeneration into the populated directory failed. An independent homebrew build
+compiled 2,785 instructions and reached the expected unsupported $4017 write.

@@ -5,12 +5,12 @@ namespace NesRecompiler.Discovery;
 
 internal sealed class RoutineDiscovery
 {
-    public IReadOnlyList<Instruction> Discover(NromCartridge cartridge)
+    public IReadOnlyList<Instruction> Discover(NromCartridge cartridge, IEnumerable<ushort> entries)
     {
         var decoder = new InstructionDecoder(cartridge);
         var visited = new HashSet<CodeLocation>();
         var instructions = new List<Instruction>();
-        var pending = new Stack<ushort>();
+        var pending = new Stack<ushort>(entries);
         pending.Push(cartridge.ResetVector);
         while (pending.TryPop(out var address))
         {

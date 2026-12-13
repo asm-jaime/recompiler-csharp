@@ -32,8 +32,21 @@ The offline suite runs 94,544 cases per implementation. The extended suite runs
 all 10,000 cases for each documented opcode. The optional NesHawk probe also
 exercises a UxROM return after a bank change. Compiler support for UxROM is pending.
 
-Playable games, standalone project generation, graphics and
-audio editing are future work.
+## Generate a project
+
+Use an empty output directory outside the checkout. Supply extra known entry points
+as hexadecimal CPU addresses after the output path when needed.
+
+```sh
+dotnet run -c Release --project src/NesRecompiler.Cli -- input.nes /tmp/nes-project
+dotnet run -c Release --project /tmp/nes-project -- input.nes
+```
+
+The project includes the generated C#, instructions.tsv with CPU and physical
+offsets, and runtime and host sources. Keep generated projects private. The
+original image stays separate and is verified at runtime. The initial host
+runs 100,000 instructions and stops on unsupported I/O. Playable games, graphics
+and audio editing are future work.
 
 See [starting.point.txt](starting.point.txt) for the architecture and
 [the research report](resources.howto/recommendation.nes-recompiler.txt) for timing,
