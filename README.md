@@ -39,15 +39,27 @@ as hexadecimal CPU addresses after the output path when needed.
 
 ```sh
 dotnet run -c Release --project src/NesRecompiler.Cli -- input.nes /tmp/nes-project
-dotnet run -c Release --project /tmp/nes-project -- input.nes
+dotnet run -c Release --project /tmp/nes-project -- input.nes --play
 ```
 
 The project includes the generated C#, instructions.tsv with CPU and physical
 offsets, and runtime and host sources. Keep generated projects private. The
-original image stays separate and is verified at runtime. The timed Dendy host
-runs a frame or accepts `--record directory frames [frame=buttons ...]`.
+original image stays separate and is verified at runtime. The Linux window
+requires SDL2 (`libSDL2-2.0.so.0`). Use Enter for Start, Shift for Select, arrows
+for movement, X for A and Z for B. Space pauses, M mutes and Esc exits.
+Battery-backed NROM game saves go under the local application data directory
+in `NesRecompiler/saves`, keyed by the image digest.
+
+Omit `--play` for a one-frame smoke test or use
+`--record directory frames [frame=buttons ...]` for headless replay.
 The [comparator](resources.howto/howto.comparator.txt) checks the generated project
 against NesHawk with the same input script.
+
+The first playtest targets fixed-bank NROM with code in PRG. Bank switching,
+code in RAM, undocumented instructions and DMC sample playback are unsupported.
+The PPU approximates sprite evaluation and register races. The mixer supplies
+pulse, triangle and noise audio. Sound and video timing still need testing on
+more cartridges.
 
 See [starting.point.txt](starting.point.txt) for the architecture and
 [the research report](resources.howto/recommendation.nes-recompiler.txt) for timing,

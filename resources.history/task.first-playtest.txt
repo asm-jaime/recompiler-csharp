@@ -1,0 +1,28 @@
+TASK  Verify the first windowed NROM playtest
+STATUS  Done 2026-12-14
+
+The pulse, channel status and frame IRQ tests initially failed. AudioUnit now
+generates 48 kHz mono samples from two pulse channels, triangle and noise.
+The mixer, frame sequencer and sweep timing are approximate. Enabling DMC
+sample playback stops explicitly. No waveform equality is claimed.
+Reference https://www.nesdev.org/wiki/NES_APU
+
+The generated Linux SDL2 host accepts --play, --play N for a bounded window
+check or --record directory frames [frame=buttons ...] for a scripted capture.
+The window test caught a missing first-launch save path. The fixed synthetic
+cartridge registered an X key as A and loaded its previous battery-backed byte
+on restart. Use tests.e2e/standalone/check-window.sh with Xvfb, xauth and xdotool.
+
+The standalone homebrew project ran under Xvfb. Enter reached gameplay, arrows
+moved the player, Space paused and resumed, and Esc exited. The SDL disk driver
+captured a non-silent waveform. The user still needs to judge audio, pacing,
+responsiveness and keyboard behavior on the desktop.
+
+All 91 tests passed with the extended corpus, as did the nine synthetic Dendy
+probes and the standalone project and window checks. Full replay against
+NesHawk 2.11 matched every RAM byte and palette index over 900 frames. All
+295,768 recorded I/O events matched in order, address and value. 221,184
+DMA writes appeared one cycle later in the generated host. The remaining
+timestamps matched. See howto.comparator.txt for the observation boundaries.
+This result covers one NROM program and one input sequence. It does not prove
+general compatibility, mapper support or complete hardware timing.

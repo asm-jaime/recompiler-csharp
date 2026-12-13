@@ -67,7 +67,11 @@ Working baseline
   First frame ends at cycle 27392 including reset, then 35464 cycles per frame.
   The host can record scripted input, RAM, palette indices and I/O. Run
   tests.e2e/comparator/compare-game.sh as described in howto.comparator.txt.
-  Audio synthesis and a windowed host are pending.
+  Run dotnet run -c Release --project /tmp/nes-project -- input.nes --play
+  on Linux with SDL2. The host queues 48 kHz audio, reads keyboard controls
+  and saves battery-backed PRG RAM on normal exit. Pulse, triangle and noise
+  channels are implemented. DMC playback stops explicitly. See README.md
+  for keys. Verify the window under Xvfb with tests.e2e/standalone/check-window.sh.
 
   As hardware develops, keep timed PPU and APU operations visible in generated code.
   Preserve CHR tile and palette origins. Expose sound commands and data used by CPU routines.

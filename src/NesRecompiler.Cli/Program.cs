@@ -37,10 +37,10 @@ try
           </PropertyGroup>
         </Project>
         """);
-    File.WriteAllText(Path.Combine(output, "Program.cs"), """
+    File.WriteAllText(Path.Combine(output, "Program.cs"), $$"""
         using NesRecompiler.Host;
 
-        return new GameHost().Run(args, new RecompiledProgram());
+        return new GameHost().Run(args, new RecompiledProgram(), "{{cartridge.ImageSha256}}");
         """);
     File.WriteAllText(Path.Combine(output, "RecompiledProgram.cs"), compilation.Source);
     var map = compilation.Instructions.OrderBy(i => i.Address)

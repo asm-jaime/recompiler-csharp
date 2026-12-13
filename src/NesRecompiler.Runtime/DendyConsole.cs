@@ -6,7 +6,7 @@ public sealed class DendyConsole : IConsoleBus
     public const int CyclesPerFrame = 35464;
     private readonly NromBus memory;
     private readonly PictureUnit picture;
-    private readonly byte[] audioRegisters = new byte[24];
+    private readonly AudioUnit audio = new();
     private bool strobe;
     private byte firstShift;
     private byte secondShift;
@@ -36,7 +36,8 @@ public sealed class DendyConsole : IConsoleBus
     public byte PlayerTwo { get; set; }
     public byte[] ProgramRam { get; } = new byte[8192];
     public byte[] Pixels => picture.Pixels;
-    public bool IrqAsserted => false;
+    public ReadOnlySpan<short> Samples => audio.Samples;
+    public bool IrqAsserted => audio.Interrupt;
     public string ImageSha256 => memory.ImageSha256;
     public int ProgramOffset(ushort address) => memory.ProgramOffset(address);
     public bool TakeNmi() => picture.TakeNmi();
@@ -66,7 +67,7 @@ public sealed class DendyConsole : IConsoleBus
         {
             < 0x2000 or >= 0x6000 => Peek(address),
             < 0x4000 => picture.ReadRegister(address & 7),
-            0x4015 => (byte)(audioRegisters[0x15] & 0x0F),
+            0x4015 => audio.ReadStatus(),
             0x4016 => ReadPad(PlayerOne, ref firstShift),
             0x4017 => ReadPad(PlayerTwo, ref secondShift),
             _ => openBus
@@ -98,7 +99,7 @@ public sealed class DendyConsole : IConsoleBus
                 strobe = (value & 1) != 0;
                 break;
             case <= 0x4017:
-                audioRegisters[address - 0x4000] = value;
+                audio.Write(address, value);
                 break;
             case >= 0x6000 and < 0x8000:
                 ProgramRam[address - 0x6000] = value;
@@ -122,6 +123,7 @@ public sealed class DendyConsole : IConsoleBus
     private void Clock()
     {
         Cycles++;
+        audio.Clock();
         if (Frame > 0)
         {
             picture.Clock();
@@ -136,6 +138,7 @@ public sealed class DendyConsole : IConsoleBus
     public void RunFrame(IRecompiledProgram program)
     {
         var start = Frame;
+        audio.BeginFrame();
         while (Frame == start)
         {
             program.Step(Cpu);

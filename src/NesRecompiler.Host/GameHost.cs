@@ -4,41 +4,100 @@ namespace NesRecompiler.Host;
 
 public sealed class GameHost
 {
-    public int Run(string[] args, IRecompiledProgram program)
+    public int Run(string[] args, IRecompiledProgram program, string expectedImage)
     {
         if (args.Length == 0)
         {
-            Console.Error.WriteLine("Supply the original .nes image and optionally --record directory frames [frame=buttons ...].");
+            Console.Error.WriteLine("Usage: Game image.nes [--play [frames] | --record directory frames [frame=buttons ...]]");
             return 2;
         }
         try
         {
             var cartridge = NromCartridge.FromINes(File.ReadAllBytes(args[0]));
             var console = DendyConsole.PowerOn(cartridge);
+            console.Cpu.RequireImage(expectedImage);
             if (args.Length >= 4 && args[1] == "--record")
             {
-                var script = args.Skip(4).Select(item => item.Split('='))
-                    .ToDictionary(pair => int.Parse(pair[0]), pair => Convert.ToByte(pair[1], 16));
-                Record(console, program, args[2], int.Parse(args[3]), script);
+                var script = new Dictionary<int, byte>();
+                var frames = FrameCount(args[3]);
+                foreach (var item in args.Skip(4))
+                {
+                    var pair = item.Split('=');
+                    if (pair.Length != 2 || !int.TryParse(pair[0], out var frame) || frame < 1 || frame > frames ||
+                        !script.TryAdd(frame, Convert.ToByte(pair[1], 16)))
+                    {
+                        throw new FormatException($"Invalid input change {item}");
+                    }
+                }
+                Record(console, program, args[2], frames, script);
+            }
+            else if (args.Length is 2 or 3 && args[1] == "--play")
+            {
+                var limit = int.MaxValue;
+                if (args.Length == 3)
+                {
+                    limit = FrameCount(args[2]);
+                }
+                Play(console, program, cartridge, limit);
+            }
+            else if (args.Length == 1)
+            {
+                console.RunFrame(program);
             }
             else
             {
-                console.RunFrame(program);
+                throw new FormatException("Expected --play [frames] or --record directory frames [frame=buttons ...].");
             }
             Console.WriteLine($"Dendy frame={console.Frame} PC={console.Cpu.ProgramCounter:X4} cycles={console.Cycles} RAM[2]={console.Peek(2):X2}");
             return 0;
         }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException
-            or InvalidOperationException or UnauthorizedAccessException or FormatException or OverflowException)
+            or InvalidOperationException or UnauthorizedAccessException or FormatException or OverflowException or DllNotFoundException)
         {
             Console.Error.WriteLine(error.Message);
             return 1;
         }
     }
 
+    private int FrameCount(string value)
+    {
+        if (!int.TryParse(value, out var count) || count <= 0)
+        {
+            throw new FormatException("Frame count must be positive.");
+        }
+        return count;
+    }
+
+    private void Play(DendyConsole console, IRecompiledProgram program, NromCartridge cartridge, int limit)
+    {
+        var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
+            Environment.SpecialFolderOption.DoNotVerify),
+            "NesRecompiler", "saves");
+        var save = Path.Combine(directory, cartridge.ImageSha256 + ".sav");
+        if (cartridge.BatteryBacked && File.Exists(save))
+        {
+            var data = File.ReadAllBytes(save);
+            if (data.Length != console.ProgramRam.Length)
+            {
+                throw new InvalidDataException($"Unexpected save size in {save}");
+            }
+            data.CopyTo(console.ProgramRam, 0);
+        }
+        using var window = new GameWindow();
+        window.Play(console, program, limit);
+        if (cartridge.BatteryBacked)
+        {
+            Directory.CreateDirectory(directory);
+            var temporary = Path.Combine(directory, Path.GetRandomFileName());
+            File.WriteAllBytes(temporary, console.ProgramRam);
+            File.Move(temporary, save, true);
+        }
+    }
+
     private void Record(DendyConsole console, IRecompiledProgram program, string directory, int frames, Dictionary<int, byte> script)
     {
         Directory.CreateDirectory(directory);
+        using var audio = File.Create(Path.Combine(directory, "audio.pcm"));
         using var memory = File.Create(Path.Combine(directory, "ram.bin"));
         using var pixels = File.Create(Path.Combine(directory, "pixels.bin"));
         using var events = File.CreateText(Path.Combine(directory, "events.log"));
@@ -60,6 +119,7 @@ public sealed class GameHost
                 console.PlayerOne = buttons;
             }
             console.RunFrame(program);
+            audio.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(console.Samples));
             pixels.Write(console.Pixels);
             for (ushort index = 0; index < work.Length; index++)
             {

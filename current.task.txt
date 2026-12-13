@@ -1,11 +1,10 @@
-GOAL  Run a recompiled NES game for the user's first manual playtest.
-Continue across milestones. Use unit tests, NesHawk Dendy and scripted input.
-Keep ROMs, gameplay captures and generated game projects outside Git.
+STATUS  Ready for user playtest
 
-Completed through resources.history/task.dendy-bus.txt
+Completed through resources.history/task.first-playtest.txt. The running goal
+stops at the first manual playtest. Run ./resources.games.local/play.sh from
+the project root on the user machine. The launcher, project and cartridge are
+local and ignored by Git. See README.md for generation and controls.
 
-TASK  Verify the first windowed NROM playtest
-STATUS  In progress
-Add audio, keyboard controls, saves and a windowed host. Exercise a generated
-project independently, rerun the scripted comparator, then notify the user
-with a local play command and controls.
+Wait for the user's observations on motion, sound, input and gameplay before
+opening the next task. For a divergence, capture the button sequence and first
+bad frame. See resources.howto/howto.comparator.txt.
