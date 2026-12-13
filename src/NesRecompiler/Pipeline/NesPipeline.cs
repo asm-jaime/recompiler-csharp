@@ -31,6 +31,12 @@ public sealed class NesPipeline
 
     private Compilation CompileEntries(NromCartridge cartridge, IEnumerable<ushort> entries)
     {
+        if (cartridge.UsesMmc3)
+        {
+            var candidates = new InstructionDecoder(cartridge).DecodeBanks();
+            var program = new ProgramWriter().Write(candidates, cartridge.ImageSha256, true);
+            return new Compilation(program, candidates);
+        }
         var instructions = new RoutineDiscovery().Discover(cartridge, entries);
         var source = new ProgramWriter().Write(instructions, cartridge.ImageSha256);
         return new Compilation(source, instructions);

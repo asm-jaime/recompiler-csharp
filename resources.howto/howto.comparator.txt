@@ -52,7 +52,7 @@ Comparator design
   Save a short report and the first mismatching frame with both pictures and a difference image.
   A frame match alone cannot establish correct bus timing. Keep instruction tests independent.
 
-Full NROM cartridge replay
+Full NROM or MMC3 cartridge replay
   BIZHAWK=/path/to/BizHawk-2.11-linux-x64 tests.e2e/comparator/compare-game.sh \
     input.nes /tmp/nes-project/bin/Release/net10.0/Game.dll 360 \
     100=08 108=00 180=08 188=00 220=80 268=20 300=01 309=00
@@ -66,10 +66,11 @@ Full NROM cartridge replay
   Compare 2 KiB RAM and full 256 x 240 palette indices on every frame. The
   diagnostic NesHawk palette encodes each base color as its index in every RGB
   component. It discards emphasis. Compare reads and writes at $2000 through
-  $4017 and reads of $FFFA. Log only reads with bit 7 set at $2002 to reduce
+  $4017, reads of $FFFA and mapper writes at $8000 through $FFFF. Log only reads with bit 7 set at $2002 to reduce
   polling noise. DMA writes to $2004 can differ by one cycle in the measured
   direction. Count those explicitly. The CPU can end a frame partway through
-  an instruction in NesHawk. The generated host finishes the instruction.
+  an instruction in NesHawk. The generated host snapshots RAM on the exact
+  boundary bus cycle and finishes the instruction for the register log.
   Keep frame register logs for diagnosis. No register or PCM equality is implied.
 
   Timing references

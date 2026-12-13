@@ -19,12 +19,19 @@ No game files or emulator installation are needed. The optional
 2. [NesPipeline](src/NesRecompiler/Pipeline/NesPipeline.cs) discovers reachable instructions and emits C# with a CPU address and PRG offset map.
 3. [The tests](tests/NesRecompiler.Tests/RecompiledProgramTests.cs) compile the source in memory and execute it against the [runtime](src/NesRecompiler.Runtime/RecompiledMachine.cs).
 
-The compiler handles all 151 documented NES 6502 opcodes on NROM. Discovery
+The compiler handles all 151 documented NES 6502 opcodes. NROM discovery
 starts at reset, follows both branch paths, and queues subroutines and continuations.
 Returns use the live CPU stack. Indirect transfers can only resume at compiled entries.
 Unimplemented device accesses and undocumented opcodes stop with a diagnostic.
 Dispatch checks the image SHA-256 and each instruction byte's mapping. The runtime
 checks actual fetches against the generated code.
+
+Mapper 4 support covers MMC3 boards with power-of-two PRG and CHR ROM sizes.
+The compiler emits candidate instructions at each decodable PRG offset. This includes
+data that looks like code. The live bank mapping chooses the method to run.
+For instructions that span two banks, the dispatcher checks the mapped operand
+offsets too. The first column of `instructions.tsv` is the offset within an 8 KiB
+bank for MMC3 and the CPU address for NROM.
 
 The [CPU checks](resources.howto/howto.prove-an-instruction.txt) compare generated
 C# and an independent test-only CPU against pinned register, RAM and bus traces.
@@ -47,7 +54,10 @@ offsets, and runtime and host sources. Keep generated projects private. The
 original image stays separate and is verified at runtime. The Linux window
 requires SDL2 (`libSDL2-2.0.so.0`). Use Enter for Start, Shift for Select, arrows
 for movement, X for A and Z for B. Space pauses, M mutes and Esc exits.
-Battery-backed NROM game saves go under the local application data directory
+Two SDL2 game controllers can connect during play. Use the D-pad to move,
+Start to start and Back for Select. A or Y presses NES A. B or X presses NES B.
+Keyboard and controller input combine for each player.
+Battery-backed game saves go under the local application data directory
 in `NesRecompiler/saves`, keyed by the image digest.
 
 Omit `--play` for a one-frame smoke test or use
@@ -55,8 +65,34 @@ Omit `--play` for a one-frame smoke test or use
 The [comparator](resources.howto/howto.comparator.txt) checks the generated project
 against NesHawk with the same input script.
 
-The first playtest targets fixed-bank NROM with code in PRG. Bank switching,
-code in RAM, undocumented instructions and DMC sample playback are unsupported.
+## Play and release scripts
+
+Place a private copy of the same image beside `Game.csproj` as `rom.nes`.
+Run `bash command.play.sh --no-terminal` from the generated project.
+On Windows use `command.play.ps1` with SDL2.dll available on PATH or in the
+release cache. For a self-contained build, create a local `command.release.settings`
+file beside the scripts. This file is sourced as Bash.
+
+```sh
+target_host="local"
+target_folder="/tmp/dendy-release"
+target_runtime="linux-x64"
+```
+
+Check the destination with `bash command.release.sh show`. Running
+`bash command.release.sh` or `bash command.release.sh push` publishes a
+self-contained build **including rom.nes**. Use only a private folder.
+The script tracks changed files by host, folder and runtime. Use `--full`
+after removing files from the destination. For SSH deployment, set
+`target_host` to `user@host`. Windows uses `win-x64`, a path like
+`D:/games/dendy` and the bundled SDL2 DLL. Start the installed game with
+`play.bat` on Windows or `play.sh` on Linux. Linux requires system SDL2.
+
+## Limits
+
+Code in RAM, undocumented instructions and DMC sample playback are unsupported.
+MMC3 IRQ timing approximates regular background and sprite pattern fetches.
+Other mapper 4 variants, unusual PPU A12 transitions and CHR RAM on MMC3 remain unverified.
 The PPU approximates sprite evaluation and register races. The mixer supplies
 pulse, triangle and noise audio. Sound and video timing still need testing on
 more cartridges.

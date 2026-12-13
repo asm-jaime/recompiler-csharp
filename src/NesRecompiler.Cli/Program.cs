@@ -27,6 +27,15 @@ try
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.Copy(file, target);
     }
+    foreach (var command in Directory.EnumerateFiles(templates, "command.*"))
+    {
+        var target = Path.Combine(output, Path.GetFileName(command));
+        File.Copy(command, target);
+        if (!OperatingSystem.IsWindows() && Path.GetExtension(target) == ".sh")
+        {
+            File.SetUnixFileMode(target, File.GetUnixFileMode(target) | UnixFileMode.UserExecute);
+        }
+    }
     File.WriteAllText(Path.Combine(output, "Game.csproj"), """
         <Project Sdk="Microsoft.NET.Sdk">
           <PropertyGroup>
@@ -43,10 +52,15 @@ try
         return new GameHost().Run(args, new RecompiledProgram(), "{{cartridge.ImageSha256}}");
         """);
     File.WriteAllText(Path.Combine(output, "RecompiledProgram.cs"), compilation.Source);
-    var map = compilation.Instructions.OrderBy(i => i.Address)
+    var addressColumn = cartridge.UsesMmc3 switch
+    {
+        true => "OffsetIn8KiBBank",
+        false => "CPU"
+    };
+    var map = compilation.Instructions.OrderBy(i => i.ProgramOffset)
         .Select(i => $"{i.Address:X4}\t{i.ProgramOffset:X4}\t{i.OperandOffset:X4}\t{i.HighOffset:X4}\t{i.Operation}\t{i.Mode}\t{i.Operand:X4}");
     File.WriteAllLines(Path.Combine(output, "instructions.tsv"),
-        map.Prepend("CPU\tPRG\tOperandPRG\tHighPRG\tOperation\tMode\tOperand"));
+        map.Prepend($"{addressColumn}\tPRG\tOperandPRG\tHighPRG\tOperation\tMode\tOperand"));
     Console.WriteLine($"Generated {compilation.Instructions.Count} instructions in {output}");
     Console.WriteLine($"Image SHA-256 {cartridge.ImageSha256}");
     return 0;

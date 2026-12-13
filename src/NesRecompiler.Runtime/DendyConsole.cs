@@ -24,7 +24,7 @@ public sealed class DendyConsole : IConsoleBus
     public DendyConsole(NromCartridge cartridge)
     {
         memory = new NromBus(cartridge);
-        picture = new PictureUnit(cartridge);
+        picture = new PictureUnit(cartridge, memory.Mapper);
         cartridge.Trainer.Span.CopyTo(ProgramRam.AsSpan(0x1000));
         Cpu = new RecompiledMachine(this, new CpuState(cartridge.ResetVector, 0xFD, 0, 0, 0, 0x24));
     }
@@ -37,7 +37,7 @@ public sealed class DendyConsole : IConsoleBus
     public byte[] ProgramRam { get; } = new byte[8192];
     public byte[] Pixels => picture.Pixels;
     public ReadOnlySpan<short> Samples => audio.Samples;
-    public bool IrqAsserted => audio.Interrupt;
+    public bool IrqAsserted => audio.Interrupt || memory.Mapper?.Interrupt == true;
     public string ImageSha256 => memory.ImageSha256;
     public int ProgramOffset(ushort address) => memory.ProgramOffset(address);
     public bool TakeNmi() => picture.TakeNmi();
@@ -56,6 +56,7 @@ public sealed class DendyConsole : IConsoleBus
     public byte Peek(ushort address) => address switch
     {
         < 0x2000 or >= 0x8000 => memory.Peek(address),
+        >= 0x6000 when memory.Mapper?.RamEnabled == false => openBus,
         >= 0x6000 => ProgramRam[address - 0x6000],
         _ => throw new NotSupportedException($"No side-effect-free view at ${address:X4}.")
     };
@@ -102,7 +103,13 @@ public sealed class DendyConsole : IConsoleBus
                 audio.Write(address, value);
                 break;
             case >= 0x6000 and < 0x8000:
-                ProgramRam[address - 0x6000] = value;
+                if (memory.Mapper?.RamWritable != false)
+                {
+                    ProgramRam[address - 0x6000] = value;
+                }
+                break;
+            case >= 0x8000 when memory.Mapper is not null:
+                memory.Write(address, value);
                 break;
             default:
                 throw new NotSupportedException($"Unsupported Dendy bus write at ${address:X4}.");

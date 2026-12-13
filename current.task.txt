@@ -1,10 +1,10 @@
 STATUS  Ready for user playtest
 
-Completed through resources.history/task.first-playtest.txt. The running goal
-stops at the first manual playtest. Run ./resources.games.local/play.sh from
-the project root on the user machine. The launcher, project and cartridge are
-local and ignored by Git. See README.md for generation and controls.
+Completed resources.history/task.mmc3-playtest.txt. The user has a private
+project beside their Genesis example. Run bash command.play.sh from that
+project or inspect the target with bash command.release.sh show.
+The release command includes the cartridge and uses the local settings.
 
-Wait for the user's observations on motion, sound, input and gameplay before
-opening the next task. For a divergence, capture the button sequence and first
-bad frame. See resources.howto/howto.comparator.txt.
+Wait for feedback on physical controllers, Windows playback, sound and
+gameplay. For a divergence, collect input and the first bad frame using
+resources.howto/howto.comparator.txt.

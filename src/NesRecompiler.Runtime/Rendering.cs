@@ -19,6 +19,10 @@ internal sealed partial class PictureUnit
         {
             return;
         }
+        if (mapper != null && ((dot == 261 && (control & 0x18) == 8) || (dot == 325 && (control & 0x18) == 16)))
+        {
+            mapper.ClockCounter();
+        }
         if (dot == 256)
         {
             AdvanceRow();
@@ -170,6 +174,7 @@ internal sealed partial class PictureUnit
 
     private int Texel(int pattern, int shift)
     {
+        pattern = mapper?.CharacterOffset(pattern) ?? pattern;
         return ((patterns[pattern] >> shift) & 1) | (((patterns[pattern + 8] >> shift) & 1) << 1);
     }
 }

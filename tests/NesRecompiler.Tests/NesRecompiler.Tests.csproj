@@ -15,6 +15,7 @@
     <None Include="../../fixtures/nes6502/*.json.gz" Link="nes6502/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fixtures/nes6502/additional.sha256" Link="nes6502/additional.sha256" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/NesRecompiler/NesRecompiler.csproj" />
+    <ProjectReference Include="../../src/NesRecompiler.Host/NesRecompiler.Host.csproj" />
     <None Include="../../fixtures/dendy-*.txt" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

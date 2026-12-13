@@ -4,9 +4,25 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler.Host;
 
-internal sealed class GameWindow : IDisposable
+internal sealed partial class GameWindow : IDisposable
 {
-    private const string Library = "libSDL2-2.0.so.0";
+    private const string Library = "SDL2";
+
+    static GameWindow()
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            NativeLibrary.SetDllImportResolver(typeof(GameWindow).Assembly, (name, assembly, path) =>
+            {
+                if (name == Library)
+                {
+                    return NativeLibrary.Load("libSDL2-2.0.so.0", assembly, path);
+                }
+                return 0;
+            });
+        }
+    }
+
     private const string Title = "Dendy  |  Enter Start   Shift Select   Arrows Move   X A   Z B   Space Pause   M Sound   Esc Quit";
     private readonly uint[] palette = [
         0x626262, 0x001FB2, 0x2404C8, 0x5200B2, 0x730076, 0x800024, 0x730B00, 0x522800,
@@ -27,6 +43,15 @@ internal sealed class GameWindow : IDisposable
     public void Play(DendyConsole console, IRecompiledProgram program, int limit)
     {
         Check(SDL_Init(0x20));
+        SDL_SetHint("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "1");
+        if (SDL_InitSubSystem(0x2000) == 0)
+        {
+            RefreshControllers();
+        }
+        else
+        {
+            Console.Error.WriteLine($"Gamepads disabled. {Error()}");
+        }
         const int centered = 0x2FFF0000;
         window = Check(SDL_CreateWindow(Title, centered, centered, 768, 720, 0x24));
         renderer = Check(SDL_CreateRenderer(window, -1, 0));
@@ -54,6 +79,10 @@ internal sealed class GameWindow : IDisposable
         {
             while (SDL_PollEvent(out var input) != 0)
             {
+                if (input.Type is 0x653 or 0x654)
+                {
+                    RefreshControllers();
+                }
                 if (input.Type == 0x100 || (input.Type == 0x300 && input.ScanCode == 41))
                 {
                     return;
@@ -89,6 +118,8 @@ internal sealed class GameWindow : IDisposable
                 console.PlayerOne |= 4;
             }
             console.PlayerTwo = Buttons(keys, [14, 13, 24, 12, 26, 22, 4, 7]);
+            console.PlayerOne |= ReadController(controllers[0]);
+            console.PlayerTwo |= ReadController(controllers[1]);
             console.RunFrame(program);
             if (!muted && device != 0)
             {
@@ -158,6 +189,13 @@ internal sealed class GameWindow : IDisposable
         if (device != 0)
         {
             SDL_CloseAudioDevice(device);
+        }
+        foreach (var controller in controllers)
+        {
+            if (controller != 0)
+            {
+                SDL_GameControllerClose(controller);
+            }
         }
         SDL_DestroyTexture(texture);
         SDL_DestroyRenderer(renderer);

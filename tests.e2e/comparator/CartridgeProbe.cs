@@ -51,7 +51,12 @@ public sealed class CartridgeProbe : IController
             var video = core.ServiceProvider.GetService<IVideoProvider>();
             Definition = core.ControllerDefinition;
             Console.WriteLine(string.Join(" ", Definition.BoolButtons));
-            if (core.Region != DisplayType.Dendy || core.BoardName != "NROM" ||
+            var expectedBoard = "NROM";
+            if (((image[6] >> 4) | (image[7] & 0xF0)) == 4)
+            {
+                expectedBoard = "TxROM";
+            }
+            if (core.Region != DisplayType.Dendy || core.BoardName != expectedBoard ||
                 video.BufferWidth != 256 || video.BufferHeight != 240)
             {
                 throw new InvalidOperationException($"Unexpected profile {core.Region} {core.BoardName} {video.BufferWidth}x{video.BufferHeight}");
@@ -61,7 +66,8 @@ public sealed class CartridgeProbe : IController
                 core.MemoryCallbacks.Add(new MemoryCallback("System Bus", kind, "io", (address, value, flags) =>
                 {
                     if ((address >= 0x2000 && address <= 0x4017 &&
-                        (address != 0x2002 || (value & 0x80) != 0)) || address == 0xFFFA)
+                        (address != 0x2002 || (value & 0x80) != 0)) || address == 0xFFFA ||
+                        (address >= 0x8000 && kind == MemoryCallbackType.Write))
                     {
                         events.WriteLine($"{core.TotalExecutedCycles} {kind} {address:X4} {value:X2}");
                     }

@@ -102,16 +102,27 @@ public sealed class GameHost
         using var pixels = File.Create(Path.Combine(directory, "pixels.bin"));
         using var events = File.CreateText(Path.Combine(directory, "events.log"));
         using var states = File.CreateText(Path.Combine(directory, "frames.log"));
+        var work = new byte[2048];
+        var boundary = (long)DendyConsole.FirstFrameCycles;
         console.Cpu.BusAccessed += access =>
         {
+            if (console.Cycles == boundary)
+            {
+                for (ushort index = 0; index < work.Length; index++)
+                {
+                    work[index] = console.Peek(index);
+                }
+                memory.Write(work);
+                boundary += DendyConsole.CyclesPerFrame;
+            }
             var address = access.Address;
             if ((address >= 0x2000 && address <= 0x4017 &&
-                (address != 0x2002 || (access.Value & 0x80) != 0)) || address == 0xFFFA)
+                (address != 0x2002 || (access.Value & 0x80) != 0)) || address == 0xFFFA ||
+                    (address >= 0x8000 && access.Kind == BusAccessKind.Write))
             {
                 events.WriteLine($"{console.Cycles} {access.Kind} {address:X4} {access.Value:X2}");
             }
         };
-        var work = new byte[2048];
         for (var frame = 1; frame <= frames; frame++)
         {
             if (script.TryGetValue(frame, out var buttons))
@@ -121,11 +132,6 @@ public sealed class GameHost
             console.RunFrame(program);
             audio.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(console.Samples));
             pixels.Write(console.Pixels);
-            for (ushort index = 0; index < work.Length; index++)
-            {
-                work[index] = console.Peek(index);
-            }
-            memory.Write(work);
             var cpu = console.Cpu.State;
             states.WriteLine($"{frame} {console.Cycles} {cpu.ProgramCounter:X4} {cpu.Accumulator:X2} {cpu.X:X2} {cpu.Y:X2} {cpu.StackPointer:X2} {console.PlayerOne:X2}");
         }

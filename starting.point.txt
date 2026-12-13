@@ -16,7 +16,7 @@ Priorities
      image after verifying its identity. Keep the original intact and make edits reversible.
 
 Design
-  Cartridge   Parse the image, validate sizes and identify the board. Start with fixed NROM.
+  Cartridge   Parse the image, validate sizes and identify the board. Support NROM and selected MMC3 boards.
               Distinguish CPU addresses, physical program offsets and graphics storage.
   CPU         Decode the NES 6502 variant. Account for addressing, flags, stack, interrupt entry,
               page crossings and bus accesses. Make unsupported operations visible.
@@ -37,7 +37,7 @@ Working baseline
   To verify the trace independently, see resources.howto/howto.comparator.txt.
 
   NromCartridge.FromINes validates section bounds, hashes the entire iNES image and maps
-  16 or 32 KiB of PRG. NesPipeline.Compile starts at reset. Instruction records carry the
+  NROM PRG or banked MMC3 ROM. NesPipeline.Compile starts at reset. Instruction records carry the
   CPU address and the physical PRG offset of each encoded byte. Preserve these records for
   both baseline and future readable output. Avoid parsing the generated C# for analysis.
 
@@ -45,14 +45,20 @@ Working baseline
   instruction using PC and physical offsets. The next Step uses the live PC. Fetches
   check the actual bus bytes against compiled expectations. No extra reads are allowed.
   A mapper change needs a compiled entry for the new mapping. Unrecognized code stops.
-  Only NROM is implemented. There is no code execution from RAM or source edit protocol.
+  There is no code execution from RAM or source edit protocol.
+  Each MMC3 console owns its PRG/CHR selection, mirroring, PRG RAM control
+  and IRQ counter. Rendering approximates normal scanline counter clocks.
+  MMC3 compilation scans documented opcode candidates across all 8 KiB banks.
+  Dispatch by physical PRG offset with the live CPU PC. Split instructions
+  retain separate operand mappings. The map labels offsets within banks.
+  Data can appear in this candidate list. Reachability is not implied.
 
   RecompiledMachine starts after reset and records each CPU bus access.
   Generated operations and the independent test CPU cover the 151 documented
   NES 6502 opcodes. See fixtures/nes6502/source.txt and howto.prove-an-instruction.txt.
   NROM reads support RAM and PRG including mirrors. Writes support internal RAM
   and mirrors. Unimplemented I/O reads and writes fail at the bus.
-  Discovery starts at reset and follows both branch paths, JSR targets and continuations.
+  NROM discovery starts at reset and follows both branch paths, JSR targets and continuations.
   RTS, RTI, BRK and indirect jumps end a path. The live PC determines the next
   dispatch. Uncompiled targets stop explicitly. A visited location ends only
   that path. Unsupported instructions on either path stop compilation.
@@ -68,10 +74,15 @@ Working baseline
   The host can record scripted input, RAM, palette indices and I/O. Run
   tests.e2e/comparator/compare-game.sh as described in howto.comparator.txt.
   Run dotnet run -c Release --project /tmp/nes-project -- input.nes --play
-  on Linux with SDL2. The host queues 48 kHz audio, reads keyboard controls
+  with SDL2. The host queues 48 kHz audio, reads keyboard and two gamepads
   and saves battery-backed PRG RAM on normal exit. Pulse, triangle and noise
   channels are implemented. DMC playback stops explicitly. See README.md
   for keys. Verify the window under Xvfb with tests.e2e/standalone/check-window.sh.
+
+  Generated command.play.sh and command.play.ps1 expect a private rom.nes
+  beside Game.csproj. command.release.sh supports show, release, push and
+  --full for Linux or Windows x64. See README.md for command.release.settings.
+  Deployments include the cartridge. Keep targets private and outside Git.
 
   As hardware develops, keep timed PPU and APU operations visible in generated code.
   Preserve CHR tile and palette origins. Expose sound commands and data used by CPU routines.

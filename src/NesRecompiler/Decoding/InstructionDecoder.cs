@@ -106,8 +106,37 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
 {
     public Instruction Decode(ushort address)
     {
-        var opcode = cartridge.Read(address);
-        var (operation, mode) = opcode switch
+        return DecodeAt(address, cartridge.ProgramOffset(address), null)
+            ?? throw new NotSupportedException($"Unsupported opcode ${cartridge.Read(address):X2} at CPU ${address:X4}.");
+    }
+
+    public IReadOnlyList<Instruction> DecodeBanks()
+    {
+        var candidates = new List<Instruction>();
+        for (var offset = 0; offset < cartridge.ProgramRom.Length; offset++)
+        {
+            var address = (ushort)(offset & 8191);
+            var instruction = DecodeAt(address, offset, 0);
+            if (instruction is null)
+            {
+                continue;
+            }
+            candidates.Add(instruction);
+            if (instruction.NextAddress > 8192)
+            {
+                for (var nextBank = 8192; nextBank < cartridge.ProgramRom.Length; nextBank += 8192)
+                {
+                    candidates.Add(DecodeAt(address, offset, nextBank)!);
+                }
+            }
+        }
+        return candidates;
+    }
+
+    private Instruction? DecodeAt(ushort address, int offset, int? nextBank)
+    {
+        var opcode = cartridge.ProgramRom.Span[offset];
+        (Operation Operation, AddressMode Mode)? decoded = opcode switch
         {
             0x00 => (Operation.Break, AddressMode.Implied),
             0x01 => (Operation.Or, AddressMode.IndexedIndirect),
@@ -260,23 +289,42 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
             0xF9 => (Operation.SubtractWithCarry, AddressMode.AbsoluteY),
             0xFD => (Operation.SubtractWithCarry, AddressMode.AbsoluteX),
             0xFE => (Operation.Increment, AddressMode.AbsoluteX),
-            _ => throw new NotSupportedException($"Unsupported opcode ${opcode:X2} at CPU ${address:X4}.")
+            _ => null
         };
+        if (decoded is not { } instruction)
+        {
+            return null;
+        }
 
-        var location = new CodeLocation(address, cartridge.ProgramOffset(address), null, null);
+        var (operation, mode) = instruction;
+        int Resolve(int displacement)
+        {
+            if (nextBank is not int start)
+            {
+                return cartridge.ProgramOffset((ushort)(address + displacement));
+            }
+            if (address + displacement >= 8192)
+            {
+                return start + address + displacement - 8192;
+            }
+            return offset + displacement;
+        }
+
+        var location = new CodeLocation(address, offset, null, null);
         if (mode is AddressMode.Implied or AddressMode.Accumulator)
         {
             return new Instruction(location, operation, 0, opcode, mode);
         }
 
-        var operandAddress = (ushort)(address + 1);
-        ushort operand = cartridge.Read(operandAddress);
-        location = location with { OperandOffset = cartridge.ProgramOffset(operandAddress) };
-        if (mode is AddressMode.Absolute or AddressMode.AbsoluteX or AddressMode.AbsoluteY or AddressMode.Indirect)
+        var wide = mode is AddressMode.Absolute or AddressMode.AbsoluteX or AddressMode.AbsoluteY or AddressMode.Indirect;
+        var low = Resolve(1);
+        ushort operand = cartridge.ProgramRom.Span[low];
+        location = location with { OperandOffset = low };
+        if (wide)
         {
-            var highAddress = (ushort)(address + 2);
-            operand |= (ushort)(cartridge.Read(highAddress) << 8);
-            location = location with { HighOffset = cartridge.ProgramOffset(highAddress) };
+            var high = Resolve(2);
+            operand |= (ushort)(cartridge.ProgramRom.Span[high] << 8);
+            location = location with { HighOffset = high };
         }
         return new Instruction(location, operation, operand, opcode, mode);
     }

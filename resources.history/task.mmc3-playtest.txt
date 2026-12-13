@@ -1,0 +1,37 @@
+TASK  Recompile a local mapper 4 game with SDL controllers and release scripts
+STATUS  Done 2026-12-14
+
+The first three checks stopped on unsupported mapper 4. After adding MMC3,
+the bank test stopped at the second physical entry for the same CPU PC.
+A fourth test caught an instruction starting at $9FFF with its operand
+in a switchable slot. Generated methods now dispatch by physical offset
+with separate guards for each possible mapping across a slot boundary.
+The scan includes data that decodes as instructions. Only the live PC
+and mapper select execution. The runtime never invokes a reference CPU.
+The IRQ counter is approximate for regular background and sprite fetches.
+See https://www.nesdev.org/wiki/MMC3 for the hardware model.
+
+The first replay differed at frame four by one RAM byte. The synthetic
+increment test confirmed that sampling after the instruction recorded a
+write belonging to the next frame. The host now captures RAM at the exact
+frame boundary. The comparator also checks mapper writes and board identity.
+
+All 96 tests passed with the extended opcode corpus, plus nine Dendy probes.
+A local mapper 4 cartridge reached level one with scripted movement and
+action buttons. The 2400-frame replay matched NesHawk 2.11 on RAM and
+palette indices. Of 734820 recorded events, 597504 DMA writes were one
+cycle later as documented. The other timestamps matched. PCM, later levels,
+physical gamepads and the Windows desktop remain unverified.
+
+Check the standalone host with tests.e2e/standalone/check-project.sh,
+check-window.sh and check-release.sh. All passed. The SDL probe initially
+reported no A button. It now passes all face buttons, directions, Select,
+Start and two-player hotplug. Run it without physical controllers using
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy dotnet run -c Release --project tests.e2e/standalone/pads
+
+The generated project includes play commands and an incremental release
+script. Local checks covered new, unchanged, one-file and full deployments.
+The Linux launcher runs the DLL through dotnet for shares without execute
+bits. Published Linux launchers and binaries get execute permission before
+packaging. A self-contained Windows x64 package with verified SDL2 was built
+locally. No remote release ran. The private settings are outside Git.

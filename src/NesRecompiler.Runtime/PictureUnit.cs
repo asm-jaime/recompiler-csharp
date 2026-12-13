@@ -2,7 +2,8 @@ namespace NesRecompiler.Runtime;
 
 internal sealed partial class PictureUnit
 {
-    private readonly byte[] patterns = new byte[8192];
+    private readonly byte[] patterns;
+    private readonly Mmc3? mapper;
     private readonly byte[] names = new byte[4096];
     private readonly byte[] palette = new byte[32];
     private readonly byte[] sprites = new byte[256];
@@ -24,10 +25,15 @@ internal sealed partial class PictureUnit
     private int line = 291;
     private int dot;
 
-    public PictureUnit(NromCartridge cartridge)
+    public PictureUnit(NromCartridge cartridge, Mmc3? mapper)
     {
         writablePatterns = cartridge.CharacterRom.IsEmpty;
-        cartridge.CharacterRom.Span.CopyTo(patterns);
+        this.mapper = mapper;
+        patterns = writablePatterns switch
+        {
+            true => new byte[8192],
+            false => cartridge.CharacterRom.ToArray()
+        };
         fourScreen = cartridge.FourScreen;
         vertical = cartridge.VerticalMirroring;
     }
@@ -185,7 +191,7 @@ internal sealed partial class PictureUnit
         {
             return location & 0xFFF;
         }
-        if (vertical)
+        if (mapper?.Vertical ?? vertical)
         {
             return location & 0x7FF;
         }
@@ -203,7 +209,7 @@ internal sealed partial class PictureUnit
 
     private byte ReadMemory(int location) => location switch
     {
-        < 0x2000 => patterns[location],
+        < 0x2000 => patterns[mapper?.CharacterOffset(location) ?? location],
         < 0x3F00 => names[NameIndex(location)],
         _ => palette[PaletteIndex(location)]
     };

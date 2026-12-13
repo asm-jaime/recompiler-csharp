@@ -6,6 +6,8 @@ public sealed class NromCartridge
 {
     private readonly byte[] program;
 
+    public ReadOnlyMemory<byte> ProgramRom => program;
+    public bool UsesMmc3 { get; }
     public string ImageSha256 { get; }
     public ReadOnlyMemory<byte> CharacterRom { get; }
     public bool VerticalMirroring { get; }
@@ -16,6 +18,7 @@ public sealed class NromCartridge
     private NromCartridge(byte[] program, byte[] characters, ReadOnlySpan<byte> image)
     {
         this.program = program;
+        UsesMmc3 = (image[6] >> 4) == 4;
         ImageSha256 = Convert.ToHexString(SHA256.HashData(image));
         CharacterRom = characters;
         VerticalMirroring = (image[6] & 1) != 0;
@@ -47,11 +50,15 @@ public sealed class NromCartridge
         }
 
         var mapper = (image[6] >> 4) | (image[7] & 0xF0);
-        if (mapper != 0)
+        if (mapper is not (0 or 4))
         {
-            throw new NotSupportedException($"Unsupported iNES mapper {mapper}. Only NROM is available.");
+            throw new NotSupportedException($"Unsupported iNES mapper {mapper}.");
         }
-        if (image[4] is not (1 or 2) || image[5] > 1)
+        if (mapper == 4 && (image[4] is not (2 or 4 or 8 or 16 or 32) || image[5] is not (1 or 2 or 4 or 8 or 16 or 32)))
+        {
+            throw new NotSupportedException($"Unsupported MMC3 size, {image[4]} PRG and {image[5]} CHR banks.");
+        }
+        if (mapper == 0 && (image[4] is not (1 or 2) || image[5] > 1))
         {
             throw new NotSupportedException($"Unsupported NROM size, {image[4]} PRG and {image[5]} CHR banks.");
         }
@@ -88,6 +95,10 @@ public sealed class NromCartridge
         if (address < 0x8000)
         {
             throw new NotSupportedException($"Address ${address:X4} is outside NROM PRG.");
+        }
+        if (UsesMmc3)
+        {
+            return new Mmc3(this).ProgramOffset(address);
         }
         return (address - 0x8000) % program.Length;
     }
