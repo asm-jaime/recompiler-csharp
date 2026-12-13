@@ -16,20 +16,15 @@ public sealed class GameHost
             var cartridge = NromCartridge.FromINes(File.ReadAllBytes(args[0]));
             var console = DendyConsole.PowerOn(cartridge);
             console.Cpu.RequireImage(expectedImage);
+            if (program is IProgramData data)
+            {
+                data.Install(console);
+            }
+            new GraphicsResources().Load(ResourceFolder(), console, cartridge);
             if (args.Length >= 4 && args[1] == "--record")
             {
-                var script = new Dictionary<int, byte>();
-                var frames = FrameCount(args[3]);
-                foreach (var item in args.Skip(4))
-                {
-                    var pair = item.Split('=');
-                    if (pair.Length != 2 || !int.TryParse(pair[0], out var frame) || frame < 1 || frame > frames ||
-                        !script.TryAdd(frame, Convert.ToByte(pair[1], 16)))
-                    {
-                        throw new FormatException($"Invalid input change {item}");
-                    }
-                }
-                Record(console, program, args[2], frames, script);
+                var replay = Replay.Parse(args[3], args.Skip(4));
+                Record(console, program, args[2], replay.Frames, replay.Changes);
             }
             else if (args.Length is 2 or 3 && args[1] == "--play")
             {
@@ -52,11 +47,25 @@ public sealed class GameHost
             return 0;
         }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException
-            or InvalidOperationException or UnauthorizedAccessException or FormatException or OverflowException or DllNotFoundException)
+            or InvalidOperationException or UnauthorizedAccessException or FormatException or OverflowException or ArgumentException or DllNotFoundException)
         {
             Console.Error.WriteLine(error.Message);
             return 1;
         }
+    }
+
+    private string ResourceFolder()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        for (var parent = directory; parent is not null; parent = parent.Parent)
+        {
+            if (parent.Name == "bin" && parent.Parent is { } project &&
+                File.Exists(Path.Combine(project.FullName, "Game.csproj")))
+            {
+                return Path.Combine(project.FullName, "resources");
+            }
+        }
+        return Path.Combine(directory.FullName, "resources");
     }
 
     private int FrameCount(string value)

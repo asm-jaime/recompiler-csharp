@@ -1,0 +1,184 @@
+using NesRecompiler.Decoding;
+using NesRecompiler.Discovery;
+using NesRecompiler.Runtime;
+using NesRecompiler.Writing;
+
+namespace NesRecompiler;
+
+public sealed class ProjectSource
+{
+    private readonly ProgramWriter writer = new();
+    private readonly InstructionWriter operations = new();
+    private readonly Dictionary<ushort, string> portNames = typeof(Ports).GetFields()
+        .GroupBy(field => (ushort)field.GetRawConstantValue()!)
+        .ToDictionary(group => group.Key, group => group.First().Name);
+
+    public Dictionary<string, string> Write(Compilation compilation, NromCartridge cartridge, ExecutionMap map)
+    {
+        var files = new Dictionary<string, string>();
+        var banked = cartridge.UsesMmc3;
+        var pages = writer.Pages(compilation.Instructions, banked);
+        files["RecompiledProgram.cs"] = writer.Main(pages.Select(page => page.Key), cartridge.ImageSha256, banked);
+
+        var owners = new Dictionary<Instruction, string>();
+        var methods = new Dictionary<string, List<string>>();
+        var ram = new SortedSet<ushort>();
+        var routines = map.Routines().ToArray();
+        var roots = routines.ToDictionary(routine => routine.Body[0], routine => routine.Name);
+        foreach (var (name, body) in routines)
+        {
+            var path = name switch
+            {
+                "Reset" => "Reset.cs",
+                "Nmi" or "Irq" => "Interrupts.cs",
+                _ => $"Routines/Bank_{body[0].ProgramOffset / 8192:X2}/{name}.cs"
+            };
+            foreach (var instruction in body)
+            {
+                owners.Add(instruction, name);
+            }
+            if (!methods.TryGetValue(path, out var list))
+            {
+                list = [];
+                methods.Add(path, list);
+            }
+            var start = body[0];
+            var entry = map.Visited[start].Min();
+            list.Add($"    private const ushort Address_{name} = 0x{entry:X4};");
+            var ordered = body.OrderBy(i => i.ProgramOffset < start.ProgramOffset).ThenBy(i => i.ProgramOffset);
+            list.Add(writer.Method(name, ordered, banked, instruction =>
+            {
+                if (instruction.Operation is Operation.JumpToSubroutine or Operation.JumpAbsolute &&
+                    map.Transfers.TryGetValue(instruction, out var targets) && targets.Count == 1 &&
+                    roots.TryGetValue(targets.First(), out var destination) && map.Visited[targets.First()].Min() == instruction.Operand)
+                {
+                    return operations.Write(instruction, "Address_" + destination);
+                }
+                return operations.Write(instruction, Operand(instruction, ram, banked));
+            }));
+        }
+        foreach (var (path, source) in methods)
+        {
+            files["Recompiled/" + path] = Partial(source);
+        }
+        foreach (var bank in pages.GroupBy(page => page.Key / 32))
+        {
+            var dispatch = new List<string>();
+            var unresolved = new List<string>();
+            foreach (var page in bank)
+            {
+                var known = page.Where(owners.ContainsKey).ToArray();
+                var fallback = page.Where(i => !owners.ContainsKey(i)).ToArray();
+                var method = $"Page{page.Key:X2}";
+                var missing = "throw Missing(machine);";
+                if (fallback.Length > 0)
+                {
+                    var other = method;
+                    if (known.Length > 0)
+                    {
+                        other = $"Unresolved{page.Key:X2}";
+                        missing = $"{other}(machine); return;";
+                    }
+                    unresolved.Add(writer.Method(other, fallback, banked, i => operations.Write(i)));
+                }
+                if (known.Length > 0)
+                {
+                    dispatch.Add(writer.Method(method, known, banked, i => $"{owners[i]}(machine);", missing));
+                }
+            }
+            if (dispatch.Count > 0)
+            {
+                files[$"Recompiled/Dispatch/Bank_{bank.Key:X2}.cs"] = Partial(dispatch);
+            }
+            if (unresolved.Count > 0)
+            {
+                files[$"Recompiled/Unresolved/Bank_{bank.Key:X2}.cs"] = Partial(unresolved);
+            }
+        }
+
+        var data = new DataWriter();
+        data.Write(files, cartridge, map, ram);
+        files["instructions.tsv"] = Map(compilation.Instructions.Where(owners.ContainsKey), map, owners);
+        files["unresolved.tsv"] = Map(compilation.Instructions.Where(i => !owners.ContainsKey(i)), map, owners);
+        files["transfers.tsv"] = string.Join(Environment.NewLine,
+            map.Transfers.OrderBy(entry => entry.Key.ProgramOffset).SelectMany(entry =>
+                entry.Value.Select(target => $"{entry.Key.ProgramOffset:X5}\t{entry.Key.Operation}\t{target.ProgramOffset:X5}\t{owners[target]}"))
+            .Prepend("SourcePRG\tOperation\tTargetPRG\tMethod"));
+        files["resources/graphics/sprites.tsv"] = Tiles(map.Tiles.Values.Where(use => use.Sample.Object >= 0));
+        files["resources/graphics/backgrounds.tsv"] = Tiles(map.Tiles.Values.Where(use => use.Sample.Object < 0));
+        files["resources/index.html"] = new GraphicsIndex().Write(cartridge, map);
+        return files;
+    }
+
+    private string Tiles(IEnumerable<TileUse> uses)
+    {
+        var rows = uses.OrderBy(use => use.Sample.Offset).ThenBy(use => use.FirstFrame).Select(use =>
+        {
+            var tile = use.Sample;
+            var index = (tile.Offset % 1024) / 16;
+            return $"chr-{tile.Offset / 1024:D3}.png\t{index % 8}\t{index / 8}\t{tile.Offset:X5}\t{tile.Pattern:X4}\t" +
+                $"{tile.Palette % 4}\t{tile.Ink1:X2}\t{tile.Ink2:X2}\t{tile.Ink3:X2}\t{use.FirstFrame}\t{use.LastFrame}\t" +
+                $"{tile.X}\t{tile.Y}\t{tile.Object}\t{(tile.Flags & 64) != 0}\t{(tile.Flags & 128) != 0}\t{(tile.Flags & 32) != 0}";
+        });
+        return string.Join(Environment.NewLine, rows.Prepend(
+            "Sheet\tColumn\tRow\tCHR\tPPU\tPalette\tInk1\tInk2\tInk3\tFirstFrame\tLastFrame\tFirstX\tFirstY\tFirstOAM\tFlipX\tFlipY\tBehind"));
+    }
+
+    private string Map(IEnumerable<Instruction> instructions, ExecutionMap map, Dictionary<Instruction, string> owners)
+    {
+        var rows = instructions.OrderBy(i => i.ProgramOffset).Select(instruction =>
+        {
+            var addresses = "";
+            if (map.Visited.TryGetValue(instruction, out var pcs))
+            {
+                addresses = string.Join(",", pcs.Order().Select(pc => pc.ToString("X4")));
+            }
+            return $"{addresses}\t{instruction.ProgramOffset:X5}\t{instruction.OperandOffset:X5}\t{instruction.HighOffset:X5}\t" +
+                $"{instruction.Operation}\t{instruction.Mode}\t{instruction.Operand:X4}\t{owners.GetValueOrDefault(instruction, "Unresolved")}";
+        });
+        return string.Join(Environment.NewLine, rows.Prepend("CPU\tPRG\tOperandPRG\tHighPRG\tOperation\tMode\tOperand\tMethod"));
+    }
+
+    private string? Operand(Instruction instruction, SortedSet<ushort> ram, bool banked)
+    {
+        if (instruction.Mode is AddressMode.Immediate or AddressMode.Relative or AddressMode.Implied or AddressMode.Accumulator ||
+            instruction.Operation is Operation.JumpAbsolute or Operation.JumpToSubroutine)
+        {
+            return null;
+        }
+        if (instruction.Operand < 0x800)
+        {
+            ram.Add(instruction.Operand);
+            return $"Ram.Ram_{instruction.Operand:X4}";
+        }
+        if (instruction.Mode != AddressMode.Absolute)
+        {
+            return null;
+        }
+        var store = instruction.Operation is Operation.StoreAccumulator or Operation.StoreAccumulatorAbsolute
+            or Operation.StoreX or Operation.StoreY;
+        var register = instruction.Operand switch
+        {
+            Ports.ControllerOne when store => nameof(Ports.ControllerStrobe),
+            Ports.ControllerTwo when store => nameof(Ports.AudioFrameCounter),
+            Ports.ControllerOne => nameof(Ports.ControllerOne),
+            Ports.ControllerTwo => nameof(Ports.ControllerTwo),
+            >= 0x8000 when !banked || !store => null,
+            _ => portNames.GetValueOrDefault(instruction.Operand)
+        };
+        if (register is null)
+        {
+            return null;
+        }
+        return "Ports." + register;
+    }
+
+    private string Partial(IEnumerable<string> methods) => $$"""
+        using NesRecompiler.Runtime;
+
+        public sealed partial class RecompiledProgram
+        {
+        {{string.Join(Environment.NewLine, methods)}}
+        }
+        """;
+}

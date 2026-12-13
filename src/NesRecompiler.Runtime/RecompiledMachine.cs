@@ -33,6 +33,7 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
     public bool Zero => (State.Status & 0x02) != 0;
     public long Cycles { get; private set; }
     public event Action<BusAccess>? BusAccessed;
+    public event Action<ushort>? DataRead;
 
     public int ProgramOffset(int displacement) => bus.ProgramOffset((ushort)(ProgramCounter + displacement));
 
@@ -46,19 +47,15 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
 
     public byte PeekZeroPage(byte address) => bus.Peek(address);
 
-    public void LoadAccumulatorImmediate(byte value)
+    public void LoadAccumulatorImmediate(byte value, byte? replacement = null)
     {
-        Fetch(0xA9);
-        PollIrq();
-        Fetch(value);
+        value = Immediate(0xA9, value, replacement);
         State = State with { Accumulator = value, Status = LoadStatus(value) };
     }
 
-    public void LoadXImmediate(byte value)
+    public void LoadXImmediate(byte value, byte? replacement = null)
     {
-        Fetch(0xA2);
-        PollIrq();
-        Fetch(value);
+        value = Immediate(0xA2, value, replacement);
         State = State with { X = value, Status = LoadStatus(value) };
     }
 
@@ -68,7 +65,7 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
         Fetch((byte)address);
         Fetch((byte)(address >> 8));
         PollIrq();
-        var value = Read(address);
+        var value = ReadData(address);
         State = State with { Accumulator = value, Status = LoadStatus(value) };
     }
 
@@ -246,7 +243,13 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
         State = State with { ProgramCounter = (ushort)(address + 1) };
     }
 
-    private byte Read(ushort address)
+    private byte ReadData(ushort address)
+    {
+        DataRead?.Invoke(address);
+        return Read(address, true);
+    }
+
+    private byte Read(ushort address, bool data = false)
     {
         if (console != null && console.TakeDma(out var page))
         {
@@ -259,6 +262,12 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
             {
                 Write(0x2004, ReadBus((ushort)((page << 8) | index)));
             }
+        }
+        if (data && bus is DendyConsole dendy)
+        {
+            var value = dendy.ReadData(address);
+            Record(BusAccessKind.Read, address, value);
+            return value;
         }
         return ReadBus(address);
     }

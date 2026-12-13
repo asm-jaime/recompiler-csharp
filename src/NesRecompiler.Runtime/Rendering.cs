@@ -1,7 +1,12 @@
 namespace NesRecompiler.Runtime;
 
+public readonly record struct TileSample(int Offset, int Pattern, int Palette, byte Ink1, byte Ink2, byte Ink3,
+    int X, int Y, int Object, byte Flags);
+
 internal sealed partial class PictureUnit
 {
+    public Action<TileSample>? Sampled { get; set; }
+    public GraphicsOverrides Graphics { get; } = new();
     private readonly int[] spriteRow = new int[8];
     private int spriteCount;
 
@@ -86,26 +91,28 @@ internal sealed partial class PictureUnit
     private byte RenderPixel(int x)
     {
         var index = 0;
+        var backgroundOpaque = false;
         if ((mask & 8) != 0 && (x >= 8 || (mask & 2) != 0))
         {
-            index = Background(x);
+            index = Background(x, out backgroundOpaque);
         }
         if ((mask & 16) != 0 && (x >= 8 || (mask & 4) != 0))
         {
-            index = Sprite(x, index);
+            index = Sprite(x, index, backgroundOpaque);
         }
         if ((mask & 0x18) == 0 && (address & 0x3F00) == 0x3F00)
         {
             index = PaletteIndex(address);
         }
+        var color = Graphics.Color(index, palette[index]);
         if ((mask & 1) != 0)
         {
-            return (byte)(palette[index] & 0x30);
+            return (byte)(color & 0x30);
         }
-        return palette[index];
+        return color;
     }
 
-    private int Background(int x)
+    private int Background(int x, out bool opaque)
     {
         var horizontal = ((address & 31) << 3) + fineX + x;
         var location = (address & 0x0FE0) | ((horizontal >> 3) & 31);
@@ -115,17 +122,28 @@ internal sealed partial class PictureUnit
         }
         var tile = names[NameIndex(location)];
         var pattern = ((control & 16) << 8) + tile * 16 + (address >> 12);
-        var color = Texel(pattern, 7 - (horizontal & 7));
+        var bit = 7 - (horizontal & 7);
+        var color = Texel(Graphics.Backgrounds ?? patterns, pattern, bit);
+        opaque = color != 0;
+        if (Graphics.Backgrounds is not null)
+        {
+            opaque = Texel(patterns, pattern, bit) != 0;
+        }
         if (color == 0)
         {
             return 0;
         }
         var attribute = (location & 0xC00) | 0x3C0 | ((location >> 4) & 0x38) | ((location >> 2) & 7);
         var shift = ((location >> 4) & 4) | (location & 2);
-        return ((names[NameIndex(attribute)] >> shift) & 3) * 4 + color;
+        var group = (names[NameIndex(attribute)] >> shift) & 3;
+        if (Sampled is not null)
+        {
+            Capture(pattern, group, x, -1, 0);
+        }
+        return group * 4 + color;
     }
 
-    private int Sprite(int x, int background)
+    private int Sprite(int x, int background, bool backgroundOpaque)
     {
         for (var index = 0; index < spriteCount; index++)
         {
@@ -151,30 +169,41 @@ internal sealed partial class PictureUnit
             {
                 pattern = ((tile & 1) << 12) | ((tile & 0xFE) << 4) | ((row & 8) << 1);
             }
-            var color = Texel(pattern + (row & 7), column);
+            var location = pattern + (row & 7);
+            if (offset == 0 && x < 255 && backgroundOpaque && Texel(patterns, location, column) != 0)
+            {
+                status |= 0x40;
+            }
+            var color = Texel(Graphics.Sprites ?? patterns, location, column);
             if (color == 0)
             {
                 continue;
             }
-            if (background != 0)
+            if (Sampled is not null)
             {
-                if (offset == 0 && x < 255)
-                {
-                    status |= 0x40;
-                }
-                if ((flags & 0x20) != 0)
-                {
-                    return background;
-                }
+                Capture(pattern, 4 + (flags & 3), x, offset / 4, flags);
+            }
+            if (background != 0 && (flags & 0x20) != 0)
+            {
+                return background;
             }
             return 0x10 + (flags & 3) * 4 + color;
         }
         return background;
     }
 
-    private int Texel(int pattern, int shift)
+    private void Capture(int pattern, int group, int x, int sprite, byte flags)
+    {
+        var tile = pattern & ~15;
+        var offset = mapper?.CharacterOffset(tile) ?? tile;
+        var slot = group * 4;
+        Sampled?.Invoke(new TileSample(offset, tile, group, palette[slot + 1], palette[slot + 2],
+            palette[slot + 3], x, line, sprite, flags));
+    }
+
+    private int Texel(byte[] layer, int pattern, int shift)
     {
         pattern = mapper?.CharacterOffset(pattern) ?? pattern;
-        return ((patterns[pattern] >> shift) & 1) | (((patterns[pattern + 8] >> shift) & 1) << 1);
+        return ((layer[pattern] >> shift) & 1) | (((layer[pattern + 8] >> shift) & 1) << 1);
     }
 }

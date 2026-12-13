@@ -1,10 +1,9 @@
-STATUS  Ready for user playtest
+STATUS  Ready for user edits
 
-Completed resources.history/task.mmc3-playtest.txt. The user has a private
-project beside their Genesis example. Run bash command.play.sh from that
-project or inspect the target with bash command.release.sh show.
-The release command includes the cartridge and uses the local settings.
+Completed resources.history/task.graphics-and-routines.txt. In the private
+project, open resources/index.html to find sprites and palettes, or editing.txt
+for code and data. Restart the game after saving an edit. The release script
+includes graphics and palette resources. No remote deployment ran.
 
-Wait for feedback on physical controllers, Windows playback, sound and
-gameplay. For a divergence, collect input and the first bad frame using
-resources.howto/howto.comparator.txt.
+Await feedback on editing or gameplay. For any mismatch, retain the original
+image and replay input. See resources.howto/howto.comparator.txt.

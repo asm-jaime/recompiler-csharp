@@ -2,12 +2,12 @@ namespace NesRecompiler.Runtime;
 
 public sealed partial class RecompiledMachine
 {
-    public byte Immediate(byte opcode, byte value)
+    public byte Immediate(byte opcode, byte value, byte? replacement = null)
     {
         Fetch(opcode);
         PollIrq();
         Fetch(value);
-        return value;
+        return replacement ?? value;
     }
 
     public byte ZeroPage(byte opcode, byte address)
@@ -67,15 +67,15 @@ public sealed partial class RecompiledMachine
 
     private ushort ReadPointer(byte pointer)
     {
-        var low = Read(pointer);
-        var high = Read((byte)(pointer + 1));
+        var low = ReadData(pointer);
+        var high = ReadData((byte)(pointer + 1));
         return (ushort)(low | (high << 8));
     }
 
     public byte ReadOperand(ushort address)
     {
         PollIrq();
-        return Read(address);
+        return ReadData(address);
     }
 
     public void Store(ushort address, byte value)
@@ -86,7 +86,7 @@ public sealed partial class RecompiledMachine
 
     public void ModifyMemory(ushort address, Func<byte, byte> operation)
     {
-        var original = Read(address);
+        var original = ReadData(address);
         Write(address, original);
         PollIrq();
         Write(address, operation(original));

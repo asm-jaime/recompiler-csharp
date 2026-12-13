@@ -8,27 +8,33 @@ internal sealed class ProgramWriter
 
     public string Write(IReadOnlyList<Instruction> instructions, string imageSha256, bool banked = false)
     {
-        var pages = instructions.GroupBy(i => banked switch
+        var pages = Pages(instructions, banked);
+        var methods = pages.Select(page => Method($"Page{page.Key:X2}", page, banked, i => instructionWriter.Write(i)));
+        return Main(pages.Select(page => page.Key), imageSha256, banked, string.Join(Environment.NewLine, methods));
+    }
+
+    public IGrouping<int, Instruction>[] Pages(IEnumerable<Instruction> instructions, bool banked)
+    {
+        return instructions.GroupBy(i => banked switch
         {
             true => i.ProgramOffset >> 8,
             false => i.Address >> 8
         }).OrderBy(page => page.Key).ToArray();
+    }
+
+    public string Main(IEnumerable<int> pages, string imageSha256, bool banked, string methods = "")
+    {
         var key = banked switch
         {
             true => "machine.ProgramOffset(0)",
             false => "machine.ProgramCounter"
         };
-        Func<IGrouping<int, Instruction>, string> write = WritePage;
-        if (banked)
-        {
-            write = WriteBankPage;
-        }
-        var dispatch = pages.Select(page => $"            case 0x{page.Key:X2}: Page{page.Key:X2}(machine); return;");
+        var dispatch = pages.Select(page => $"            case 0x{page:X2}: Page{page:X2}(machine); return;");
         return $$"""
             using System;
             using NesRecompiler.Runtime;
 
-            public sealed class RecompiledProgram : IRecompiledProgram
+            public sealed partial class RecompiledProgram : IRecompiledProgram
             {
                 public void Step(RecompiledMachine machine)
                 {
@@ -50,44 +56,40 @@ internal sealed class ProgramWriter
                     return new InvalidOperationException($"No compiled code at CPU ${machine.ProgramCounter:X4}, PRG ${machine.ProgramOffset(0):X4}.");
                 }
 
-            {{string.Join(Environment.NewLine, pages.Select(write))}}
+            {{methods}}
             }
             """;
     }
 
-    private string WriteBankPage(IGrouping<int, Instruction> page)
+    public string Method(string name, IEnumerable<Instruction> instructions, bool banked,
+        Func<Instruction, string> statement, string fallback = "throw Missing(machine);")
     {
-        var cases = page.Select(instruction =>
+        var key = banked switch
         {
+            true => "machine.ProgramOffset(0)",
+            false => "machine.ProgramCounter, machine.ProgramOffset(0)"
+        };
+        var cases = instructions.Select(instruction =>
+        {
+            var match = banked switch
+            {
+                true => $"0x{instruction.ProgramOffset:X5}",
+                false => $"(0x{instruction.Address:X4}, 0x{instruction.ProgramOffset:X4})"
+            };
             var guard = "";
-            if (instruction.NextAddress > 8192)
+            if (!banked || instruction.NextAddress > 8192)
             {
                 guard = MappingGuard(instruction);
             }
-            return $"            case 0x{instruction.ProgramOffset:X5}{guard}: {instructionWriter.Write(instruction)} return;";
+            return $"            case {match}{guard}: {statement(instruction)} return;";
         });
         return $$"""
-                private void Page{{page.Key:X2}}(RecompiledMachine machine)
+                private void {{name}}(RecompiledMachine machine)
                 {
-                    switch (machine.ProgramOffset(0))
+                    switch ({{key}})
                     {
             {{string.Join(Environment.NewLine, cases)}}
-                        default: throw Missing(machine);
-                    }
-                }
-
-            """;
-    }
-
-    private string WritePage(IGrouping<int, Instruction> page)
-    {
-        return $$"""
-                private void Page{{page.Key:X2}}(RecompiledMachine machine)
-                {
-                    switch (machine.ProgramCounter, machine.ProgramOffset(0))
-                    {
-            {{string.Join(Environment.NewLine, page.Select(WriteCase))}}
-                        default: throw Missing(machine);
+                        default: {{fallback}}
                     }
                 }
 
@@ -105,18 +107,6 @@ internal sealed class ProgramWriter
         {
             guard += $" && machine.ProgramOffset(2) == 0x{high:X4}";
         }
-
         return guard;
-    }
-
-    private string WriteCase(Instruction instruction)
-    {
-        var guard = MappingGuard(instruction);
-        var statement = instructionWriter.Write(instruction);
-        return $"""
-                        case (0x{instruction.Address:X4}, 0x{instruction.ProgramOffset:X4}){guard}:
-                            {statement}
-                            return;
-            """;
     }
 }

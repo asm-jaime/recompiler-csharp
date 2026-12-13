@@ -45,13 +45,24 @@ Working baseline
   instruction using PC and physical offsets. The next Step uses the live PC. Fetches
   check the actual bus bytes against compiled expectations. No extra reads are allowed.
   A mapper change needs a compiled entry for the new mapping. Unrecognized code stops.
-  There is no code execution from RAM or source edit protocol.
+  Execution from RAM is unsupported. Immediate replacements preserve fetch checks.
   Each MMC3 console owns its PRG/CHR selection, mirroring, PRG RAM control
   and IRQ counter. Rendering approximates normal scanline counter clocks.
   MMC3 compilation scans documented opcode candidates across all 8 KiB banks.
   Dispatch by physical PRG offset with the live CPU PC. Split instructions
   retain separate operand mappings. The map labels offsets within banks.
   Data can appear in this candidate list. Reachability is not implied.
+
+  For project generation, the CLI can compile this first pass with Roslyn.
+  --trace frames [frame=buttons ...] uses the same controller syntax as --record.
+  MMC3 defaults to a 120-frame trace. NROM defaults to --static. ExecutionMap
+  records mapped instruction visits, transfers, ROM operand reads and PPU samples.
+  ProjectSource emits partial classes in Recompiled/ for reset, interrupts,
+  routines, data, dispatch and unresolved candidates. Keep fallbacks executable.
+  The generated project has no Roslyn dependency. See howto.readable-output.txt.
+  Open resources/index.html for the tile finder. Edit CHR ROM sheets in
+  resources/graphics/{sprites,backgrounds} and text in resources/palettes.
+  See howto.change-png-resource.txt. The original image remains unchanged.
 
   RecompiledMachine starts after reset and records each CPU bus access.
   Generated operations and the independent test CPU cover the 151 documented

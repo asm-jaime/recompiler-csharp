@@ -14,9 +14,9 @@ public sealed partial class RecompiledMachine
     public void JumpIndirect(ushort pointer)
     {
         Absolute(0x6C, pointer);
-        var low = Read(pointer);
+        var low = ReadData(pointer);
         PollIrq();
-        var high = Read((ushort)((pointer & 0xFF00) | (byte)(pointer + 1)));
+        var high = ReadData((ushort)((pointer & 0xFF00) | (byte)(pointer + 1)));
         State = State with { ProgramCounter = (ushort)((high << 8) | low) };
     }
 
@@ -83,7 +83,7 @@ public sealed partial class RecompiledMachine
         Push((byte)(State.Status | 0x30));
         SetFlag(InterruptDisable, true);
         var low = Read(0xFFFE);
-        var high = Read(0xFFFF);
+        var high = ReadData(0xFFFF);
         State = State with { ProgramCounter = (ushort)(low | (high << 8)) };
     }
 }

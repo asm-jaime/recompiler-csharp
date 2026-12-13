@@ -1,9 +1,12 @@
 using NesRecompiler;
+using NesRecompiler.Cli;
+using NesRecompiler.Discovery;
+using NesRecompiler.Host;
 using NesRecompiler.Runtime;
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: NesRecompiler.Cli image.nes output-directory [hex-entry ...]");
+    Console.Error.WriteLine("Usage: NesRecompiler.Cli image.nes output-directory [hex-entry ...] [--trace frames [frame=buttons ...] | --static]");
     return 2;
 }
 
@@ -16,9 +19,30 @@ try
         throw new IOException($"Output directory must be empty to preserve edits. Choose another directory: {output}");
     }
 
-    var entries = args.Skip(2).Select(value => Convert.ToUInt16(value, 16));
+    var entries = args.Skip(2).TakeWhile(value => !value.StartsWith("--")).Select(value => Convert.ToUInt16(value, 16)).ToArray();
+    var options = args.Skip(2 + entries.Length).ToArray();
+    Replay? replay = options switch
+    {
+        ["--trace", var frames, .. var changes] => Replay.Parse(frames, changes),
+        ["--static"] => null,
+        [] when cartridge.UsesMmc3 => new Replay(120, []),
+        [] => null,
+        _ => throw new FormatException("Expected --trace frames [frame=buttons ...] or --static.")
+    };
     var compilation = new NesPipeline().CompileGame(cartridge, entries);
+    var map = new ExecutionMap(cartridge, compilation.Instructions);
+    if (replay is null)
+    {
+        map.UseStaticEntries();
+    }
+    else
+    {
+        Console.WriteLine($"Tracing generated C# for {replay.Frames} Dendy frames");
+        map.Run(new TraceCompiler().Compile(compilation.Source), replay.Frames, replay.Changes);
+    }
+    var files = new ProjectSource().Write(compilation, cartridge, map);
     Directory.CreateDirectory(output);
+    new GraphicsResources().Export(Path.Combine(output, "resources"), cartridge);
     File.WriteAllText(Path.Combine(output, ".gitignore"), "*\n");
     var templates = Path.Combine(AppContext.BaseDirectory, "Templates");
     foreach (var file in Directory.EnumerateFiles(templates, "*.cs", SearchOption.AllDirectories))
@@ -44,6 +68,10 @@ try
             <ImplicitUsings>enable</ImplicitUsings>
             <Nullable>enable</Nullable>
           </PropertyGroup>
+          <ItemGroup>
+            <None Update="resources/graphics/**/*.png;resources/palettes/*.txt;resources/graphics.txt;resources/index.html;resources/graphics/*.tsv"
+                  CopyToPublishDirectory="PreserveNewest" />
+          </ItemGroup>
         </Project>
         """);
     File.WriteAllText(Path.Combine(output, "Program.cs"), $$"""
@@ -51,22 +79,37 @@ try
 
         return new GameHost().Run(args, new RecompiledProgram(), "{{cartridge.ImageSha256}}");
         """);
-    File.WriteAllText(Path.Combine(output, "RecompiledProgram.cs"), compilation.Source);
-    var addressColumn = cartridge.UsesMmc3 switch
+    File.WriteAllText(Path.Combine(output, "editing.txt"), """
+        Open resources/index.html to find sprites and backgrounds. See resources/graphics.txt.
+        Run command.play.sh or command.play.ps1 after saving changes.
+
+        Recompiled/Reset.cs starts at reset. Interrupts.cs holds observed interrupt entries.
+        Routines/Bank_XX groups low-level methods by the physical bank of their entry.
+        Names give hexadecimal PRG offset and CPU address. Follow Address_Routine references
+        and transfers.tsv to calls. Check instructions.tsv for PC and each physical byte.
+        A method handles one instruction per Step. Keep the dispatcher and cycle order intact.
+        Unresolved/ and unresolved.tsv preserve other candidates, including possible data.
+
+        Data/Ram.cs names addresses. Data/Rom_XX.cs holds bytes read as data in the trace.
+        Use tables.tsv to look up offsets and readers. Edit values in place and keep each
+        table length unchanged. Fetch checks always use the unmodified cartridge.
+        To change an immediate operand, keep its original literal and add replacement.
+        For example, machine.LoadAccumulatorImmediate(0x03, replacement: 0x05);
+        LoadXImmediate and machine.Immediate accept the same named argument.
+        Remove the argument to undo. Keep a private backup of edited files.
+        """ + Environment.NewLine);
+    foreach (var (relative, content) in files)
     {
-        true => "OffsetIn8KiBBank",
-        false => "CPU"
-    };
-    var map = compilation.Instructions.OrderBy(i => i.ProgramOffset)
-        .Select(i => $"{i.Address:X4}\t{i.ProgramOffset:X4}\t{i.OperandOffset:X4}\t{i.HighOffset:X4}\t{i.Operation}\t{i.Mode}\t{i.Operand:X4}");
-    File.WriteAllLines(Path.Combine(output, "instructions.tsv"),
-        map.Prepend($"{addressColumn}\tPRG\tOperandPRG\tHighPRG\tOperation\tMode\tOperand"));
-    Console.WriteLine($"Generated {compilation.Instructions.Count} instructions in {output}");
+        var path = Path.Combine(output, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content + Environment.NewLine);
+    }
+    Console.WriteLine($"Generated {map.Visited.Count} instructions in {map.Routines().Count()} routines with {map.Data.Count} data bytes and {compilation.Instructions.Count - map.Visited.Count} fallback candidates in {output}");
     Console.WriteLine($"Image SHA-256 {cartridge.ImageSha256}");
     return 0;
 }
 catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException
-    or FormatException or OverflowException or UnauthorizedAccessException)
+    or FormatException or OverflowException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)
 {
     Console.Error.WriteLine(error.Message);
     return 1;

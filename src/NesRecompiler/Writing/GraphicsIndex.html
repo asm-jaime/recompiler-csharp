@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NES tile finder</title>
+<style>
+*{box-sizing:border-box}
+body{background:#11131b;color:#f0f1fb;font:15px/1.5 system-ui,sans-serif;margin:0;padding:3vw}
+main{max-width:1060px;margin:auto}
+header,nav,.controls,.inks{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:22px}
+h1{font-size:28px;letter-spacing:-.8px;margin:0}h2{font-size:17px;margin:0}
+a{color:#82e6cd;text-underline-offset:4px}p{color:#b9bed3;margin:8px 0}
+.grid{display:grid;grid-template-columns:1.24fr 1fr;gap:20px}
+section{background:#1b1f2b;border:1px solid #34394a;border-radius:14px;padding:20px;min-width:0}
+.controls{min-height:36px;margin-bottom:16px}
+select,button{font:inherit;background:#272e42;color:inherit;border:1px solid #424d68;border-radius:6px;padding:6px 10px;cursor:pointer}
+select:hover,button:hover{border-color:#82e6cd}
+[hidden]{display:none!important}
+canvas,img{width:100%;image-rendering:pixelated;display:block;cursor:crosshair}
+canvas{outline:1px solid #363d52}
+#sheet{background:#424961;position:relative;aspect-ratio:1;max-width:352px;margin:0 auto 14px}
+#sheet:after{content:'';position:absolute;inset:0;pointer-events:none;background-size:12.5% 12.5%;background-image:linear-gradient(#ffffff2b 1px,transparent 1px),linear-gradient(90deg,#ffffff2b 1px,transparent 1px)}
+#focus{width:12.5%;height:12.5%;position:absolute;box-shadow:inset 0 0 0 2px #ffdb81;pointer-events:none}
+#info{font:14px/1.6 monospace;margin-top:10px;color:#ffdb81}
+.inks{gap:7px;margin:8px 0 2px}
+.inks span{background:#10131c;padding:4px 9px;display:inline-flex;align-items:center;gap:8px;border-radius:5px;font:14px monospace}
+i{width:20px;height:20px;border:1px solid #ffffff44;border-radius:4px}
+#variants{max-height:190px;overflow:auto}
+article{padding:8px 0;border-top:1px solid #384052}
+small{display:block;color:#c2c8d9;margin:4px 0}
+footer{margin:18px 0}
+@media(max-width:810px){.grid{grid-template-columns:1fr}section{padding:15px}}
+</style>
+<main>
+<header>
+<h1>NES tile finder</h1>
+<nav><a href="graphics.txt">Editing guide</a><a href="graphics/sprites.tsv">Sprite map</a><a href="graphics/backgrounds.tsv">Background map</a></nav>
+</header>
+<div class="grid">
+<section>
+<div class="controls"><h2>Replay</h2><select id="frame" aria-label="Recorded frame"></select><button id="next">Next frame →</button></div>
+<canvas id="view" width="256" height="240" aria-label="Pick a pixel in the original game"></canvas>
+<p id="hint">Click any visible pixel to find its tile and palette. Frames show the original recording.</p>
+<p id="picked" aria-live="polite"></p>
+</section>
+<section>
+<div class="controls"><select id="layer" aria-label="Layer"><option value="sprite">Sprites</option><option value="background">Backgrounds</option></select><select id="bank" aria-label="CHR bank"></select></div>
+<div id="sheet"><img id="png" alt="Editable CHR bank"><div id="focus"></div></div>
+<a id="file"></a>
+<div id="info"></div>
+<p id="description">Pick a square to see its recorded colors.</p>
+<div id="variants"></div>
+</section>
+</div>
+<footer>Use indices 1, 2 and 3 for ink. Index 0 is transparent. Edit the linked files, save and restart the game.</footer>
+</main>
+<script>
+const data = __INDEX__;
+const el = id => document.getElementById(id);
+const hex = n => n.toString(16).toUpperCase().padStart(2,'0');
+const rgb = n => '#'+data.colors[n].toString(16).padStart(6,'0');
+const frame = el('frame'), bank = el('bank'), layer = el('layer'), view = el('view');
+let scene;
+function showTile(index, preferred) {
+  const col=index%8, row=Math.floor(index/8);
+  const path='graphics/'+layer.value+'s/'+data.sheets[+bank.value];
+  el('png').src=path;
+  el('file').href=path;
+  el('file').textContent=path;
+  el('focus').style.left=col*12.5+'%';
+  el('focus').style.top=row*12.5+'%';
+  el('info').textContent='Column '+col+' · Row '+row+' · CHR $'+hex(bank.value*1024+index*16).padStart(5,'0');
+  const uses=data.tiles.filter(t=>t.layer===layer.value && t.bank===+bank.value && t.tile===index);
+  if(preferred) uses.sort((a,b)=>Number(b===preferred)-Number(a===preferred));
+  el('description').textContent=uses.length?'Palette and inks in the trace':'No recorded use for this tile.';
+  el('variants').replaceChildren();
+  el('variants').scrollTop=0;
+  for(const t of uses) {
+    const item=document.createElement('article');
+    const path='palettes/'+t.layer+'-'+t.palette+'.txt';
+    const flags=['behind','flip X','flip Y'].filter((_,i)=>t.flags&(32<<i));
+    item.innerHTML='<a href="'+path+'">'+path+'</a><div class="inks">'+t.inks.map((ink,i)=>'<span>'+(i+1)+' <i style="background:'+rgb(ink)+'"></i>'+hex(ink)+'</span>').join('')+'</div><small>First '+t.first+' · Last '+t.last+' '+flags.join(' · ')+'</small>';
+    el('variants').append(item);
+  }
+}
+function select(t) {
+  layer.value=t.layer;
+  bank.value=t.bank;
+  showTile(t.tile,t);
+}
+function draw() {
+  scene=data.frames[frame.selectedIndex];
+  const ctx=view.getContext('2d'), image=ctx.createImageData(256,240);
+  const bytes=atob(scene.pixels);
+  for(let i=0;i<bytes.length;i++){
+    const color=data.colors[bytes.charCodeAt(i)];
+    image.data.set([color>>16,(color>>8)&255,color&255,255],4*i);
+  }
+  ctx.putImageData(image,0,0);
+  let sprite=0, nearest=Infinity;
+  scene.tiles.forEach((id,i)=>{
+    if(!id || data.tiles[id-1].layer!=='sprite') return;
+    const distance=(i%256-128)**2+(Math.floor(i/256)-160)**2;
+    if(distance<nearest){sprite=id;nearest=distance}
+  });
+  select(data.tiles[(sprite||scene.tiles.find(Boolean))-1]);
+  el('picked').textContent='';
+}
+function point(event, element, width, height) {
+  const rect=element.getBoundingClientRect();
+  return [Math.min(width-1,Math.floor((event.clientX-rect.left)*width/rect.width)),Math.min(height-1,Math.floor((event.clientY-rect.top)*height/rect.height))];
+}
+if(data.sheets.length) {
+  data.sheets.forEach((name,i)=>bank.add(new Option(name,i)));
+  bank.onchange=layer.onchange=()=>showTile(0);
+  el('sheet').onclick=event=>{const [x,y]=point(event,el('sheet'),8,8);showTile(8*y+x)};
+  showTile(0);
+} else {
+  el('sheet').parentElement.hidden=true;
+  el('hint').textContent='This cartridge uploads patterns into CHR RAM. It has no fixed CHR sheets.';
+}
+if(data.frames.length) {
+  data.frames.forEach(s=>frame.add(new Option('Frame '+s.frame)));
+  frame.onchange=draw;
+  el('next').onclick=()=>{frame.selectedIndex=(frame.selectedIndex+1)%frame.length;draw()};
+  view.onclick=event=>{
+    const [x,y]=point(event,view,256,240);
+    const idx=y*256+x, tile=data.tiles[scene.tiles[idx]-1];
+    const color=hex(atob(scene.pixels).charCodeAt(idx));
+    el('picked').innerHTML='Pixel ('+x+', '+y+') · Color '+color;
+    if(tile) select(tile);
+    else el('picked').innerHTML+=' · <a href="palettes/backdrop.txt">Backdrop</a>';
+  };
+  frame.selectedIndex=Math.floor(frame.length/3);
+  draw();
+} else {
+  view.hidden=true;
+  frame.disabled=el('next').disabled=true;
+  if(data.sheets.length) el('hint').textContent='No visible tiles captured. Generate with --trace and a longer input script for screen picking.';
+}
+</script>
+</html>

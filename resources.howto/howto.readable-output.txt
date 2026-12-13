@@ -12,3 +12,27 @@ Keep a map from emitted methods to CPU addresses, program offsets and mapping co
    ordered bus accesses, timing and interrupts. Keep explicit dispatch for unknown targets.
 4. Replay both versions from the same initial state. Report the first state or bus difference
    and show representative C# before and after. Readability requires a human review too.
+
+Generated project
+  Start at Recompiled/Reset.cs. Interrupts.cs holds observed interrupt entries.
+  Follow Address_Routine constants or transfers.tsv into Routines/Bank_XX.
+  A routine name includes its physical PRG offset and a CPU entry address.
+  Shared destinations belong to one generated method. An instruction can
+  appear at multiple CPU addresses. Consult instructions.tsv for aliases.
+  The method switch runs one instruction at a time. Hardware ports have
+  symbolic constants. Ram.cs records the actual operands, including index
+  bases. Avoid assigning gameplay meanings without experimental evidence.
+
+  tables.tsv maps data reads to the observing PRG offsets. Data/Rom_XX.cs
+  groups adjacent bytes within a bank into chunks up to 256 bytes. These are
+  editing ranges. Their boundaries do not establish game data structures.
+  Replace bytes in place. An offset can also supply code. Only operand data
+  reads see the replacement. Instruction fetches retain the original bytes.
+  Use the optional replacement argument on LoadAccumulatorImmediate,
+  LoadXImmediate or Immediate for logic edits. See the generated editing.txt.
+
+  Unresolved/ preserves all other compiled candidates. It may include data
+  and unused paths. Keep this folder when editing. To refine discovery, run
+  the CLI into an empty sibling directory with a longer --trace input script,
+  then compare both outputs and carry over edits deliberately.
+  Verify with tests.e2e/standalone/check-split.sh and howto.comparator.txt.

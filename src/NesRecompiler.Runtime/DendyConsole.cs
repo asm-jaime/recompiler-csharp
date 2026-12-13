@@ -1,11 +1,18 @@
 namespace NesRecompiler.Runtime;
 
+public interface IProgramData
+{
+    void Install(DendyConsole console);
+}
+
 public sealed class DendyConsole : IConsoleBus
 {
     public const int FirstFrameCycles = 27392;
     public const int CyclesPerFrame = 35464;
     private readonly NromBus memory;
     private readonly PictureUnit picture;
+    private readonly ReadOnlyMemory<byte> original;
+    private byte[]? data;
     private readonly AudioUnit audio = new();
     private bool strobe;
     private byte firstShift;
@@ -23,6 +30,7 @@ public sealed class DendyConsole : IConsoleBus
 
     public DendyConsole(NromCartridge cartridge)
     {
+        original = cartridge.ProgramRom;
         memory = new NromBus(cartridge);
         picture = new PictureUnit(cartridge, memory.Mapper);
         cartridge.Trainer.Span.CopyTo(ProgramRam.AsSpan(0x1000));
@@ -35,6 +43,12 @@ public sealed class DendyConsole : IConsoleBus
     public byte PlayerOne { get; set; }
     public byte PlayerTwo { get; set; }
     public byte[] ProgramRam { get; } = new byte[8192];
+    public Action<TileSample>? TileSampled
+    {
+        get => picture.Sampled;
+        set => picture.Sampled = value;
+    }
+    public GraphicsOverrides Graphics => picture.Graphics;
     public byte[] Pixels => picture.Pixels;
     public ReadOnlySpan<short> Samples => audio.Samples;
     public bool IrqAsserted => audio.Interrupt || memory.Mapper?.Interrupt == true;
@@ -60,6 +74,28 @@ public sealed class DendyConsole : IConsoleBus
         >= 0x6000 => ProgramRam[address - 0x6000],
         _ => throw new NotSupportedException($"No side-effect-free view at ${address:X4}.")
     };
+
+    public void DefineTable(int offset, ReadOnlySpan<byte> values)
+    {
+        if (!values.SequenceEqual(original.Span.Slice(offset, values.Length)))
+        {
+            data ??= original.ToArray();
+        }
+        if (data is not null)
+        {
+            values.CopyTo(data.AsSpan(offset));
+        }
+    }
+
+    internal byte ReadData(ushort address)
+    {
+        Read(address);
+        if (address >= 0x8000 && data is not null)
+        {
+            openBus = data[ProgramOffset(address)];
+        }
+        return openBus;
+    }
 
     public byte Read(ushort address)
     {

@@ -1,0 +1,310 @@
+using NesRecompiler.Decoding;
+using NesRecompiler.Runtime;
+
+namespace NesRecompiler.Discovery;
+
+public sealed class Scene
+{
+    public int[] Tiles { get; } = new int[256 * 240];
+    public byte[] Colors { get; } = new byte[256 * 240];
+}
+
+public sealed class TileUse(TileSample sample, int frame, int id)
+{
+    public int Id { get; } = id;
+    public TileSample Sample { get; } = sample;
+    public int FirstFrame { get; } = frame;
+    public int LastFrame { get; set; } = frame;
+}
+
+public sealed class ExecutionMap
+{
+    private readonly NromCartridge cartridge;
+    private readonly Dictionary<int, List<Instruction>> candidates;
+    private readonly DendyConsole console;
+    private readonly Dictionary<Instruction, HashSet<Instruction>> links = [];
+    private readonly Dictionary<Instruction, string> entries = [];
+    private Instruction? current;
+    private int frame;
+    private Scene? scene;
+
+    public Dictionary<int, Scene> Scenes { get; } = [];
+
+    public Dictionary<Instruction, HashSet<ushort>> Visited { get; } = [];
+    public Dictionary<int, HashSet<int>> Data { get; } = [];
+    public Dictionary<TileSample, TileUse> Tiles { get; } = [];
+    public Dictionary<Instruction, HashSet<Instruction>> Transfers { get; } = [];
+
+    public ExecutionMap(NromCartridge cartridge, IReadOnlyList<Instruction> instructions)
+    {
+        this.cartridge = cartridge;
+        console = DendyConsole.PowerOn(cartridge);
+        candidates = instructions.GroupBy(i => i.ProgramOffset).ToDictionary(group => group.Key, group => group.ToList());
+        console.Cpu.DataRead += ObserveData;
+        if (!cartridge.CharacterRom.IsEmpty)
+        {
+            console.TileSampled = ObserveTile;
+        }
+    }
+
+    private void ObserveTile(TileSample sample)
+    {
+        var key = sample with { X = 0, Y = 0, Object = -1 };
+        if (Tiles.TryGetValue(key, out var tile))
+        {
+            tile.LastFrame = frame;
+        }
+        else
+        {
+            tile = new TileUse(sample, frame, Tiles.Count + 1);
+            Tiles.Add(key, tile);
+        }
+        if (scene is not null)
+        {
+            var index = sample.Y * 256 + sample.X;
+            if ((sample.Flags & 32) == 0 || scene.Tiles[index] == 0)
+            {
+                scene.Tiles[index] = tile.Id;
+            }
+        }
+    }
+
+    private void ObserveData(ushort address)
+    {
+        if (address < 0x8000 || current is null)
+        {
+            return;
+        }
+        var offset = console.ProgramOffset(address);
+        if (!Data.TryGetValue(offset, out var readers))
+        {
+            readers = [];
+            Data.Add(offset, readers);
+        }
+        readers.Add(current.ProgramOffset);
+    }
+
+    private Instruction? At(ushort address)
+    {
+        if (address < 0x8000 || !candidates.TryGetValue(console.ProgramOffset(address), out var choices))
+        {
+            return null;
+        }
+        foreach (var choice in choices)
+        {
+            if (!cartridge.UsesMmc3 && choice.Address != address)
+            {
+                continue;
+            }
+            if (choices.Count == 1)
+            {
+                return choice;
+            }
+            if (choice.OperandOffset is int low && console.ProgramOffset((ushort)(address + 1)) != low)
+            {
+                continue;
+            }
+            if (choice.HighOffset is int high && console.ProgramOffset((ushort)(address + 2)) != high)
+            {
+                continue;
+            }
+            return choice;
+        }
+        return null;
+    }
+
+    private void Visit(Instruction instruction, ushort pc)
+    {
+        if (!Visited.TryGetValue(instruction, out var addresses))
+        {
+            addresses = [];
+            Visited.Add(instruction, addresses);
+        }
+        addresses.Add(pc);
+    }
+
+    private void MarkEntry(Instruction? instruction, string name)
+    {
+        if (instruction is not null)
+        {
+            entries.TryAdd(instruction, name);
+        }
+    }
+
+    private void Link(Instruction source, Instruction? target)
+    {
+        if (target is null)
+        {
+            return;
+        }
+        if (!links.TryGetValue(source, out var successors))
+        {
+            successors = [];
+            links.Add(source, successors);
+        }
+        successors.Add(target);
+    }
+
+    private void Connect(Instruction source, Instruction target)
+    {
+        if (source.Operation is Operation.JumpToSubroutine or Operation.JumpIndirect or Operation.Break)
+        {
+            MarkEntry(target, "Routine");
+        }
+        else if (source.Operation is not (Operation.ReturnFromInterrupt or Operation.ReturnFromSubroutine))
+        {
+            Link(source, target);
+        }
+        if (source.Operation is Operation.JumpToSubroutine or Operation.JumpAbsolute or Operation.JumpIndirect)
+        {
+            if (!Transfers.TryGetValue(source, out var targets))
+            {
+                targets = [];
+                Transfers.Add(source, targets);
+            }
+            targets.Add(target);
+        }
+    }
+
+    public void UseStaticEntries()
+    {
+        MarkEntry(At(cartridge.ResetVector), "Reset");
+        MarkEntry(At(cartridge.NmiVector), "Nmi");
+        MarkEntry(At(cartridge.IrqVector), "Irq");
+        if (cartridge.UsesMmc3)
+        {
+            foreach (var pc in new[] { cartridge.ResetVector, cartridge.NmiVector, cartridge.IrqVector })
+            {
+                if (At(pc) is { } instruction)
+                {
+                    Visit(instruction, pc);
+                }
+            }
+            return;
+        }
+        foreach (var instruction in candidates.Values.SelectMany(group => group))
+        {
+            Visit(instruction, instruction.Address);
+            if (instruction.Operation is Operation.ReturnFromInterrupt or Operation.ReturnFromSubroutine or Operation.Break or Operation.JumpIndirect)
+            {
+                continue;
+            }
+            if (instruction.Operation is Operation.JumpAbsolute or Operation.JumpToSubroutine && At(instruction.Operand) is { } target)
+            {
+                Connect(instruction, target);
+            }
+            if (instruction.Operation != Operation.JumpAbsolute)
+            {
+                Link(instruction, At(instruction.NextAddress));
+            }
+            if (instruction.Mode is AddressMode.Relative)
+            {
+                Link(instruction, At((ushort)(instruction.NextAddress + (sbyte)instruction.Operand)));
+            }
+        }
+    }
+
+    public void Run(IRecompiledProgram program, int frames, Dictionary<int, byte> buttons)
+    {
+        var observer = new Observer(this, program);
+        var interval = Math.Max(1, frames / 12);
+        for (frame = 1; frame <= frames; frame++)
+        {
+            if (buttons.TryGetValue(frame, out var next))
+            {
+                console.PlayerOne = next;
+            }
+            if (frame == frames || frame == 60 || frame % interval == 0)
+            {
+                scene = new Scene();
+            }
+            console.RunFrame(observer);
+            if (scene is not null)
+            {
+                console.Pixels.CopyTo(scene.Colors, 0);
+                if (scene.Tiles.Any(id => id != 0))
+                {
+                    Scenes.Add(frame, scene);
+                }
+                scene = null;
+            }
+        }
+    }
+
+    private sealed class Observer(ExecutionMap map, IRecompiledProgram program) : IRecompiledProgram
+    {
+        private string entry = "Reset";
+
+        public void Step(RecompiledMachine machine)
+        {
+            if (machine.TryEnterInterrupt())
+            {
+                entry = (machine.ProgramCounter == map.cartridge.NmiVector) switch
+                {
+                    true => "Nmi",
+                    false => "Irq"
+                };
+                return;
+            }
+            var pc = machine.ProgramCounter;
+            var instruction = map.At(pc) ?? throw new InvalidOperationException($"No trace candidate at CPU ${pc:X4} in frame {map.frame}.");
+            map.Visit(instruction, pc);
+            if (entry.Length != 0)
+            {
+                map.MarkEntry(instruction, entry);
+                entry = "";
+            }
+            else if (map.current is not null)
+            {
+                map.Connect(map.current, instruction);
+            }
+            if (instruction.Operation == Operation.JumpToSubroutine)
+            {
+                map.Link(instruction, map.At((ushort)(pc + 3)));
+            }
+            map.current = instruction;
+            program.Step(machine);
+        }
+    }
+
+    public IEnumerable<(string Name, List<Instruction> Body)> Routines()
+    {
+        var assigned = new HashSet<Instruction>();
+        var names = new HashSet<string>();
+        foreach (var root in entries.Keys.Concat(Visited.Keys.OrderBy(i => i.ProgramOffset)))
+        {
+            if (!Visited.ContainsKey(root) || !assigned.Add(root))
+            {
+                continue;
+            }
+            var body = new List<Instruction>();
+            var pending = new Stack<Instruction>();
+            pending.Push(root);
+            while (pending.TryPop(out var instruction))
+            {
+                body.Add(instruction);
+                if (!links.TryGetValue(instruction, out var targets))
+                {
+                    continue;
+                }
+                foreach (var target in targets)
+                {
+                    if (!entries.ContainsKey(target) && Visited.ContainsKey(target) && assigned.Add(target))
+                    {
+                        pending.Push(target);
+                    }
+                }
+            }
+            var name = entries.GetValueOrDefault(root, "Block");
+            if (name is "Block" or "Routine")
+            {
+                name += $"_{root.ProgramOffset:X5}_{Visited[root].Min():X4}";
+            }
+            if (!names.Add(name))
+            {
+                name += $"_{root.ProgramOffset:X5}_{root.OperandOffset:X5}_{root.HighOffset:X5}";
+            }
+            yield return (name, body);
+        }
+    }
+}

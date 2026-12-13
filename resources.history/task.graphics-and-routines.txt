@@ -1,0 +1,39 @@
+TASK  Reversible graphics and separate code and data
+STATUS  Done 2026-12-14
+
+GraphicsTests started without a PNG loader. New tests cover transparent
+indices, physical CHR bank selection, palette isolation, invalid files and
+restoration. The sprite zero timing test reproduced a hit lost when a tile
+became transparent. Original patterns now drive that signal. The window
+and recording both display the edited pixels.
+
+The CLI traces the first generated C# pass in memory. ExecutionMap observes
+mapped PCs, calls, transfers and ROM data reads. ProjectSource puts routine
+bodies, RAM addresses, ROM data, dispatch and unresolved candidates into
+separate files. Unverified mappings retain their compiled fallback.
+See howto.readable-output.txt and howto.change-png-resource.txt.
+
+The split test initially failed at --trace. The generated project now
+loads a ROM table, runs an unseen controller branch and changes the expected
+RAM byte after editing the table. A data override can share a physical
+location with code without changing instruction fetches. Immediate edits
+preserve original bus bytes. The release test verified a palette change,
+republished after deletion and observed the original pixels.
+
+All 104 NUnit tests passed with the extended vector suite. The release
+build, formatting check, nine Dendy probes, five standalone scripts and SDL
+virtual controller checks passed. A 2400-frame mapper 4 replay matched the
+previous project byte for byte on RAM, frames, I/O, pixels and PCM.
+Independent NesHawk RAM and palette indices matched. Of 734820 recorded
+events, 597504 DMA writes retained the known one-cycle difference.
+
+A browser check identified sprite, background and backdrop resources in
+the generated offline index. A scratch project applied a sprite PNG edit
+and a palette edit separately, then restored the baseline. The private
+project was backed up and updated. The cartridge and settings retained
+their hashes. A local Windows publish contained the resources, and a
+second publish sent no changes. No remote deployment ran.
+
+This verifies the recorded paths. Routine and table boundaries are
+inferences. CHR RAM extraction and high-level game variable names remain
+outside the current implementation.

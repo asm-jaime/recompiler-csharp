@@ -4,10 +4,10 @@ namespace NesRecompiler.Writing;
 
 public sealed class InstructionWriter
 {
-    public string Write(Instruction instruction)
+    public string Write(Instruction instruction, string? operandName = null)
     {
         var opcode = $"0x{instruction.Opcode:X2}";
-        var operand = instruction.Mode switch
+        var operand = operandName ?? instruction.Mode switch
         {
             AddressMode.Absolute or AddressMode.AbsoluteX or AddressMode.AbsoluteY or AddressMode.Indirect
                 => $"0x{instruction.Operand:X4}",

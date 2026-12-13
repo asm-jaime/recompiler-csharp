@@ -1,13 +1,43 @@
-PLANNING REVERSIBLE NES GRAPHICS EDITS
-=======================================
+EDITING NES SPRITES, BACKGROUNDS AND PALETTES
+=============================================
 
-Design guide for future implementation. No graphics extractor or loader is assumed.
+Open resources/index.html locally. The tile finder works offline. A replay
+shows original frames. Pick a pixel to find the mapped bank and tile and the
+palette in use there. Each tile square starts at column and row zero within
+its sheet. Click the file links or open those paths in an editor.
 
-Trace the visible pattern through PPU state, the active CHR mapping, palette and tile usage.
-For CHR RAM, capture the upload that supplied the pixels. For CHR ROM, retain the bank and offset.
-Record the frame, background or sprite use, flips and priority. Check whether other objects share it.
+PNG sheets
+  Edit resources/graphics/sprites/chr-NNN.png or backgrounds/chr-NNN.png.
+  Each layer has its own sheet per physical 1 KiB CHR ROM bank, numbered
+  in decimal. Tile 0 starts at the top left. Tiles run across eight columns
+  and down eight rows. Each tile is 8 x 8 pixels. For a tall sprite check
+  both consecutive tiles and the flip flags. A character can use many tiles.
+  Other objects on the same layer sharing a tile will see the same edit.
 
-Propose an indexed PNG representation that preserves the four pattern values of each 8 by 8 tile.
-Keep palettes and layout metadata separate. Test unchanged export and reload first, then replace
-one tile and compare a replay. Check transparency, palette changes, scrolling and bank switches.
-Removing the replacement must restore the original captured frames without changing cartridge data.
+  Save a 64 x 64 non-interlaced indexed PNG without reordering colors.
+  Index 0 is transparent. Use indices 1 through 3 to choose inks.
+  The editor preview colors are independent of game colors. The loader
+  accepts 1, 2, 4 or 8 bits per pixel, with indices restricted to 0..3.
+  CHR RAM uploads have no fixed sheets. Palette edits still work there.
+
+Palette text
+  Pick sprite-0.txt through sprite-3.txt, background-0.txt through
+  background-3.txt or backdrop.txt in resources/palettes. Each row starts
+  with the original hexadecimal NES color followed by = and the outputs
+  for ink 1, 2 and 3. For example, change 27 = 27 27 27 to 27 = 27 30 27
+  to replace color 27 only when used as ink 2 in that palette. The backdrop
+  takes a single output. All values are 00..3F. This preserves other rows,
+  including other colors seen during fades.
+
+Proof and recovery
+  Save edits and restart the game. Remove an edited sheet, row or entire
+  palette file to restore its original behavior. Preserve a clean copy to
+  start editing again. Program reads and sprite zero hit use original data.
+  The TSV files next to the sheets record the first sampled screen position,
+  OAM slot, palette, flips, priority and first and last frame of a tile use.
+  The two frame numbers are bounds. Uses between them can be intermittent.
+
+  Publish through command.release.sh. The installed.txt list on the target
+  prevents deleted local replacements from staying active after an update.
+  Use --full if you want to replace files modified directly on the target.
+  Check tests.e2e/standalone/check-graphics.sh and GraphicsTests.cs.

@@ -30,8 +30,8 @@ Mapper 4 support covers MMC3 boards with power-of-two PRG and CHR ROM sizes.
 The compiler emits candidate instructions at each decodable PRG offset. This includes
 data that looks like code. The live bank mapping chooses the method to run.
 For instructions that span two banks, the dispatcher checks the mapped operand
-offsets too. The first column of `instructions.tsv` is the offset within an 8 KiB
-bank for MMC3 and the CPU address for NROM.
+offsets too. The first two columns of `instructions.tsv` show CPU addresses
+and physical PRG offsets. Unvisited candidates go into `unresolved.tsv`.
 
 The [CPU checks](resources.howto/howto.prove-an-instruction.txt) compare generated
 C# and an independent test-only CPU against pinned register, RAM and bus traces.
@@ -65,6 +65,37 @@ Omit `--play` for a one-frame smoke test or use
 The [comparator](resources.howto/howto.comparator.txt) checks the generated project
 against NesHawk with the same input script.
 
+## Find and edit the graphics
+
+Open `resources/index.html` in the generated project. Click a pixel on a
+recorded frame to find its sheet, tile coordinates, palette file and ink colors.
+The recording always shows the original image. Edit the linked indexed PNG
+or palette text and restart the game. Sprite and background sheets can differ
+even if the game uses the same CHR tile. See the [graphics guide](resources.howto/howto.change-png-resource.txt).
+
+## Generate from a replay
+
+The CLI compiles the first C# pass with Roslyn and runs it on the Dendy bus.
+Give it a gameplay script to identify more routines, table reads and visible tiles.
+
+```sh
+dotnet run -c Release --project src/NesRecompiler.Cli -- input.nes /tmp/nes-traced \
+  --trace 900 80=08 90=00 420=80 470=81 490=00
+```
+
+Use the same frame and button syntax as `--record`. MMC3 defaults to 120 boot
+frames. NROM defaults to static discovery. Pass `--static` to skip execution.
+Static output has no replay frames or data read evidence. On MMC3 it labels
+the power-on vectors and keeps other candidates in the fallback files.
+
+Start with `editing.txt`, `Recompiled/Reset.cs` and `Recompiled/Interrupts.cs`.
+`Routines/` groups low-level C# methods by entry bank. `Data/` holds RAM
+addresses and editable ROM tables. Use `tables.tsv` to find readers and
+`transfers.tsv` for observed destinations. Keep `Dispatch/` and `Unresolved/`
+for alternate banks and path coverage. A routine is an inferred grouping,
+and each Step still executes one instruction or interrupt. See the
+[readable output guide](resources.howto/howto.readable-output.txt).
+
 ## Play and release scripts
 
 Place a private copy of the same image beside `Game.csproj` as `rom.nes`.
@@ -81,7 +112,7 @@ target_runtime="linux-x64"
 
 Check the destination with `bash command.release.sh show`. Running
 `bash command.release.sh` or `bash command.release.sh push` publishes a
-self-contained build **including rom.nes**. Use only a private folder.
+self-contained build **including rom.nes and the editable resources**. Use only a private folder.
 The script tracks changed files by host, folder and runtime. Use `--full`
 after removing files from the destination. For SSH deployment, set
 `target_host` to `user@host`. Windows uses `win-x64`, a path like
