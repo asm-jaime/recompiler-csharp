@@ -4,9 +4,15 @@ using NesRecompiler.Discovery;
 using NesRecompiler.Host;
 using NesRecompiler.Runtime;
 
+if (args is ["--version"])
+{
+    Console.WriteLine(typeof(TraceCompiler).Assembly.GetName().Version!.ToString(3));
+    return 0;
+}
+
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: NesRecompiler.Cli image.nes output-directory [hex-entry ...] [--mmc3-banks first-prg count-prg first-chr count-chr] [--trace frames [frame=buttons ...] | --static]");
+    Console.Error.WriteLine("Usage: nes-recompile image.nes output-directory [hex-entry ...] [--mmc3-banks first-prg count-prg first-chr count-chr] [--trace frames [frame=buttons ...] | --static]");
     return 2;
 }
 

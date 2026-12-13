@@ -1,0 +1,124 @@
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+
+def run(*command, success=True):
+    result = subprocess.run(command, capture_output=True, text=True)
+    if (result.returncode == 0) != success:
+        raise RuntimeError(f"{command}\n{result.stdout}\n{result.stderr}")
+    return (result.stdout if success else result.stderr).strip()
+
+
+def release_should_ship_two_clis_and_a_portable_skill(release, work):
+    names = {f"nes-recompiler-{suffix}.zip" for suffix in ("linux-x64", "win-x64", "skill")}
+    assert {p.name for p in release.iterdir()} == names | {"checksums.txt"}
+    lines = (release / "checksums.txt").read_text().splitlines()
+    assert len(lines) == len(names)
+    for line in lines:
+        digest, name = line.split()
+        names.remove(name)
+        path = release / name
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
+        with zipfile.ZipFile(path) as archive:
+            assert archive.testzip() is None
+            entries = archive.namelist()
+            assert not any(item.lower().endswith((".nes", ".sav", ".pcm", ".bin", ".pdb", "trusted-mods.txt",
+                                                  "command.release.settings")) for item in entries)
+            if name.endswith("skill.zip"):
+                assert all(item.startswith("nes-recompiler/") for item in entries)
+                assert not any(item.endswith((".dll", ".exe")) for item in entries)
+                archive.extractall(work)
+                for reference in ("investigate", "mods", "graphics", "verification"):
+                    assert f"nes-recompiler/references/{reference}.md" in entries
+            else:
+                assert "Templates/Host/GameMods.cs" in entries and "Templates/Runtime/GameplayHooks.cs" in entries
+                assert {"LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT", "Roslyn-ThirdPartyNotices.rtf"} <= set(entries)
+                if name.endswith("win-x64.zip"):
+                    assert archive.read("nes-recompile.exe").startswith(b"MZ")
+                    assert "coreclr.dll" in entries
+                else:
+                    assert archive.read("nes-recompile").startswith(b"\x7fELF")
+                    assert "libcoreclr.so" in entries
+    return work / "nes-recompiler"
+
+
+def installer_should_reject_damage_and_overwrites(release, work, skill):
+    target = work / "portable cli"
+    install = (sys.executable, skill / "scripts/install.py", "--destination", target)
+    expected = Path(run(*install))
+    assert not target.exists()
+    broken = work / "broken"
+    broken.mkdir()
+    shutil.copy(release / "checksums.txt", broken)
+    for runtime in ("linux-x64", "win-x64"):
+        (broken / f"nes-recompiler-{runtime}.zip").write_bytes(b"broken")
+    assert "SHA-256" in run(*install, "--from-dir", broken, success=False)
+    assert not target.exists()
+    cli = Path(run(*install, "--from-dir", release))
+    assert cli == expected
+    assert "already exists" in run(*install, "--from-dir", release, success=False)
+    version = (skill / "VERSION").read_text().strip()
+    assert run(cli, "--version") == version
+    assert version == (Path(__file__).resolve().parents[1] / "skills/nes-recompiler/VERSION").read_text().strip()
+    return cli
+
+
+def packaged_mods_should_change_and_restore_a_replay(work, skill, cli):
+    image = bytearray(16 + 16384 + 8192)
+    image[:6] = b"NES\x1a\x01\x01"
+    image[16:27] = bytes.fromhex("a9 2a 85 02 a9 06 85 03 4c 08 80")
+    image[16 + 0x3ffd] = 0x80
+    rom = work / "sample.nes"
+    rom.write_bytes(image)
+    game = work / "test game"
+    run(cli, rom, game, "--trace", "3")
+    run(cli, rom, game, success=False)
+    run("dotnet", "build", game / "Game.csproj", "-c", "Release", "-warnaserror")
+    base = game / "bin/Release/net10.0"
+    play = ("dotnet", base / "Game.dll", rom, "--record")
+    baseline = work / "baseline"
+    run(*play, baseline, "3")
+    assert (baseline / "ram.bin").read_bytes()[2:4] == bytes([42, 6])
+    mods = base / "mods"
+    mods.mkdir()
+    digest = hashlib.sha256(image).hexdigest()
+    for name, profile in [("Decision", {"before": ["00002"], "settings": "42,3"}),
+                          ("Follow", {"frame": True, "settings": "1,02,03"})]:
+        source = skill / "templates" / name
+        run("dotnet", "build", source / f"{name}.csproj", "-c", "Release", "-warnaserror")
+        dll = mods / f"{name}.dll"
+        shutil.copy(source / "bin/Release/net10.0" / dll.name, dll)
+        manifest = {"contract": "nes.gameplay/1", "profiles": {digest: profile}}
+        (mods / f"{name}.json").write_text(json.dumps(manifest))
+        with (base / "trusted-mods.txt").open("a") as trust:
+            print(hashlib.sha256(dll.read_bytes()).hexdigest(), file=trust)
+    changed = work / "changed"
+    run(*play, changed, "3")
+    assert (changed / "ram.bin").read_bytes()[2:4] == bytes([3, 6])
+    assert [line.split()[-1] for line in (changed / "frames.log").read_text().splitlines()] == ["00", "80", "80"]
+    inspect = (sys.executable, skill / "scripts/inspect_game.py")
+    assert json.loads(run(*inspect, "diff", baseline, changed, "2")) == {"0002": [42, 3]}
+    hits = json.loads(run(*inspect, "ram", game, "02"))
+    assert [int(row["PRG"], 16) for row in hits] == [2]
+    assert json.loads(run(*inspect, "prg", game, "02"))["instructions"] == hits
+    restored = work / "restored"
+    run(*play, restored, "3", "--no-mods")
+    for item in baseline.iterdir():
+        assert item.read_bytes() == (restored / item.name).read_bytes()
+    assert image == rom.read_bytes()
+
+
+if __name__ == "__main__":
+    folder = Path(sys.argv[1]).resolve()
+    with tempfile.TemporaryDirectory() as temporary:
+        scratch = Path(temporary).resolve()
+        bundle = release_should_ship_two_clis_and_a_portable_skill(folder, scratch)
+        tool = installer_should_reject_damage_and_overwrites(folder, scratch, bundle)
+        packaged_mods_should_change_and_restore_a_replay(scratch, bundle, tool)
+    print("Verified release archives, installer, traced game, both mods, lookups and restored replay.")

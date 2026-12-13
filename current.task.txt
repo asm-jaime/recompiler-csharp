@@ -1,10 +1,9 @@
 STATUS  Ready for user edits
 
-Completed resources.history/task.gameplay-mods.txt. See
-resources.howto/howto.gameplay-mods.txt for nes.gameplay/1, the trust list,
-and both launch flags. The third private project has an opt-in AI example.
-Read its editing.txt and example-mod/GameplayV1.cs before enabling it.
-No remote deployment ran.
+See resources.history/task.skill-release.txt for v1.0.0 and
+resources.howto/howto.release.txt for package checks. The portable skill
+is in skills/nes-recompiler. The two templates use nes.gameplay/1.
+See resources.howto/howto.gameplay-mods.txt for the contract and approvals.
 
 For a mismatch, keep the cartridge and replay inputs. See
 resources.howto/howto.comparator.txt. Await the next agreed task.

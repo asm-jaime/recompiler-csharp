@@ -120,11 +120,17 @@ Working baseline
   Preserve CHR tile and palette origins. Expose sound commands and data used by CPU routines.
   Keep reversible graphics and sound overrides outside the original image.
 
+  Distribute nes-recompile as standalone Linux and Windows x64 archives.
+  The portable nes-recompiler skill includes the installer, map and replay
+  helpers and independent Decision and Follow examples. See howto.release.txt.
+
 Layout (including planned layers)
   src/NesRecompiler/                  Instruction decoding, discovery and C# generation
   src/NesRecompiler.Runtime/          Cartridge mapping, CPU operations, bus, video and audio
   src/NesRecompiler.Host/             Play, scripted replay and resource handling
   src/NesRecompiler.Cli/              Project generation and analysis
+  skills/nes-recompiler/              Portable skill and CLI version source
+  release/                            CLI and skill packaging
   reference/NesRecompiler.Reference/  Test-only CPU reference
   tests/NesRecompiler.Tests/          Fast equivalence and generation tests
   tests.e2e/comparator/               Independent console comparisons and reports

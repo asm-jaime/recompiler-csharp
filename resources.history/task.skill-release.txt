@@ -1,0 +1,23 @@
+TASK  Ship a portable NES modding skill and standalone CLI archives
+STATUS  Done 2026-12-14
+
+Version 1.0.0 packages nes-recompile for Linux x64 and Windows x64,
+the nes-recompiler skill and checksums.txt in one release. The skill
+contains Decision and Follow projects, a matching-version installer,
+RAM comparison, physical PRG and direct operand lookup, and guidance on
+reversible changes. See resources.howto/howto.release.txt for verification.
+
+The initial release check found no packages. The CLI returned usage for
+--version. The notice test exposed omitted runtime notices in both ZIPs.
+The packager now stages a fresh release and takes the version from the
+same file as the CLI and installer. The tag workflow checks both operating
+systems before publishing the four files.
+
+Local checks passed on Linux x64. All 118 tests ran from a clean index
+export and with the extended vectors locally. Release build, formatting,
+nine Dendy probes, seven standalone scripts and the virtual pads passed.
+The packaged skill passed validation. The offline test rejected damaged
+archives and existing destinations, generated and built a synthetic NROM
+game, exercised both DLLs and lookups and restored the original recording.
+The Windows ZIP was inspected locally. Native verification and publication
+are recorded in GitHub Actions for the tag. No game data is distributed.

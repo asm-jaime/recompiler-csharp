@@ -1,9 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <AssemblyName>nes-recompile</AssemblyName>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../skills/nes-recompiler/VERSION').Trim())</Version>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.6.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.6.0" GeneratePathProperty="true" />
+    <None Include="$(PkgMicrosoft_CodeAnalysis_CSharp)/ThirdPartyNotices.rtf" Link="Roslyn-ThirdPartyNotices.rtf" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../resources.howto/howto.gameplay-mods.txt" Link="Templates/gameplay-mods.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Commands/command.*" Link="Templates/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../NesRecompiler.Host/NesRecompiler.Host.csproj" />
@@ -11,4 +14,9 @@
     <Content Include="../NesRecompiler.Runtime/*.cs" Link="Templates/Runtime/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../NesRecompiler.Host/*.cs" Link="Templates/Host/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="PublishRuntimeNotices" AfterTargets="Publish" Condition="'$(SelfContained)' == 'true'">
+    <Copy Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'"
+          SourceFiles="%(ResolvedRuntimePack.PackageDirectory)/LICENSE.TXT;%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES.TXT"
+          DestinationFolder="$(PublishDir)" />
+  </Target>
 </Project>

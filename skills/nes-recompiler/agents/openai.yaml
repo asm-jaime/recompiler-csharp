@@ -1,0 +1,4 @@
+interface:
+  display_name: "NES Recompiler"
+  short_description: "Recompile NES games and test reversible C# mods"
+  default_prompt: "Use $nes-recompiler to investigate my NES game, make a reversible mod and compare replays."

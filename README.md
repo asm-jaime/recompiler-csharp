@@ -1,8 +1,46 @@
 # NES / Dendy to C#
 
-This project translates cartridge code into editable C#. The first working example runs
-three instructions from an in-memory NROM cartridge. It loads `$2A`, stores it in zero
-page and jumps to itself. A Dendy trace from NesHawk checks all eight CPU bus cycles.
+Turn a supported NES, Famicom or Dendy image into a standalone, editable C# game.
+The runtime targets Dendy timing. Support covers NROM and selected MMC3 cartridges.
+See [limits](#limits) before choosing a game. Supply your own cartridge image.
+
+## Release 1.0
+
+Use the [release archives](https://github.com/asm-jaime/recompiler-nes-csharp/releases)
+or a local release folder. Check the ZIP against `checksums.txt` using `sha256sum`
+or PowerShell `Get-FileHash`. Extract the entire archive into a new directory.
+
+| Archive | Contents |
+| --- | --- |
+| `nes-recompiler-linux-x64.zip` | Self-contained `nes-recompile` and project templates |
+| `nes-recompiler-win-x64.zip` | Self-contained `nes-recompile.exe` and project templates |
+| `nes-recompiler-skill.zip` | Codex skill, installer, RAM and PRG lookups, two mod templates |
+
+From the extracted CLI folder on Linux, run the commands below. On Windows
+use `.\nes-recompile.exe` in PowerShell. Keep the output outside the extracted
+folder. Choose a fresh directory for each generation.
+
+```sh
+./nes-recompile --version
+./nes-recompile /path/to/input.nes /path/to/game --trace 600 100=08 110=00
+dotnet build /path/to/game/Game.csproj -c Release
+dotnet /path/to/game/bin/Release/net10.0/Game.dll /path/to/input.nes --play
+```
+
+Generation runs without an SDK. Building a game or mod needs the .NET 10 SDK.
+Windowed play needs SDL2. For headless testing replace `--play` with
+`--record before 600 100=08 110=00`. This presses Start at frame 100 and
+releases it at 110. Adjust the inputs to reach the scene of interest.
+
+For Codex, extract the skill ZIP into `~/.codex/skills/` (or your configured
+skills directory). Start a new session in the generated game and ask
+`$nes-recompiler` to investigate a gameplay rule, build a mod and compare
+the original and changed runs. The skill works without the source checkout.
+Run `python3 scripts/install.py --from-dir /path/to/release` from inside the
+skill for offline CLI installation, or use `--install` for the matching GitHub
+release. Both verify the archive. Use Python 3.9+ or `py -3` on Windows.
+
+## Build from source
 
 Run the fast suite with the .NET 10 SDK.
 

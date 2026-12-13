@@ -1,0 +1,74 @@
+name: NES release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test -c Release
+      - run: python3 release/package.py artifacts/release --tag "$GITHUB_REF_NAME"
+      - run: python3 tests.e2e/verify-release.py artifacts/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts/release/
+          compression-level: 0
+          if-no-files-found: error
+
+  windows:
+    needs: package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: artifacts/release
+      - run: python tests.e2e/verify-release.py artifacts/release
+
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: artifacts/release
+      - name: Publish checked artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd artifacts/release
+          sha256sum --check checksums.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --title "NES Recompiler $GITHUB_REF_NAME" *.zip checksums.txt --notes-file - <<EOF
+          Recompile your own supported NROM or MMC3 image into an editable C# game.
+          Choose the Linux x64 or Windows x64 CLI. Keep its Templates folder beside the executable.
+
+          Extract nes-recompiler-skill.zip into your Codex skills directory for guided modding,
+          replay analysis and two nes.gameplay/1 examples. The skill can install the matching CLI.
+
+          Building games and mods needs the .NET 10 SDK. Windowed play needs SDL2.
+          See [installation, mapper support and limits](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md).
+          EOF

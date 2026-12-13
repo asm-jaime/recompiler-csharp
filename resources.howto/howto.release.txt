@@ -1,0 +1,31 @@
+PACKAGING THE NES RECOMPILER
+=============================
+
+skills/nes-recompiler/VERSION sets the CLI version, installer path and
+release tag. Use X.Y.Z in the file and vX.Y.Z for the tag. Keep the
+nes.gameplay/1 ABI independent of the application release number.
+
+With Python 3.9+ and the .NET 10 SDK, use a fresh destination.
+  dotnet test -c Release
+  python3 release/package.py artifacts/release --tag v1.0.0
+  python3 tests.e2e/verify-release.py artifacts/release
+
+Run the verifier on both Windows x64 and Linux x64. It checks all ZIPs,
+installs the host CLI offline, tests refusal to overwrite and refusal of
+damaged downloads, traces a synthetic NROM image and builds the game.
+The two skill templates change an instruction result and input mask.
+The verifier also checks RAM differences, instruction lookups and undo.
+No game assets or machine trust files belong in the packages.
+
+For a local Codex test, extract nes-recompiler-skill.zip into a fresh
+skills folder. From nes-recompiler/ run scripts/install.py with Python.
+Without arguments it prints the expected per-user executable path. Use
+--from-dir with the absolute path of the release and --destination with
+a new folder to test offline installation. Keep the whole extracted CLI
+directory intact. The Windows executable uses the .exe extension.
+
+The tag workflow publishes only after both operating systems pass.
+Check the intended commit, clean working tree, tag and authorization
+before pushing a release. Verify the GitHub workflow, release listing
+and uploaded checksums before reporting successful publication.
+Keep generated games separate. Their command.release.sh includes the ROM.
