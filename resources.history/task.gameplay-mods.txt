@@ -1,0 +1,33 @@
+TASK  Versioned gameplay DLLs and a reversible AI example
+STATUS  Done 2026-12-14
+
+The first fixture could not resolve GameMods. The generated project then
+ignored an approved DLL until GameHost installed the loader. The guide copy
+check failed before the CLI shipped gameplay-mods.txt. See that guide for
+the nes.gameplay/1 ABI, profile schema, trust requirements and replay flags.
+
+Callbacks use the verified image, mapped PRG offsets and work RAM. The
+controller callback receives fresh input every frame. An instruction callback
+can change A, X and Y before a game decision. Each callback commits its
+bounded changes on success. A thrown exception disables that package for the
+session. DLLs execute locally with the player's permissions.
+
+Release build with warnings as errors, formatting, all 118 tests with extended
+vectors, nine independent Dendy probes, seven standalone scripts and two
+virtual pads passed. Tests cover rejection, rollback, physical bank switches,
+interrupt entry, table and graphics bypass, and one DLL across static and
+traced builds. The guide example compiled and produced the expected three
+controller masks in a local published game.
+
+Three private game projects gained the loader. Baseline, --no-mods and
+--original outputs matched the previous builds for 180 scripted frames
+each. The private guard example changed direction with original starting
+lives, and starting lives could be set separately. The combined mod launched
+under Xvfb. The same DLL on a fresh trace and local Linux release matched
+the 1320-frame modded recording. Disabling it restored the original RAM,
+events, frame state, audio and pixels byte for byte. These comparisons
+check replay equality with prior builds. They do not validate every path.
+
+The example is opt-in. Temporary approvals were removed. No game images,
+game-specific code, profiles or approvals belong in this repository.
+No remote release ran.

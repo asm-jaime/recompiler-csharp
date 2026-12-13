@@ -61,6 +61,7 @@ try
     }
     new GraphicsResources().Export(Path.Combine(output, "resources"), cartridge);
     var templates = Path.Combine(AppContext.BaseDirectory, "Templates");
+    File.Copy(Path.Combine(templates, "gameplay-mods.txt"), Path.Combine(output, "gameplay-mods.txt"));
     foreach (var file in Directory.EnumerateFiles(templates, "*.cs", SearchOption.AllDirectories))
     {
         var target = Path.Combine(output, Path.GetRelativePath(templates, file));
@@ -98,6 +99,7 @@ try
     File.WriteAllText(Path.Combine(output, "editing.txt"), """
         Open resources/index.html to find sprites and backgrounds. See resources/graphics.txt.
         Run command.play.sh or command.play.ps1 after saving changes.
+        See gameplay-mods.txt for trusted DLLs, RAM, controller and instruction hooks.
 
         Recompiled/Reset.cs starts at reset. Interrupts.cs holds observed interrupt entries.
         Routines/Bank_XX groups low-level methods by the physical bank of their entry.

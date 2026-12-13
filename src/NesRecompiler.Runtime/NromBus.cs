@@ -3,6 +3,7 @@ namespace NesRecompiler.Runtime;
 internal sealed class NromBus(NromCartridge cartridge) : ICpuBus
 {
     private readonly byte[] ram = new byte[2048];
+    internal Span<byte> WorkRam => ram;
 
     public Mmc3? Mapper { get; } = cartridge.UsesMmc3 switch
     {

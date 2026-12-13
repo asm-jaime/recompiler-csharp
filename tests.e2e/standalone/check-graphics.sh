@@ -26,6 +26,10 @@ printf '01 = 30 01 01\n' > resources/palettes/background-0.txt
 record edited
 test "$(od -An -tu1 -j61440 -N1 ../edited/pixels.bin | tr -d ' ')" = 48
 test "$(od -An -tu1 -j61440 -N1 ../baseline/pixels.bin | tr -d ' ')" = 1
+dotnet bin/Release/net10.0/Game.dll rom.nes --record ../original 3 --original
+diff -rq ../baseline ../original
+dotnet bin/Release/net10.0/Game.dll rom.nes --record ../no-mods 3 --no-mods
+diff -rq ../edited ../no-mods
 release() {
     ./command.release.sh --host local --folder "$work/installed" --runtime linux-x64
 }

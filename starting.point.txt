@@ -26,7 +26,7 @@ Design
               entry addresses for mirrored code when control flow depends on the program counter.
   Runtime     Provide RAM, mapper state, controllers, DMA, interrupts and a shared clock.
               Schedule PPU graphics and APU audio against CPU activity for the selected region.
-  Host        Plan windowed play, deterministic button scripts, screenshots, sound and saves.
+  Host        Windowed play, deterministic button scripts, capture, sound, saves and gameplay mods.
   Proof       First compare compiled instructions against independent vectors. Then compare
               generated execution and a reference CPU on the same bus. Finally compare complete
               frames with an independent NES core to find mistakes shared by the first two runs.
@@ -108,6 +108,13 @@ Working baseline
   beside Game.csproj. command.release.sh supports show, release, push and
   --full for Linux or Windows x64. See README.md for command.release.settings.
   Deployments include the cartridge. Keep targets private and outside Git.
+
+  Keep nes.gameplay/1 compatible across changes to the generated C# layout.
+  Profiles select the verified image by SHA-256. Callbacks use CPU work RAM,
+  controller masks, A/X/Y and mapped physical PRG offsets. Use --no-mods for
+  a run without DLLs or --original to also skip graphics and data overrides.
+  Keep DLL approvals local. See resources.howto/howto.gameplay-mods.txt and
+  run tests.e2e/standalone/check-mods.sh after changing the host or dispatch.
 
   As hardware develops, keep timed PPU and APU operations visible in generated code.
   Preserve CHR tile and palette origins. Expose sound commands and data used by CPU routines.

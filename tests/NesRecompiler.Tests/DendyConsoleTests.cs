@@ -5,6 +5,36 @@ namespace NesRecompiler.Tests;
 public sealed class DendyConsoleTests
 {
     [Test]
+    public void instruction_hook_should_skip_the_interrupted_pc_during_nmi_entry()
+    {
+        // Arrange
+        var image = new NromImage();
+        new byte[] { 0xA9, 0x80, 0x8D, 0, 0x20, 0x4C, 5, 0x80, 0xE6, 2, 0x40 }.CopyTo(image.Bytes, 16);
+        new byte[] { 8, 0x80, 0, 0x80 }.CopyTo(image.Bytes, 0x400A);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var console = new DendyConsole(cartridge);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+        var hooks = 0;
+        var jumps = 0;
+        console.BeforeInstruction(5, (frame, pc, offset, ram, registers) => hooks++);
+        console.Cpu.BusAccessed += access =>
+        {
+            if (access.Address == 0x8007)
+            {
+                jumps++;
+            }
+        };
+
+        // Act
+        console.RunFrame(program);
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(console.Peek(2), Is.EqualTo(1));
+        Assert.That(hooks, Is.EqualTo(jumps));
+    }
+
+    [Test]
     public void dendy_power_on_should_match_the_observed_initial_universal_background()
     {
         // Arrange

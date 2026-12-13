@@ -6,9 +6,12 @@ public sealed class GameHost
 {
     public int Run(string[] args, IRecompiledProgram program, string expectedImage)
     {
+        var original = args.Contains("--original");
+        var mods = !original && !args.Contains("--no-mods");
+        args = args.Where(arg => arg is not ("--original" or "--no-mods")).ToArray();
         if (args.Length == 0)
         {
-            Console.Error.WriteLine("Usage: Game image.nes [--play [frames] | --record directory frames [frame=buttons ...]]");
+            Console.Error.WriteLine("Usage: Game image.nes [--play [frames] | --record directory frames [frame=buttons ...]] [--no-mods | --original]");
             return 2;
         }
         try
@@ -16,11 +19,18 @@ public sealed class GameHost
             var cartridge = NromCartridge.FromINes(File.ReadAllBytes(args[0]));
             var console = DendyConsole.PowerOn(cartridge);
             console.Cpu.RequireImage(expectedImage);
-            if (program is IProgramData data)
+            if (!original)
             {
-                data.Install(console);
+                if (program is IProgramData data)
+                {
+                    data.Install(console);
+                }
+                new GraphicsResources().Load(ResourceFolder(), console, cartridge);
             }
-            new GraphicsResources().Load(ResourceFolder(), console, cartridge);
+            if (mods)
+            {
+                new GameMods().Install(AppContext.BaseDirectory, console);
+            }
             if (args.Length >= 4 && args[1] == "--record")
             {
                 var replay = Replay.Parse(args[3], args.Skip(4));
@@ -132,12 +142,15 @@ public sealed class GameHost
                 events.WriteLine($"{console.Cycles} {access.Kind} {address:X4} {access.Value:X2}");
             }
         };
+        byte held = 0;
         for (var frame = 1; frame <= frames; frame++)
         {
             if (script.TryGetValue(frame, out var buttons))
             {
-                console.PlayerOne = buttons;
+                held = buttons;
             }
+            console.PlayerOne = held;
+            console.PlayerTwo = 0;
             console.RunFrame(program);
             audio.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(console.Samples));
             pixels.Write(console.Pixels);

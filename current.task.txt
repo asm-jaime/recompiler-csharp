@@ -1,9 +1,10 @@
 STATUS  Ready for user edits
 
-Completed resources.history/task.nrom-trace-and-left-stick.txt. The third
-private NES project includes a tested source edit example in editing.txt.
-Open resources/index.html for the tile finder. All three private projects
-have left-stick movement for both pads. No remote deployment ran.
+Completed resources.history/task.gameplay-mods.txt. See
+resources.howto/howto.gameplay-mods.txt for nes.gameplay/1, the trust list,
+and both launch flags. The third private project has an opt-in AI example.
+Read its editing.txt and example-mod/GameplayV1.cs before enabling it.
+No remote deployment ran.
 
 For a mismatch, keep the cartridge and replay inputs. See
 resources.howto/howto.comparator.txt. Await the next agreed task.

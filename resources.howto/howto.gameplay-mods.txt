@@ -1,15 +1,134 @@
-PLANNING REVERSIBLE NES GAMEPLAY MODS
-=====================================
+NES GAMEPLAY MODS
+=================
 
-First prove the generated game works without edits. Link a proposed rule to the instructions,
-bank and RAM locations that implement it. Compare two situations that should produce different
-outcomes. Verify the prediction before deciding where to intervene.
+A mod is a .NET 10 library and a JSON file with the same base name. The game
+loads them at launch. You can change gameplay without rebuilding the game.
+The nes.gameplay/1 contract binds to the image and physical PRG offsets.
+It stays independent of the generated C# method names and file layout.
+Breaking changes require another contract version. Keep the v1 loader and
+test existing v1 DLLs when changing the generator.
 
-Prefer a narrow, versioned contract for repeatable changes. Identify the game revision and
-the expected routine or data layout. Define fallback behaviour for missing or conflicting mods.
-Review executable code before trusting it. Keep each mod and the player's approvals separate
-from the generated project. A source patch needs an explicit reverse and rebuild procedure.
+Quick example
+-------------
 
-Test unchanged, changed and restored runs. Check the intended effect and unrelated state,
-then regenerate from the original image and apply the saved mod again. Keep comparisons local.
-This guide proposes future checks. The NES project has no mod loader yet.
+Create a separate project outside the game with
+  dotnet new classlib -n Assist -f net10.0
+
+Replace Class1.cs in Assist with the following code. It holds Right on
+player one's controller while the player holds Select. It leaves manual
+Left or Right input alone. The second callback shows how to change the
+accumulator before a chosen instruction. It only runs if configured.
+
+  using System;
+
+  public sealed class GameplayV1(string settings)
+  {
+      public void OnFrame(int frame, Span<byte> ram, Span<byte> pads)
+      {
+          if ((pads[0] & 0xC4) == 0x04)
+          {
+              pads[0] |= 0x80;
+          }
+      }
+
+      public void BeforeInstruction(int frame, int pc, int offset, Span<byte> ram, Span<byte> registers)
+      {
+          registers[0] = byte.Parse(settings);
+      }
+  }
+
+Build with dotnet build Assist -c Release. The library needs no references
+to the game or recompiler. Use the standard .NET libraries and keep the mod
+in one DLL. The entry class must be public in the global namespace with
+a public constructor taking one string. Include only the callbacks used by
+the profile. One instance lives for the entire session.
+
+Installation
+------------
+
+Find the folder containing the running Game.dll or published Game executable.
+For command.play.sh and command.play.ps1 use bin/Release/net10.0 inside
+the game project. Create mods/ there. Copy Assist/bin/Release/net10.0/Assist.dll
+into mods/ and create mods/Assist.json with this content.
+
+  {
+    "contract": "nes.gameplay/1",
+    "profiles": {
+      "replace-with-lowercase-image-sha256": {
+        "frame": true,
+        "settings": "9"
+      }
+    }
+  }
+
+Use sha256sum rom.nes on the exact game image, including the header.
+For a selected game from a multicart use the extracted image. Replace the
+placeholder with its 64 lowercase hex digits. Each image can have its own
+settings and hooks. Missing profiles and unknown versions are ignored.
+
+DLLs run with the full permissions of the game. Approve only code you trust.
+Review settings too. They can change without changing the DLL hash. Back up
+saves before trying gameplay changes. There is no sandbox.
+
+In the executable folder create trusted-mods.txt outside mods/. Put one
+approved DLL SHA-256 digest per line. Use sha256sum mods/Assist.dll or
+(Get-FileHash mods/Assist.dll -Algorithm SHA256).Hash in PowerShell.
+Copy only the hex digits. Approve a changed build separately and remove
+obsolete digests. The loader hashes and loads the same bytes. Missing
+approval disables the DLL. Keep trust local to the machine. Release scripts
+leave installation and approval to each player.
+
+Launch and hold Select. The example adds Right. Rename Assist.json to
+Assist.json.disabled to turn it off. Restart after every change.
+Use --no-mods to bypass all DLLs for one launch. Use --original to bypass
+DLLs, generated table overrides and external graphics and palette edits.
+Compiled source changes and existing saves still apply. For example,
+  ./command.play.sh --no-terminal --no-mods
+  dotnet bin/Release/net10.0/Game.dll rom.nes --record baseline 180 --original
+
+Callback contract
+-----------------
+
+OnFrame runs once before the first step of each frame. Frames start at 1.
+ram covers $0000-$07FF, the 2048 bytes of CPU work RAM. pads[0] and pads[1]
+contain the current P1 and P2 masks. Bits from low to high are A, B, Select,
+Start, Up, Down, Left and Right. Each frame starts with fresh host input.
+For a bot, read state from ram and choose a mask for one controller.
+
+BeforeInstruction runs before execution at the physical PRG offsets listed
+in the profile's "before" array. Use hexadecimal strings without a prefix,
+measured from the first PRG byte. Find the opcode offset in instructions.tsv.
+For example, a profile targeting a verified store at PRG $00123 could be
+  { "before": ["00123"], "settings": "9" }
+The example callback sets A to decimal 9. Verify the instruction and value
+for your own game first. A store may execute many times per frame. For enemy
+AI, locate the instruction that consumes a direction choice, read the game
+coordinates from RAM and change that choice before it is consumed.
+
+pc is the CPU address. offset is the mapped opcode offset, so changing
+banks at the same pc can select a different hook. registers[0] is A,
+registers[1] is X and registers[2] is Y. Writes preserve flags, stack
+pointer and program counter.
+The instruction still executes with its normal bus accesses and timing.
+Interrupt entry alone does not trigger an instruction hook. No CPU cycles
+are added by the callbacks. Prefer a decision point over a busy polling loop.
+
+The settings string defaults to empty. Set frame to true, provide distinct
+before offsets, or use both. The loader processes filenames in ordinal order.
+Each successful callback passes its changes to the next. Spans are valid
+only for that call. An exception discards that callback's RAM and input or
+register changes, disables the failing mod for this launch and logs to stderr.
+Earlier changes and external side effects remain. For reproducible replays
+base decisions on frame, game state and inputs. Avoid clocks and unseeded
+randomness. When regenerating, use the same image and copy the approved
+packages to the new executable folder after reviewing them.
+
+Testing a change
+----------------
+
+Record a baseline and locate the relevant bank, instructions and RAM.
+Predict what should happen in two situations, including one where the
+mod should leave behavior alone. Replay both with the mod enabled. Check
+the intended effect and unrelated state. Disable the mod and compare
+the restored runs byte for byte with their baselines. Reuse the same DLL
+after regeneration. Keep all game-specific profiles and recordings private.

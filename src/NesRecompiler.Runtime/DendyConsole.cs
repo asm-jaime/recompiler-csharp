@@ -5,7 +5,7 @@ public interface IProgramData
     void Install(DendyConsole console);
 }
 
-public sealed class DendyConsole : IConsoleBus
+public sealed partial class DendyConsole : IConsoleBus
 {
     public const int FirstFrameCycles = 27392;
     public const int CyclesPerFrame = 35464;
@@ -183,8 +183,13 @@ public sealed class DendyConsole : IConsoleBus
     {
         var start = Frame;
         audio.BeginFrame();
+        StartFrame();
         while (Frame == start)
         {
+            if (instructions.Count != 0)
+            {
+                RunInstructionHooks();
+            }
             program.Step(Cpu);
         }
     }

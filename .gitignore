@@ -47,3 +47,5 @@ saves/
 *.bk2
 *.fm2
 command.release.settings
+trusted-mods.txt
+mods/

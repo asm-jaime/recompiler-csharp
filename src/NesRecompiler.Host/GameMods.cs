@@ -1,0 +1,161 @@
+using System.Globalization;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json;
+using NesRecompiler.Runtime;
+
+namespace NesRecompiler.Host;
+
+public sealed class GameMods
+{
+    public const string Contract = "nes.gameplay/1";
+
+    public void Install(string directory, DendyConsole console)
+    {
+        var folder = Path.Combine(directory, "mods");
+        var trust = Path.Combine(directory, "trusted-mods.txt");
+        if (!Directory.Exists(folder) || !File.Exists(trust))
+        {
+            return;
+        }
+        try
+        {
+            var approved = File.ReadLines(trust).Select(line => line.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var path in Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal))
+            {
+                try
+                {
+                    Load(path, approved, console);
+                }
+                catch (Exception error)
+                {
+                    Console.Error.WriteLine($"Skipping {Path.GetFileName(path)}. {error.GetBaseException().Message}");
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Cannot read gameplay mods. {error.Message}");
+        }
+    }
+
+    private void Load(string path, HashSet<string> approved, DendyConsole console)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllBytes(path));
+        var manifest = document.RootElement;
+        if (manifest.GetProperty("contract").GetString() != Contract ||
+            !manifest.GetProperty("profiles").TryGetProperty(console.ImageSha256.ToLowerInvariant(), out var profile))
+        {
+            return;
+        }
+        var frame = profile.TryGetProperty("frame", out var enabled) && enabled.GetBoolean();
+        var offsets = new HashSet<int>();
+        if (profile.TryGetProperty("before", out var hooks))
+        {
+            foreach (var entry in hooks.EnumerateArray())
+            {
+                if (!int.TryParse(entry.GetString(), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var offset)
+                    || offset < 0 || offset >= console.ProgramSize || !offsets.Add(offset))
+                {
+                    throw new InvalidDataException("Invalid or repeated PRG offset.");
+                }
+            }
+        }
+        if (!frame && offsets.Count == 0)
+        {
+            throw new InvalidDataException("No hooks selected.");
+        }
+        var settings = "";
+        if (profile.TryGetProperty("settings", out var value))
+        {
+            settings = value.GetString() ?? "";
+        }
+
+        var bytes = File.ReadAllBytes(Path.ChangeExtension(path, ".dll"));
+        if (!approved.Contains(Convert.ToHexString(SHA256.HashData(bytes))))
+        {
+            throw new InvalidDataException("DLL SHA-256 missing from trusted-mods.txt.");
+        }
+        var type = Assembly.Load(bytes).GetType("GameplayV1", throwOnError: true)!;
+        var constructor = type.GetConstructor([typeof(string)]);
+        if (!type.IsPublic || type.IsAbstract || type.ContainsGenericParameters || constructor is null ||
+            constructor.GetParameters()[0].ParameterType != typeof(string))
+        {
+            throw new InvalidDataException("Expected public GameplayV1(string settings).");
+        }
+        MethodInfo? onFrame = null;
+        MethodInfo? before = null;
+        if (frame)
+        {
+            onFrame = Callback<FrameHook>(type, "OnFrame");
+        }
+        if (offsets.Count > 0)
+        {
+            before = Callback<InstructionHook>(type, "BeforeInstruction");
+        }
+        var instance = constructor.Invoke([settings]);
+        var name = Path.GetFileNameWithoutExtension(path);
+        var mod = new Mod(name, onFrame?.CreateDelegate<FrameHook>(instance), before?.CreateDelegate<InstructionHook>(instance));
+        if (frame)
+        {
+            console.FrameStarting += mod.StartFrame;
+        }
+        foreach (var offset in offsets)
+        {
+            console.BeforeInstruction(offset, mod.Invoke);
+        }
+        Console.Error.WriteLine($"Loaded {Contract} mod {name}.");
+    }
+
+    private MethodInfo Callback<T>(Type type, string name) where T : Delegate
+    {
+        var parameters = typeof(T).GetMethod("Invoke")!.GetParameters().Select(p => p.ParameterType).ToArray();
+        var method = type.GetMethod(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.ExactBinding, parameters);
+        if (method is null || method.ReturnType != typeof(void) || method.ContainsGenericParameters)
+        {
+            throw new InvalidDataException($"Invalid {name} callback for {Contract}.");
+        }
+        return method;
+    }
+
+    private sealed class Mod(string name, FrameHook? onFrame, InstructionHook? before)
+    {
+        private readonly byte[] work = new byte[2048];
+        private bool disabled;
+
+        public void StartFrame(int frame, Span<byte> ram, Span<byte> pads)
+        {
+            Invoke(frame, 0, -1, ram, pads);
+        }
+
+        public void Invoke(int frame, int pc, int offset, Span<byte> ram, Span<byte> values)
+        {
+            if (disabled)
+            {
+                return;
+            }
+            ram.CopyTo(work);
+            Span<byte> pending = stackalloc byte[values.Length];
+            values.CopyTo(pending);
+            try
+            {
+                if (offset < 0)
+                {
+                    onFrame!(frame, work, pending);
+                }
+                else
+                {
+                    before!(frame, pc, offset, work, pending);
+                }
+            }
+            catch (Exception error)
+            {
+                disabled = true;
+                Console.Error.WriteLine($"Disabled gameplay mod {name} at frame {frame}. {error.Message}");
+                return;
+            }
+            work.CopyTo(ram);
+            pending.CopyTo(values);
+        }
+    }
+}

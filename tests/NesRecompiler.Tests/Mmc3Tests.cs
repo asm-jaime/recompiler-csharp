@@ -4,6 +4,34 @@ namespace NesRecompiler.Tests;
 
 public sealed class Mmc3Tests
 {
+    [Test]
+    public void instruction_hook_should_follow_the_physical_bank_when_the_cpu_address_is_reused()
+    {
+        // Arrange
+        var image = Image();
+        image[16] = 0x60;
+        image[16 + 8192] = 0x60;
+        new byte[] { 0xA9, 6, 0x8D, 0, 0x80, 0x20, 0, 0x80, 0x85, 2,
+            0xA9, 1, 0x8D, 1, 0x80, 0x20, 0, 0x80, 0x85, 3, 0x4C, 20, 0xE0 }.CopyTo(image, 16 + 24576);
+        var cartridge = NromCartridge.FromINes(image);
+        var console = DendyConsole.PowerOn(cartridge);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+        var calls = new List<(int, int)>();
+        console.BeforeInstruction(8192, (frame, pc, offset, ram, registers) =>
+        {
+            calls.Add((pc, offset));
+            registers[0] = 42;
+        });
+
+        // Act
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(calls, Is.EqualTo(new[] { (0x8000, 8192) }));
+        Assert.That(console.Peek(2), Is.EqualTo(6));
+        Assert.That(console.Peek(3), Is.EqualTo(42));
+    }
+
     private byte[] Image()
     {
         var image = new byte[16 + 32768 + 8192];

@@ -130,6 +130,20 @@ for alternate banks and path coverage. A routine is an inferred grouping,
 and each Step still executes one instruction or interrupt. See the
 [readable output guide](resources.howto/howto.readable-output.txt).
 
+## Gameplay mods
+
+Generated games support `nes.gameplay/1` DLLs. A mod can read and change
+work RAM and both controller masks each frame, or change RAM and A, X, Y
+before selected instructions. A profile identifies the exact cartridge by
+SHA-256 and uses physical PRG offsets so method renames preserve hooks.
+
+Read [the mod guide](resources.howto/howto.gameplay-mods.txt), also copied
+to `gameplay-mods.txt` in each new project. Mods run with the game's full
+permissions. Only approve DLLs you trust. The game checks the local
+`trusted-mods.txt` before loading DLLs from the adjacent `mods/` directory.
+Use `--no-mods` to skip DLLs. Use `--original` to also bypass graphics,
+palettes and data table overrides. Direct source edits and saves still apply.
+
 ## Play and release scripts
 
 Place a private copy of the same image beside `Game.csproj` as `rom.nes`.
