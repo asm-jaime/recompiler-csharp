@@ -10,24 +10,27 @@ internal sealed class RoutineDiscovery
         var decoder = new InstructionDecoder(cartridge);
         var visited = new HashSet<CodeLocation>();
         var instructions = new List<Instruction>();
-        var address = cartridge.ResetVector;
-        while (true)
+        var pending = new Stack<ushort>();
+        pending.Push(cartridge.ResetVector);
+        while (pending.TryPop(out var address))
         {
             var instruction = decoder.Decode(address);
             if (!visited.Add(instruction.Location))
             {
-                return instructions;
+                continue;
             }
             instructions.Add(instruction);
-            address = instruction.Operation switch
+            if (instruction.Operation == Operation.JumpAbsolute)
             {
-                Operation.SetInterruptDisable or Operation.ClearDecimal => (ushort)(address + 1),
-                Operation.StoreAccumulatorAbsolute or Operation.LoadAccumulatorAbsolute => (ushort)(address + 3),
-                Operation.JumpAbsolute => instruction.Operand,
-                Operation.LoadAccumulatorImmediate or Operation.LoadXImmediate or
-                    Operation.StoreAccumulatorZeroPage => (ushort)(address + 2),
-                _ => throw new NotSupportedException(instruction.Operation.ToString())
-            };
+                pending.Push(instruction.Operand);
+                continue;
+            }
+            if (instruction.Operation == Operation.BranchIfPositive)
+            {
+                pending.Push((ushort)(instruction.NextAddress + (sbyte)instruction.Operand));
+            }
+            pending.Push(instruction.NextAddress);
         }
+        return instructions;
     }
 }

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
+using NesRecompiler.Decoding;
 using NesRecompiler.Reference;
 using NesRecompiler.Runtime;
 using NesRecompiler.Writing;
@@ -11,8 +12,38 @@ internal sealed class InstructionVectors(byte opcode)
     public int CheckGenerated(int instructionSize)
     {
         using var vectors = ReadVectors();
-        var cases = vectors.RootElement;
-        var run = CompileCases(cases, instructionSize);
+        return CheckGenerated(vectors.RootElement, CompileCases(vectors.RootElement, instructionSize));
+    }
+
+    public int CheckGeneratedRelative()
+    {
+        using var vectors = ReadVectors();
+        var image = new NromImage();
+        for (var offset = 0; offset < 256; offset++)
+        {
+            image.Bytes[image.ProgramStart + 2 * offset] = opcode;
+            image.Bytes[image.ProgramStart + 2 * offset + 1] = (byte)offset;
+        }
+        var decoder = new InstructionDecoder(NromCartridge.FromINes(image.Bytes));
+        var writer = new InstructionWriter();
+        var statements = Enumerable.Range(0, 256).Select(offset =>
+        {
+            var instruction = decoder.Decode((ushort)(0x8000 + 2 * offset));
+            return $"case {offset}: {writer.Write(instruction)} break;";
+        });
+        var run = new SourceCompiler().CompileSteps($$"""
+            switch (index)
+            {
+                {{string.Join(Environment.NewLine, statements)}}
+            }
+            """);
+        var offsets = vectors.RootElement.EnumerateArray()
+            .Select(test => InstructionByte(test.GetProperty("initial"), 1)).ToArray();
+        return CheckGenerated(vectors.RootElement, (index, machine) => run(offsets[index], machine));
+    }
+
+    private int CheckGenerated(JsonElement cases, Action<int, RecompiledMachine> run)
+    {
         return CheckVectors(cases, (index, bus, initial, trace) =>
         {
             var machine = new RecompiledMachine(bus, initial);
@@ -20,6 +51,13 @@ internal sealed class InstructionVectors(byte opcode)
             run(index, machine);
             return machine.State;
         });
+    }
+
+    private byte InstructionByte(JsonElement initial, int index)
+    {
+        var address = (ushort)(initial.GetProperty("pc").GetUInt16() + index);
+        var ram = initial.GetProperty("ram");
+        return ram.EnumerateArray().Single(pair => pair[0].GetUInt16() == address)[1].GetByte();
     }
 
     private Action<int, RecompiledMachine> CompileCases(JsonElement cases, int instructionSize)
@@ -30,13 +68,9 @@ internal sealed class InstructionVectors(byte opcode)
         foreach (var test in cases.EnumerateArray())
         {
             var initial = test.GetProperty("initial");
-            var pc = initial.GetProperty("pc").GetUInt16();
-            var ram = initial.GetProperty("ram");
             for (var index = 0; index < instructionSize; index++)
             {
-                var address = (ushort)(pc + index);
-                var entry = ram.EnumerateArray().Single(pair => pair[0].GetUInt16() == address);
-                image.Bytes[offset++] = entry[1].GetByte();
+                image.Bytes[offset++] = InstructionByte(initial, index);
             }
             if (instructionSize == 1)
             {

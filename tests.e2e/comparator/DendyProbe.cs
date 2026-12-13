@@ -17,6 +17,7 @@ public sealed class DendyProbe : ICoreFileProvider
         probe.dendy_sei_should_read_the_next_opcode_twice();
         probe.dendy_cld_and_sta_should_write_through_a_ram_mirror(args[3]);
         probe.dendy_ldx_and_lda_should_read_mirrored_program_data(args[4]);
+        probe.dendy_txs_and_bpl_should_match_all_branch_timings(args[5]);
         probe.neshawk_uxrom_should_resume_in_the_new_bank();
     }
 
@@ -88,6 +89,23 @@ public sealed class DendyProbe : ICoreFileProvider
         }
     }
 
+    private void dendy_txs_and_bpl_should_match_all_branch_timings(string traceFile)
+    {
+        // Arrange
+        var expected = File.ReadAllLines(traceFile);
+        var program = new byte[] { 0xA2, 0x80, 0x9A, 0x10, 0x02, 0xA9, 0, 0x10, 4, 0x4C, 0xFC, 0x80, 0,
+            0xA9, 0x35, 0x85, 2, 0x10, 0xFE, 0x4C, 6, 0x81 };
+
+        // Act
+        var observed = Observe(0x35, program, lastCycle: 27, expectedX: 0x80, resetOffset: 0xF5, expectedStack: 0x80);
+
+        // Assert
+        if (!observed.Trace.SequenceEqual(expected))
+        {
+            throw new InvalidOperationException("Dendy TXS and BPL trace mismatch");
+        }
+    }
+
     private void neshawk_uxrom_should_resume_in_the_new_bank()
     {
         // Arrange
@@ -121,16 +139,19 @@ public sealed class DendyProbe : ICoreFileProvider
         return Observe(marker, new byte[] { 0xA9, marker, 0x85, 0x02, 0x4C, 0x04, 0x80 });
     }
 
-    private (string State, string[] Trace) Observe(byte marker, byte[] program, int lastCycle = 15, byte? expectedX = null)
+    private (string State, string[] Trace) Observe(byte marker, byte[] program, int lastCycle = 15,
+        byte? expectedX = null, byte resetOffset = 0, byte? expectedStack = null)
     {
         var image = new byte[16 + 16384 + 8192];
         new byte[] { 0x4E, 0x45, 0x53, 0x1A, 1, 1 }.CopyTo(image, 0);
-        program.CopyTo(image, 16);
+        program.CopyTo(image, 16 + resetOffset);
+        image[16 + 0x3FFC] = resetOffset;
         image[16 + 0x3FFD] = 0x80;
-        return RunFrame(image, "NROM", marker, marker, lastCycle, expectedX);
+        return RunFrame(image, "NROM", marker, marker, lastCycle, expectedX, expectedStack);
     }
 
-    private (string State, string[] Trace) RunFrame(byte[] image, string board, byte accumulator, byte marker, int lastCycle, byte? expectedX = null)
+    private (string State, string[] Trace) RunFrame(byte[] image, string board, byte accumulator, byte marker,
+        int lastCycle, byte? expectedX = null, byte? expectedStack = null)
     {
         using (var hash = SHA256.Create())
         {
@@ -170,7 +191,8 @@ public sealed class DendyProbe : ICoreFileProvider
             Console.WriteLine(string.Join("\n", trace));
             if (core.Region != DisplayType.Dendy || core.BoardName != board || core.Frame != 1 ||
                 observed != marker || registers["A"].Value != accumulator ||
-                (expectedX.HasValue && registers["X"].Value != expectedX.Value))
+                (expectedX.HasValue && registers["X"].Value != expectedX.Value) ||
+                (expectedStack.HasValue && registers["S"].Value != expectedStack.Value))
             {
                 throw new InvalidOperationException("Unexpected Dendy state");
             }

@@ -6,10 +6,11 @@ Completed
   resources.history/task.sei.txt
   resources.history/task.sta-cld.txt
   resources.history/task.ldx-lda.txt
+  resources.history/task.txs-bpl.txt
 
 Suggested next task for agreement
-  Prove TXS ($9A), the first blocker in 13 of 23 local NROM images.
-  Check the stack pointer, flag preservation, dummy read and IRQ polling.
-  Follow with BPL ($10), the first blocker in six images. Test both paths,
-  signed offsets, page crossings and loop discovery.
+  Prove JSR ($20) and RTS ($60) together. JSR blocks eight of 23 local NROM
+  images. Cover stack wraparound, return addresses, call targets and continuations.
+  Check the JSR cycle 3 discrepancy recorded in resources.history/task.sei.txt.
+  LDY immediate ($A0) is the next most frequent blocker at six images.
   See resources.howto/howto.prove-an-instruction.txt and howto.write-tests.txt.

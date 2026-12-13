@@ -20,7 +20,8 @@ Use the NES-specific SingleStepTests corpus
 
 Working examples
   See tests/NesRecompiler.Tests/InstructionVectors.cs, SeiTests.cs,
-  StoreAndDecimalTests.cs and LoadTests.cs. For SEI and CLD a single emitted
+  StoreAndDecimalTests.cs, LoadTests.cs and StackAndBranchTests.cs.
+  For SEI, CLD and TXS a single emitted
   statement works at every PC. LDX immediate, LDA absolute and STA absolute
   have embedded operands. Pack the instruction bytes
   from each initial RAM state into a synthetic NROM-256 program ending in a
@@ -28,6 +29,9 @@ Working examples
   128 per method. Select by case index and execute at the original PC on flat RAM.
 
   This packing assumes fallthrough and enough PRG space before the vectors.
-  Use a different fixture for branches or other transfers. Separate NROM tests
+  For BPL, CheckGeneratedRelative decodes all 256 displacement bytes independently
+  of discovery. Compiling them as a single program would follow branches into
+  unrelated operands. Select the emitted statement by the operand from initial RAM
+  and run it at the original PC so page crossings stay visible. Separate NROM tests
   run full generated dispatch. IRQ tests use scripted assertions because the
   vector corpus has no IRQ line. See fixtures/nes6502/source.txt for provenance.

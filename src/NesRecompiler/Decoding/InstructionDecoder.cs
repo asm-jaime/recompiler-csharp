@@ -11,7 +11,9 @@ public enum Operation
     StoreAccumulatorAbsolute,
     ClearDecimal,
     JumpAbsolute,
-    SetInterruptDisable
+    SetInterruptDisable,
+    TransferXToStackPointer,
+    BranchIfPositive
 }
 
 public readonly record struct CodeLocation(ushort Address, int ProgramOffset, int? OperandOffset, int? HighOffset);
@@ -22,6 +24,12 @@ public sealed record Instruction(CodeLocation Location, Operation Operation, ush
     public int ProgramOffset => Location.ProgramOffset;
     public int? OperandOffset => Location.OperandOffset;
     public int? HighOffset => Location.HighOffset;
+    public ushort NextAddress => Location switch
+    {
+        { HighOffset: not null } => (ushort)(Address + 3),
+        { OperandOffset: not null } => (ushort)(Address + 2),
+        _ => (ushort)(Address + 1)
+    };
 }
 
 internal sealed class InstructionDecoder(NromCartridge cartridge)
@@ -31,6 +39,8 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
         var opcode = cartridge.Read(address);
         var operation = opcode switch
         {
+            0x10 => Operation.BranchIfPositive,
+            0x9A => Operation.TransferXToStackPointer,
             0x8D => Operation.StoreAccumulatorAbsolute,
             0xD8 => Operation.ClearDecimal,
             0x78 => Operation.SetInterruptDisable,
@@ -42,7 +52,7 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
             _ => throw new NotSupportedException($"Unsupported opcode ${opcode:X2} at CPU ${address:X4}.")
         };
 
-        if (operation is Operation.SetInterruptDisable or Operation.ClearDecimal)
+        if (operation is Operation.SetInterruptDisable or Operation.ClearDecimal or Operation.TransferXToStackPointer)
         {
             var implied = new CodeLocation(address, cartridge.ProgramOffset(address), null, null);
             return new Instruction(implied, operation, 0);

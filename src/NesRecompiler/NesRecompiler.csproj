@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="NesRecompiler.Tests" />
     <ProjectReference Include="../NesRecompiler.Runtime/NesRecompiler.Runtime.csproj" />
   </ItemGroup>
 </Project>

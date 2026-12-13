@@ -14,6 +14,22 @@ public sealed class ReferenceCpu
         var opcode = read(ProgramCounter++);
         switch (opcode)
         {
+            case 0x10:
+                {
+                    var offset = (sbyte)read(ProgramCounter++);
+                    if ((Status & 0x80) != 0)
+                    {
+                        break;
+                    }
+                    read(ProgramCounter);
+                    var low = (byte)ProgramCounter + offset;
+                    if (low is < 0 or > 255)
+                    {
+                        read((ushort)((ProgramCounter & 0xFF00) + (byte)low));
+                    }
+                    ProgramCounter = (ushort)(ProgramCounter + offset);
+                    break;
+                }
             case 0x78:
                 read(ProgramCounter);
                 Status |= 1 << 2;
@@ -25,6 +41,10 @@ public sealed class ReferenceCpu
                     write((ushort)((high << 8) | low), Accumulator);
                     break;
                 }
+            case 0x9A:
+                read(ProgramCounter);
+                StackPointer = X;
+                break;
             case 0xA2:
                 X = read(ProgramCounter++);
                 UpdateNegativeAndZero(X);

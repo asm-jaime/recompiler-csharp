@@ -20,7 +20,9 @@ No game files or emulator installation are needed. The optional
 3. [The tests](tests/NesRecompiler.Tests/RecompiledProgramTests.cs) compile the source in memory and execute it against the [runtime](src/NesRecompiler.Runtime/RecompiledMachine.cs).
 
 The compiler supports LDA immediate and absolute, LDX immediate, STA zero page
-and absolute, JMP absolute, SEI and CLD on NROM. Loads can read internal RAM
+and absolute, JMP absolute, SEI, CLD, TXS and BPL on NROM. Discovery follows
+both paths of BPL and emits each reachable instruction once, even in loops.
+Loads can read internal RAM
 and mapped PRG, including mirrors. Stores can reach internal RAM and its mirrors.
 Accesses to unimplemented devices stop with the target address.
 Dispatch checks the image SHA-256 and each instruction byte's mapping. The runtime
@@ -28,7 +30,7 @@ checks actual fetches against the generated code. Unsupported instructions stop 
 
 The fast suite checks generated C# and an independent test-only CPU against
 [10,000 vectors per opcode](fixtures/nes6502/source.txt) for SEI, STA absolute,
-CLD, LDX immediate and LDA absolute. Separate tests drive IRQ at adjacent cycles
+CLD, LDX immediate, LDA absolute, TXS and BPL. Separate tests drive IRQ at adjacent cycles
 for each of these instructions. The optional NesHawk probe also exercises a UxROM return after
 a bank change. UxROM support in the compiler is still pending.
 

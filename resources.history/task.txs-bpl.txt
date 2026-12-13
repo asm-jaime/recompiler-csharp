@@ -1,0 +1,29 @@
+TASK  Prove TXS and BPL
+STATUS  Done 2026-12-14
+
+Verify generated code and the independent CPU against the pinned NES vectors.
+Check stack and flags, IRQ polling, branch paths, signed offsets, page crossings
+and loop discovery. Compare a synthetic Dendy trace and repeat local discovery.
+
+Results
+  Ten new tests failed on unsupported $9A and $10 while the previous 48 passed.
+  All 61 tests now pass, including three extra wraparound and IRQ pulse checks.
+  Generated C# and the test-only CPU each matched 10,000 cases per new opcode.
+  The BPL corpus covers all 256 displacements, with 4,952 untaken branches,
+  3,781 taken on the same page and 1,267 taken across pages.
+
+  Discovery visits fallthrough first and queues the signed branch target.
+  A loop ends only its own path. CPU tests cover the stack used by IRQ after
+  TXS, the opcode poll for both instructions and the extra poll before a BPL
+  page correction. IRQ checks use scripted inputs. Timing reference
+  https://www.nesdev.org/wiki/Interrupts#Branch_instructions_and_interrupts
+
+  All eight NesHawk 2.11 Dendy probes passed. Generated execution matched
+  cycles 8 through 27 in fixtures/dendy-txs-bpl.txt. TXS copies $80 to S.
+  BPL first falls through, then reads $80FE and $8002 before reaching $8102,
+  and finally loops at $8106. See resources.howto/howto.comparator.txt.
+
+  Read-only scan of 459 local files. All 23 mapped NROM images reached other
+  unsupported opcodes. First blockers in discovery order were $20 (8), $A0 (6),
+  $30 (3), $EA (2), $95 (2), $02 (1) and $AA (1). No game completed discovery
+  or was run. Discovery order can differ from runtime branch decisions.

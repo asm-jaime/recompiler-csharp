@@ -8,6 +8,8 @@ public sealed class InstructionWriter
     {
         return instruction.Operation switch
         {
+            Operation.TransferXToStackPointer => "machine.TransferXToStackPointer();",
+            Operation.BranchIfPositive => $"machine.BranchIfPositive(0x{instruction.Operand:X2});",
             Operation.LoadAccumulatorImmediate => $"machine.LoadAccumulatorImmediate(0x{instruction.Operand:X2});",
             Operation.LoadAccumulatorAbsolute => $"machine.LoadAccumulatorAbsolute(0x{instruction.Operand:X4});",
             Operation.LoadXImmediate => $"machine.LoadXImmediate(0x{instruction.Operand:X2});",

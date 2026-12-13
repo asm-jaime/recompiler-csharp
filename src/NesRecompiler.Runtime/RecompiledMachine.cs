@@ -113,6 +113,35 @@ public sealed class RecompiledMachine(ICpuBus bus, CpuState initialState)
         State = State with { Status = (byte)(State.Status | InterruptDisable) };
     }
 
+    public void TransferXToStackPointer()
+    {
+        Fetch(0x9A);
+        PollIrq();
+        Read(ProgramCounter);
+        State = State with { StackPointer = State.X };
+    }
+
+    public void BranchIfPositive(byte displacement)
+    {
+        Fetch(0x10);
+        PollIrq();
+        Fetch(displacement);
+        if (Negative)
+        {
+            return;
+        }
+
+        var origin = ProgramCounter;
+        var target = (ushort)(origin + (sbyte)displacement);
+        Read(origin);
+        if ((origin >> 8) != (target >> 8))
+        {
+            PollIrq();
+            Read((ushort)((origin & 0xFF00) | (target & 0xFF)));
+        }
+        State = State with { ProgramCounter = target };
+    }
+
     public void JumpAbsolute(ushort target)
     {
         Fetch(0x4C);
@@ -144,7 +173,7 @@ public sealed class RecompiledMachine(ICpuBus bus, CpuState initialState)
 
     private void PollIrq()
     {
-        irqPending = bus.IrqAsserted && (State.Status & InterruptDisable) == 0;
+        irqPending |= bus.IrqAsserted && (State.Status & InterruptDisable) == 0;
     }
 
     private void Push(byte value)
