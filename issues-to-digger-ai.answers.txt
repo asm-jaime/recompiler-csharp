@@ -1,0 +1,814 @@
+NES / Famicom / Dendy to C# | Answers to the independent research questions
+===========================================================================
+
+Answers to issues-to-digger-ai.txt, written 2026-12-14 against revision 36208ad.
+No game image was read, uploaded or needed. Every program below is synthesized in memory.
+
+Labels used throughout
+  [M]  Measured during this research. The method and bytes are given so the result can be repeated.
+  [S]  Sourced fact, with a URL or a file path and line number.
+  [D]  Derived by reasoning from sourced rules. Not run.
+  [P]  Proposal or recommendation.
+  A trace proves only the path it exercised. Where sources disagree, both are kept.
+
+
+0. Summary: what to change now, ranked
+--------------------------------------
+
+1. [P] Generated code must stop trusting embedded operands silently (A2). Today the trace can show
+   $2B on the bus while A receives the embedded $2A. Pass the expected bytes to the runtime fetch
+   and stop on mismatch in verify builds. Verify ROM identity once at load.
+2. [P] Generated methods return a continuation (an Exit value carrying the next PC) to a dispatcher
+   loop. Never nest C# calls without a way to abandon them (A4). An NMI handler that resets the stack
+   and never returns would otherwise grow the C# stack every frame.
+3. [P] Device timing synchronizes at each bus access, inside the runtime. Generated code stays
+   instruction-atomic (A5). The interrupt poll happens at the penultimate access, inside the
+   operation helper. DMA is inserted inside read accesses, because DMA halts only on reads.
+4. [P] Dispatch key = (PC, physical PRG offset of the opcode byte). Blocks split at mapper window
+   boundaries. A guard checks any second window that a straddling instruction uses. A block ends
+   after any mapper write that reports a PRG mapping change (A3).
+5. [P] The reference CPU in reference/ must share no decoder table and no ALU or addressing helper
+   with the runtime (A6). A shared helper hides its own defect from the comparison.
+6. [P] Treat CPU/PPU clock alignment as an explicit, recorded profile parameter (A5, A6, C1).
+   [M] In NesHawk Dendy, every $2002 read in a session lands on the same dot class (mod 3).
+   This makes a known Dendy-only failure impossible to reproduce in that core.
+
+Things measured during this research, all on BizHawk 2.11 NesHawk with Dendy forced
+  [M] SEI dummy read, IRQ alignment around SEI, $2002 loop periods, and the A4 UxROM case.
+  [M] A disagreement between NesHawk and SingleStepTests on the third cycle of JSR.
+  Method: section 9.
+
+
+A1  What must survive both stages of compilation?
+-------------------------------------------------
+
+Recommendation [P]
+  Use one instruction-level IR shared by both writers. Never run a second pass over emitted C#.
+  Readable naming is a compile-time decision. Fast-forwarding a wait is a runtime decision made
+  under dynamic preconditions. The runtime can then call WaitForVBlank by name, provided it
+  executes exactly what the loop would have executed.
+
+Assumptions and confidence
+  Any board. The loop runs from fixed or otherwise unchanged PRG. High confidence on the IR split.
+  Medium confidence on the fast-forward preconditions until they are tested against two cores.
+
+Evidence
+  [S] Genesis sibling: passes read one decoded RoutineMap. A single writer runs after them. An
+      empty pass list gives the low-level baseline. A failing instruction stays a throw at its own
+      site (recompiler-genesis-to-csharp/resources.howto/howto.readable-output.txt:9-19, :29-32;
+      src/GenesisRecompiler/Writing/RoutineSourceWriter.cs:296-305).
+  [S] Genesis lesson: "interrupts are taken between instructions, so a merged call would move the
+      vertical interrupt and break equality" (resources.history/task.csharp-without-the-vdp.txt:90-91).
+  [S] The vblank flag is set at dot 1 of the vblank line. Reading $2002 one dot before reads 0, still
+      clears the flag and suppresses the NMI. A read on that dot or the next reads 1 and still
+      suppresses the NMI. https://www.nesdev.org/wiki/PPU_frame_timing section "VBL Flag Timing".
+  [S] Dendy has 35464 CPU cycles per frame, a multiple of 8. A bit/bpl loop that crosses a page
+      lasts 8 cycles. "On some alignments, it hits the start of vblank every time and thus always
+      fails to advance." https://www.nesdev.org/wiki/PPU_power_up_state section "Dendy".
+      https://www.nesdev.org/wiki/PPU_registers section "Vblank flag" repeats this for Dendy.
+  [S] Interrupts are polled before a branch's operand fetch, but not before the third cycle of a
+      taken branch without a page cross. https://www.nesdev.org/wiki/CPU_interrupts section
+      "Branch instructions and interrupts".
+  [S] On the 2A03, a DMC DMA that halts the CPU on a read repeats that read. Named victims include
+      PPUSTATUS ($2002). https://www.nesdev.org/wiki/DMA section "Register conflicts".
+  [M] In NesHawk Dendy, the loop below (7 cycles) and its page-crossing variant (8 cycles) each
+      detected 59 of 60 frames for all 8 entry delays. Every flag-seen read landed on line 292
+      (NesHawk numbering, which is wiki line 291 + 1) at a dot congruent to 2 mod 3. That dot class
+      never reaches the critical dot, so this core in this session cannot show the Dendy lock.
+
+Bus timeline of the loop at $8000, cycle t = the LDA opcode fetch [D from 6502 cycle tables, matches SST]
+  t+0  R $8000=AD   t+1 R $8001=02   t+2 R $8002=20   (poll at end of t+2)   t+3 R $2002 = status
+  t+4  R $8003=10   (poll at end of t+4)   t+5 R $8004=FB
+  N=0, taken:   t+6 R $8005 (dummy, no poll)   t+7 next fetch at $8000       loop = 7 cycles
+  N=1, falls:   t+6 next fetch at $8005
+  Page-crossing variant with the loop at $80FB: the taken branch reads $8100, then $81FB (wrong page),
+  then fetches $80FB. That loop is 8 cycles. [D]
+
+Smallest IR (text form) [P]
+  block key=(pc $8000, prg $0000) facts={window $8000-$BFFF -> bank 0}
+  i0 pc=$8000 bytes=AD 02 20 origin=prg $0000..$0002 op=LDA mode=abs ea=$2002
+     io=PPUSTATUS read (clears vblank and w)  def={A,N,Z}  use={}
+     access=[R pc, R pc+1, R pc+2, R ea]  poll=after access 3 of 4
+     entries={branch target from $8003, interrupt resume}
+  i1 pc=$8003 bytes=10 FB origin=prg $0003..$0004 op=BPL rel=-5 taken=$8000 fall=$8005
+     def={} use={N}  access=[R pc, R pc+1] +taken[R pc+2] +crossed[R wrong page]
+     poll=after access 1 only, when taken without a page cross
+     entries={interrupt resume}
+  exit $8005 live-out={A,N,Z}, because the consumer is unknown
+
+  Keep in the IR: physical byte origin per byte, mapping facts used, access template, poll position,
+  def/use of registers and flags, I/O classification of constant addresses, successor edges, and the
+  entry set. Every instruction boundary is a possible interrupt resume point whenever NMI can be
+  enabled, because NMI cannot be masked by the CPU.
+  Keep only in the runtime: live mapper registers, PPU/APU/DMA state, pending interrupt lines, open
+  bus values, cycle count, CPU/PPU alignment and controller shift registers.
+
+Output 1, simple writer [P]
+  [Entry(0x8000, 0x0000)]
+  [Entry(0x8003, 0x0003)]
+  public Exit Block_8000(Cpu cpu, ushort entry)
+  {
+      if (entry == 0x8003)
+      {
+          goto L8003;
+      }
+  L8000:
+      cpu.LoadAccumulatorAbsolute(0x8000, 0x2002);
+      if (cpu.InterruptAtBoundary)
+      {
+          return cpu.TakeInterrupt(0x8003);
+      }
+  L8003:
+      if (cpu.BranchIfPlus(0x8003, 0xFB))
+      {
+          if (cpu.InterruptAtBoundary)
+          {
+              return cpu.TakeInterrupt(0x8000);
+          }
+          goto L8000;
+      }
+      if (cpu.InterruptAtBoundary)
+      {
+          return cpu.TakeInterrupt(0x8005);
+      }
+      return Exit.Continue(0x8005);
+  }
+  The helpers perform the fetches, the dummy read, page-cross timing and poll placement. The
+  constants are the expected bytes, which A2 checks.
+
+Output 2, readable writer [P]
+  public Exit WaitForVBlankFlag(Cpu cpu)
+  {
+      return cpu.Ppu.PollStatusUntilVBlank(loadAt: 0x8000, branchAt: 0x8003, exitAt: 0x8005);
+  }
+  PollStatusUntilVBlank is a runtime routine that performs the same per-iteration accesses. It returns
+  Exit.Interrupt(0x8000 or 0x8003) when an interrupt is taken. The low-level Block_8000 stays in a
+  generated partial class as the dispatch target for resumes at $8003. This is how an unsafe block
+  remains low level inside a readable routine. The readable method delegates to it, and labels are not
+  hidden inside a C# loop. C# forbids a goto into a nested block, so any entry that lands inside a
+  structured loop forces that region to stay flat.
+
+When can the runtime fast-forward instead of iterating? All conditions must hold [P]
+  P1  Fixed shape: LDA, BIT, LDX or LDY with absolute addressing of $2002 or a mirror ($2000-$3FFF,
+      step 8), followed by BPL back to that load. An indexed or computed address is never eligible.
+  P2  Bytes and mapping unchanged: ROM digest verified (A2), same physical offsets (A3).
+  P3  No interrupt can occur before exit. Either NMI output (PPUCTRL bit 7) is clear, or the
+      runtime stops fast-forwarding at the NMI edge and resumes per instruction. IRQ is masked or
+      every source is provably idle: APU frame IRQ, DMC IRQ and the mapper IRQ.
+  P4  No DMA can occur before exit. DMC idle, or its fetch cycles are computed and inserted. Any halt
+      on the $2002 read cycle repeats that read (2A03), which may consume the flag.
+  P5  The exit read is computed with the exact race rule, the recorded CPU/PPU alignment and the
+      profile's frame length. This includes the Dendy lock: if the loop period divides 35464 and the
+      read lands on the critical dot, the wait never ends.
+  P6  The exit state is exact: A = status bits 7-5 plus PPU open-bus bits 4-0, N=1, Z=0, V unchanged
+      (BIT sets V from bit 6), w cleared, vblank cleared, cycle = the read cycle + branch cycles.
+  P7  Every device advanced in bulk produces the same state as per-cycle stepping. Sprite 0 hit and
+      overflow bits can rise during the wait, the PPU open bus decays and MMC3 counts A12 edges.
+  The compiler decides only P1. The runtime checks P2-P7 at each entry and falls back to iterating.
+
+Smallest counterexamples to a naive WaitForVBlank() that jumps to the vblank start
+  CE1 [S] Dendy lock. The 8-cycle variant can miss every frame on hardware. A naive wait boots.
+  CE2 [D] NMI enabled and the handler reads $2002 (common, to reset w). The handler consumes the
+      flag, so the loop runs one more frame. A naive wait exits one frame early.
+  CE3 [S] A DMC DMA repeat of the $2002 read consumes the flag before the CPU's own read. The real
+      loop misses a frame.
+  CE4 [D] An NMI taken after the LDA, with RTI returning to $8003, resumes with N restored from the
+      stack. Without an entry at $8003 there is nowhere to return to.
+  CE5 [D] Flag use. Code after the loop does AND #$40 to test sprite 0 hit from the same read, or
+      stores A. A WaitForVBlank() that returns void loses A.
+
+Reproducer [P]
+  NROM-256 image. $8000: 78 D8 then a delay of d cycles, then 4C FB 80. $80FB: AD 02 20 10 FB, then
+  $8100: E6 00 4C FB 80. Vectors: reset $8000. NMI disabled. Run 60 frames for each d in
+  {0,2,3,4,5,6,7,9}. Expected: RAM[0] counts detected frames. On hardware some alignments are
+  expected to give 0. The 7-cycle variant (loop at $8100, same page) must never lock.
+  [M] NesHawk gave 59 for all 16 runs. Detection deltas were 35462 cycles, sometimes 35470.
+  The exit path is 2 cycles longer than the loop, so the phase moves 2 cycles each frame.
+  To reproduce the lock as well, change the exit path to a multiple of 8 cycles.
+
+Regression test [P]
+  vblank_poll_should_return_the_status_read_in_the_accumulator: run Block_8000 and the readable
+  form from the same snapshot with rendering on and sprite 0 hit set before the exit. Compare A,
+  P, the cycle and every access. First wrong value with a void WaitForVBlank: A at the exit
+  instruction boundary. Expected $C0 plus the open-bus low bits, not the previous A.
+  dendy_eight_cycle_status_loop_should_lock_on_the_critical_alignment: a scripted PPU alignment that
+  places a read on the critical dot. The loop must still be running after 3 frames.
+
+Implement now / defer [P]
+  Now: the IR fields listed above, plus Exit continuations, even with only one writer.
+  Defer: fast-forwarding. Name the idiom before accelerating it.
+  Would change: a core and hardware result showing that the race window differs on Dendy UA6538.
+
+
+A2  When can generated code trust embedded bytes?
+-------------------------------------------------
+
+Recommendation [P]
+  Trust embedded bytes only after a check whose scope is stated. ROM: one digest at load, plus
+  dispatch by physical offset. RAM and other writable memory: guard by a content hash at block
+  entry, and end the block on any write into a guarded range. Source edits: an explicit edit marker
+  carried into the trace. In verify builds, compare every fetched byte with the embedded constant
+  at no extra bus cost. The fetch already happens.
+
+Assumptions and confidence
+  Only the CPU writes CPU RAM on the NES. OAM DMA writes only $2004 and DMC DMA only reads.
+  [S] https://www.nesdev.org/wiki/DMA. High confidence for ROM. Medium for RAM code until tested
+  on a real RAM-code pattern.
+
+Evidence
+  [S] Current code. RecompiledMachine.cs:29-35 sets A from the generated parameter.
+      FetchInstruction (:50-59) reads cartridge bytes only for the trace. The two can disagree.
+  [S] Genesis sibling: RAM copies run as their ROM routine only while the RAM bytes equal the ROM
+      bytes, checked byte by byte at each call. A write to an immediate operand throws
+      (recompiler-genesis-to-csharp/resources.history/task.playable-rom.txt:50-56;
+      src/GenesisRecompiler.Runtime/RecompiledMachine.cs:264, :933-945).
+  [S] RAM $0000-$07FF is mirrored through $1FFF. https://www.nesdev.org/wiki/CPU_memory_map
+  [S] Some games execute branches into the middle of instructions (Ninja Jajamaru-kun, $04 used as
+      a 2-byte NOP). https://www.nesdev.org/wiki/CPU_unofficial_opcodes
+
+The four cases [P]
+  Wrong cartridge   Detect once at load. SHA-256 of PRG+CHR (header excluded) must equal the
+                    digest recorded at generation. Refuse to run. The trace header records the
+                    digest. Never detect this per fetch.
+  Legitimate remap  Not a byte mismatch. It is a dispatch miss: (PC, physical offset) selects a
+                    different block or none. An unknown target stops with PC, offset, bytes
+                    (peeked), the transfer kind and the source instruction. See A3 and A4.
+  Changed RAM code  Guard by content hash at entry. Use a version table keyed by the canonical
+                    address and hash. Operand-only patches can compile as "operand at fetch time".
+  Intentional edit  The source differs from the image on purpose. The edit carries an id. The trace
+                    records fetched=$2A consumed=$2B edit=<id>. Equality checks expect a difference
+                    only at marked sites.
+
+  Trace fields per access: cycle, kind (fetch/read/write/dummy/dma), address, bus value, physical
+  origin (PRG offset, canonical RAM address or register), consumed value for operand fetches, block
+  id plus version hash, edit id.
+
+Verify once vs guard at entry vs consume at fetch
+  Once at load     Cheap, and exact for ROM if the dispatch key includes the physical offset.
+                   Useless for RAM code.
+  Guard at entry   Cost proportional to block length. Must peek the backing array, never a bus
+                   read, so no side effects are added. It becomes stale inside the block (below).
+  Consume at fetch Exact for operands. Loses constant folding and readability. Opcodes still need
+                   a guard, because the compiled operation is chosen at compile time.
+
+Where a guard goes stale, smallest case [D]
+  RAM at $0300: A9 07 8D 06 0B A9 05 60
+    LDA #$07 ; STA $0B06 (mirror of $0306, the operand of the next LDA) ; LDA #$05 ; RTS
+  Hardware: the second LDA loads $07. A block guarded only at entry has embedded $05 and loads $05.
+  Other stale points: an NMI handler that patches the routine while the block is suspended at an
+  instruction boundary, and a mapper write that remaps the window under the block.
+  Rule: a write into any guarded range, after canonicalizing mirrors, ends the block at the next
+  instruction boundary and re-dispatches. Interrupt return re-dispatches through the guard.
+
+Policy for copied, patched through a mirror, then restored [P]
+  Discovery recognizes copy loops (LDA rom,X / STA ram,X) and precompiles the RAM image from the
+  ROM source bytes as version H0. A page-level write barrier on canonical RAM marks dirty ranges.
+  At the next dispatch into a dirty range, the runtime peeks and hashes the block span. If the
+  version table holds that hash, it runs that version. The restored bytes hash to H0 again, so the
+  original version is reused. If no version exists, it stops (production has no interpreter by
+  project rule). The diagnostic records the PC, canonical address, current bytes, hash, the
+  instruction that wrote the bytes (PC and physical offset), the cycle and the replay position. The
+  same record seeds a new version on regeneration (see A4 on observed evidence).
+
+Regression tests [P]
+  rom_byte_mismatch_should_stop_before_using_the_embedded_operand: compile A9 2A, run with an image
+  whose $8001 holds 2B. Expect a stop at cycle 9 (the operand fetch) with expected 2A, fetched 2B,
+  PRG $0001. Today: no stop, A=$2A, and the trace shows $2B.
+  ram_code_patching_its_own_operand_through_a_mirror_should_load_the_new_value: the $0300 bytes
+  above. First wrong value: A=$05 after the second LDA, instead of $07.
+
+Implement now / defer
+  Now: the load digest check, and the verify-mode fetch comparison inside the existing
+  FetchInstruction. Defer: RAM versions until the first RAM-code program appears.
+  Would change: a board whose PRG reads have side effects at code addresses. The fetch itself
+  is already real, but a guard that peeks would then need the mapper's cooperation.
+
+
+A3  What makes two instruction locations equivalent?
+----------------------------------------------------
+
+Recommendation [P]
+  Discovery key:   (CPU PC, resolved physical offsets of every byte the instruction fetches).
+  Compiled block:  the same key as discovery. Mirrored copies may share one body with a PC base
+                   parameter.
+  Dispatch key:    (PC, physical offset of the opcode byte), plus an entry guard for a second
+                   window when the block or instruction spans two windows.
+  Resolve to physical offsets through the mapper, never to raw register values. Different register
+  states that produce the same mapping are then the same key.
+
+Assumptions and confidence
+  Medium. Each claim below has a counterexample in the test list.
+
+Evidence
+  [S] MMC3 has independent 8 KiB PRG windows at $8000/$A000/$C000/$E000.
+      https://www.nesdev.org/wiki/MMC3
+  [S] On SNROM, SOROM, SUROM and SXROM, CHR bank register bits select PRG-RAM enable, the PRG-RAM
+      bank or the 256 KiB outer PRG bank. In 4 KiB CHR mode, if both CHR registers differ "the PRG-ROM
+      and/or RAM will be bankswitched/enabled as the PPU renders". https://www.nesdev.org/wiki/MMC1
+      sections "SxROM connection variants" and "Registers".
+  [S] Relative branch targets, JSR pushes, BRK and the interrupt sequence all expose the CPU
+      address. https://www.nesdev.org/wiki/CPU_interrupts
+
+Trying to break each key
+  PC alone          [M] Breaks on UxROM: $8003 holds A9 11 in bank 0 and A9 22 in bank 1 (A4).
+  Physical alone    [D] Breaks on NROM-128: the same bytes at $8000 and $C000. JSR at $8000 pushes
+                    $80,$02. JSR at $C000 pushes $C0,$02. A relative branch targets $80xx vs $C0xx.
+                    Page-crossing timing is identical, because mirrors differ by a multiple of
+                    256 bytes. So only pushed PCs and target PCs differ.
+  PC plus bank      [D] Breaks on MMC3: opcode at $9FFF from window $8000, operand at $A000 from
+                    window $A000. Keep the $8000 bank and change R7: the bytes differ, the key does
+                    not.
+  PC plus facts     Survives the above. It can still break if the PRG mapping changes without a CPU
+  used              write (the SUROM case above while rendering). The mapper must therefore signal
+                    "PRG mapping changed" from any cause, including PPU A12 activity.
+
+  Same PRG bytes, different future reaction (MMC1 shift count 2 vs 0, MMC3 bank-select index):
+  no duplication. The block executes the same bytes. The write's effect is runtime state. Each
+  mapper write returns whether the PRG mapping changed. Generated code then exits to dispatch:
+  if (cpu.Write(0x8001, a)) { return Exit.Remap(next); }
+
+Merge, dispatch and growth rules [P]
+  Analysis merges two keys into one routine identity for naming when their physical bytes and
+  relative layout are equal. Separate compiled instances are kept only when a pushed or target PC
+  is observable inside the block.
+  Dispatch uses a Dictionary<(ushort Pc, int PrgOffset), Block>, falling back to stop-with-
+  diagnostic.
+  Bound growth: compile only evidenced keys (static discovery plus recorded observations). Share
+  mirrored bodies with a PcBase parameter. Report instances per unique physical instruction and
+  warn above 2.0.
+  CHR banking, nametable mirroring and IRQ counters stay out of the key. Evidence that would overturn
+  this: a board whose CPU-visible PRG depends on PPU-side state. SUROM in 4 KiB CHR mode is the
+  known case. It is still handled, because the key uses resolved offsets and the mapper reports
+  the change.
+
+Reproducers and tests [P]
+  nrom128_mirrored_entry_should_push_its_own_return_address
+    16 KiB PRG. Offset $0000: 20 10 80 ... reset at $C000. Expect $01FD=$C0 when entered at $C000
+    and $80 when entered at $8000. First wrong value with a physical-only key: the write at cycle 4.
+  straddling_instruction_should_dispatch_on_both_windows
+    MMC3. $9FFF: A9 in bank 0. $A000: 11 in bank 1 and 22 in bank 2. Switch R7 between runs. First
+    wrong value with a PC-plus-opcode-window key: A after the second run.
+  mmc1_partial_shift_should_not_split_compiled_blocks
+    Assert one compiled block and a re-dispatch only on the 5th serial write.
+
+Implement now / defer
+  Now: the key type and dispatch dictionary, even for NROM, so that NROM-128 mirrors are correct.
+  Defer: shared mirrored bodies. Would change: a measured code-size explosion on real images.
+
+
+A4  When is a direct C# call or return safe?
+--------------------------------------------
+
+Recommendation [P]
+  A JSR may become a direct C# call. The code after it may continue in place only behind a
+  continuation guard: on return the runtime confirms that the stack frame matches and that the live
+  physical offset at the return PC equals the compiled one. Otherwise it returns to the dispatcher.
+  Every generated method returns an Exit value. Unwinding is ordinary returns, never exceptions.
+
+Worked case, mapper 2 without bus conflicts [M on NesHawk Dendy, D for the rule]
+  Image: iNES header 4E 45 53 1A 04 00 20 00, 64 KiB PRG, CHR RAM.
+  SHA-256 C97435011896156A38C06E1D9F2FA51676D16A576D0B42A325B8EBC4327FA3DA
+  Bank 0 off $0000: 20 00 C0 A9 11 4C 05 80. Bank 1 off $4002: 5A (marker) A9 22 4C 05 80.
+  Bank 3 off $C000: A9 01 8D 00 80 60. Reset vector $8000.
+  [S] NesHawk's UxROM board has no bus conflicts. BizHawk 2.11
+      Consoles/Nintendo/NES/Boards/UxROM.cs:15 reads "why are there no bus conflicts in here".
+
+  Cycle  Access            Note
+   8     R $8000 = 20      JSR opcode, bank 0, PRG $0000
+   9     R $8001 = 00
+  10     R $8002 = C0      NesHawk. SST and 6502_cpu.txt read $0100+S ($01FD) here (see A6)
+  11     W $01FD = 80      push PCH
+  12     W $01FC = 02      push PCL. SP becomes $FB
+  13     R $8002 = C0      high byte, PC=$C000
+  14-15  R $C000/$C001     LDA #$01, fixed bank PRG $C000
+  16-19  R $C002..$C004, W $8000 = 01   bank 1 now at $8000
+  20     R $C005 = 60      RTS
+  21     R $C006 = 00      dummy
+  22     R $01FB           dummy stack read
+  23     R $01FC = 02      PCL
+  24     R $01FD = 80      PCH
+  25     R $8002 = 5A      dummy read, already from bank 1 (PRG $4002)
+  26     R $8003 = A9      PRG $4003
+  27     R $8004 = 22      final A = $22, SP=$FD, return PC $8003, stack bytes $01FD=$80 $01FC=$02
+  A naive direct return continues in compiled bank-0 code and gives A=$11. A2's verify fetch would
+  catch it at cycle 27 (expected 11, fetched 22).
+
+  Bank write in switchable code: bank 0 $8000: A9 01 8D 00 80 A9 11. Bank 1 $8005: A9 22.
+  [M] The write is cycle 13. Cycle 14 fetches $8005=A9 from bank 1, and A=$22. The very next opcode
+  comes from the new bank without any jump.
+  SHA-256 1CEEAFDD8BD715F78EC843CE918ADFADD1109AD94F7B738749DA68A515B21561.
+
+Extending the rule [P]
+  Manually pushed RTS target (PHA hi, PHA lo, RTS): the RTS finds no matching shadow frame, so it is
+  an indirect jump. Dispatch on (popped+1, live offset).
+  Indirect JMP: dispatch on the target, read with the NMOS page wrap: JMP ($10FF) reads $10FF and
+  $1000.
+  Modified return address (callee pulls and adjusts it to skip inline data): shadow frame mismatch,
+  then dispatch. Discovery must also learn that bytes after that JSR are data. Detect callees that
+  PLA twice, or that index $0101,X after TSX.
+  RTI after a handler changes banks: the runtime runs the interrupt as a nested call at the
+  boundary. After RTI it applies the same continuation guard as RTS.
+  TXS that rewinds the stack (NMI handler that restarts the main loop): the shadow stack is cut to
+  match. The orphaned C# frames return Exit values until the dispatcher.
+  Forced return to dispatch: shadow mismatch, mapping mismatch at the continuation, any indirect
+  target, a write into executing RAM code, and any unknown target. An unknown target stops.
+
+Reporting unseen targets for regeneration [P]
+  observed-targets.txt, one line each:
+    target=$8123 prg=$04123 windows=8000:1,C000:3 kind=rts-trick from=$C456/prg=$0C456
+    cycle=123456 frame=210 input=sha256:<script> build=<generator commit>
+  Regeneration adds these as discovery roots tagged "observed" and runs static discovery from them.
+  The stop path stays in the generated code. The coverage report lists statically proven entries,
+  observed-only entries and PRG bytes classified as code, data or unknown. One replay is a lower
+  bound on reachable code, never a closure.
+
+Regression tests [P]
+  uxrom_return_after_bank_switch_should_resume_in_the_new_bank: the bytes above. Expect A=$22, SP=$FD
+  and the access list at cycles 11-12 and 20-27 exactly. Keep cycle 10 on the SST address until A6
+  resolves the conflict.
+  uxrom_bank_write_should_change_the_next_opcode_source: the second image. First wrong value with a
+  block that does not end after the write: A=$11 at cycle 15.
+
+Implement now / defer
+  Now: Exit continuations and the dispatcher loop, before any mapper exists.
+  Defer: the shadow stack, until JSR and RTS are proven. Would change: a measured dispatch cost large
+  enough to make the guard dominant. The Genesis sibling did not measure dispatch cost.
+
+
+A5  What is the smallest timing model that survives interrupts and DMA?
+----------------------------------------------------------------------
+
+Recommendation [P]
+  The generated Step can finish one whole instruction if every bus access inside the runtime first
+  advances devices to that access's cycle. The operation helper samples the interrupt state at the
+  penultimate access, and DMA is inserted inside read accesses. Execution does not need to be
+  resumable between accesses. Define savestates and frame boundaries at instruction boundaries.
+  Per-instruction catch-up (the Genesis model) is not enough.
+
+Evidence
+  [S] Polling uses the interrupt lines at the end of the second-to-last cycle. SEI, CLI and PLP
+      change I after polling. RTI changes it before. https://www.nesdev.org/wiki/CPU_interrupts
+  [S] DMA halts only on read cycles. Writes delay the halt by up to 3 cycles. The halted CPU
+      repeats its read, and resumes by performing that read. https://www.nesdev.org/wiki/DMA
+  [S] blargg cpu_interrupts_v2 test 6: "In IRQ allowed by CLI SEI, I flag should be set in saved
+      status flags". https://github.com/christopherpow/nes-test-roms/blob/95d8f621ae55cee0d09b91519a8989ae0e64753b/cpu_interrupts_v2/readme.txt
+  [S] Visual6502 transistor simulation: an IRQ at half-cycle 19 during SEI takes effect. At
+      half-cycle 20, I is already set and masks it.
+      https://www.nesdev.org/wiki/Visual6502wiki/6502_Timing_of_Interrupt_Handling
+  [S] Genesis/UWNH lesson: a flat per-instruction clock let the C# reach states frames early. "A
+      byte on the stack that differs every few frames is the return address an interrupt pushed at a
+      different instruction." (uncharted-waters-nh2-as-csharp/resources.howto/howto.compare.txt:26-30)
+  [M] SEI trace in NesHawk Dendy, NROM-256, $8000: 78 EA EA 4C 03 80. Cycle 8 R $8000=78, cycle 9
+      R $8001=EA (dummy), then NOPs. P=$24 afterwards. Image SHA-256
+      C35CAC327A59F21C420E8D0772517DB616D63AC8A3B2E5F494745CB6EC1F5BA3
+
+SEI timeline, hardware rule [D from S]. State: PC=$8000, P=$20 (I clear), SP=$FD, IRQ vector $C000.
+Cycle n is the SEI opcode fetch. "Low at c" means the IRQ line is first low during φ2 of cycle c and
+is held. The previous instruction ends at n-1, and its penultimate cycle is p.
+  c <= p          IRQ before SEI: n R $8000 (discarded), n+1 R $8000, n+2 W $01FD=$80,
+                  n+3 W $01FC=$00, n+4 W $01FB=$20 (I=0), n+5 R $FFFE, n+6 R $FFFF,
+                  n+7 first handler fetch at $C000. SEI runs after RTI.
+  p < c <= n      IRQ after SEI: n R $8000=78, n+1 R $8001 (dummy, I set), n+2 R $8001
+                  (discarded), n+3 R $8001, n+4 W $01FD=$80, n+5 W $01FC=$01,
+                  n+6 W $01FB=$24 (I=1, B=0), n+7 R $FFFE, n+8 R $FFFF, n+9 fetch $C000.
+                  RTI restores I=1, so it does not re-enter.
+  c >= n+1        Never while I=1: NOP at $8001 polls with I set.
+
+Same alignment measured in NesHawk Dendy [M]
+  NROM-256. LDA #0, STA $4017, CLI, then a NOP/LDA-zp sled of D cycles, then SEI, NOP, NOP, JMP *.
+  The IRQ handler stores the pushed P and PC. The APU frame IRQ is the source.
+  k = first cycle at which NesHawk's cpu.IRQ field is true, relative to the SEI opcode cycle n.
+    k >= n+3        no IRQ taken (D=29826..29828)
+    k = n+1, n+2    taken after SEI, pushed PC = SEI+1, pushed P=$26 (I=1; Z came from LDA #0)
+    k <= n          taken before SEI, pushed PC = the SEI address or earlier, P=$22 (I=0)
+  The outcomes match the hardware rule if NesHawk's "visible at c" corresponds to "low at c-2".
+  NesHawk sets cpu.IRQ before executing a cycle and decides in the cycle after an instruction ends.
+  Internal fields of a core are therefore not comparable cycle for cycle. Only composite outcomes
+  are: who ran, what was pushed, and which access came when.
+
+What single-step vectors can and cannot establish
+  [S] SST nes6502 78.json: SEI reads PC then PC+1, sets I, and takes 2 cycles. It covers the dummy
+      read, final flags and state preservation. SST has no interrupt lines, so the poll position,
+      pushed I and the alignment window all need a second test. Use a scripted IRQ line on our test
+      bus, then confirm with Visual6502/perfect6502 and cpu_interrupts_v2 on a core.
+
+Interface sketch [P]
+  byte Read(ushort address, AccessKind kind)
+      devices.AdvanceTo(cycle)
+      dma.ServiceBeforeRead(address, kind)   halts, repeats this read when the profile says so
+      value = map.Read(address)
+      lines.Sample(cycle)                    records the IRQ level and the NMI edge for this cycle
+      cycle++
+  void Write(ushort address, byte value)     the same without DMA, which cannot halt on writes
+  void Poll()                                called by the operation helper after its penultimate
+                                             access. It latches lines.Sample at that cycle and the
+                                             I flag as it was before SEI, CLI or PLP.
+  bool InterruptAtBoundary                   the latched result, read by generated code
+
+Checks against the other hazards [D from S]
+  NMI near a $2002 read: the PPU must be advanced to the dot that the read samples within its CPU
+  cycle, using the recorded alignment. The read rule then decides the flag and NMI suppression.
+  The NMI edge is sampled per cycle like IRQ.
+  DMC during OAM DMA: OAM DMA takes 513 or 514 cycles. DMC has priority and normally costs 2 extra
+  cycles, or 1 or 3 at the end of OAM DMA. [S] https://www.nesdev.org/wiki/DMA
+  DMC during a controller read: on 2A03 the repeated read clocks the joypad again and deletes a
+  bit. The 2A07 fixed it. [S] https://www.nesdev.org/wiki/Controller_reading section "DPCM conflict".
+  Dendy UA6527P: unknown for controllers. The DMA page lists UA6527P DMC abort and unexpected-reload
+  bugs, with samples ending 1 APU cycle later. [S] NesHawk returns open bus for $4016 during DMC DMA
+  on any non-NTSC region, Dendy included (NES.Core.cs ReadReg, case 0x4016 "special hardware glitch
+  case"). That is a core convention, not a Dendy measurement.
+
+State a deterministic replay must preserve [P]
+  CPU/PPU alignment class, APU get/put parity, frame counter step and divider, DMC timer, bits
+  remaining, buffer, address and length, pending NMI latch, IRQ source levels, OAM DMA index,
+  controller shift registers and strobe, CPU open bus, PPU open bus and its decay timer, PPU v/t/x/w
+  and the $2007 buffer, mapper IRQ counter and A12 filter (M2 count since A12 went low), and the
+  odd-frame flag (NTSC only).
+
+Regions [S] https://www.nesdev.org/wiki/Cycle_reference_chart
+  NTSC  master/12 CPU, /4 PPU, 3 dots per cycle. 262 lines. Vblank line 241. The odd frame is one
+        dot shorter when rendering, so alignment drifts each frame. 2A03 DMA read bugs.
+  PAL   master/16 CPU, /5 PPU, 3.2 dots per cycle. NesHawk uses a 5-cycle pattern 3,3,3,4,3
+        (NES.Core.cs cpu_sequence_PAL), and replay must keep the position within it. 312 lines,
+        vblank line 241, 70 vblank lines, PAL APU tables. The 2A07 fixes the extra reads.
+  Dendy master/15 CPU, /5 PPU, exactly 3 dots per cycle. 312 lines. 51 post-render lines, so
+        NMI comes at line 291, then 20 vblank lines. 35464 cycles per frame, an integer, so the
+        CPU/PPU phase never drifts. NTSC DMC and noise tables. Frame counter about 59.46 Hz.
+        [S] APU_DMC: "All 'Dendy timing' clone CPUs are known to use NTSC period table."
+        [S] NesHawk: preNMIlines 51, postNMIlines 20, no dot skip, APU constructed with pal=false
+        (PPU.cs:39-40; NES.Core.cs:213-222). Mesen2 b9fa69d: _nmiScanline=291, _vblankEnd=310
+        (Core/NES/NesPpu.cpp:182-184).
+
+Regression tests [P]
+  sei_should_allow_an_irq_asserted_during_its_opcode_fetch_and_push_i_set: scripted IRQ low at
+  cycle n. Expect W $01FB=$24 at n+6 and the handler fetch at n+9. First wrong cycle if I is applied
+  before polling: n+2/n+3 shows NOP execution, so n+3 reads $8002 instead of $8001.
+  sei_should_mask_an_irq_asserted_one_cycle_later: IRQ low at n+1. Expect no $FFFE read for 100
+  cycles.
+
+Implement now / defer
+  Now: Read/Write with AdvanceTo (devices are still empty), Poll() in each helper, and the scripted
+  IRQ test bus. Defer: DMA insertion until the APU exists. Would change: a device whose effect
+  depends on sub-cycle CPU phase beyond the alignment class, for example M2-filtered mapper inputs.
+
+
+A6  What would count as proof, and how could the tests agree while wrong?
+-------------------------------------------------------------------------
+
+Recommendation [P]
+  Use three levels with deliberately disjoint implementations, plus mutation checks of the harness
+  itself. Never treat one core's fixture as truth. A disagreement between cores is a finding, to be
+  resolved by hardware-verified test ROMs, transistor simulation or a measurement.
+
+Matrix [P]
+  L1 CPU vectors   SST nes6502 at 2f6980a, 10,000 cases per opcode, every per-cycle access. Run
+                   both the generated code and the reference CPU. Add Visual6502/perfect6502
+                   (MIT, mist64/perfect6502 09fc542) for interrupt edges, at half-cycle resolution.
+  L2 Gen vs ref    The same runtime snapshot and the same bus. The reference CPU must have its own
+                   decoder table, ALU, addressing and poll placement. Compare PC, registers, P,
+                   RAM and the access list at every instruction boundary.
+  L3 Console       NesHawk 2.11 (core hash pinned) and Mesen2 (GPLv3, separate process, pinned
+                   commit). Hardware-verified ROMs: cpu_interrupts_v2, ppu_vbl_nmi (NTSC only),
+                   dmc_dma_during_read4, read_joy3, and AccuracyCoin (MIT, NROM, 100thCoin/
+                   AccuracyCoin a4807f1).
+  Harness check    Mutate one expected field per family (an address, a value, one dummy read, the
+                   cycle count) and require a failure. Reject a suite that passes on refusals.
+
+How they could agree while wrong
+  [M] dendy-nrom.txt comes from NesHawk and is consumed by dotnet test, so a NesHawk defect becomes
+      our expectation. Example: NesHawk's JSR cycle 3 reads PC ($8002). SST 20.json reads $0100+S
+      (first case: r:01EA). The fixture and the runtime would agree with each other and disagree
+      with SST.
+  [S] SST is generated by an implementation that "conforms to all available documentation"
+      (65x02 README "Methodology"), not by measurement. Our reference also follows that
+      documentation. Unstable opcode constants are conventions.
+  [S] Genesis sibling: its "independent" emulator used a 68000 byte-identical to reference/
+      (resources.history/task.examples-play.txt:92-93). A YM2612 masking bug shared by both of its
+      own runs was found by listening (task.playable-rom.txt:60-65). "A passing suite alone cannot
+      prove new coverage" (task.movep-and-decimal.txt:15).
+  [S] UWNH: drafts often tested the readable class, not the routine actually played
+      (uncharted-waters-nh2-as-csharp/current.task.txt:21-22). The countermeasure there: break the
+      played routine, see the test fail, restore it.
+
+What NesHawk callbacks can observe [M unless marked]
+  Dummy reads: yes. CpuLink.DummyReadMemory forwards to ReadMemory [S CpuLink.cs]. Measured: SEI
+  cycle 9 R $8001, RTS cycle 21 R $C006 and 22 R $01FB.
+  Reset sequence: R $0000, $0000, $0100, $01FF, $01FE, $FFFC, $FFFD. The PC is 0 at power in the
+  core. On hardware it is undefined, so exclude cycles 1-5 or compare only their kind.
+  DMA ownership: callbacks carry the same flags for CPU and DMA reads. The public fields
+  oam_dma_exec and dmc_dma_exec can be read in the callback [S NES.Core.cs:450-453]. Not exercised.
+  Repeated reads by the halted CPU: not reported. FetchDummy issues no access while RDY is low, and
+  the side effect is emulated inside ReadReg [S Execute.cs FetchDummy; NES.Core.cs ReadReg].
+  Interrupt edges: no callback. cpu.IRQ and cpu.NMI are public and were sampled per access. They
+  are offset from the hardware description (see A5).
+  CPU/PPU alignment: fixed per session. Reads landed only on dots congruent to 2 mod 3 at the
+  vblank line, so the Dendy lock and the read-one-dot-before case are unreachable there. Mesen2
+  declares RandomizeCpuPpuAlignment (Core/Shared/SettingTypes.h:658 at b9fa69d). Not run.
+  One blind spot checked independently: interrupt edge timing through Visual6502. The page above
+  gives ready URLs for IRQ at half-cycles 19 and 20 during SEI.
+
+Reproducible Dendy comparison [P]
+  Profile id  "dendy/neshawk-2.11/core-sha256-0144e6e2...acf7". APU tables NTSC. Alignment class
+              recorded as the dot of the first flag-seen $2002 read, mod 3.
+  Reset       Power-on. Cycles 1-7 reset sequence. Compare from cycle 8.
+  Initial RAM All $00 (NesHawk InitialWRamStatePattern {0}). No PRG-RAM unless the header says so.
+              No save.
+  Input       Button bytes per frame, applied at the frame boundary below. Record also the cycle of
+              every $4016 strobe and read, so input differences show up as read-time differences.
+  Instruction boundary  Use the core's Execute callback (opcode fetch). Compare cycle, PC, A, X, Y,
+              S and P.
+  Frame boundary        The vblank-set dot (line 291 dot 1, NesHawk line 292). Record the CPU cycle and
+              the instruction in progress. Compare memory at the first instruction boundary after
+              it, never at FrameAdvance return. Today's frame 1 ended mid-JMP with PC=$8006 at cycle
+              27392.
+  Fields      RAM 2 KiB, PRG-RAM, mapper registers, PPU v/t/x/w/ctrl/mask/status, OAM 256, palette
+              32, nametables, CHR RAM, APU registers, frame counter step, DMC state.
+  Output      Picture as 256x240 palette indices plus emphasis bits, not RGB. Tolerance 0, because
+              palette/NTSC filters and crop are host choices. APU register writes with cycle stamps,
+              tolerance 0 cycles. Per-channel DAC values per CPU cycle, tolerance 0. Mixed PCM only
+              between two runs of our own mixer, tolerance 1 LSB at 16 bits for float rounding.
+              Never compare mixed PCM across cores, because the mixers differ.
+  Deliberate defect     Apply SEI's I before polling. The comparison must report D=29829 or 29830
+              of the A5 measurement: expected R $BA4A at SEI+3 (second IRQ dummy read), got R $BA4B
+              (NOP dummy read).
+  Conflicts   Record a result per profile: "dendy/neshawk", "dendy/mesen2", "dendy/hardware-<model>".
+              Rank hardware-verified ROM > transistor simulation > two agreeing cores > one core.
+              A difference between a core's Dendy mode and a physical clone becomes a new profile,
+              never a tolerance.
+
+Regression test [P]
+  harness_should_fail_when_one_dummy_read_is_removed: feed SST 78.json with the cycle-9 read deleted
+  from the expectation. The harness must report case, opcode and cycle 2.
+
+Implement now / defer
+  Now: the harness mutation test, and moving cycle 10 of JSR to SST's address in our expectations,
+  with a recorded NesHawk exception. Defer: Mesen2 until NesHawk fails to explain a difference.
+  Would change: a hardware measurement of JSR cycle 3, possible with a mapper that latches on reads.
+
+
+B. Questions to settle before the corresponding feature
+-------------------------------------------------------
+
+B1  Board identification and mapper order
+  Recommendation [P]  Identity is the SHA-256 of PRG+CHR, header excluded. Board resolution order:
+    user override file > NES 2.0 header (mapper, submapper, sizes) > database lookup by PRG+CHR hash
+    > iNES 1.0 with stated assumptions. Each assumption is printed and kept in the generated project.
+  Evidence [S]  "DiskDude!" in bytes 7-15 adds 64 to the mapper number. iNES requires bytes 12-15 to
+    be zero when byte7 & $0C == 0 (https://www.nesdev.org/wiki/INES lines on detection). Mapper 2
+    submapper 0 means unknown bus conflicts, 1 none, 2 AND-type (https://www.nesdev.org/wiki/UxROM).
+    MMC3 IRQ behavior with $C000=$00 differs by revision: mapper 4 submapper 0 vs 4
+    (https://www.nesdev.org/wiki/MMC3 "IRQ Specifics").
+  Ambiguous case    iNES mapper 2 with no submapper. Diagnostic: "mapper 2: bus conflict behavior
+    unknown. Bank writes at PRG $1C012 ($C012) store A into a ROM byte $00, so the result depends on
+    conflicts. Choose --bus-conflicts=and|none in game facts." [P] Static analysis can often prove
+    the choice irrelevant: if every bank write targets a ROM byte equal to the written value (the
+    usual table idiom), both models agree.
+  Current loader [D] It rejects byte7 & $0F != 0, so DiskDude!'s 'D' ($44) is refused. It does not
+    yet check bytes 12-15.
+  Board order [P]  NROM, then CNROM (CHR only, which proves CHR state stays out of the CPU key), UxROM
+    (switch plus fixed, conflicts), AxROM (32 KiB switch with no fixed bank, so code moves under the
+    PC; one-screen mirroring), MMC1 (serial port, consecutive-write rule, modes, SUROM outer bank
+    through a CHR register), MMC3 (8 KiB windows, straddling instructions, A12 IRQ, revisions).
+    Holy Mapperel (zlib, pinobatch/holy-mapperel 4e48b59) checks bank reachability for these.
+  Test  ines_with_nonzero_bytes_12_to_15_should_be_reported_as_archaic, not decoded as mapper N.
+
+B2  Mapper signals
+  Beyond CPU writes [S]: MMC1 ignores serial writes on consecutive cycles, but the bit 7 reset is
+    never ignored. Bill & Ted's Excellent Adventure INCs a ROM byte $FF and needs the following $00
+    write ignored. Shinsenden uses RRA abs,X to set bit 7 on the second write
+    (https://www.nesdev.org/wiki/MMC1 "Consecutive-cycle writes"). MMC3 counts rising edges of PPU
+    A12 after A12 stayed low for three falling edges of M2. $2006 writes can clock it. It is clocked
+    at dot 260 (BG $0000, sprites $1000) or dot 324 of the previous line (swapped). With 8x16 sprites
+    it depends on the sprites present (https://www.nesdev.org/wiki/MMC3 "IRQ Specifics").
+  Minimal tests [P]
+    uxrom_and_conflict_should_combine_written_value_with_rom_byte: submapper 2, write $01 at a ROM
+      byte $00. Expect bank 0 to stay. Submapper 1: expect bank 1.
+    mmc1_should_ignore_the_second_write_of_a_read_modify_write: INC $8000 over ROM $FF. Expect a
+      reset, and the $00 write ignored. INC over ROM $00: expect exactly one 0 bit shifted, with the
+      $01 write ignored. INC over ROM $7F: the second write ($80) still resets, because bit 7
+      resets are never ignored.
+    mmc3_irq_should_follow_filtered_a12_not_scanlines: BG $1000, sprites $0000, 8x8, reload 3.
+      Expect the IRQ near dot 324 of the line before the 4th. Then 8x16 with fewer than 8 sprites
+      and both tables at $0000: expect the extra counts the wiki describes.
+  Scanline counting is wrong when [S] BG and sprites are swapped (pre-render double count on 2C02,
+    visible in Wario's Woods with some alignments), with 8x16 sprites, or when $2006 writes toggle
+    A12 during vblank. Dendy note [D]: its 51 post-render lines have rendering idle, so no A12 edges,
+    and the counter does not run there.
+  Board revisions: MMC1A vs MMC1B (mapper 155 vs 1, PRG-RAM bit), Sharp vs NEC MMC3, MC-ACC. Record
+    them in game facts.
+
+B3  CPU variants and unusual programs
+  Facts [S]: the 2A03 D flag is stored but ADC/SBC stay binary (SST nes6502 README). Power-on RAM
+    is unreliable, and emulators pick patterns (https://www.nesdev.org/wiki/CPU_power_up_state).
+    $4016/$4017 drive only bits 4-0, and bits 7-5 repeat the previous bus value, usually $40.
+    Mindscape games (Paperboy and others) require exactly $41 for a press. Some games read
+    $6000-$7FFF with no WRAM (Low G Man, Battletoads & Double Dragon)
+    (https://www.nesdev.org/wiki/Open_bus_behavior). Branching into the middle of an instruction
+    is real (Ninja Jajamaru-kun).
+  Policy [P]: accept stable unofficial opcodes once all SST cases pass (SLO RLA SRE RRA SAX LAX DCP
+    ISC ANC ALR ARR SBX $EB and the NOPs). Refuse by default, with location, the unstable ANE $8B and
+    LXA $AB, the SHA/SHX/SHY/TAS family (their high-byte AND also depends on page crossing and DMA),
+    and the 12 JAM opcodes. A profile may opt in to one convention, named as such.
+  Unknown on Dendy [P, C1]: UA6527P decimal mode, unstable-opcode constants, open-bus upper bits.
+    Measure on hardware before claiming them.
+  Discovery [P]: key instructions by start PC so overlapping decodings coexist. Report every
+    overlap. Mark the bytes after a JSR as data when the callee rewrites its return address (A4).
+
+B4  Readable graphics and sound
+  Named PPU operations [P]: SetVramAddress(hi, lo) stays two timed writes with an instruction
+    boundary between them, because an NMI between them can toggle w and change the result. ReadVram
+    must model the buffered first read. Mirrors $2000-$3FFF are normalized only for naming. Computed
+    addresses (STA $2000,X) stay raw.
+  Tile provenance [P]: CHR ROM is the nametable tile, the pattern-table bit and the CHR bank at that
+    dot, giving a CHR offset. CHR RAM is the $2007 write that put the byte there, plus the
+    instruction that loaded it and that instruction's PRG origin (data-provenance trace mode).
+  DMC provenance [D from S]: the sample address is $C000 + A*64, resolved through the mapper at each
+    DMA fetch, so the bank at fetch time is part of the origin.
+  Overlay vs game-visible [P]: replacing CHR ROM pixels at PPU fetch is an overlay, as long as CPU
+    reads through $2007 still see the original bytes. Replacing a DMC sample's bytes changes DMA
+    reads, length and IRQ timing, so it is game-visible. Replacing the audio output stream is an
+    overlay.
+  Replay check [P]: unchanged run = baseline frame hashes. Edited run: CPU trace identical, only the
+    expected pixels or samples differ. Restored run: bit-identical to baseline.
+
+B5  Readable gameplay and durable edits
+  Evidence for names [S Genesis howto.readable-output.txt:59-84, adapted]: a field needs at least
+    two routines at distinct sites, reads and writes, and a consistent width. A zero-page pointer is
+    typed only when zp and zp+1 are used as a pair through (zp),Y. Mirrors are canonicalized first.
+  Unsafe inference [D]: typing $10/$11 as a pointer when $11 is also a standalone loop counter.
+    Folding DEX/BNE into a for-loop when another routine jumps into its body. Recovering a loop that
+    contains a $2002 read and changing its cycle count.
+  Durable anchors [S Genesis task.gameplay-mods.txt:134-140, "avoid generated method names as
+    durable identifiers"] [P]: anchor labels and patches to (physical PRG offset, original byte hash,
+    role). A split routine keeps the label on its instruction. A new entry gets a new name. Report
+    conflicts with both anchors and apply neither silently.
+
+B6  Scale and public validation
+  Measure first [P]: generated bytes and lines per KiB of PRG, Roslyn build time and memory, ns per
+    dispatch (BenchmarkDotNet), and the real-time factor. Dendy needs 1,773,448 CPU cycles and
+    5.32 M dots per second. Require at least 2x headroom on the target machine.
+  Evidence [S Genesis]: 983 MB of generated C# for one game made the build run out of memory. The
+    rule since then is "over 30 MB not built" (task.sound-resources.txt:37-39). 1,011 windowless
+    frames took about 1.3 s (task.csharp-without-the-vdp.txt:118-128).
+  Redistributable per risk [S, licenses checked through the GitHub API 2026-12-14]:
+    CPU          SST 65x02 (MIT, 2f6980a), AccuracyCoin (MIT, a4807f1), perfect6502 (MIT, 09fc542)
+    NROM game    HonkeyPong (MIT, f9ab7ad), as already recommended
+    Mappers      Holy Mapperel (zlib, 4e48b59)
+    Interrupts, vblank, DMA  blargg ROMs in christopherpow/nes-test-roms 95d8f62. That repository
+                 has no license metadata, so use them only as local downloads and never commit them.
+  Incomplete coverage [D]: a jump table indexed by a RAM value derived from input or level data, or
+    a RAM routine patched from data tables. Static analysis cannot prove every target. The design
+    must admit a partial build (C2).
+
+
+C. Human decisions to bring back
+--------------------------------
+
+C1  First Dendy reference
+  Recommended default: "Dendy as modeled by NesHawk 2.11", with the deviations above recorded, and
+  Mesen2 as the second opinion. If a physical clone is available, these can be measured with a
+  flashcart and results shown on screen or saved to battery RAM:
+    the frame length through a $2002 loop, the number of alignment classes over power cycles, the
+    8-cycle lock, the APU frame IRQ period, the DMC rate table, the controller DMC glitch
+    (read_joy3), the extra reads (dmc_dma_during_read4), the open-bus upper bits of $4016, decimal
+    mode, and power-on RAM.
+  Question: which clone model (board marking, CPU and PPU chip markings) defines "Dendy"?
+
+C2  Unknown execution targets
+  Recommendation: allow a clearly marked partial build. It stops on the unknown path with a
+  diagnostic and never falls back to an interpreter. The build banner lists the coverage counts.
+  Diagnostic: target PC, physical offset, windows, transfer kind, source instruction and origin,
+  cycle, frame, input script hash, generator commit, plus the command line that replays the stop.
+  Question: is a partial build acceptable for a release, or only for development?
+
+C3  First user edit
+  Suggested: HonkeyPong paddle speed, a game rule. It is not yet verified whether the speed is an
+  immediate operand or a table byte. Undo is removing the patch file and rebuilding. Identical afterwards: every frame, CPU cycle count and APU write until
+  the first input that moves the paddle. After that, only paddle position and its consequences may
+  differ, and timing differs only if the edit changes instruction length.
+  Question: which first edit does the user want: a rule, a tile or a sound?
+
+
+9. Measurement method (for every [M])
+-------------------------------------
+
+  Core      BizHawk 2.11 Linux x64. BizHawk.Emulation.Cores.dll SHA-256
+            0144e6e236be68ce126eb771dcb5a9ae7c153a083fa0333f345ac37b4a60acf7, the hash pinned in
+            check-dendy.sh. An existing local install was used. Nothing was added to this
+            repository.
+  Runtime   Mono 6.8.0.105, mcs -sdk:4.7.2 with the netstandard facade, as in check-dendy.sh.
+  Settings  RegionOverride=Dendy (read back as DisplayType.Dendy), InitialWRamStatePattern={0},
+            NullController, no save, FrameAdvance without rendering or sound.
+  Observing System Bus read and write callbacks, recording TotalExecutedCycles, kind, address and
+            value, plus cpu.IRQ and ppu.ppur.status.sl and .cycle sampled inside each callback.
+  Programs  Exactly as listed in A1 (E3), A4 (E4) and A5 (E1, E2). E2's sled is NOPs plus one
+            LDA $00 for odd D. Handler at $F000: 68 85 10 68 85 11 68 85 12 E6 13 4C 0B F0.
+            Vectors: NMI $F000, reset $8000, IRQ $F000.
+  The probe was a throwaway program and is not committed. Adding it as
+  tests.e2e/comparator/ResearchProbe.cs would make these numbers repeatable with one script.
+
+Unresolved disagreements kept open
+  JSR cycle 3 address: NesHawk reads PC. SST and 6502_cpu.txt read $0100+S.
+  NesHawk treats Dendy $4016 during DMC DMA like PAL. No Dendy measurement found.
+  The Dendy lock is documented, but it cannot be reproduced in NesHawk because of its fixed
+  alignment.
