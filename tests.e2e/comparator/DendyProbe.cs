@@ -15,6 +15,7 @@ public sealed class DendyProbe : ICoreFileProvider
         var probe = new DendyProbe();
         probe.dendy_should_repeat_the_write_and_detect_a_changed_marker(args[2]);
         probe.dendy_sei_should_read_the_next_opcode_twice();
+        probe.dendy_cld_and_sta_should_write_through_a_ram_mirror(args[3]);
         probe.neshawk_uxrom_should_resume_in_the_new_bank();
     }
 
@@ -52,6 +53,21 @@ public sealed class DendyProbe : ICoreFileProvider
         if (!observed.Trace.Take(expected.Length).SequenceEqual(expected))
         {
             throw new InvalidOperationException("Dendy SEI and JMP trace mismatch");
+        }
+    }
+
+    private void dendy_cld_and_sta_should_write_through_a_ram_mirror(string traceFile)
+    {
+        // Arrange
+        var expected = File.ReadAllLines(traceFile);
+
+        // Act
+        var observed = Observe(0xA5, new byte[] { 0xD8, 0xA9, 0xA5, 0x8D, 0x02, 0x18, 0x4C, 0x06, 0x80 });
+
+        // Assert
+        if (!observed.Trace.SequenceEqual(expected))
+        {
+            throw new InvalidOperationException("Dendy CLD and STA absolute trace mismatch");
         }
     }
 

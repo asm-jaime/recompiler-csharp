@@ -10,6 +10,8 @@ public sealed class InstructionWriter
         {
             Operation.LoadAccumulatorImmediate => $"machine.LoadAccumulatorImmediate(0x{instruction.Operand:X2});",
             Operation.StoreAccumulatorZeroPage => $"machine.StoreAccumulatorZeroPage(0x{instruction.Operand:X2});",
+            Operation.StoreAccumulatorAbsolute => $"machine.StoreAccumulatorAbsolute(0x{instruction.Operand:X4});",
+            Operation.ClearDecimal => "machine.ClearDecimal();",
             Operation.SetInterruptDisable => "machine.SetInterruptDisable();",
             Operation.JumpAbsolute => $"machine.JumpAbsolute(0x{instruction.Operand:X4});",
             _ => throw new NotSupportedException(instruction.Operation.ToString())

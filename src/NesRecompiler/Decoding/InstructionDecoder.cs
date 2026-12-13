@@ -6,6 +6,8 @@ public enum Operation
 {
     LoadAccumulatorImmediate,
     StoreAccumulatorZeroPage,
+    StoreAccumulatorAbsolute,
+    ClearDecimal,
     JumpAbsolute,
     SetInterruptDisable
 }
@@ -27,6 +29,8 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
         var opcode = cartridge.Read(address);
         var operation = opcode switch
         {
+            0x8D => Operation.StoreAccumulatorAbsolute,
+            0xD8 => Operation.ClearDecimal,
             0x78 => Operation.SetInterruptDisable,
             0xA9 => Operation.LoadAccumulatorImmediate,
             0x85 => Operation.StoreAccumulatorZeroPage,
@@ -34,7 +38,7 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
             _ => throw new NotSupportedException($"Unsupported opcode ${opcode:X2} at CPU ${address:X4}.")
         };
 
-        if (operation is Operation.SetInterruptDisable)
+        if (operation is Operation.SetInterruptDisable or Operation.ClearDecimal)
         {
             var implied = new CodeLocation(address, cartridge.ProgramOffset(address), null, null);
             return new Instruction(implied, operation, 0);
@@ -43,7 +47,7 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
         var operandAddress = (ushort)(address + 1);
         ushort operand = cartridge.Read(operandAddress);
         int? highOffset = null;
-        if (operation is Operation.JumpAbsolute)
+        if (operation is Operation.JumpAbsolute or Operation.StoreAccumulatorAbsolute)
         {
             var highAddress = (ushort)(address + 2);
             operand |= (ushort)(cartridge.Read(highAddress) << 8);

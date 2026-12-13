@@ -9,6 +9,27 @@ internal sealed class SourceCompiler
 {
     public IRecompiledProgram Compile(string source)
     {
+        return (IRecompiledProgram)Activator.CreateInstance(CompileType(source))!;
+    }
+
+    public Action<int, RecompiledMachine> CompileSteps(string body)
+    {
+        var type = CompileType($$"""
+            using NesRecompiler.Runtime;
+
+            public sealed class RecompiledProgram
+            {
+                public void Step(int index, RecompiledMachine machine)
+                {
+                    {{body}}
+                }
+            }
+            """);
+        return type.GetMethod("Step")!.CreateDelegate<Action<int, RecompiledMachine>>(Activator.CreateInstance(type));
+    }
+
+    private Type CompileType(string source)
+    {
         var references = new[] { typeof(object).Assembly, Assembly.Load("System.Runtime"), typeof(RecompiledMachine).Assembly }
             .Select(assembly => MetadataReference.CreateFromFile(assembly.Location));
         var compilation = CSharpCompilation.Create("NromProgram", [CSharpSyntaxTree.ParseText(source)], references,
@@ -16,7 +37,6 @@ internal sealed class SourceCompiler
         using var stream = new MemoryStream();
         var result = compilation.Emit(stream);
         Assert.That(result.Success, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
-        var type = Assembly.Load(stream.ToArray()).GetType("RecompiledProgram", throwOnError: true)!;
-        return (IRecompiledProgram)Activator.CreateInstance(type)!;
+        return Assembly.Load(stream.ToArray()).GetType("RecompiledProgram", throwOnError: true)!;
     }
 }

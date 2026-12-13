@@ -3,7 +3,12 @@ Thomas Harte et al., 2024. MIT. See LICENSE.txt in this directory.
 https://github.com/SingleStepTests/65x02/tree/2f6980a2d95757486c7bee24355c360e40e2a224/nes6502
 https://raw.githubusercontent.com/SingleStepTests/65x02/2f6980a2d95757486c7bee24355c360e40e2a224/nes6502/v1/78.json
 78.json SHA-256 dd29520d80037cd7a2fe78d33739d0ae3eb7730bc1f84a113aa9ff8312a43278
+https://raw.githubusercontent.com/SingleStepTests/65x02/2f6980a2d95757486c7bee24355c360e40e2a224/nes6502/v1/8d.json
+8d.json SHA-256 23c7c683fb39ed05373c04d1d7b62d00529d478796b2765d1089b98f900cb33d
+https://raw.githubusercontent.com/SingleStepTests/65x02/2f6980a2d95757486c7bee24355c360e40e2a224/nes6502/v1/d8.json
+d8.json SHA-256 370d47189cbb828a7edf4b26a2e391384b9ccf018bbbd75aa770fbc9928552ec
 
-All 10,000 SEI cases in upstream order. Download the raw file, verify the
-uncompressed SHA-256, then run gzip -n -9 -c 78.json > 78.json.gz.
+Each file contains all 10,000 cases in upstream order. The opcodes are
+78 (SEI), 8d (STA absolute) and d8 (CLD). Verify each uncompressed SHA-256
+before compressing with gzip -n -9 -c 8d.json > 8d.json.gz or equivalent.
 The flat RAM cases do not assert IRQ lines or model an NES cartridge.

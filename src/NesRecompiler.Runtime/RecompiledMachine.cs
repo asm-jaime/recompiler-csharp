@@ -16,6 +16,7 @@ public readonly record struct BusAccess(long Cycle, BusAccessKind Kind, ushort A
 public sealed class RecompiledMachine(ICpuBus bus, CpuState initialState)
 {
     private const byte InterruptDisable = 0x04;
+    private const byte DecimalFlag = 0x08;
     private bool irqPending;
 
     public RecompiledMachine(NromCartridge cartridge)
@@ -62,6 +63,23 @@ public sealed class RecompiledMachine(ICpuBus bus, CpuState initialState)
         Fetch(address);
         PollIrq();
         Write(address, Accumulator);
+    }
+
+    public void StoreAccumulatorAbsolute(ushort address)
+    {
+        Fetch(0x8D);
+        Fetch((byte)address);
+        Fetch((byte)(address >> 8));
+        PollIrq();
+        Write(address, Accumulator);
+    }
+
+    public void ClearDecimal()
+    {
+        Fetch(0xD8);
+        PollIrq();
+        Read(ProgramCounter);
+        State = State with { Status = (byte)(State.Status & ~DecimalFlag) };
     }
 
     public void SetInterruptDisable()

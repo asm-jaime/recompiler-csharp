@@ -18,11 +18,15 @@ Use the NES-specific SingleStepTests corpus
 5. Before claiming support for a family, run all its available cases and include negative tests.
    Add multi-instruction and interrupt tests outside the single-step harness.
 
-Working example
-  See tests/NesRecompiler.Tests/SeiTests.cs. SEI has no operand. The writer emits
-  one location-independent statement, which Roslyn compiles once for all 10,000
-  initial PCs and states. Single-step runs bypass cartridge dispatch. Separate tests
-  compile and execute the whole NROM program. Keep instruction-dependent constants
-  distinct when extending the harness to other addressing modes.
-  See fixtures/nes6502/source.txt for the exact revision, checksum and license.
-  InterruptTests.cs uses scripted IRQ assertions. The vector corpus has no IRQ line.
+Working examples
+  See tests/NesRecompiler.Tests/InstructionVectors.cs, SeiTests.cs and
+  StoreAndDecimalTests.cs. For SEI and CLD a single emitted statement works
+  at every PC. STA absolute has an embedded operand. Pack the instruction bytes
+  from each initial RAM state into a synthetic NROM-256 program ending in a
+  jump to reset. Decode once, then compile the emitted statements in batches of
+  128 per method. Select by case index and execute at the original PC on flat RAM.
+
+  This packing assumes fallthrough and enough PRG space before the vectors.
+  Use a different fixture for branches or other transfers. Separate NROM tests
+  run full generated dispatch. IRQ tests use scripted assertions because the
+  vector corpus has no IRQ line. See fixtures/nes6502/source.txt for provenance.

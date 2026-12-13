@@ -4,10 +4,10 @@ Completed
   resources.history/task.research.txt
   resources.history/task.nrom-three-instructions.txt
   resources.history/task.sei.txt
+  resources.history/task.sta-cld.txt
 
 Suggested next task for agreement
-  Prove STA absolute ($8D) on the flat bus with the pinned NES vectors. It is now
-  the most common first blocker in the NROM sample. Check little-endian addressing,
-  registers, flags and the final write cycle. Exercise the console bus separately.
-  Do not ignore unimplemented I/O writes. Follow with CLD ($D8).
+  Prove LDX immediate ($A2), the first blocker in 14 of 23 local NROM images.
+  Test the X register, negative and zero flags, all preserved state and two reads.
+  Follow with LDA absolute ($AD). Keep unsupported device reads explicit.
   See resources.howto/howto.prove-an-instruction.txt and howto.write-tests.txt.

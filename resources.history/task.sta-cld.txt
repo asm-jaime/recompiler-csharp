@@ -1,0 +1,24 @@
+TASK  Prove STA absolute and CLD
+STATUS  Done 2026-12-14
+
+Run all pinned NES 6502 cases on generated C# and the independent CPU.
+Verify little-endian absolute stores, CLD's dummy read, flag preservation,
+IRQ polling and the NROM bus. Reject unimplemented I/O explicitly.
+Compare a synthetic run with NesHawk Dendy and recount local discovery blockers.
+
+Results
+  Named tests reproduced unsupported $8D and $D8 in the compiler and reference CPU.
+  Both implementations now pass all 10,000 pinned cases per new opcode with exact
+  register, memory and ordered bus comparisons. The existing SEI checks still pass.
+  The test writer batches constant operands in groups of 128. The 36 fast tests
+  take about 3.6 seconds locally, including Roslyn compilation.
+
+  Separate checks cover IRQ polling, flat bus wraparound, RAM mirrors and refusal
+  of a write to the unimplemented PPU at $2000. In the NesHawk 2.11 Dendy probe,
+  CLD reads the following LDA opcode at cycle 9, then LDA fetches it at cycle 10.
+  STA writes $A5 to $1802 at cycle 15 including reset. RAM[$0002] contains $A5.
+  See fixtures/dendy-sta-cld.txt and resources.howto/howto.comparator.txt.
+
+  Local read-only discovery scan of 459 files. All 23 mapped NROM images reached
+  other unsupported opcodes. First blockers were $A2 (14), $AD (5), $EA (2),
+  $02 (1) and $20 (1). No local game completed discovery or was run.

@@ -8,4 +8,5 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mcs -sdk:4.7.2 -r:Facades/netstandard -out:"$work/Probe.exe" -lib:"$MONO_PATH" -r:BizHawk.Common,BizHawk.Emulation.Common,BizHawk.Emulation.Cores "$(dirname "$0")/DendyProbe.cs"
 
-mono "$work/Probe.exe" "$BIZHAWK/gamedb" "$work" "$(dirname "$0")/../../fixtures/dendy-nrom.txt"
+mono "$work/Probe.exe" "$BIZHAWK/gamedb" "$work" "$(dirname "$0")/../../fixtures/dendy-nrom.txt" \
+    "$(dirname "$0")/../../fixtures/dendy-sta-cld.txt"

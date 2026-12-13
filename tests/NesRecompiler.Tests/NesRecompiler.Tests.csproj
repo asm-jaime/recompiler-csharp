@@ -14,6 +14,6 @@
     <ProjectReference Include="../../reference/NesRecompiler.Reference/NesRecompiler.Reference.csproj" />
     <None Include="../../fixtures/nes6502/*.json.gz" Link="nes6502/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/NesRecompiler/NesRecompiler.csproj" />
-    <None Include="../../fixtures/dendy-nrom.txt" Link="dendy-nrom.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fixtures/dendy-*.txt" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
