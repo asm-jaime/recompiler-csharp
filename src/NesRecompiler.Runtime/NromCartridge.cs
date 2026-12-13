@@ -1,0 +1,74 @@
+namespace NesRecompiler.Runtime;
+
+public sealed class NromCartridge
+{
+    private readonly byte[] program;
+
+    private NromCartridge(byte[] program)
+    {
+        this.program = program;
+    }
+
+    public static NromCartridge FromINes(ReadOnlySpan<byte> image)
+    {
+        if (image.Length < 16)
+        {
+            throw new InvalidDataException($"iNES header requires 16 bytes, found {image.Length}.");
+        }
+        if (!image.StartsWith("NES\x1A"u8))
+        {
+            throw new InvalidDataException("Invalid iNES signature.");
+        }
+        if ((image[7] & 0x0C) == 0x08)
+        {
+            throw new NotSupportedException("NES 2.0 images are unsupported.");
+        }
+        if ((image[7] & 0x0F) != 0)
+        {
+            throw new NotSupportedException($"Unsupported iNES format or console flags ${image[7]:X2}.");
+        }
+
+        var mapper = (image[6] >> 4) | (image[7] & 0xF0);
+        if (mapper != 0)
+        {
+            throw new NotSupportedException($"Unsupported iNES mapper {mapper}. Only NROM is available.");
+        }
+        if (image[4] is not (1 or 2) || image[5] > 1)
+        {
+            throw new NotSupportedException($"Unsupported NROM size, {image[4]} PRG and {image[5]} CHR banks.");
+        }
+
+        var offset = 16;
+        if ((image[6] & 4) != 0)
+        {
+            TakeSection("trainer", image, offset, 512);
+            offset += 512;
+        }
+
+        var program = TakeSection("PRG", image, offset, image[4] * 16384);
+        TakeSection("CHR", image, offset + program.Length, image[5] * 8192);
+        return new NromCartridge(program.ToArray());
+
+        ReadOnlySpan<byte> TakeSection(string name, ReadOnlySpan<byte> data, int start, int length)
+        {
+            if (data.Length - start < length)
+            {
+                throw new InvalidDataException($"iNES {name} requires {length} bytes, found {data.Length - start}.");
+            }
+            return data.Slice(start, length);
+        }
+    }
+
+    public ushort ResetVector => (ushort)(Read(0xFFFC) | (Read(0xFFFD) << 8));
+
+    public int ProgramOffset(ushort address)
+    {
+        if (address < 0x8000)
+        {
+            throw new NotSupportedException($"Address ${address:X4} is outside NROM PRG.");
+        }
+        return (address - 0x8000) % program.Length;
+    }
+
+    public byte Read(ushort address) => program[ProgramOffset(address)];
+}

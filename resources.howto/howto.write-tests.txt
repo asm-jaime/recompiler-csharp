@@ -1,7 +1,7 @@
 HOW TO WRITE NES TESTS
 ======================
 
-Use tests/NesRecompiler.Tests for fast NUnit tests when implemented. Follow AGENTS.md.
+Use tests/NesRecompiler.Tests for fast NUnit tests. Run dotnet test from the root. Follow AGENTS.md.
 Construct small programs in memory. Keep each test independent of local ROM paths and emulator installs.
 
   nrom_128_should_read_the_reset_vector_from_the_mirrored_program_bank

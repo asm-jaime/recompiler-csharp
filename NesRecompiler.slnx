@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NesRecompiler.Runtime/NesRecompiler.Runtime.csproj" />
+    <Project Path="src/NesRecompiler/NesRecompiler.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NesRecompiler.Tests/NesRecompiler.Tests.csproj" />
+  </Folder>
+</Solution>

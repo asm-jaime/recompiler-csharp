@@ -6,7 +6,16 @@ Three distinct checks
   A reference CPU and generated C# on identical copies of our runtime isolate translation errors.
   A separate console core exposes mistakes both runs share in the mapper, timing, video or sound.
 
-C# reference candidate
+Run the independent Dendy check
+  BIZHAWK=/path/to/BizHawk-2.11-linux-x64 tests.e2e/comparator/check-dendy.sh
+
+  Use the extracted Linux x64 release and Mono with mcs and .NET 4.7.2 references.
+  The script checks the core DLL hash and builds in a temporary directory. It exercises
+  three fresh cores and checks fixtures/dendy-nrom.txt against System Bus callbacks.
+  dotnet test uses this same text file to compare the recompiled program after reset.
+  Investigate discrepancies before changing the file. See recommendation.nes-recompiler.txt.
+
+C# reference
   BizHawk 2.11 includes NesHawk in BizHawk.Emulation.Cores.dll. Its NES class exposes
   NESSyncSettings.Region.Dendy, FrameAdvance and GetCpuFlagsAndRegisters. Verify the selected
   region after loading. Confirm that memory inspection has no side effects. Check licensing
@@ -15,8 +24,8 @@ C# reference candidate
   https://github.com/TASEmulators/BizHawk/tree/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES
   https://github.com/TASEmulators/BizHawk/blob/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES/NES.cs
 
-First adapter experiment
-  Try an isolated process with the pinned core and a synthetic NROM image. Record its ROM digest,
+Adapter protocol
+  Use an isolated process with the pinned core and a synthetic NROM image. Record its ROM digest,
   mapper, timing profile, reset type, RAM seed, save data and controller state. Advance one frame
   with neutral input and read a known RAM marker. Repeat from a fresh start. Confirm that a changed
   marker is detected and that both identical runs give the same observations.

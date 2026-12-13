@@ -1,0 +1,20 @@
+TASK  Recompile a three-instruction NROM program
+STATUS  Done 2026-12-14
+
+Build an iNES NROM image in memory. Verify mirrored and fixed reset vectors.
+Generate and compile C# for LDA immediate, STA zero page and JMP absolute.
+Compare A, RAM[2], PC, eight CPU cycles and every access with fixtures/dendy-nrom.txt.
+Reject malformed images, unsupported formats, other mappers and unknown instructions.
+
+Checks
+  Verified red tests first for the loader (8) and recompiler (5). All 13 now pass
+  in Debug and Release. Release build passed with warnings treated as errors.
+  Roslyn compiled both synthetic programs. The Dendy fixture matched cycles 8-15,
+  with A=$2A, RAM[$0002]=$2A, PC=$8004 at the end of the third instruction.
+  The independent BizHawk check passed. No claim of complete opcode or frame coverage.
+
+Exploratory check
+  A temporary external .NET caller tried NromCartridge.FromINes on 459 local files.
+  23 mapped and all 23 reset into PRG. No complete example recompiled. The first
+  unsupported opcode was $78 in 14 cases, $8D in 7, $A2 in 1 and $02 in 1.
+  These aggregate counts describe this local sample only. No game files are required.

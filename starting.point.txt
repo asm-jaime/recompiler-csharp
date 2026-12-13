@@ -15,7 +15,7 @@ Priorities
   5. Standalone. The generated project builds outside this checkout and reads the player's original
      image after verifying its identity. Keep the original intact and make edits reversible.
 
-Proposed design
+Design
   Cartridge   Parse the image, validate sizes and identify the board. Start with fixed NROM.
               Distinguish CPU addresses, physical program offsets and graphics storage.
   CPU         Decode the NES 6502 variant. Account for addressing, flags, stack, interrupt entry,
@@ -31,9 +31,26 @@ Proposed design
               generated execution and a reference CPU on the same bus. Finally compare complete
               frames with an independent NES core to find mistakes shared by the first two runs.
 
-Planned layout
-  src/NesRecompiler/                  Cartridge loading, decoding, discovery and C# generation
-  src/NesRecompiler.Runtime/          CPU operations, bus, mappers, video and audio
+Working baseline
+  Use the .NET 10 SDK. Run dotnet test from this directory. Tests synthesize iNES images,
+  compile generated C# with Roslyn and compare a Dendy trace without installing an emulator.
+  To verify the trace independently, see resources.howto/howto.comparator.txt.
+
+  NromCartridge.FromINes validates section bounds and maps 16 or 32 KiB of PRG.
+  NesPipeline.Compile starts at reset, discovers code by CPU address and returns C# source
+  and instruction origins. RecompiledProgram.Step dispatches by PC to named runtime calls.
+  RecompiledMachine counts bus cycles after reset and exposes a trace. Use the same cartridge
+  for compilation and execution. Image identity checks belong to the future standalone loader.
+  Current forms are LDA immediate, STA zero page and JMP absolute. Timing is CPU-only.
+  There is no playable host, PPU, APU, reference interpreter or project generator yet.
+
+  As hardware develops, keep timed PPU and APU operations visible in generated code.
+  Preserve CHR tile and palette origins. Expose sound commands and data used by CPU routines.
+  Keep reversible graphics and sound overrides outside the original image.
+
+Layout (including planned layers)
+  src/NesRecompiler/                  Instruction decoding, discovery and C# generation
+  src/NesRecompiler.Runtime/          Cartridge mapping, CPU operations, bus, video and audio
   src/NesRecompiler.Host/             Play, scripted replay and resource handling
   src/NesRecompiler.Cli/              Project generation and analysis
   reference/NesRecompiler.Reference/  Test-only CPU reference
@@ -46,4 +63,4 @@ Where to start
   Read AGENTS.md, current.task.txt and resources.howto/howto.roadmap.txt.
   See howto.genesis-reference.txt for parallels with ../recompiler-genesis-to-csharp.
   Keep this project independent. Treat the sibling as optional reading with no build dependency.
-  The proposed layout describes the target. Check the active task for what exists and what to do.
+  Read recommendation.nes-recompiler.txt in resources.howto/ for measurements and sources.

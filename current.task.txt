@@ -1,7 +1,11 @@
-TASK  Recompile a three-instruction NROM program
-STATUS  In progress
+STATUS  No open task
 
-Build an iNES NROM image in memory. Verify mirrored and fixed reset vectors.
-Generate and compile C# for LDA immediate, STA zero page and JMP absolute.
-Compare A, RAM[2], PC, eight CPU cycles and every access with fixtures/dendy-nrom.txt.
-Reject malformed images, unsupported formats, other mappers and unknown instructions.
+Completed
+  resources.history/task.research.txt
+  resources.history/task.nrom-three-instructions.txt
+
+Suggested next task for agreement
+  Prove SEI ($78) on a flat CPU bus with pinned NES 6502 vectors. It was the most
+  common first blocker in the local NROM sample. Check the dummy read, I flag,
+  preserved state and two cycles. Test IRQ polling separately at instruction boundaries.
+  See resources.howto/howto.prove-an-instruction.txt and howto.write-tests.txt.
