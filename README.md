@@ -94,8 +94,9 @@ dotnet run -c Release --project /tmp/nes-project -- input.nes --play
 The project includes the generated C#, instructions.tsv with CPU and physical
 offsets, and runtime and host sources. Keep generated projects private. The
 original image stays separate and is verified at runtime. The Linux window
-requires SDL2 (`libSDL2-2.0.so.0`). Use Enter for Start, Shift for Select, arrows
-for movement, X for A and Z for B. Space pauses, M mutes and Esc exits.
+requires SDL2 (`libSDL2-2.0.so.0`). Use the arrows to move, Z for A, X for B,
+Enter for Start and M or either Shift for Select. Space pauses, F10 toggles
+sound and Esc exits.
 Two SDL2 game controllers can connect during play. Use the D-pad or left stick to move,
 Start to start and Back for Select. A or Y presses NES A. B or X presses NES B.
 Each stick axis activates at 12000 in either direction, about 37% of full

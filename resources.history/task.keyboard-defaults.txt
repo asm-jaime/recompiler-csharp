@@ -1,0 +1,18 @@
+TASK  Match the Genesis keyboard defaults in new NES games
+STATUS  Done 2026-12-14
+
+With approval, changed the SDL window test to expect A on Z and B on X.
+The synthetic cartridge reads the eight P1 buttons and saves the last nonzero
+mask in RAM. The first run received 02 for Z when the test expected 01.
+The updated host maps M to NES Select, keeps both Shift shortcuts and moves
+mute to F10. No gamepad or player two bindings changed.
+
+The window test passed for Z, X, M, Enter, all arrows, both Shift keys and
+F10 with the save checks intact. Both virtual gamepads and left sticks passed.
+All 118 NUnit tests and formatting passed. The local CLI template and installed
+skill guide were updated. The published archives remain unchanged.
+
+Regenerated a private project in a fresh folder. Only its host window needed
+replacement. Preserved private notes, settings and mods. Both original and
+modded 2400-frame recordings matched their prior runs byte for byte. Verified
+windowed startup on Linux and both launchers with dummy SDL drivers on Windows.

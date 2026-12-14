@@ -1,5 +1,6 @@
 STATUS  Ready for user edits
 
+See resources.history/task.keyboard-defaults.txt for the updated SDL controls.
 See resources.history/task.release-1.0.1.txt for the CLI and skill release.
 Keep mods in sibling projects with their own command.release.sh and settings.
 See resources.howto/howto.gameplay-mods.txt for nes.gameplay/1 and
