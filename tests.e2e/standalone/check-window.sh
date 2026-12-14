@@ -31,9 +31,16 @@ keyboard_should_send_the_expected_controller_mask() {
     window=$(xdotool search --sync --onlyvisible --name 'Dendy' | head -1)
     xdotool windowfocus "$window"
     sleep 0.15
-    xdotool keydown "$key"
-    sleep 0.3
-    xdotool keyup "$key"
+    if [[ ${3:-hold} == tap ]]; then
+        kill -STOP "$pid"
+        xdotool key --delay 0 "$key"
+        kill -CONT "$pid"
+        sleep 0.15
+    else
+        xdotool keydown "$key"
+        sleep 0.3
+        xdotool keyup "$key"
+    fi
     xdotool key Escape
     wait "$pid"
     echo "$key expected $expected, $(cat "$key.log")"
@@ -55,4 +62,10 @@ keyboard_should_send_the_expected_controller_mask Right 80
 keyboard_should_send_the_expected_controller_mask Shift_L 04
 keyboard_should_send_the_expected_controller_mask Shift_R 04
 keyboard_should_send_the_expected_controller_mask F10 00
+keyboard_should_send_the_expected_controller_mask Return 08 tap
+keyboard_should_send_the_expected_controller_mask KP_Enter 08
+keyboard_should_send_the_expected_controller_mask KP_Enter 08 tap
+keyboard_should_send_the_expected_controller_mask z 01 tap
+keyboard_should_send_the_expected_controller_mask x 02 tap
+keyboard_should_send_the_expected_controller_mask m 04 tap
 RUN

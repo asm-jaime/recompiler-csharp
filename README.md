@@ -95,7 +95,7 @@ The project includes the generated C#, instructions.tsv with CPU and physical
 offsets, and runtime and host sources. Keep generated projects private. The
 original image stays separate and is verified at runtime. The Linux window
 requires SDL2 (`libSDL2-2.0.so.0`). Use the arrows to move, Z for A, X for B,
-Enter for Start and M or either Shift for Select. Space pauses, F10 toggles
+either Enter key for Start and M or either Shift for Select. Space pauses, F10 toggles
 sound and Esc exits.
 Two SDL2 game controllers can connect during play. Use the D-pad or left stick to move,
 Start to start and Back for Select. A or Y presses NES A. B or X presses NES B.

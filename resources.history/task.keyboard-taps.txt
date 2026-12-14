@@ -1,0 +1,12 @@
+TASK  Preserve quick keyboard taps and handle keypad Enter
+STATUS  Done 2026-12-14
+
+The window only checked held keys after draining SDL events. A press and release
+between two frames disappeared. The synthetic controller check stopped the host,
+queued a complete Return tap and resumed it. The first run read 00 instead of 08.
+The window now combines non-repeating key presses from this frame with held keys.
+Both Enter keys send Start. M and both Shift keys send Select.
+
+The window test passed for held keys and quick taps of both Enter keys, Z, X and M.
+All 118 tests and both virtual gamepad checks passed. On Linux the private game
+reached the first stage with either Enter key. M changed the title menu selection.

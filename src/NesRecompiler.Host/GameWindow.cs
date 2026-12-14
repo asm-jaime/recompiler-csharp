@@ -25,6 +25,8 @@ internal sealed partial class GameWindow : IDisposable
 
     private const string Title = "Dendy  |  Enter Start   M Select   Arrows Move   Z A   X B   Space Pause   F10 Sound   Esc Quit";
     private const int MuteScanCode = 67;
+    private const int KeypadEnterScanCode = 88;
+    private readonly HashSet<int> pressedThisFrame = [];
     private readonly uint[] palette = new DisplayPalette().Colors;
     private readonly uint[] colors = new uint[256 * 240];
     private readonly short[] samples = new short[1024];
@@ -70,6 +72,7 @@ internal sealed partial class GameWindow : IDisposable
         var muted = false;
         while (console.Frame < limit)
         {
+            pressedThisFrame.Clear();
             while (SDL_PollEvent(out var input) != 0)
             {
                 if (input.Type is 0x653 or 0x654)
@@ -82,6 +85,7 @@ internal sealed partial class GameWindow : IDisposable
                 }
                 if (input.Type == 0x300 && input.Repeat == 0)
                 {
+                    pressedThisFrame.Add(input.ScanCode);
                     if (input.ScanCode == 44)
                     {
                         paused = !paused;
@@ -106,9 +110,13 @@ internal sealed partial class GameWindow : IDisposable
 
             var keys = SDL_GetKeyboardState(0);
             console.PlayerOne = Buttons(keys, [29, 27, 16, 40, 82, 81, 80, 79]);
-            if (Marshal.ReadByte(keys, 225) != 0 || Marshal.ReadByte(keys, 229) != 0)
+            if (KeyDown(keys, 225) || KeyDown(keys, 229))
             {
                 console.PlayerOne |= 4;
+            }
+            if (KeyDown(keys, KeypadEnterScanCode))
+            {
+                console.PlayerOne |= 8;
             }
             console.PlayerTwo = Buttons(keys, [14, 13, 24, 12, 26, 22, 4, 7]);
             console.PlayerOne |= ReadController(controllers[0]);
@@ -145,12 +153,17 @@ internal sealed partial class GameWindow : IDisposable
         }
     }
 
+    private bool KeyDown(nint keys, int scanCode)
+    {
+        return pressedThisFrame.Contains(scanCode) || Marshal.ReadByte(keys, scanCode) != 0;
+    }
+
     private byte Buttons(nint keys, ReadOnlySpan<int> codes)
     {
         byte buttons = 0;
         for (var index = 0; index < codes.Length; index++)
         {
-            if (Marshal.ReadByte(keys, codes[index]) != 0)
+            if (KeyDown(keys, codes[index]))
             {
                 buttons |= (byte)(1 << index);
             }
