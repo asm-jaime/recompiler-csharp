@@ -23,6 +23,7 @@ internal sealed partial class GameplayWriter
             var rules = new CellMovementSource(name, actor.X.Size, actor.Steps[0].Center);
             files[$"Rules/{name}/Movement.cs"] = rules.Write();
             files[$"Recompiled/{name}/LiveActor.cs"] = CellObserver(name, actor);
+            WriteCellInput(files, name, actor);
             WriteCellDrawing(files, name, actor);
             WriteControllerEvidence(files, name, ProbeSubjects.Single,
             [
@@ -62,6 +63,47 @@ internal sealed partial class GameplayWriter
             new TraceSite(instruction, instruction.Address));
     }
 
+    private void WriteCellInput(Dictionary<string, string> files, string name, CellActor actor)
+    {
+        if (new CellSelectionRecovery().Find(actor) is not { } input)
+        {
+            return;
+        }
+        Record(name, "Selected", input.Select);
+        foreach (var request in input.Requests)
+        {
+            Record(name, request.Direction + "Mask", request.Mask);
+        }
+        var flags = input.Requests.Select(request =>
+            $"                {request.Direction}: (state.X & 0x{request.Mask.Code.Operand:X2}) != 0");
+        files[$"Rules/{name}/Requests.cs"] = new CellInputSource(name).Write(input.Requests.Select(request => request.Direction));
+        files[$"Recompiled/{name}/LiveInput.cs"] = $$"""
+            using System;
+            using NesRecompiler.Runtime;
+
+            namespace Recovered.{{name}};
+
+            public sealed partial class LiveActor
+            {
+                public event Action<Position, Requests>? Selected;
+
+                partial void InstallInput(DendyConsole console)
+                {
+                    console.AfterInstruction(0x{{input.Select.Code.ProgramOffset:X5}}, (frame, pc, offset, ram, state) =>
+                    {
+                        if (pc != 0x{{input.Select.Pc:X4}})
+                        {
+                            return;
+                        }
+                        var requests = new Requests(
+            {{string.Join(",\n", flags)}});
+                        Selected?.Invoke(Read(ram), requests);
+                    });
+                }
+            }
+            """;
+    }
+
     private string CellObserver(string name, CellActor actor)
     {
         var hooks = new HashSet<int>();
@@ -96,8 +138,10 @@ internal sealed partial class GameplayWriter
                 {
             {{string.Join("\n", subscriptions)}}
                     InstallDrawing(console);
+                    InstallInput(console);
                 }
 
+                partial void InstallInput(DendyConsole console);
                 partial void InstallDrawing(DendyConsole console);
 
                 private Position Read(ReadOnlySpan<byte> ram) => new(

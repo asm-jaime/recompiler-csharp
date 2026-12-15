@@ -198,6 +198,9 @@ Working baseline
   See Gameplay/README.txt for available bindings.
 
   A scalar NROM actor can have a cell and an offset on each axis.
+  For a saved set of four direction bits, observe LiveActor.Selected.
+  Movement.Run accepts Requests and tries the directions in game order.
+  Idle means a selection with no direction. Scheduling remains in the host.
   For matched direction calls and drawing fields, see Rules/<actor>/
   Movement.cs and Recompiled/<actor>/LiveActor.cs. The timed code shares
   the neighbor veto. Supply the neighbor test to run Update in plain .NET.

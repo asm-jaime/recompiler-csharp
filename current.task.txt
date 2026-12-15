@@ -522,8 +522,16 @@ Levels 6 and 7 in parallel with live recovery
   veto observed. The scalar input probe found 445 selections at the mask
   chain with 234 idle and 211 requested directions on the 900-frame run.
 
+
+  LiveActor.Selected initially failed to compile. Follow the saved input
+  through four distinct masks. Movement.Run takes all selected directions
+  in order or returns Idle. A combined request moved one axis before
+  checking the next, ending at its starting position. All 410 tests passed.
+  Fresh selected-bomber matched 34 facts, five Dendy files, 445 selections
+  with positions and all 211 requested calls including blocked attempts.
+
   Next red test
-    scalar_input_should_expose_idle_and_run_all_requested_directions_in_dispatch_order
+    scalar_facing_should_follow_saved_animation_ranges_and_horizontal_variants_even_when_a_request_is_blocked
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

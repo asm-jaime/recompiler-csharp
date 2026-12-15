@@ -5,6 +5,73 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void scalar_input_should_expose_idle_and_run_all_requested_directions_in_dispatch_order()
+    {
+        // Arrange
+        var cartridge = CellActor();
+        var files = Trace(cartridge, 4);
+        var program = CompileGameSources(files, """
+            using NesRecompiler.Runtime;
+            using Recovered.CellActor_0040_0042;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var actor = new LiveActor(console);
+                    var movement = new Movement();
+                    actor.Selected += (position, requests) =>
+                    {
+                        record($"selected {requests.Idle} {requests.Right} {requests.Down}");
+                        var steps = movement.Run(position, requests, (at, direction) =>
+                        {
+                            record($"check {direction} {at.X},{at.Y}");
+                            return false;
+                        });
+                        foreach (var step in steps)
+                        {
+                            record($"rule {step.Request} {step.Outcome} {step.After.X},{step.After.Y}");
+                        }
+                    };
+                    actor.Finished += step => record($"live {step.Request} {step.Outcome} {step.After.X},{step.After.Y}");
+                }
+            }
+            """, out var observe);
+        var console = DendyConsole.PowerOn(cartridge);
+        var events = new List<string>();
+        observe(console, events.Add);
+        console.FrameStarting += (frame, ram, pads) =>
+        {
+            if (frame == 2)
+            {
+                ram[0x10] = 128;
+            }
+            if (frame == 3)
+            {
+                ram[0x10] = 6;
+                ram[0x40] = 3;
+                ram[0x41] = 7;
+                ram[0x43] = 6;
+            }
+        };
+
+        // Act
+        console.RunFrame(program);
+        console.RunFrame(program);
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(events, Is.EqualTo(new[]
+        {
+            "selected True False False", "rule None Idle 4,4",
+            "selected False True True", "check Down 31,6", "check Right 30,7",
+            "rule Down Committed 30,7", "rule Right Committed 31,6",
+            "live Down Committed 30,7", "live Right Committed 31,6"
+        }));
+        Assert.That(files["Rules/README.txt"], Does.Contain("LiveActor.Selected").And.Contain("Movement.Run"));
+    }
+
+    [Test]
     public void scalar_movement_should_follow_cell_offsets_veto_and_carry_in_both_axes()
     {
         // Arrange

@@ -20,7 +20,7 @@ public sealed class CellMovementSource(string name, int size, int center)
             public bool Blocked => Outcome == Outcome.Blocked;
         }
 
-        public sealed class Movement
+        public sealed partial class Movement
         {
             private const int Center = {{center}};
 

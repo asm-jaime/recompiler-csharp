@@ -135,6 +135,13 @@ internal sealed partial class GameplayWriter
                 guide.Add("    IndexedStep.Run updates entries in reverse order and returns their drawing indices.");
                 guide.Add("    Direct branch entry uses CPU flags. Addition with carry uses the CPU operation.");
             }
+            if (files.ContainsKey($"{rules}/Requests.cs"))
+            {
+                guide.Add($"  {rules}/Requests.cs and {live}/LiveInput.cs");
+                guide.Add("    LiveActor.Selected reports position and the direction bits saved for this update.");
+                guide.Add("    Requests.Idle means no direction was selected. An unscheduled frame has no event.");
+                guide.Add("    Movement.Run tries each selection in order. Check Requested for actual calls if later input changes.");
+            }
             if (files.ContainsKey($"{rules}/Movement.cs"))
             {
                 guide.Add($"  {rules}/Movement.cs");
