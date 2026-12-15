@@ -2,6 +2,40 @@ namespace Recompiler.Core;
 
 public sealed partial class MovementSource
 {
+    public string Attempt()
+    {
+        var signed = model.CoordinateBits switch
+        {
+            8 => "sbyte",
+            16 => "short",
+            32 => "int",
+            _ => throw new NotSupportedException()
+        };
+        return $$"""
+            namespace Recovered.{{model.Name}};
+
+            public readonly record struct Attempt(Actor? BeforeTurn, bool? Aligned, Proposal Proposal,
+                byte? FirstCheck, byte? SecondCheck, Veto Veto, Result Result)
+            {
+                public bool? Turned
+                {
+                    get
+                    {
+                        if (BeforeTurn is not { } before || before.Facing == Direction.Unknown ||
+                            Proposal.Actor.Facing == Direction.Unknown)
+                        {
+                            return null;
+                        }
+                        return before.Facing != Proposal.Actor.Facing;
+                    }
+                }
+
+                public int DeltaX => unchecked(({{signed}})(Result.Actor.Position.X - Proposal.Actor.Position.X));
+                public int DeltaY => unchecked(({{signed}})(Result.Actor.Position.Y - Proposal.Actor.Position.Y));
+            }
+            """;
+    }
+
     public string Movement()
     {
         var alignment = model.Alignment;

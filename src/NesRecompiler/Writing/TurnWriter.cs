@@ -14,6 +14,7 @@ internal sealed partial class GameplayWriter
         }
         var source = new MovementSource(turn.Model);
         files[$"Rules/{actor}/Values.cs"] = source.Values();
+        files[$"Rules/{actor}/Attempt.cs"] = source.Attempt();
         files[$"Rules/{actor}/Movement.cs"] = source.TurningMovement(turn.Vertical);
         files[$"Recompiled/{actor}/LiveActors.cs"] = TurnObserver(storage, turn, first, second, source);
         var member = $"Turn_{actor}";
@@ -68,7 +69,7 @@ internal sealed partial class GameplayWriter
         var selector = storage.Selector.Code.Operand;
         var reject = first.High.TakenPc;
         var complete = storage.SaveY.Next!;
-        var hooks = new[] { turn.Facing, turn.Proposal, first.High, second.High, storage.SaveY, complete }
+        var hooks = new[] { turn.Facing, turn.AlignX, turn.Proposal, first.High, second.High, storage.SaveY, complete }
             .Select(site => site.Pc).Append(reject).Distinct().Select(pc =>
                 $"        console.BeforeInstruction(0x{map.Cartridge.ProgramOffset(pc):X5}, Observe);");
         return $$"""
@@ -82,7 +83,13 @@ internal sealed partial class GameplayWriter
                 public event Action<Actor>? Selected;
                 public event Action<Proposal>? Proposed;
                 public event Action<Result, Veto>? Finished;
-                private readonly (int Frame, Direction Request)[] requests = new (int, Direction)[256];
+                public event Action<Attempt>? Attempted;
+                private readonly (int Frame, Actor? Before, bool Aligned)[] turns = new (int, Actor?, bool)[256];
+                private Actor? beforeTurn;
+                private bool? aligned;
+                private Proposal proposal;
+                private byte? firstCheck;
+                private byte? secondCheck;
                 private int pending = -1;
                 private Veto check;
 
@@ -96,9 +103,9 @@ internal sealed partial class GameplayWriter
                 private Actor Read(int frame, ReadOnlySpan<byte> ram, int slot)
                 {
                     var request = Direction.Unknown;
-                    if (requests[slot].Frame == frame)
+                    if (turns[slot].Frame == frame && turns[slot].Before is { } before)
                     {
-                        request = requests[slot].Request;
+                        request = before.Request;
                     }
                     var facing = Decode({{ReadIndexed(turn.Facing)}} & {{turn.Heading.Mask}});
                     return new Actor(slot, request, facing,
@@ -110,15 +117,31 @@ internal sealed partial class GameplayWriter
                     var slot = registers[1];
                     if (pc == 0x{{turn.Facing.Pc:X4}})
                     {
-                        requests[slot] = (frame, Decode(ram[0x{{turn.Request.Code.Operand:X2}}]));
-                        Selected?.Invoke(Read(frame, ram, slot));
+                        var request = Decode(ram[0x{{turn.Request.Code.Operand:X2}}]);
+                        var actor = Read(frame, ram, slot) with { Request = request };
+                        turns[slot] = (frame, actor, false);
+                        Selected?.Invoke(actor);
+                    }
+                    if (pc == 0x{{turn.AlignX.Pc:X4}} && turns[slot].Frame == frame)
+                    {
+                        turns[slot].Aligned = true;
                     }
                     if (pc == 0x{{turn.Proposal.Pc:X4}} && ram[0x{{selector:X2}}] == slot)
                     {
                         pending = slot;
                         check = Veto.None;
+                        firstCheck = null;
+                        secondCheck = null;
+                        beforeTurn = null;
+                        aligned = null;
+                        if (turns[slot].Frame == frame && turns[slot].Before is { } before)
+                        {
+                            beforeTurn = before;
+                            aligned = turns[slot].Aligned;
+                        }
                         var target = new Position(ram[0x{{storage.X.Scratch!.Code.Operand:X2}}], ram[0x{{storage.Y.Scratch!.Code.Operand:X2}}]);
-                        Proposed?.Invoke(new Proposal(Read(frame, ram, slot), target));
+                        proposal = new Proposal(Read(frame, ram, slot), target);
+                        Proposed?.Invoke(proposal);
                     }
                     if (pending < 0 || pending != ram[0x{{selector:X2}}])
                     {
@@ -126,10 +149,12 @@ internal sealed partial class GameplayWriter
                     }
                     if (pc == 0x{{first.High.Pc:X4}})
                     {
+                        firstCheck = registers[0];
                         check = Veto.First;
                     }
                     if (pc == 0x{{second.High.Pc:X4}})
                     {
+                        secondCheck = registers[0];
                         check = Veto.Second;
                     }
                     if (pc == 0x{{storage.SaveY.Pc:X4}} && slot == pending)
@@ -139,7 +164,10 @@ internal sealed partial class GameplayWriter
                     if (pc == 0x{{reject:X4}} || pc == 0x{{complete.Pc:X4}})
                     {
                         var outcome = check switch { Veto.None => Outcome.Committed, _ => Outcome.Blocked };
-                        Finished?.Invoke(new Result(Read(frame, ram, pending), outcome), check);
+                        var result = new Result(Read(frame, ram, pending), outcome);
+                        Finished?.Invoke(result, check);
+                        Attempted?.Invoke(new Attempt(beforeTurn, aligned, proposal, firstCheck, secondCheck, check, result));
+                        turns[pending] = default;
                         pending = -1;
                     }
                 }

@@ -5,6 +5,71 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void live_attempt_should_report_turn_alignment_skipped_checks_and_actual_displacement_without_replaying_reads()
+    {
+        // Arrange
+        var cartridge = TwoAxisTurn();
+        var files = Trace(cartridge, 4);
+        var console = DendyConsole.PowerOn(cartridge);
+        var events = new List<string>();
+        var program = CompileGameSources(files, """
+            using NesRecompiler.Runtime;
+            using Recovered.Actor_0300_0310;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var actors = new LiveActors(console);
+                    actors.Attempted += step =>
+                    {
+                        if (step.Result.Actor.Slot == 0)
+                        {
+                            record($"{step.Turned} {step.Aligned} [{step.FirstCheck},{step.SecondCheck}] {step.Veto} " +
+                                $"{step.Proposal.Actor.Position.X}>{step.Proposal.Target.X} {step.DeltaX},{step.DeltaY}");
+                        }
+                    };
+                }
+            }
+            """, out var observe);
+        console.FrameStarting += (frame, ram, pads) =>
+        {
+            if (frame == 2)
+            {
+                ram[0x40] = 128;
+            }
+            if (frame == 3)
+            {
+                ram[0x40] = 0;
+                ram[0x50] = 7;
+                ram[0x340] = 1;
+                ram[0x300] = 0;
+            }
+            if (frame == 4)
+            {
+                ram[0x50] = 8;
+            }
+        };
+
+        // Act
+        observe(console, events.Add);
+        for (var frame = 1; frame <= 4; frame++)
+        {
+            console.RunFrame(program);
+        }
+
+        // Assert
+        Assert.That(events, Is.EqualTo(new[]
+        {
+            "True True [128,] First 16>17 0,0",
+            "True False [0,7] Second 0>255 0,0",
+            "False False [0,8] None 0>255 -1,0"
+        }));
+        Assert.That(console.Peek(0x207), Is.EqualTo(255));
+        Assert.That(files["Rules/README.txt"], Does.Contain("Attempted").And.Contain("FirstCheck"));
+    }
+
+    [Test]
     public void perpendicular_turn_should_align_before_veto_and_preserve_reversals()
     {
         // Arrange

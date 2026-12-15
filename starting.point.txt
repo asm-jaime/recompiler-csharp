@@ -183,7 +183,9 @@ Working baseline
   builds with .NET. See howto.readable-output.txt for scope and limits.
 
   A supported perpendicular turn can produce Movement.Turn, Update and
-  LiveActors for a separate turn routine and two ordered checks. Use
+  LiveActors for a separate turn routine and two ordered checks.
+  Attempted reports the proposal, observed check bytes, veto and final
+  displacement. Missing turns and skipped checks stay unknown. Use
   DrawingCopies.Drawn for live positions and screen copies through a
   matched drawing helper. ActorRoster reads the current dispatch state for
   descending slot loops with a packed selector and a fixed handler table.

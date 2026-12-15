@@ -383,8 +383,19 @@ Levels 6 and 7 in parallel with live recovery
   Other at 708 and the earliest saved slot at 744. Up affected a slot
   before Other. Individual button results can be indirect.
 
+
+  Live caller failed on missing Attempted. The observer now supplies
+  the original turn when known, actual alignment, both fetched values
+  or null for skipped checks, veto and displacement. All 394 passed.
+  Fresh attempt-city passed 39 facts and both five-file comparisons.
+  Portable proposals, checks and outcomes matched all 1282 attempts.
+  Main had 483 commits, 127 first vetoes and 43 second vetoes. Second
+  had 471, 115 and 43. Full Update matched all 541 known requests,
+  including three alignments and two reversals per run. Other attempts
+  had unknown requests. Probes-lode passed 33 facts and all five files.
+
   Next red test
-    live_attempt_should_report_turn_alignment_skipped_checks_and_actual_displacement_without_replaying_reads
+    timed_movement_should_share_axis_arithmetic_and_keep_carry_and_interior_resume_exact
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

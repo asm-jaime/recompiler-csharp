@@ -112,6 +112,14 @@ internal sealed partial class GameplayWriter
                     guide.Add("    A slot can be reused. A missing request does not establish why a slot stopped.");
                 }
             }
+            if (files.ContainsKey($"{rules}/Attempt.cs"))
+            {
+                guide.Add($"  {rules}/Attempt.cs");
+                guide.Add("    LiveActors.Attempted joins BeforeTurn, Proposal and Result for one attempt.");
+                guide.Add("    Turned compares headings. Aligned marks the alignment path. Missing turn evidence stays null.");
+                guide.Add("    FirstCheck and SecondCheck hold the live values when seen. Veto identifies the failed check.");
+                guide.Add("    DeltaX and DeltaY measure the wrapped step after alignment. A held store can have zero displacement.");
+            }
             if (files.ContainsKey($"{rules}/StepChecks.cs"))
             {
                 guide.Add($"  {rules}/StepChecks.cs");
