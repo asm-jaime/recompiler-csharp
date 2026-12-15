@@ -7,6 +7,42 @@ namespace GenesisRecompiler.Tests;
 public sealed class RegisterUpdateTests
 {
     [Test]
+    public void genesis_counter_should_update_only_the_low_word_and_use_a_live_branch_after_the_edit()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(4, 0x200)
+            .Words(0x200, 0x263C, 0x1234, 0x0004, 0x5343, 0x66FC, 0x4E75);
+        var source = new RoutineSourceWriter().Write(new GenesisPipeline().Compile(rom.Bytes), "RecompiledProgram");
+        (uint Value, long Calls, long Branches) Run(string code)
+        {
+            var machine = new RecompiledMachine(new ProgramRuntimeMemory(rom.Bytes))
+            {
+                Status = 0x2700,
+                Profile = new InstructionProfile()
+            };
+            machine.AddressRegisters[7] = 0xFFFE00;
+            machine.PushLong(0x100);
+            var program = new InMemoryCompiler().Compile(code).GetType("RecompiledProgram", true)!;
+            program.GetMethod("Run")!.Invoke(Activator.CreateInstance(program, machine), [0x200u, 0x100u]);
+            machine.RequireReturn(0x100);
+            return (machine.DataRegisters[3], machine.RuleVisits.GetValueOrDefault(0x206u), machine.Profile.Visits[0x208]);
+        }
+
+        // Act
+        var reference = new ProgramComparison().Run(rom.Bytes);
+        var original = Run(source);
+        var faster = Run(source.Replace("value - 1", "value - 2"));
+        var early = Run(source.Replace("=> !reachedZero;", "=> reachedZero;"));
+
+        // Assert
+        Assert.That(reference.Difference, Is.Null);
+        Assert.That(original, Is.EqualTo((0x12340000u, 8L, 4L)));
+        Assert.That(faster, Is.EqualTo((0x12340000u, 4L, 2L)));
+        Assert.That(early, Is.EqualTo((0x12340003u, 2L, 1L)));
+    }
+
+    [Test]
     public void genesis_polling_should_test_the_recovered_bit_after_each_live_read_and_resume_with_live_flags()
     {
         // Arrange

@@ -638,8 +638,19 @@ Levels 6 and 7 in parallel with live recovery
   took one iteration. Resuming at the branch preserved X. All 423
   tests passed.
 
+  The 68000 loop had zero visits at the portable rule. The game now
+  runs Update and Repeat separately. All eight calls ran. The upper
+  word survived the original four iterations and both edits. MSBuild
+  workers exited in restore. All 424 tests passed on retry with six
+  processors. Fresh ready-city, ready-auto, ready-bomber and ready-lode
+  matched all facts and recordings. Lode Runner made 17969901 calls
+  including counters. Fresh genesis-ready matched all six NTSC games
+  with and without resources. None of the six reached a register loop
+  of this shape. Review found a conditional memory amount read missing
+  from the Genesis profile.
+
   Next red test
-    genesis_counter_should_update_only_the_low_word_and_use_a_live_branch_after_the_edit
+    genesis_profile_should_distinguish_the_conditional_test_from_a_skipped_or_executed_amount
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

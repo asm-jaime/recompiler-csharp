@@ -27,7 +27,9 @@ Goal
   or compare a sample and repeat based on the zero flag. Edit KeepWaiting
   or the recovered Bit in the portable rule. Use ReadsUntilReady for
   bounded standalone checks. The game keeps every read and interrupt
-  boundary. Unsupported operations remain opaque.
+  boundary. CounterRecovery emits a do loop for a byte or word register
+  that changes by one and repeats until zero. The adapters call Update
+  and Repeat separately. Unsupported operations remain opaque.
 
 For NES actors ControllerEvidence.ForSlot, ForOther or ForActor
 classify recorded P1 probes. Check Probes for frames and compare the

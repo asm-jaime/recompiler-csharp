@@ -39,7 +39,7 @@ public sealed class RoutineSourceWriter
         source.Append($"public sealed class {className} : IRecompiledProgram\n{{\n");
         var updates = new Dictionary<uint, string>();
         var choices = new Dictionary<uint, Choice>();
-        var polls = new Dictionary<uint, PollingLoop>();
+        var loops = new Dictionary<uint, LoopBinding>();
         var effects = new GenesisEffects().Lift(map);
         foreach (var update in new ConditionalUpdateRecovery().Discover(effects))
         {
@@ -98,7 +98,7 @@ public sealed class RoutineSourceWriter
             {
                 sites.Add(test.Address);
             }
-            if (sites.Any(site => updates.ContainsKey(site) || choices.ContainsKey(site) || polls.ContainsKey(site)))
+            if (sites.Any(site => updates.ContainsKey(site) || choices.ContainsKey(site) || loops.ContainsKey(site)))
             {
                 continue;
             }
@@ -108,8 +108,24 @@ public sealed class RoutineSourceWriter
             Guide?.Add(name, $"ReadsUntilReady samples the value read at {loop.Read.Address:X6}. KeepWaiting repeats on the live flag. Only standalone reads have a limit.", sites.ToArray());
             foreach (var site in sites)
             {
-                polls.Add(site, loop);
+                loops.Add(site, new LoopBinding(address, "KeepWaiting"));
             }
+        }
+        foreach (var loop in new CounterRecovery().Discover(effects))
+        {
+            var address = loop.Change.Address;
+            var branch = loop.Branch.Address;
+            if (updates.ContainsKey(address) || updates.ContainsKey(branch) || choices.ContainsKey(branch) || loops.ContainsKey(branch))
+            {
+                continue;
+            }
+            var name = $"Update_{address:X6}";
+            var member = $"Rule_{address:X6}";
+            files.Add($"Rules/{name}.cs", new CounterSource(loop).Write(name));
+            source.Append($"    internal readonly Recovered.{name} {member} = new();\n");
+            Guide?.Add(name, "Iterations runs the counter loop. The game calls Update before Repeat tests the live zero flag.", address, branch);
+            updates.Add(address, member);
+            loops.Add(branch, new LoopBinding(address, "Repeat"));
         }
         if (amounts.Targets.Any())
         {
@@ -144,7 +160,7 @@ public sealed class RoutineSourceWriter
                     };
                     guide.Locate(routine, file);
                 }
-                WriteRoutine(destination, routine, entries, resumePoints[routine.Entry], data, updates, choices, polls);
+                WriteRoutine(destination, routine, entries, resumePoints[routine.Entry], data, updates, choices, loops);
             }
 
             if (group.Key is not null)
@@ -252,7 +268,7 @@ public sealed class RoutineSourceWriter
     }
 
     private void WriteRoutine(StringBuilder source, Routine routine, IReadOnlySet<uint> entries, SortedSet<uint> resumePoints, DataWriter data,
-        IReadOnlyDictionary<uint, string> updates, IReadOnlyDictionary<uint, Choice> choices, IReadOnlyDictionary<uint, PollingLoop> polls)
+        IReadOnlyDictionary<uint, string> updates, IReadOnlyDictionary<uint, Choice> choices, IReadOnlyDictionary<uint, LoopBinding> loops)
     {
         var addresses = routine.Instructions.Select(instruction => instruction.Address).ToHashSet();
         var labels = new SortedSet<uint>(routine.JumpTargets.Where(addresses.Contains));
@@ -264,7 +280,7 @@ public sealed class RoutineSourceWriter
             program = "program";
         }
 
-        var instructions = new InstructionWriter("machine", data.Locations(routine.Entry), updates, prefix, choices, polls);
+        var instructions = new InstructionWriter("machine", data.Locations(routine.Entry), updates, prefix, choices, loops);
         var transfer = new RoutineTransfer(addresses, entries, labels, data.Method, prefix);
         var startsBelowEntry = routine.Instructions.Count > 0 && routine.Instructions[0].Address != routine.Entry;
         if (startsBelowEntry)

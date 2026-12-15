@@ -291,3 +291,11 @@ Polling loops
   An immediate bit test uses the selected bit of the data register.
   Choose a bit inside the loaded width. The test leaves the register
   intact. The program still calls the video device for each port read.
+
+Register counters
+  Follow Iterations from the guide. A byte starting at zero takes 256
+  iterations. The counter changes before the exit test. Update wraps to
+  the recovered width. Repeat takes the current zero flag. Both execute
+  separately in the game. A change that skips zero can run forever.
+  Do not use the standalone loop to predict elapsed time or interrupt
+  behavior.
