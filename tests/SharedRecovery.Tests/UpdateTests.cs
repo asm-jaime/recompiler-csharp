@@ -151,6 +151,60 @@ public sealed class UpdateTests
         Assert.That(CompileCountdown(sources[2], "ushort")(65535), Is.EqualTo(7));
     }
 
+    [Test]
+    public void amount_bindings_should_survive_relocation_and_change_portable_rules_on_both_targets()
+    {
+        // Arrange
+        var examples = new[]
+        {
+            Nes("a5 28 38 e9 01 85 28 60"),
+            Nes("a5 28 38 e9 01 85 28 60", 0x40),
+            Genesis("1438 9000 5302 11c2 9000 4e75"),
+            Genesis("1638 9000 5303 11c3 9000 4e75", 0x280)
+        };
+        var targets = new List<string>();
+        var results = new List<byte>();
+
+        // Act
+        foreach (var graph in examples)
+        {
+            var update = new RegisterUpdateRecovery().Discover(graph).Single();
+            var name = $"Change_{update.Change.Address:X}";
+            var bindings = new AmountBindings();
+            bindings.Add(update, name);
+            var code = new RegisterUpdateSource(update).Write(name) + bindings.Write() + $$"""
+                namespace Recovered
+                {
+                    public sealed class Probe
+                    {
+                        public byte Update(byte value, byte extra)
+                        {
+                            var rules = new AmountRules();
+                            rules.Bind((target, original, maximum) =>
+                            {
+                                if (target != rules.Targets[0] || original != 1 || maximum != 255)
+                                {
+                                    throw new System.InvalidOperationException();
+                                }
+                                return original + extra;
+                            });
+                            return rules.{{name}}.Update(value);
+                        }
+                    }
+                }
+                """;
+            targets.Add(bindings.Targets.Single());
+            results.Add(Compile(code, "Probe")(2, 3));
+        }
+
+        // Assert
+        Assert.That(results, Is.EqualTo(new byte[] { 254, 254, 254, 254 }));
+        Assert.That(targets[0], Is.EqualTo(targets[1]));
+        Assert.That(targets[2], Is.EqualTo(targets[3]));
+        Assert.That(targets[0], Is.Not.EqualTo(targets[2]));
+        Assert.That(targets.All(target => target.EndsWith("/1")), Is.True);
+    }
+
     private EffectGraph Nes(string code, int start = 0)
     {
         var image = new byte[16 + 0x4000];

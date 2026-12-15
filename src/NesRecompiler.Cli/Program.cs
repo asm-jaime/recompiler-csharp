@@ -105,6 +105,8 @@ try
         File.WriteAllBytes(Path.Combine(output, "rom.nes"), image);
     }
     new GraphicsResources().Export(Path.Combine(output, "resources"), cartridge);
+    Directory.CreateDirectory(Path.Combine(output, "Contracts"));
+    File.Copy(typeof(Retro.Modding.Modifier).Assembly.Location, Path.Combine(output, "Contracts", "Retro.Modding.dll"));
     var templates = Path.Combine(AppContext.BaseDirectory, "Templates");
     File.Copy(Path.Combine(templates, "gameplay-mods.txt"), Path.Combine(output, "gameplay-mods.txt"));
     foreach (var file in Directory.EnumerateFiles(templates, "*.cs", SearchOption.AllDirectories))
@@ -132,6 +134,7 @@ try
           </PropertyGroup>
           <ItemGroup>
             <Compile Remove="Facts/**/*.cs;Gameplay/**/*.cs" />
+            <Reference Include="Retro.Modding" HintPath="Contracts/Retro.Modding.dll" />
             <None Update="instructions.tsv" CopyToOutputDirectory="PreserveNewest" />
             <None Update="resources/graphics/**/*.png;resources/palettes/*.txt;resources/graphics.txt;resources/index.html;resources/graphics/*.tsv"
                   CopyToPublishDirectory="PreserveNewest" />

@@ -29,7 +29,7 @@ public sealed class GameHost(string? instructionMap = null)
             }
             if (mods)
             {
-                new GameMods().Install(AppContext.BaseDirectory, console);
+                new GameMods().Install(AppContext.BaseDirectory, console, program);
             }
             if (args.Length >= 4 && args[1] == "--record")
             {

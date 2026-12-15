@@ -45,6 +45,7 @@ internal sealed partial class GameplayWriter
             Record(name, "Branch", branch);
             Record(name, "Change", change);
         }
+        var amounts = new AmountBindings();
         foreach (var update in new RegisterUpdateRecovery().Discover(graph))
         {
             var change = sites[update.Change.Address];
@@ -53,15 +54,25 @@ internal sealed partial class GameplayWriter
                 continue;
             }
             var name = $"Update_{change.Id}";
-            var member = $"Rule_{change.Id}";
+            var member = $"Amounts.{name}";
             files[$"Rules/{name}/RegisterUpdate.cs"] = new RegisterUpdateSource(update).Write(name);
-            WriteUpdateAdapter(files, name, member);
+            amounts.Add(update, name);
             Operations.Add(change.Code,
                 $"machine.ApplyRegisterUpdate(0x{change.Code.Opcode:X2}, 0x{change.Code.Operand:X2}, {member}.Update);");
             bindings.Add((name, "Update", change.Code));
             Record(name, "Load", sites[update.Load.Address]);
             Record(name, "Change", change);
             Record(name, "Store", sites[update.Store.Address]);
+        }
+        if (amounts.Targets.Any())
+        {
+            files["Rules/Amounts/AmountRules.cs"] = amounts.Write();
+            files["Recompiled/Amounts/AmountAdapter.cs"] = $$"""
+                public sealed partial class RecompiledProgram
+                {
+                {{amounts.ProgramMembers()}}
+                }
+                """;
         }
     }
 

@@ -64,3 +64,32 @@ An exception in a callback disables that ID for the session. Its contribution
 is neutral. Side effects outside the returned value cannot be rolled back.
 Arbitrary callbacks that share state or use external files may interfere
 with one another. Declare known conflicts and test combinations separately.
+
+Binding a game
+--------------
+
+Find Contracts/Retro.Modding.dll in the generated project. Copy it beside
+your separate mod project and add the following to the project file.
+
+  <ItemGroup>
+    <Reference Include="Retro.Modding" HintPath="Retro.Modding.dll" />
+  </ItemGroup>
+
+Read Rules/Amounts/AmountRules.cs for NES or Recompiled/Rules/Amounts/
+AmountRules.cs for Genesis. Each generated target covers the same field,
+width and signed change within that image. Use the exact target from
+Targets. For example, adding one to the amount of a subtraction by two
+makes it subtract three. The amount saturates at its width. The resulting
+game field still wraps. An indexed target applies to every matching index.
+If the file is absent, the generator found no supported register amounts.
+
+NES profiles use the SHA-256 of the image including its header. Genesis
+profiles use the SHA-1 of the image. DLL approval uses SHA-256 for both.
+Use --no-mods for a baseline with edited resources or --original to also
+bypass resource edits. Remove the matching pair and obsolete approval to
+undo an installation.
+
+To use the same DLL in isolation, compile the Rules tree in a .NET 10
+library. Load a plan with a verified profile ID and a dictionary mapping
+each AmountRules.Targets entry to Capability.Amount. Call rules.Bind(plan.Amount)
+on the instance. Invoke its Update methods with ordinary values.

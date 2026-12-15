@@ -10,8 +10,14 @@ public sealed class GameMods
 {
     public const string Contract = "nes.gameplay/1";
 
-    public void Install(string directory, DendyConsole console)
+    public void Install(string directory, DendyConsole console, IRecompiledProgram? program = null)
     {
+        if (program is not null)
+        {
+            var capabilities = program.AmountTargets.ToDictionary(target => target, _ => Retro.Modding.Capability.Amount);
+            var plan = new Retro.Modding.ModLoader().Load(directory, console.ImageSha256, capabilities);
+            program.BindAmounts(plan.Amount);
+        }
         var folder = Path.Combine(directory, "mods");
         var trust = Path.Combine(directory, "trusted-mods.txt");
         if (!Directory.Exists(folder) || !File.Exists(trust))

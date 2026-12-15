@@ -33,6 +33,12 @@ internal sealed partial class GameplayWriter
             var live = $"Recompiled/{name}";
             guide.Add("");
             guide.Add($"Recovered.{name}");
+            if (files.ContainsKey($"{rules}/AmountRules.cs"))
+            {
+                guide.Add($"  {rules}/AmountRules.cs");
+                guide.Add("    AmountRules.Bind applies a modifier to each listed amount when the game uses it.");
+                guide.Add("    Each target covers all listed updates for the same field, width and arithmetic.");
+            }
             if (files.ContainsKey($"{rules}/RegisterUpdate.cs"))
             {
                 guide.Add($"  {rules}/RegisterUpdate.cs");

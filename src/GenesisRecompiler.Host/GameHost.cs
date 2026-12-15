@@ -6,7 +6,8 @@ using GenesisRecompiler.Runtime.Video;
 
 namespace GenesisRecompiler.Host;
 
-public sealed class GameHost(string title, string romSha1, Func<RecompiledMachine, IRecompiledProgram> createProgram)
+public sealed class GameHost(string title, string romSha1, Func<RecompiledMachine, IRecompiledProgram> createProgram,
+    string? modDirectory = null)
 {
     private const int FrameWidth = 320;
     private const int FrameHeight = 224;
@@ -30,6 +31,31 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
     {
         original = args.Contains(OriginalOption);
         disableMods = original || args.Contains(NoModsOption);
+        try
+        {
+            return Execute(args);
+        }
+        catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine(error.Message);
+            return 1;
+        }
+    }
+
+    private IRecompiledProgram CreateWithMods(RecompiledMachine machine)
+    {
+        var program = createProgram(machine);
+        if (!disableMods)
+        {
+            var capabilities = program.AmountTargets.ToDictionary(target => target, _ => Retro.Modding.Capability.Amount);
+            var plan = new Retro.Modding.ModLoader().Load(modDirectory ?? AppContext.BaseDirectory, romSha1, capabilities);
+            program.BindAmounts(plan.Amount);
+        }
+        return program;
+    }
+
+    private int Execute(string[] args)
+    {
         return args.Where(argument => argument is not (OriginalOption or NoModsOption)).ToArray() switch
         {
             [] => Play(DefaultRom),
@@ -84,7 +110,7 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
             save = File.ReadAllBytes(savePath);
         }
 
-        return new GenesisConsole(rom, createProgram, save);
+        return new GenesisConsole(rom, CreateWithMods, save);
     }
 
     private int Play(string romPath)
@@ -187,7 +213,12 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
         }
 
         var script = new ButtonScript(File.ReadAllLines(scriptPath));
-        var console = new GenesisConsole(rom, createProgram);
+        var factory = createProgram;
+        if (resourcesFolder is null)
+        {
+            factory = CreateWithMods;
+        }
+        var console = new GenesisConsole(rom, factory);
         var mods = GameMods.Start(romSha1, disableMods || resourcesFolder is not null);
         mods.Attach(console);
         var videoAccesses = console.CountVideoAccesses();

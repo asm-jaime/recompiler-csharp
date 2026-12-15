@@ -52,6 +52,10 @@ public sealed class GameMods
                 using var manifest = JsonDocument.Parse(File.ReadAllBytes(path));
                 var root = manifest.RootElement;
                 var contract = root.GetProperty("contract").GetString();
+                if (contract == Retro.Modding.ModLoader.Contract)
+                {
+                    continue;
+                }
                 if (contract is not (PlayerContract or ColorContract)
                     || root.GetProperty("profiles").TryGetProperty(romSha1, out var profile) is false
                     || profile.GetString() is not { } settings)

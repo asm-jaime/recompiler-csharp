@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GenesisRecompiler.Runtime\GenesisRecompiler.Runtime.csproj" />
+    <ProjectReference Include="../Retro.Modding/Retro.Modding.csproj" />
   </ItemGroup>
 
 </Project>

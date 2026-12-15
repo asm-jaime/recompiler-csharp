@@ -199,8 +199,20 @@ Levels 6 and 7 in parallel with live recovery
   image profiles gave 6 from 2, +1 and x2. 371 tests passed. Missing fault
   diagnostics failed next. Disable a throwing callback for the session and
   keep other changes. All 372 tests passed. Hosts still need integration.
+
+  AmountBindings was missing. A common emitter now groups changes by
+  field expression, width and delta. The ID survives code relocation and
+  changing the arithmetic register. 373 tests passed. Missing NES Install
+  overload and contract reference failed next. A separate DLL now doubles
+  2 to 4 in a timed test. 374 tests passed. Fresh amounts/ passed all 39
+  facts and both Battle City comparisons. Genesis lacked a host binding
+  and contract reference. The script test now sees 16 instead of 8 and
+  bypass returns 8. All six games matched the previous screenshots, sound
+  and counts in genesis-amounts/. The project test then caught two files
+  in the per-rule folder. Moved the amount list to Rules/Amounts/ and
+  made its MSBuild exclusion recursive. All 375 tests passed.
   Next red test
-    amount_bindings_should_survive_relocation_and_change_portable_rules_on_both_targets
+    typed_horizontal_restriction_should_follow_live_facing_and_survive_private_renaming
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

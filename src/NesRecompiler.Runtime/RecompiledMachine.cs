@@ -3,6 +3,9 @@ namespace NesRecompiler.Runtime;
 public interface IRecompiledProgram
 {
     void Step(RecompiledMachine machine);
+
+    string[] AmountTargets => [];
+    void BindAmounts(Func<string, uint, uint, uint> amount) { }
 }
 
 public enum BusAccessKind

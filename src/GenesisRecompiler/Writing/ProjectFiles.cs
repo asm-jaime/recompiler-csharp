@@ -51,7 +51,10 @@ internal sealed class ProjectFiles
             File.SetUnixFileMode(fullPath, File.GetUnixFileMode(fullPath) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
         }
 
-        return new WrittenProject(Path.Combine(outputFolder, $"{projectName}.csproj"), projectName, title, routineCount, files.Keys.Order().ToList());
+        const string contract = "Contracts/Retro.Modding.dll";
+        Directory.CreateDirectory(Path.Combine(outputFolder, "Contracts"));
+        File.Copy(typeof(Retro.Modding.Modifier).Assembly.Location, Path.Combine(outputFolder, contract), true);
+        return new WrittenProject(Path.Combine(outputFolder, $"{projectName}.csproj"), projectName, title, routineCount, files.Keys.Append(contract).Order().ToList());
     }
 
     private string Title(byte[] rom)
@@ -114,7 +117,8 @@ internal sealed class ProjectFiles
               </PropertyGroup>
 
               <ItemGroup>
-                <Compile Remove="Recompiled/Data/*.cs;Recompiled/Behaviour/*.cs;Recompiled/Rules/*.cs" />
+                <Reference Include="Retro.Modding" HintPath="Contracts/Retro.Modding.dll" />
+                <Compile Remove="Recompiled/Data/*.cs;Recompiled/Behaviour/*.cs;Recompiled/Rules/**/*.cs" />
                 {{string.Join("\n    ", generated)}}
               </ItemGroup>
 

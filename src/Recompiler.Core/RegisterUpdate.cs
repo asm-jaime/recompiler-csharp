@@ -48,7 +48,9 @@ public sealed class RegisterUpdateSource(RegisterUpdate update)
             {
                 public sealed class {{name}}
                 {
-                    public {{type}} Amount => {{Math.Abs(update.Change.Delta)}};
+                    public {{type}} OriginalAmount => {{Math.Abs(update.Change.Delta)}};
+                    public System.Func<uint, uint> ModifyAmount { private get; set; } = value => value;
+                    public {{type}} Amount => checked(({{type}})ModifyAmount(OriginalAmount));
 
                     public {{type}} Update({{type}} value) => unchecked(({{type}})(value {{operation}} Amount));
                 }

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../NesRecompiler.Runtime/NesRecompiler.Runtime.csproj" />
+    <ProjectReference Include="../Retro.Modding/Retro.Modding.csproj" />
   </ItemGroup>
 </Project>
