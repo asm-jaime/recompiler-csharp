@@ -1,158 +1,100 @@
-TASK  Let the recompiler describe a game: data map, map.txt, fact tests and debug options
-STATUS  In progress 2026-12-15. Trace guide, debug tools and generated checks implemented.
-
-Progress 2026-12-15
-  Steps 1-8 now have synthetic tests including exact map text, generated C# compilation,
-  a broken timer, effective RAM access, input and source line lookups. The portable skill
-  starts at map.txt and its ram command uses observed writer and reader sites when present.
-  The static path preserves direct lookups. No installed skill or published release changed.
-
-  A 900-frame private Dendy session recorded from windowed play replayed to the same
-  terminal PC, cycles and RAM marker. Generating the project with --probe-frame 800 took
-  16.68 s including CLI startup, Roslyn and export. fields.tsv was 144770 bytes. The guide
-  identified indexed tables, button-responsive OAM coordinates and routine roles. All
-  33 checks passed. A separate 900-frame private script passed 33 checks. Disabling one
-  counter increment in a disposable copy failed exactly its counter check.
-
-  Replay compatibility with --no-mods passed for all five files on one 200-frame NROM
-  run and two 150-frame MMC3 runs. BizHawk 2.11 check-dendy.sh passed. The independent
-  200-frame Dendy comparison matched RAM, pixels and 60976 events, with the known
-  one-cycle offset on 48640 DMA writes. Standalone project, split, graphics, selection,
-  window, mods, mod-release and release checks passed on Linux. All 140 fast tests passed
-  in Debug and Release. Packaged Linux and Windows x64 archives and ran verify-release.py
-  on Linux, including the synthetic indexed and indirect lookup. Windows execution untested.
-
-  Limits and next work
-    Checkpoints reconstruct the deterministic input prefix. They cannot capture hidden
-    state in nondeterministic DLLs or a battery save used by windowed play. The input
-    experiment can run up to eight additional replays. Classification is heuristic.
-    A sprite coordinate responding to input can be a downstream effect. Current copy
-    links require adjacent loads and stores. Tables require regular indexed addresses
-    inside a backward branch. Phases are changes in routine sets and can be short.
-    Numeric equality and smaller distances cannot establish a collision or intent.
-    Fact checks cover the summary, using RAM histories and executed sites. They do
-    not prove the interpretation of a role or cover every TSV row.
-
-    Next verify which responsive sprite belongs to a controlled object across two
-    encounters. Run the separate unassisted Qwen4 trial from resources.history/
-    skill-improvement/current.task.txt with an isolated agent runner and private inputs.
-    No Qwen4 trial result yet. Keep this task open through that verification.
-
-Why
-  The Qwen4 modding trial is parked in resources.history/skill-improvement/. Its research showed
-  that a model cannot mod a game it does not understand. The generated code is executable but not
-  readable. The skill can only navigate addresses that mean nothing to a model without knowledge of
-  the game. Meaning must come from the recompiler, mechanically, without AI and without knowledge
-  of a particular title. Then the skill becomes a thin guide over the recompiler's own output.
-  See skill-improvement/issues-to-digger-ai.answers.txt, sections 0-3 and 12, for the measurements.
-
-What exists
-  --trace runs the generated program with real registers. ExecutionMap keeps Visited (PCs per
-  instruction), Data (ROM operand reads), Transfers, Tiles and Scenes. Generated output has
-  instructions.tsv, transfers.tsv, tables.tsv, unresolved.tsv and Data/Ram.cs with address names.
-  RecompiledMachine raises BusAccessed for every read and write. Recordings hold ram.bin,
-  frames.log, events.log, pixels.bin and audio.pcm. There are no savestates, no RAM access map,
-  no input log from windowed play and no way to stop at a write or an instruction.
-  The trace discards the effective address of indexed and indirect accesses. An observer mod had
-  to recompute them to find STA $0310,X on the synthetic fixture.
+TASK  Recover structured gameplay logic for modding and prove the improvement on Lode Runner
+STATUS  Prepared 2026-12-15 for the next thread. Implementation has not started.
 
 Goal
-  From the player's image and one input script that reaches gameplay, the recompiler writes a short
-  map.txt and detail files that state, with evidence, which RAM bytes are timers, counters, states,
-  object tables and screen copies, which object the controller moves, which objects approach it,
-  which code runs in which phase and which routine reads the controller, draws, updates objects,
-  loads levels or plays sound. The generated game can dump memory, stop at a write or an instruction,
-  save and load a state and run generated fact tests. Every claim names its evidence. Nothing
-  game-specific is built into the recompiler.
+  A person or the portable nes-recompiler skill should be able to find a gameplay decision,
+  understand its conditions and effects, change it in a separate C# mod and verify the result.
+  Start from a gameplay request in ordinary language. The mod author should not have to
+  reconstruct 6502 flags, search dispatcher switches or calculate RAM and PRG offsets by hand.
+  After implementing the general solution, recompile Lode Runner and measure whether this
+  workflow actually became easier.
 
-Rules for this task
-  - Describe structure, not meaning. Write "object table at $0300, 2 entries, approaches object P",
-    never "enemy" or "guard". A word like player is allowed only for a defined rule, such as
-    "position responds to the controller".
-  - Every row says how it was found: trace, input experiment, or static. A trace proves only the
-    path it ran. Unreached code is listed as unreached.
-  - Synthetic fixtures built in memory for every test. Private game outputs stay private.
-  - The generated project still builds without the checkout and without Roslyn.
-  - nes.gameplay/1, recordings and baseline replays stay byte-compatible. New files are additions.
-  - Keep map.txt under about 60 lines. Details go to TSV files. A small model reads map.txt first.
+Start here
+  Read AGENTS.md, starting.point.txt, resources.history/task.game-map-and-replay-debugging.txt,
+  resources.howto/howto.readable-output.txt and resources.howto/howto.gameplay-mods.txt.
+  Baseline c22d6b0 has 140 passing fast tests, map.txt, source locations, input experiments,
+  replay debugging and generated Facts. Preserve a build of that revision and its skill
+  before changing the generator. Use fresh private output folders for all comparisons.
+  First failing NUnit test in tests/NesRecompiler.Tests using GameMapTests.TwoActors
+    recovery_should_explain_the_indexed_step_decision_and_its_consumers
+  Follow the repository test-first workflow for each increment. Keep gameplay runs in tests.e2e.
 
-Work, in order. Each step: named failing test, smallest change, full fast suite.
-  1. Data access map
-     Record every executed RAM access during the trace with the instruction, mode, effective address,
-     read or write and value. Mirror addresses fold to 0000-07FF. Emit fields.tsv: address, writers,
-     readers (PRG offsets with counts), first and last frame, value range, distinct values.
-     First test: trace_should_record_indexed_store_effective_addresses
-     (the two-actor fixture: STA $0310,X at PRG 00049 writes 0310 with X=0 and 0311 with X=1).
-     Also: stack, indirect indexed, zero page X wrap and a read-modify-write.
+What the previous experiment established
+  In a temporary .NET 10 project Roslyn CSharp.Workspaces 5.0.0 RenameSymbolAsync renamed
+  the demo RAM declaration and both references across files. The CLI already compiles traces
+  with Microsoft.CodeAnalysis.CSharp 5.6.0. Check package compatibility before adding tools.
+  ICSharpCode.Decompiler 9.1.0.7988 (ILSpy) preserved the original Nmi dispatcher switch
+  and machine.BranchIf calls. Given a hand-written equivalent using variables, labels and
+  goto compiled in Release, it recovered a do/while loop and conditional expression.
+  Automatic translation from NES instructions, useful object types and equivalence are unproven.
+  No prototype dependency was added to the repository.
 
-  2. Debug options in the generated game
-     --ram FROM-TO at a frame, --watch-write ADDRESS for a frame range, --break PRG for a frame range
-     (registers, routine, fields), --save-state FRAME FILE and --load-state FILE. Output is plain text,
-     one line per event. A watch must leave the recording byte-identical.
-     First tests: watch_write_should_report_pc_routine_and_value_without_changing_the_replay,
-     load_state_should_continue_with_the_same_ram_and_frames_as_an_uninterrupted_run.
-     Windowed play writes the controller log in the --record input syntax, so a player can play to a
-     moment and replay it. Test: play_input_log_should_replay_to_the_same_frame_state.
+Implementation
+  1. Recover one decision from decoded instructions, mapping context and trace evidence.
+     Build basic blocks and track register, flag and RAM definitions across branches and joins.
+     Follow a write back to its condition and forward to the code consuming its result.
+     In the fixture, PRG 00049 stores a step at $0310,X. Show the unsigned comparison of
+     $0300,X with $0010, the 01 and FF choices, the wrapped update at 00053 and the copy
+     at 0005D. Recover the descending loop over both entries. Test equality, wraparound,
+     both paths, changed addresses and a similar loop with a different decision.
+     Keep unknown targets and unobserved alternatives explicit. Preserve bank and PC aliases.
 
-  3. Field kinds
-     Classify each field from the access map and the recording: constant, timer (changes by one step
-     every frame), counter (changes on rare events), small state set, pointer pair, sprite buffer
-     (page sent by OAM DMA), video upload buffer (source of PPU data writes), scratch (written by many
-     sites and read in the same frame). First test: field_kinds_should_separate_timer_copy_and_state
-     on a fixture with a timer, a drawing copy and a two-value direction field.
+  2. Try emitting an analysis-only C# method with ordinary variables and explicit branches.
+     Compile with Roslyn and test ILSpy's structuring against direct generation from the
+     same graph. Compare readability, fidelity, source mapping, cost and packaging.
+     Use the simplest approach that works on the fixtures and real code. Keep the analysis
+     independent of generated dispatcher text. Preserve a link from each recovered decision
+     to its original instruction sites, observed inputs, outputs and executable source.
 
-  4. Object tables and screen objects
-     Group indexed accesses that share a base, an index register and a loop into a table with entry
-     count, stride and fields, for array-of-structs and struct-of-arrays layouts. Link OAM slot X, Y and
-     tile to the RAM field that supplied the value. Emit objects.tsv.
-     First test: object_tables_should_group_parallel_arrays_indexed_by_one_loop.
-     Second: sprite_slots_should_link_to_the_object_field_that_supplied_their_x.
+  3. Generate a readable gameplay view and typed C# access for mods. Group fields by
+     demonstrated index, stride and lifetime. Distinguish authoritative state from screen
+     copies. Expose a named decision, affected object and safe point to change its result.
+     Use views over live state with the existing nes.gameplay/1 hooks. Keep address handling
+     inside generated adapters. Give uncertain fields neutral names. Keep user-confirmed
+     names in private regeneration inputs and test reference-aware renaming across files.
+     Clearly distinguish explanatory code from editable code that affects execution.
 
-  5. Input experiments
-     Replay the user's script several times, adding one button from a chosen frame, and diff the access
-     map and recordings against the unchanged run. Emit input.tsv: button, fields that respond, how
-     (step per frame), objects that move. First test: input_experiment_should_find_the_field_moved_by_right.
+  4. Make the skill use the generated project. From map.txt lead straight to the condition,
+     affected fields, mod entry point, focused replay and undo commands. Update editing.txt
+     and skills/nes-recompiler. Build a separate fixture mod using the generated interface.
+     Verify it affects only the selected entry under the intended condition. Show the first
+     changed decision, its downstream effect and the checks that stay unchanged.
 
-  6. Phases and routine roles
-     Find state bytes whose change switches the set of executed routines. Split the trace into phases.
-     Label routines by what they touch: controller read, sprite buffer write, PPU upload, APU writes,
-     object loop, ROM table read at a phase start. Relations: objects whose distance to the controlled
-     object shrinks; a counter that changes when two objects overlap. Emit phases.tsv and routines.tsv.
-     First test: routine_roles_should_label_input_draw_and_object_update_routines.
+Correctness constraints
+  Keep timed instruction execution authoritative. Optimized analysis code can lose observable
+  reads, writes, flag updates and interrupt boundaries. Any executable replacement needs
+  independent CPU state, ordered bus, timing and replay evidence. Keep the low-level fallback.
+  Keep reference/ test-only. Generated games and mods must build outside this checkout
+  without Roslyn or ILSpy dependencies. Keep analysis deterministic and game-independent.
+  Preserve existing tests, mod compatibility, recordings, ROM identity and reversible edits.
 
-  7. map.txt and names
-     Write map.txt from steps 1-6 with pointers to the TSV files and the debug options. Feed the
-     evidence-based names into Data/Ram.cs and routine names, keeping the address in every name so
-     nes.gameplay/1 offsets and older notes still match. Example shape, from the synthetic fixture:
-       PHASES     1 reset (frame 1)   2 NMI play loop (2..200)
-       CONTROL    $0010 +1/frame with Right
-       OBJECTS    table $0300 x2 stride 1: $0300 position (sprite X), $0310 step 01/FF
-                  distance to $0010 shrinks: both entries
-       TIMER      $0000 +1/frame
-       ROUTINES   0001B NMI: input 00029, object loop 0003C-00061, draw 0005D
-     First test: map_should_describe_the_two_actor_fixture (exact text, a golden file).
+Lode Runner acceptance run after implementation
+  Use ../lode-runner-as-csharp/rom.nes and the 2400-frame gameplay script in its
+  trace-input.txt. Read those inputs only. Preserve the existing project, saves, mods,
+  approvals and local settings. Generate fresh baseline and improved projects with identical
+  image, trace, probe frame and Dendy timing. Keep private outputs and game-specific data
+  outside Git. Build and run both projects and their generated facts.
 
-  8. Generated fact tests
-     A test project inside the generated game with a small harness (start, play a script, step frames,
-     read RAM and objects, press buttons, load a state) and one generated test per fact from map.txt.
-     Running it after a mod or a source edit lists exactly which facts changed.
-     First test: generated_fact_tests_should_pass_on_the_game_and_fail_when_one_fact_is_broken
-     (a fixture edit that stops the timer must fail only the timer fact).
+  Use the ordinary-language guard request in resources.history/skill-improvement/current.task.txt.
+  Compare the same request on both projects. Record what the author must read, files and
+  lines inspected, manual address lookups, steps to locate the decision, and time to a
+  verified mod. Include a private before/after code example and document unresolved cases.
+  Check which object responds to input across two encounters. Trace a movement decision
+  through its condition, update and visible result. Verify nearby approaching guards turn
+  away on the same floor. Check distant, other-floor and already retreating cases, starting
+  lives and unrelated actors. Package the mod separately and prove undo.
 
-  9. Return to the parked trial
-     Rewrite the skill as a guide over map.txt, the debug options and fact tests, then resume
-     resources.history/skill-improvement/current.task.txt.
+  For the unassisted Qwen4 check follow the isolated trial protocol in that same file.
+  Use matched model settings and fresh workspaces. Give the worker only the generated game,
+  portable skill and request. Keep known solutions and addresses out of the skill and prompt.
+  Report observed results separately from any manual demonstration. Record any blocker.
 
-Pass condition
-  On the synthetic fixtures every step's tests pass. On a private local game, map.txt is generated
-  from one recorded play session, names the object table, the controlled object and the routines by
-  role with evidence rows, and the generated fact tests pass unchanged and fail for a deliberate
-  edit. Baseline replays of existing private games stay byte-identical with --no-mods.
-
-Verification
-  - Fast suite, applicable standalone checks, release verification and the Dendy comparator.
-  - Steps 1-6 leave generated C# and recordings byte-identical. Step 7 changes names only;
-    instruction order, dispatch and recordings stay identical.
-  - Record trace time and size of fields.tsv on a private game. Keep the private outputs out of Git.
-  - Update starting.point.txt and the generated editing.txt when the new commands ship.
-  - Record results and limitations before archiving this task.
+Done when
+  An actual mod uses the recovered interface, the comparison shows which manual discovery
+  steps disappeared, and replay evidence confirms the requested behavior. If the real game
+  still requires hand-decoding, record the first missing inference, improve the general
+  analysis with a synthetic regression test and repeat the private run.
+  Compare ram.bin, frames.log, events.log, pixels.bin and audio.pcm byte for byte with
+  --no-mods and after undo. Run dotnet test, applicable standalone checks, release verification
+  and the independent Dendy comparator. Record measurements, limitations and remaining work
+  here. Update starting.point.txt when supported commands or architecture change.
