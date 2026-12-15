@@ -5,6 +5,84 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void timed_movement_should_share_axis_arithmetic_and_keep_carry_and_interior_resume_exact()
+    {
+        // Arrange
+        var cartridge = TwoAxisTurn();
+        var files = Trace(cartridge, 4);
+        var baseline = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+        var original = CompileGameSources(files);
+        (CpuState[] States, BusAccess[] Bus, RuleVisit[] Visits) Run(
+            IRecompiledProgram game, byte x, byte direction, ushort entry = 0x807D, byte status = 0x24, int count = 11)
+        {
+            var bus = new FlatBus { ImageSha256 = cartridge.ImageSha256, Map = cartridge.ProgramOffset };
+            cartridge.ProgramRom.Span.CopyTo(bus.Memory.AsSpan(0x8000));
+            bus.Memory[0x301] = x;
+            bus.Memory[0x311] = 128;
+            bus.Memory[0x321] = direction;
+            var machine = new RecompiledMachine(bus, new CpuState(entry, 0xFD, 1, 1, 0, status));
+            var states = new List<CpuState>();
+            var accesses = new List<BusAccess>();
+            var visits = new List<RuleVisit>();
+            machine.BusAccessed += accesses.Add;
+            machine.RuleCompleted += visits.Add;
+            for (var index = 0; index < count; index++)
+            {
+                game.Step(machine);
+                states.Add(machine.State);
+            }
+            return (states.ToArray(), accesses.ToArray(), visits.ToArray());
+        }
+
+        // Act
+        var step = Run(original, 255, 3);
+
+        // Assert
+        Assert.That(step.Visits.Select(visit => visit.Rule), Is.EqualTo(new[]
+        {
+            "Actor_0300_0310.Movement.ProposeX", "Actor_0300_0310.Movement.ProposeY"
+        }));
+        foreach (var x in new byte[] { 0, 127, 128, 255 })
+        {
+            foreach (var direction in new byte[] { 0, 1, 2, 3 })
+            {
+                var expected = Run(baseline, x, direction);
+                var actual = Run(original, x, direction);
+                Assert.That(actual.States, Is.EqualTo(expected.States));
+                Assert.That(actual.Bus, Is.EqualTo(expected.Bus));
+            }
+        }
+        const string path = "Rules/Actor_0300_0310/Movement.cs";
+        files[path] = files[path].Replace("x + delta", "x + 2 * delta");
+        var edited = CompileGameSources(files, """
+            using NesRecompiler.Runtime;
+            using Recovered.Actor_0300_0310;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var movement = new Movement();
+                    record(movement.Propose(new Position(16, 24), Direction.Right).X.ToString());
+                    record(movement.Propose(new Position(0, 24), Direction.Left).X.ToString());
+                }
+            }
+            """, out var observe);
+        var console = DendyConsole.PowerOn(cartridge);
+        var values = new List<string>();
+        observe(console, values.Add);
+        console.RunFrame(edited);
+        console.RunFrame(edited);
+        Assert.That(values, Is.EqualTo(new[] { "18", "254" }));
+        Assert.That((console.Peek(0x300), console.Peek(0x207)), Is.EqualTo((18, 18)));
+        var resume = Run(edited, 255, 3, 0x8087, 0x25, 2);
+        var reference = Run(baseline, 255, 3, 0x8087, 0x25, 2);
+        Assert.That(resume.States, Is.EqualTo(reference.States));
+        Assert.That(resume.Bus, Is.EqualTo(reference.Bus));
+        Assert.That(resume.Visits.Single().Execution, Is.EqualTo("Live carry"));
+    }
+
+    [Test]
     public void live_attempt_should_report_turn_alignment_skipped_checks_and_actual_displacement_without_replaying_reads()
     {
         // Arrange

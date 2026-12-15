@@ -90,6 +90,21 @@ public sealed partial class RecompiledMachine
         }
     }
 
+    public void AddDisplacement(byte coordinate, Func<byte, int, byte> propose)
+    {
+        if ((State.Status & Carry) != 0)
+        {
+            UseFallback("Live carry");
+            AddWithCarry(coordinate);
+            return;
+        }
+        var result = propose(coordinate, unchecked((sbyte)Accumulator));
+        var displacement = unchecked((byte)(result - coordinate));
+        SetFlag(Carry, coordinate + displacement > 255);
+        SetFlag(Overflow, (~(coordinate ^ displacement) & (coordinate ^ result) & 0x80) != 0);
+        LoadAccumulator(result);
+    }
+
     public void Advance(byte step, Func<byte, byte, byte> advance)
     {
         if ((State.Status & Carry) != 0)

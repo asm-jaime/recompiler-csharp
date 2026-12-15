@@ -8,6 +8,7 @@ internal sealed partial class GameplayWriter
     private void WriteTurn(Dictionary<string, string> files, ActorStorage storage, string actor, RangeCheck first, RangeCheck second)
     {
         if (new TurnRecovery(map).Find(storage, actor) is not { } turn ||
+            Operations.ContainsKey(storage.X.Load.Code) || Operations.ContainsKey(storage.Y.Load.Code) ||
             Operations.ContainsKey(turn.Compare.Code) || Operations.ContainsKey(turn.Skip.Code))
         {
             return;
@@ -50,6 +51,11 @@ internal sealed partial class GameplayWriter
         bindings.Add((actor, "Movement.NeedsAlignment", branch));
         Operations.Add(turn.Compare.Code, $"machine.CompareForBranch({Read(turn.Compare.Code)});");
         Operations.Add(branch, $"machine.BranchOnComparison(0x{branch.Opcode:X2}, 0x{branch.Operand:X2}, (value, request) => {member}.SkipAlignment(machine, value, request));");
+        foreach (var (axis, addition) in new[] { ("X", storage.X.Load.Code), ("Y", storage.Y.Load.Code) })
+        {
+            Operations.Add(addition, $"machine.AddDisplacement({Read(addition)}, {member}.Movement.Propose{axis});");
+            bindings.Add((actor, $"Movement.Propose{axis}", addition));
+        }
         Record(actor, "BeforeTurn", turn.Facing);
         Record(actor, "Request", turn.Request);
         Record(actor, "Reverse", turn.Reverse);
@@ -59,7 +65,7 @@ internal sealed partial class GameplayWriter
         Record(actor, "SetFacing", turn.SetFacing);
         Record(actor, "Staged", turn.Proposal);
         summary.Add($"Rules/{actor}/Movement.cs combines a turn with one attempted step given the two check values.");
-        summary.Add("The game calls NeedsAlignment on changes of direction. Timing and eligibility for a step remain in Recompiled/.");
+        summary.Add("The game calls NeedsAlignment on turns and ProposeX and ProposeY with signed steps. Timing and eligibility for a step remain in Recompiled/.");
         summary.Add($"Recompiled/{actor}/LiveActors.cs exposes selection at the turn, proposals and paired store results.");
         summary.Add("A missing turn this frame leaves Request unknown. A turn alone does not imply a proposal.");
     }

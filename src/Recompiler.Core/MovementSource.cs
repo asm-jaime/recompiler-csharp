@@ -89,13 +89,17 @@ public sealed partial class MovementSource
     private string ProposalMethod()
     {
         var cases = model.UniqueSteps
-            .Select(delta => $"        Direction.{delta.Direction} => new({Offset("X", delta.X)}, {Offset("Y", delta.Y)}),");
+            .Select(delta => $"        Direction.{delta.Direction} => new(ProposeX(position.X, {delta.X}), ProposeY(position.Y, {delta.Y})),");
         return $$"""
                 public Position Propose(Position position, Direction facing) => facing switch
                 {
             {{string.Join("\n", cases)}}
                     _ => throw new System.ArgumentOutOfRangeException(nameof(facing))
                 };
+
+                public {{model.CoordinateType}} ProposeX({{model.CoordinateType}} x, int delta) => unchecked(({{model.CoordinateType}})(x + delta));
+
+                public {{model.CoordinateType}} ProposeY({{model.CoordinateType}} y, int delta) => unchecked(({{model.CoordinateType}})(y + delta));
             """;
     }
 
@@ -161,11 +165,4 @@ public sealed partial class MovementSource
             }
             """;
     }
-
-    private string Offset(string axis, int delta) => delta switch
-    {
-        0 => $"position.{axis}",
-        > 0 => $"unchecked(({model.CoordinateType})(position.{axis} + {delta}))",
-        _ => $"unchecked(({model.CoordinateType})(position.{axis} - {-(long)delta}))"
-    };
 }

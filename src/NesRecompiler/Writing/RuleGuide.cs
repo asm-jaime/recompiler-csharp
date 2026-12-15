@@ -114,6 +114,8 @@ internal sealed partial class GameplayWriter
             }
             if (files.ContainsKey($"{rules}/Attempt.cs"))
             {
+                guide.Add("    Edit ProposeX or ProposeY to change the signed step. Both run even for a zero delta.");
+                guide.Add("    A resumed addition with carry set uses the original instruction.");
                 guide.Add($"  {rules}/Attempt.cs");
                 guide.Add("    LiveActors.Attempted joins BeforeTurn, Proposal and Result for one attempt.");
                 guide.Add("    Turned compares headings. Aligned marks the alignment path. Missing turn evidence stays null.");

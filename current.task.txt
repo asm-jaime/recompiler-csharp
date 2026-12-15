@@ -394,8 +394,16 @@ Levels 6 and 7 in parallel with live recovery
   including three alignments and two reversals per run. Other attempts
   had unknown requests. Probes-lode passed 33 facts and all five files.
 
+
+  No proposal calls in the new fixture. The timed additions now use
+  ProposeX and ProposeY with signed table values and retain carry on
+  direct entry. Used CompileGame for the baseline to include the NMI
+  path. All 395 passed. Doubling X changed the step and drawing from
+  17 to 18. Fresh named proposal-city passed 39 facts and both matches.
+  Each axis ran 653 times on main and 629 on second, no fallbacks.
+
   Next red test
-    timed_movement_should_share_axis_arithmetic_and_keep_carry_and_interior_resume_exact
+    turn_alignment_should_share_bias_and_mask_per_axis_and_leave_reversals_untouched
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
