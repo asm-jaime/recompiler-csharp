@@ -140,8 +140,18 @@ Level 3 progress
   Only zero versus nonzero is available at that branch. Runtime bus and
   flags remain native. The six previous homebrew images were found under
   /tmp/recompiler-import.cYjiDCKQ/after and verified against their projects.
+
+  Corrected two addresses in the new NES fixture before verifying the
+  edit had no effect. Generated NES rules now handle this branch and
+  update with the original memory cycles. Both paths matched baseline
+  and reference at every boundary. All 363 tests passed. Fresh shared/
+  Battle City matched 39 facts and all five files twice. All six Genesis
+  NTSC examples passed screenshot and resource replays including sound.
+  No matching conditional update was generated for those seven games.
+  Decoded examples instead show a load into a register, immediate add or
+  subtract and save to the same field on both targets.
   Next red test
-    nes_game_should_run_shared_rules_and_keep_the_original_memory_cycles
+    shared_register_updates_should_require_the_same_field_width_register_and_carry
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

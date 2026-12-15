@@ -33,6 +33,12 @@ internal sealed partial class GameplayWriter
             var live = $"Recompiled/{name}";
             guide.Add("");
             guide.Add($"Recovered.{name}");
+            if (files.ContainsKey($"{rules}/Update.cs"))
+            {
+                guide.Add($"  {rules}/Update.cs");
+                guide.Add("    Update applies a conditional change. Edit Amount or the zero test in CanUpdate.");
+                guide.Add("    The branch passes only zero or nonzero. Exact values are unavailable at that point.");
+            }
             if (files.ContainsKey($"{rules}/ActionRule.cs"))
             {
                 guide.Add($"  {rules}/ActionRule.cs");

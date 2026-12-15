@@ -11,6 +11,7 @@ public sealed partial class RecompiledMachine
     public void BranchIfNotEqual(byte offset) => Branch(0xD0, offset, !Zero);
     public void BranchIfNotEqual(byte offset, bool taken) => Branch(0xD0, offset, taken);
     public void BranchIfEqual(byte offset) => Branch(0xF0, offset, Zero);
+    public void BranchIfEqual(byte offset, bool taken) => Branch(0xF0, offset, taken);
 
     public void JumpIndirect(ushort pointer)
     {

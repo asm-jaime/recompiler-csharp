@@ -127,6 +127,11 @@ Working baseline
   ActionRule.TestX and TestY when it reaches the corresponding comparisons.
   Other conditions affect the choice and the final stored position.
 
+  A zero test followed by a conditional memory increment or decrement
+  can generate Rules/Update_*/Update.cs. This also covers a short helper
+  that reads the condition for the caller. Preserve the original read,
+  dummy write and final write in the timed adapter.
+
   For a fixed NROM loop with separate indexed fields, the timed game
   uses Rules/<decision>/IndexedStep.cs for its branch and arithmetic.
   Two consecutive high-bit, zero and minimum checks on paired stores

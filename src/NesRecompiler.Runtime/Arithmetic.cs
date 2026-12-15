@@ -70,6 +70,7 @@ public sealed partial class RecompiledMachine
         return value;
     }
 
+    public byte ApplyUpdate(byte result) => UpdateFlags(result);
     public byte Increment(byte value) => UpdateFlags((byte)(value + 1));
     public byte Decrement(byte value) => UpdateFlags((byte)(value - 1));
 
