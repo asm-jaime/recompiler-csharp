@@ -19,7 +19,8 @@ Goal
   Tests in tests/SharedRecovery.Tests feed the two decoders into EffectGraph
   and ConditionalUpdateRecovery. The pass works on decoded instructions and
   field references. DefinitionFlow traces definitions and balanced helper
-  returns in supported regions. ChoiceRecovery turns a zero branch with
+  returns in supported regions. It follows saved registers, address bases,
+  indices and individual condition flags. ChoiceRecovery turns a zero branch with
   two constants and a common store into WhenZero and WhenNonzero. The
   adapters evaluate the decision and load the selected value at separate
   instruction boundaries. Unsupported operations remain opaque.

@@ -11,9 +11,38 @@ public sealed class GenesisEffects
 
     private InstructionEffect Effect(Instruction instruction)
     {
+        var effect = Decode(instruction);
+        const ConditionFlag result = ConditionFlag.Zero | ConditionFlag.Negative | ConditionFlag.Carry | ConditionFlag.Overflow;
+        return effect with
+        {
+            ReadsFlags = effect.Kind switch
+            {
+                EffectKind.BranchIfZero or EffectKind.BranchIfNotZero => ConditionFlag.Zero,
+                _ => ConditionFlag.None
+            },
+            WritesFlags = effect.Kind switch
+            {
+                EffectKind.Constant when instruction.Operation == Operation.MoveAddress => ConditionFlag.None,
+                EffectKind.TestZero or EffectKind.Constant or EffectKind.Store or EffectKind.Push or EffectKind.Pop => result,
+                EffectKind.Add or EffectKind.ChangeRegister => result | ConditionFlag.Extend,
+                _ => ConditionFlag.None
+            }
+        };
+    }
+
+    private InstructionEffect Decode(Instruction instruction)
+    {
         var mapped = Enumerable.Range((int)instruction.Address, instruction.Length).ToArray();
         var site = new InstructionEffect(instruction.Address, instruction.Next, mapped, EffectKind.Opaque);
         var field = Field(instruction.Destination, instruction.Size);
+        if (instruction is { Operation: Operation.MoveAddress, Size: OperandSize.Long,
+            Source: { Mode: AddressingMode.Immediate } address, Destination: { Mode: AddressingMode.AddressRegister } pointer })
+        {
+            return site with
+            {
+                Kind = EffectKind.Constant, Literal = address.Value, Register = $"A{pointer.Register}", RegisterBits = 32
+            };
+        }
         if (instruction is { Operation: Operation.Move, Source: { Mode: AddressingMode.Immediate } immediate,
             Destination: { Mode: AddressingMode.DataRegister } target })
         {
@@ -59,12 +88,12 @@ public sealed class GenesisEffects
                 site with { Kind = EffectKind.BranchIfNotZero, Target = instruction.Target },
             Operation.Move when instruction.Source is { Mode: AddressingMode.DataRegister } saved &&
                 instruction.Destination is { Mode: AddressingMode.PreDecrement, Register: 7 } =>
-                site with { Kind = EffectKind.Push, Register = $"D{saved.Register}", RegisterBits = Bits(instruction.Size), StoreSetsZero = true },
+                site with { Kind = EffectKind.Push, Register = $"D{saved.Register}", RegisterBits = Bits(instruction.Size) },
             Operation.Move when instruction.Source is { Mode: AddressingMode.PostIncrement, Register: 7 } &&
                 instruction.Destination is { Mode: AddressingMode.DataRegister } restored =>
                 site with { Kind = EffectKind.Pop, Register = $"D{restored.Register}", RegisterBits = Bits(instruction.Size) },
             Operation.Move when field != null && instruction.Source is { Mode: AddressingMode.DataRegister } source =>
-                site with { Kind = EffectKind.Store, StoreSetsZero = true, Field = field, Register = $"D{source.Register}", RegisterBits = field.Bits },
+                site with { Kind = EffectKind.Store, Field = field, Register = $"D{source.Register}", RegisterBits = field.Bits },
             Operation.Test when field != null => site with { Kind = EffectKind.TestZero, Field = field },
             Operation.AddQuick when field != null =>
                 site with { Kind = EffectKind.Add, Field = field, Delta = (int)instruction.Source!.Value },
@@ -89,7 +118,7 @@ public sealed class GenesisEffects
         {
             var indexBits = operand.LongIndex switch { true => 32, false => 16 };
             return new MemoryField($"A{operand.Register}", operand.Displacement, $"D{operand.IndexRegister}",
-                indexBits, bits, ByteOrder.BigEndian, alignment);
+                indexBits, bits, ByteOrder.BigEndian, alignment) { BaseBits = 32 };
         }
         if (operand is { Mode: AddressingMode.AbsoluteShort or AddressingMode.AbsoluteLong } &&
             (operand.Value & 0xFFFFFF) >= 0xFF0000 && operand.Value % alignment == 0)

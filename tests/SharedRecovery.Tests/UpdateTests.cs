@@ -13,6 +13,36 @@ namespace SharedRecovery.Tests;
 public sealed class UpdateTests
 {
     [Test]
+    public void shared_flow_should_separate_index_base_and_condition_flags_across_loads_arithmetic_and_stores()
+    {
+        // Arrange
+        var nes = Nes("38 a2 02 bd 00 03 e6 20 69 05 85 20 60");
+        var genesis = Genesis("207c 00ff 1000 323c 0002 5230 1000 11c1 9000 4e75");
+
+        // Act
+        var first = new DefinitionFlow(nes, 0x8000);
+        var second = new DefinitionFlow(genesis, 0x200);
+
+        // Assert
+        Assert.That(first.Complete, Is.True);
+        Assert.That(second.Complete, Is.True);
+        Assert.That(first.IndexBefore(0x8003).Sources, Is.EquivalentTo(new[] { 0x8001 }));
+        Assert.That(second.IndexBefore(0x20A).Sources, Is.EquivalentTo(new[] { 0x206 }));
+        Assert.That(second.IndexBefore(0x20A).NeedsInput, Is.False);
+        Assert.That(second.BaseBefore(0x20A).Sources, Is.EquivalentTo(new[] { 0x200 }));
+        Assert.That(second.FlagBefore(0x206, ConditionFlag.Zero).NeedsInput, Is.True);
+        Assert.That(first.FlagBefore(0x8008, ConditionFlag.Carry).Sources, Is.EquivalentTo(new[] { 0x8000 }));
+        Assert.That(first.FlagBefore(0x8008, ConditionFlag.Negative).Sources, Is.EquivalentTo(new[] { 0x8006 }));
+        Assert.That(first.FlagBefore(0x800C, ConditionFlag.Overflow).Sources, Is.EquivalentTo(new[] { 0x8008 }));
+        Assert.That(first.FlagBefore(0x800C, ConditionFlag.Zero).Sources, Is.EquivalentTo(new[] { 0x8008 }));
+        Assert.That(second.FlagBefore(0x212, ConditionFlag.Zero).Sources, Is.EquivalentTo(new[] { 0x20E }));
+        Assert.That(second.FlagBefore(0x212, ConditionFlag.Carry).Sources, Is.EquivalentTo(new[] { 0x20E }));
+        Assert.That(second.FlagBefore(0x212, ConditionFlag.Extend).Sources, Is.EquivalentTo(new[] { 0x20A }));
+        Assert.That(nes.At(0x8008)!.ReadsFlags, Is.EqualTo(ConditionFlag.Carry));
+        Assert.That(genesis.At(0x20A)!.ReadsFlags, Is.EqualTo(ConditionFlag.None));
+    }
+
+    [Test]
     public void definition_flow_should_match_stack_saves_across_balanced_calls_and_reject_mismatched_returns()
     {
         // Arrange

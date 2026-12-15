@@ -33,7 +33,7 @@ public sealed class NesEffects
             var last = field.Offset + (field.Index switch { null => 0, _ => byte.MaxValue });
             field = field with { MayAliasStack = field.Offset < 0x200 && last >= 0x100 };
         }
-        return instruction.Operation switch
+        var effect = instruction.Operation switch
         {
             Operation.PushAccumulator => site with { Kind = EffectKind.Push, Register = "A", RegisterBits = 8 },
             Operation.PullAccumulator => site with { Kind = EffectKind.Pop, Register = "A", RegisterBits = 8 },
@@ -42,6 +42,14 @@ public sealed class NesEffects
             Operation.ReturnFromSubroutine => site with { Kind = EffectKind.Return },
             Operation.BranchIfEqual => site with { Kind = EffectKind.BranchIfZero, Target = target },
             Operation.BranchIfNotEqual => site with { Kind = EffectKind.BranchIfNotZero, Target = target },
+            Operation.LoadXImmediate => site with
+            {
+                Kind = EffectKind.Constant, Literal = instruction.Operand, Register = "X", RegisterBits = 8
+            },
+            Operation.LoadY when instruction.Mode == AddressMode.Immediate => site with
+            {
+                Kind = EffectKind.Constant, Literal = instruction.Operand, Register = "Y", RegisterBits = 8
+            },
             Operation.LoadAccumulatorImmediate => site with
             {
                 Kind = EffectKind.Constant, Literal = instruction.Operand, Register = "A", RegisterBits = 8
@@ -66,6 +74,23 @@ public sealed class NesEffects
             Operation.Increment when field != null => site with { Kind = EffectKind.Add, Field = field, Delta = 1 },
             Operation.Decrement when field != null => site with { Kind = EffectKind.Add, Field = field, Delta = -1 },
             _ => site
+        };
+        const ConditionFlag result = ConditionFlag.Zero | ConditionFlag.Negative;
+        return effect with
+        {
+            ReadsFlags = effect.Kind switch
+            {
+                EffectKind.BranchIfZero or EffectKind.BranchIfNotZero => ConditionFlag.Zero,
+                EffectKind.ChangeRegister => ConditionFlag.Carry,
+                _ => ConditionFlag.None
+            },
+            WritesFlags = effect.Kind switch
+            {
+                EffectKind.Constant or EffectKind.TestZero or EffectKind.Pop or EffectKind.Add => result,
+                EffectKind.ChangeRegister => result | ConditionFlag.Carry | ConditionFlag.Overflow,
+                EffectKind.PrepareCarry => ConditionFlag.Carry,
+                _ => ConditionFlag.None
+            }
         };
     }
 }

@@ -2,11 +2,14 @@ namespace Recompiler.Core;
 
 public enum EffectKind { Opaque, Jump, Call, Return, TestZero, BranchIfZero, BranchIfNotZero, Add, PrepareCarry, ChangeRegister, Store, Constant, Push, Pop }
 public enum ByteOrder { LittleEndian, BigEndian }
+[Flags]
+public enum ConditionFlag { None = 0, Zero = 1, Negative = 2, Carry = 4, Overflow = 8, Extend = 16 }
 public enum MemoryEffect { Read, Write, StackRead, StackWrite }
 
 public sealed record MemoryField(string? BaseRegister, int Offset, string? Index, int IndexBits, int Bits,
     ByteOrder Order, int Alignment)
 {
+    public int BaseBits { get; init; }
     public bool MayAliasStack { get; init; } = true;
 }
 
@@ -17,7 +20,8 @@ public sealed record InstructionEffect(uint Address, uint Next, IReadOnlyList<in
     public int RegisterBits { get; init; }
     public uint? Literal { get; init; }
     public bool? Carry { get; init; }
-    public bool StoreSetsZero { get; init; }
+    public ConditionFlag ReadsFlags { get; init; }
+    public ConditionFlag WritesFlags { get; init; }
 
     public IReadOnlyList<MemoryEffect> Accesses => Kind switch
     {

@@ -117,12 +117,32 @@ public sealed class DefinitionFlow
         return new Definitions(sources, !Complete || tops.Length == 0 || tops.Contains(null));
     }
 
-    public Definitions ZeroBefore(uint address) => Before(address, site => site.Kind switch
+    public Definitions ZeroBefore(uint address) => FlagBefore(address, ConditionFlag.Zero);
+
+    public Definitions FlagBefore(uint address, ConditionFlag flag)
     {
-        EffectKind.TestZero or EffectKind.Constant or EffectKind.ChangeRegister or EffectKind.Add or EffectKind.Pop => Write.Full,
-        EffectKind.Store or EffectKind.Push when site.StoreSetsZero => Write.Full,
-        _ => Write.None
-    });
+        if (!System.Numerics.BitOperations.IsPow2((uint)flag))
+        {
+            throw new ArgumentOutOfRangeException(nameof(flag));
+        }
+        return Before(address, site => (site.WritesFlags & flag) switch
+        {
+            ConditionFlag.None => Write.None,
+            _ => Write.Full
+        });
+    }
+
+    public Definitions IndexBefore(uint address) => graph.At(address)?.Field switch
+    {
+        { Index: { } register, IndexBits: > 0 } field => RegisterBefore(address, register, field.IndexBits),
+        _ => new Definitions(new HashSet<uint>(), true)
+    };
+
+    public Definitions BaseBefore(uint address) => graph.At(address)?.Field switch
+    {
+        { BaseRegister: { } register, BaseBits: > 0 } field => RegisterBefore(address, register, field.BaseBits),
+        _ => new Definitions(new HashSet<uint>(), true)
+    };
 
     public Definitions RegisterBefore(uint address, string register, int bits) => Before(address, site =>
     {
