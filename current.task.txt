@@ -2,11 +2,11 @@ TASK  Teach local Qwen4 to build and verify a meaningful NES gameplay mod
 STATUS  Prepared 2026-12-15. Implementation has not started.
 
 Progress
-  2026-12-15  issues-to-digger-ai.answers.txt answers N, Q and S, reviews skill 1.0.1 (section 18)
-              and ranks the next changes (section 16). Measured on an invented image only.
+  2026-12-15  issues-to-digger-ai.answers.txt answers N and Q, reviews skill 1.0.1 (section 12)
+              and ranks the next changes (section 10). Measured on an invented image only.
               The guard paragraph was removed from references/mods.md because it restated
               the acceptance request. Run the Qwen4 baseline on 1.0.1 without that paragraph.
-              Keep the skill independent of this repository (answers section 18.9).
+              Keep the skill independent of this repository (answers section 12.9).
 
 Goal
   Give local Qwen4 the portable nes-recompiler skill, a generated game and a
@@ -20,8 +20,8 @@ Start the next session here
   2. Read issues-to-digger-ai.txt and, when present, issues-to-digger-ai.answers.txt.
      Match answers by ID. Check claims against the implementation and small tests.
      Record adopt, test first or defer with a reason and a check for each proposal.
-     Keep SNES-specific designs separate. This trial targets NES. Missing answers
-     do not prevent recording a baseline.
+     This trial targets NES only. SNES notes moved to the Genesis project's
+     current.task.txt. Missing answers do not prevent recording a baseline.
   3. Document the old discovery steps that needed one-off scripts or prior knowledge.
      Run the unchanged packaged skill first. Compare Qwen4's actual difficulties
      with those steps. Improve what fails and repeat on the same setup.

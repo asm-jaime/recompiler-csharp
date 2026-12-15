@@ -1,5 +1,5 @@
-NES and SNES recompiler modding skills | Independent research questions
-======================================================================
+NES recompiler modding skill | Independent research questions
+=============================================================
 
 Please return one plain text report named issues-to-digger-ai.answers.txt.
 This brief is self-contained. No private games, transcripts or source checkout
@@ -12,9 +12,6 @@ Problem
   We will test with local Qwen4. We need practical methods a smaller model can
   execute with limited context. Please challenge the assumptions in this brief.
 
-  NES is the working implementation. SNES is a design question. Address both
-  explicitly. Identify what transfers, what needs a console adapter and what
-  would fail on SNES. Do not assume that the NES contract exists on SNES.
 
 Our starting point
   The game runs generated C# with a console runtime. Reference emulators are
@@ -42,7 +39,7 @@ Our starting point
   using a different synthetic example. Do not supply a title-specific solution.
 
 Answer format
-  Keep the IDs below. Prioritize N1, N2, N3, Q1, S1 and S2 if time is limited.
+  Keep the IDs below. Prioritize N1, N2, N3 and Q1 if time is limited.
   For each give a recommendation, a likely failure, a small experiment with
   expected observations and a way to disprove it. Label measurements, sourced
   facts, proposals and unknowns. Cite hardware and tool claims with primary URLs,
@@ -95,34 +92,3 @@ Q. Make the workflow usable by a local model
   Q4. Which parts of a successful or failed session should become reusable skill
       material? Give a compact evidence record and a way to turn a private trace
       into a public synthetic regression case without preserving the game answer.
-
-S. SNES-specific recompiler and skill design
-  S1. What identifies an executed SNES instruction across CPU addresses, cartridge
-      mappings, mirrors and code copied into writable memory? Work through a
-      LoROM and a HiROM example. Include a wrong mapping that looks plausible.
-      What should the compiler preserve so a mod survives new method boundaries?
-
-  S2. How do 65C816 emulation/native mode, M/X widths, program and data banks,
-      direct page and stack state affect decoding, effective addresses and hooks?
-      Show one instruction stream where assuming the wrong mode breaks discovery.
-      What must be known at a control-flow merge? When should the tool stop?
-
-  S3. How do we follow one game variable through WRAM, mirrors, indexed actor
-      tables and DMA or HDMA transfers? Which accesses need CPU or device context?
-      How do we distinguish gameplay state from OAM, tile or palette updates
-      without introducing side effects by reading hardware registers?
-
-  S4. Propose the minimum SNES callback contract and versioning strategy. Which
-      registers, flags, memory views and time boundaries should be observable or
-      writable? How should the loader handle incompatible profiles, save RAM,
-      custom cartridge hardware and unsupported execution on another processor?
-
-  S5. Which open-source SNES references actually expose the needed observations
-      on Linux? Compare scripted input, RAM, CPU instruction traces, DMA, video
-      and audio. Give a reproducible probe, version and license for each serious
-      candidate. Identify blind spots and shared emulator lineage.
-
-  S6. Choose the smallest SNES experiment that tests the proposed skill end to
-      end. Give a synthetic program outline, expected state changes, an intentional
-      bad hook and a reversible behavior change. Which complexity can wait until
-      a real test demonstrates a need for it?

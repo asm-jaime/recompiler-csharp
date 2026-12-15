@@ -1,7 +1,9 @@
-NES and SNES recompiler modding skills | Answers to the independent research questions
-======================================================================================
+NES recompiler modding skill | Answers to the independent research questions
+============================================================================
 
 Answers to issues-to-digger-ai.txt, written 2026-12-15 against revision 78a6d48 (skill 1.0.1).
+This trial is NES only. The SNES questions and answers moved to
+../recompiler-genesis-to-csharp/current.task.txt, Part B, because no SNES recompiler exists.
 No game image was read for these answers. Every measurement uses an invented 24 KiB NROM image
 built in memory (appendix A). No title-specific solution appears below.
 
@@ -51,13 +53,13 @@ On the synthetic fixture (appendix A) [M]
   - A hook one instruction later (PRG 0004C, after the store) had 148 hits and no effect at all:
     the replay was byte-identical to the baseline. "Loaded" and "hits" both prove nothing.
 
-The packaged skill itself (section 18)
+The packaged skill itself (section 12)
   It is a list of caveats, not a procedure, and mods.md contains the acceptance request almost
   verbatim ("an approaching guard on the relevant row ... far away, near, blocked and already
   retreating"). Remove that paragraph before any Qwen4 baseline run. The skill must also stand
-  alone: no repository paths, logs, history or test fixtures a user does not have (section 18.9).
+  alone: no repository paths, logs, history or test fixtures a user does not have (section 12.9).
 
-Three highest-value changes, in order (details in section 16)
+Three highest-value changes, in order (details in section 10)
   1. Helper: `inspect_game.py writers` builds and runs the observer probe in a disposable copy of
      the game's output folder and prints a short grouped table. Belongs in a helper plus a test.
   2. Helper: `inspect_game.py scan` narrows RAM over a frame range across two recordings and
@@ -289,7 +291,7 @@ Diagnostic [P]
   Every development mod logs one line per hit to stderr behind a setting (frame, pc, offset, X,
   the inputs of its predicate, old and new register). The verification step counts hits by actor
   index and by frame range, then compares with the expected set. A runtime --mod-report (section
-  16, item 3) would print per mod: loaded or the skip reason, hooks hit, calls that changed
+  10, item 3) would print per mod: loaded or the skip reason, hooks hit, calls that changed
   registers or RAM. "Loaded nes.gameplay/1 mod X" alone proves only loading.
   Revision: the profile key binds to the image SHA-256 (GameMods.cs:47-48). A wrong image is a
   silent skip today; the report must say "no profile for image <digest>".
@@ -508,179 +510,7 @@ From a private trace to a public regression case [P]
   never against a game address. A reviewer checks that no game constant, table or offset survives.
 
 
-10. S1  Identity of an executed SNES instruction
-------------------------------------------------
-
-What transfers from NES [D]
-  The key idea transfers: hook identity is the physical location of the opcode byte, not the CPU
-  address and not a generated method name. The NES contract already keys on the physical PRG
-  offset computed from the live mapping (GameplayHooks.cs:42).
-
-What needs an SNES adapter [D]
-  The SNES S-CPU has a 24-bit address space. Mirrors are the rule, not the exception, and the
-  same ROM byte decodes differently in different processor modes (S2). Identity therefore needs
-  (physical ROM offset of the opcode, E, M, X at decode). DB, D and PB do not change decoding;
-  DB and D change effective addresses, PB is part of the PC.
-
-LoROM example [S: https://snes.nesdev.org/wiki/Memory_map, sections Overall and LoROM]
-  32 KiB banks; A15 not connected. ROM file offset 0x000000 appears at $00:8000 and at $80:8000.
-  RAM and I/O mirrors exist only in banks $00-$3F and $80-$BF. The header is at file 0x007FC0,
-  CPU $00:FFC0.
-  Same offset, two PCs: $00:8000 and $80:8000 are one instruction. Identity = offset 0x000000.
-  Banks $80-$FF can run at a different ROM speed set by $420D (MEMSEL) [same source], so the
-  same instruction can take different cycle counts depending on which mirror runs it. Identity
-  is the same; timing is not. Record the bank alongside the offset.
-
-HiROM example [S: same page, HiROM]
-  64 KiB banks; ROM linear at $C0-$FF. File offset 0x008000 appears at $C0:8000 and, through the
-  LoROM-style window, at $00:8000. Header at file 0x00FFC0.
-
-A wrong mapping that looks plausible [D]
-  Treat a HiROM image as LoROM. The reset vector at $00:FFFC is read from file 0x7FFC instead of
-  0xFFFC. If both halves hold code, the wrong vector still points into $8000-$FFFF and the
-  65C816 decodes almost any byte sequence, so discovery produces a plausible but wrong program.
-  Disprove with: the header checksum and its complement at the chosen header location, the
-  reset target matching a reference emulator's first executed PCs, and the first 100 executed
-  opcodes' bytes equal to the reference trace.
-
-Code copied into writable memory [P]
-  Identity = (RAM address, SHA-256 of the copied block, source ROM offset if the copy was observed
-  as a DMA or MVN/MVP transfer). Without the copy record, stop and report: hooks on RAM code need
-  the copy event. The NES runtime does not support execution from RAM at all (starting.point.txt).
-
-What the compiler should preserve [P]
-  Per instruction: full 24-bit PC values seen, physical offset or RAM-copy identity, E/M/X at
-  decode, operand bytes and their physical offsets, and the method that owns it. Emit this as
-  instructions.tsv with extra columns. Mods bind to (image digest, identity), never to methods.
-
-
-11. S2  Modes, widths, banks and decoding
------------------------------------------
-
-Sourced facts [S]
-  - The W65C816S resets into emulation mode and in that mode behaves substantially as a 65C02;
-    M and X are forced to 1 in emulation mode. W65C816S datasheet, section 2 (Processor Status
-    Register) and the mode switching section:
-    https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf
-    Not fetched here; the URL is as cited by https://sneslab.net/wiki/M_flag [U for section
-    numbers].
-
-Effects [D]
-  - Decoding: immediate operands of accumulator and memory instructions (LDA, ADC, CMP, AND ...)
-    are 1 byte when M=1 and 2 bytes when M=0. LDX, LDY, CPX, CPY immediates follow X.
-    Everything after a mis-sized immediate is misaligned.
-  - Effective addresses: direct page instructions add D (not fixed $0000 as on NES). Absolute data
-    accesses use DB as bank. Long addressing carries its own bank. Stack is 16-bit in native mode
-    and page 1 in emulation mode.
-  - Hooks: A, X and Y are 16-bit registers. When X=1 the high bytes of X and Y are zero. When M=1,
-    the hidden high byte of A (B) is preserved by most operations. A mod that writes A must know M.
-
-One stream where the wrong mode breaks discovery [D]
-  Bytes at $00:8000:  A9 34 12 8D 00 10 60
-  With M=0:  LDA #$1234 ; STA $1000 (16-bit store) ; RTS
-  With M=1:  LDA #$34 ; ORA ($8D) [opcode 12, direct page indirect] ; BRK [00] ...
-  A routine called from one site after REP #$20 and from another after SEP #$20 is valid code in
-  one mode only per call. A static discoverer that carries "M=1" from reset decodes nonsense.
-
-What must be known at a control-flow merge [P]
-  E, M and X must be equal on all incoming edges, or the code is compiled separately per
-  (offset, E, M, X). D and DB need not be equal for decoding, but the effective-address report
-  and any probe need the live value.
-
-When to stop [P]
-  Stop, and record the site, when M or X is unknown at an instruction whose length depends on it:
-  after PLP or RTI with an unknown pushed P, after an indirect jump whose callers disagree, or
-  at XCE with unknown carry. Do not guess. A trace from a reference emulator can supply the modes
-  observed on the traced path; a static pass may only use them for that path.
-
-
-12. S3  Following one SNES variable
------------------------------------
-
-[D, partly S] WRAM is 128 KiB at $7E:0000-$7F:FFFF, and its first 8 KiB is mirrored at $0000-$1FFF
-in banks $00-$3F and $80-$BF (snesdev memory map, Overall). A field can be written through the
-mirror, through the long address, through direct page (D + offset) and through the WMDATA port
-($2180 with $2181-$2183 as address) [U: port numbers from memory, verify in fullsnes,
-https://problemkaputt.de/fullsnes.htm, section "SNES Memory Control"].
-  - Normalise every write address to a WRAM offset before matching (the NES & 07FF rule becomes a
-    small mapping function per bank range).
-  - DMA and HDMA copy between the A bus (WRAM, ROM) and B bus registers (PPU ports, WMDATA).
-    A field that only appears in a table DMA'd to OAM each frame is a drawing copy. Log DMA starts
-    with channel, A address, B register, size and frame.
-  - Context: a write needs PC, E/M/X (width of the store), D and DB; a DMA needs the channel
-    registers at the start.
-  - Never read hardware registers to observe state. Several reads have side effects (the NMI flag
-    register clears on read; PPU read ports advance address counters) [U: confirm per register in
-    fullsnes]. Observe from the emulator's internal state or from logged writes.
-
-
-13. S4  Minimum SNES callback contract
---------------------------------------
-
-Proposal snes.gameplay/1 [P]
-  OnFrame(frame, wram 128 KiB span, pads span of 16-bit masks)
-  BeforeInstruction(frame, pc24, identity, registers)
-    identity    physical ROM offset, or a RAM-copy identity (S1)
-    registers   A, X, Y as 16-bit values with E, M, X, D, DB, PB and P as read-only context.
-                Writes to A, X, Y respect the current width (high bytes of X/Y stay 0 when X=1).
-                Flags not writable in v1, as on NES.
-  Memory views  WRAM writable; save RAM read-only unless the profile sets "save": true; no VRAM,
-                OAM, CGRAM or APU RAM in v1.
-  Time          frame start and before an S-CPU instruction only.
-Versioning [P]
-  Contract string per console, never shared with nes.gameplay. Profiles key on image SHA-256 plus
-  the mapping (LoROM, HiROM, with or without header copier bytes stripped). The loader prints the
-  reason for every skip. A new field is a new contract version; keep the old loader and tests.
-Loader decisions [P]
-  Unknown mapping or coprocessor (SA-1, Super FX, DSP-n): load OnFrame only, refuse
-  BeforeInstruction with a message. SA-1 also runs 65C816 code, so an offset alone is ambiguous
-  about which processor executes it. SPC700 code: out of scope for v1.
-
-
-14. S5  Open-source SNES references on Linux
--------------------------------------------
-
-None of these were run in this session [U]. Sourced facts only, then a probe to run.
-  Mesen2       GPL-3.0, Linux x64 and ARM64, SDL2; the original repository is archived around
-               version 2.1.1 and points to MesenCE for current development.
-               https://github.com/SourMesen/Mesen2 (README), https://github.com/nesdev-org/MesenCE
-               Lua: emu.addMemoryCallback(function, type, startAddress [, endAddress, cpuType]);
-               write callbacks run before the write, read callbacks after the read; callbacks
-               receive address and value.
-               https://www.mesen.ca/snes/docs/apireference/callbacks.html
-  BizHawk      MIT for the frontend; SNES core BSNESv115+ graduated from experimental in 2.9;
-               2.11.1 listed as released 2026-05-01. Core license not verified [U].
-               https://github.com/TASEmulators/BizHawk , https://tasvideos.org/BizHawk/ReleaseHistory
-               The NES comparator already uses BizHawk 2.11 (resources.howto/howto.comparator.txt).
-  MAME         Lua memory taps documented at https://docs.mamedev.org/luascript/ref-mem.html.
-               License and SNES accuracy not checked [U].
-  bsnes, ares, snes9x   not checked in this session [U].
-Lineage [D, U]
-  BizHawk's SNES core is a bsnes v115 fork; ares descends from the higan/bsnes line. Two of the
-  three serious candidates can share a mistake. Mesen2 and MAME are separate implementations.
-Probe to run per candidate [P]
-  A 32 KiB LoROM synthetic image: REP #$20, a 16-bit store to $7E:0310 through STA $0310,X with
-  D=0 and DB=$7E, an 8-bit store after SEP #$20, and one OAM DMA of $0200. Script: log each write
-  to WRAM $0300-$031F with PC and value, log DMA starts, record 60 frames of input. Expected: the
-  same writes in the same order in each emulator, with PCs in bank $00 or $80 as executed.
-  Record version, license file hash and the script.
-
-
-15. S6  Smallest SNES end-to-end experiment
--------------------------------------------
-
-[P] Port appendix A to LoROM: reset in emulation mode, CLC/XCE to native, REP #$30 for setup,
-SEP #$20 in the actor loop so direction is an 8-bit field while positions are 16-bit, an OAM
-shadow table DMA'd each NMI, and a controller read from the auto-joypad registers.
-Expected state changes: as in section 1, with 16-bit X positions at $7E:0300 stride 2.
-Intentional bad hook: the right instruction keyed by the $80:xxxx mirror's CPU address in a
-PC-keyed design, or a hook that assumes M=1 at a site entered with M=0 (the mod writes only
-the low byte of A and the store writes the stale high byte).
-Reversible change: flip the 8-bit direction before its store, as on NES.
-Can wait: HiROM, ExHiROM, coprocessors, HDMA, SPC700, RAM-executed code, multitap, save RAM.
-
-
-16. Highest-value changes for the next thread, with first failing tests
+10. Highest-value changes for the next thread, with first failing tests
 -----------------------------------------------------------------------
 
 1. Helper `writers` with a skill template Probe (skill and helper) [P]
@@ -725,11 +555,10 @@ Proposals from this file: adopt, test first or defer [P]
                  step; four-way outcome; evidence record
   test first     runtime skip messages and --mod-report (needs a failing test in
                  GameModTests.cs); events comparison without cycle stamps
-  defer          runtime --watch-writes (wait until a trial needs stack or DMA writes);
-                 everything in S1-S6 until an SNES project exists
+  defer          runtime --watch-writes (wait until a trial needs stack or DMA writes)
 
 
-17. Tests actually run in this session
+11. Tests actually run in this session
 --------------------------------------
 
 All on the synthetic image of appendix A (SHA-256 ea599677b55db4eac30867dce58651f99f04f035610ccef4c3ec0b30de8f1e7d),
@@ -744,12 +573,12 @@ using --trace 200, built with -warnaserror, recorded 200 frames.
   [M] Hook at 00043: 0 hits, replay identical. Hook at 0004C: 148 hits, replay identical.
   [M] Pair moved to mods-disabled/: replay identical to baseline.
   [M] A 200-frame --no-mods recording of the fixture took 0.41 s wall time.
-  Not run: any Qwen4 session, any real game, any SNES emulator, the repository test suites.
+  Not run: any Qwen4 session, any real game, the repository test suites.
   The probe, scan and mod sources below are prototypes, not repository code; they do not follow
   AGENTS.md style fully and have no tests yet.
 
 
-18. Review of the packaged skill 1.0.1 and what to fix
+12. Review of the packaged skill 1.0.1 and what to fix
 ------------------------------------------------------
 
 Reviewed skills/nes-recompiler at 78a6d48: SKILL.md, references/investigate.md, mods.md,
@@ -764,7 +593,7 @@ Verdict
   its example settings and report success. graphics.md is the only reference written as a usable
   procedure, and it is still one dense paragraph per step.
 
-18.1 references/investigate.md, line by line
+12.1 references/investigate.md, line by line
 
   Title "Find the decision"
     The page never shows a decision. It gives three commands and eleven warnings.
@@ -823,7 +652,7 @@ Verdict
     the prediction step before building; what "done" looks like; what to report when the chain
     breaks (section 2, "What evidence is missing"); a size limit for outputs; a stop rule.
 
-18.2 SKILL.md
+12.2 SKILL.md
   - The entry point spends most of its length on installation and generation. A user with a game
     folder needs routing by request: controller help, enemy or rule change, art, delivery.
   - `--trace 600 100=08 110=00` is never explained (press Start at frame 100, release at 110).
@@ -834,7 +663,7 @@ Verdict
     while verifying; keep the user's mods, trust list and saves untouched.
   - The description line packs ten features. Keep the trigger words, move the feature list out.
 
-18.3 references/mods.md
+12.3 references/mods.md
   - Task leakage, must fix before any trial: "For guards, identify a direction selection ...
     Change only an approaching guard on the relevant row and within the desired distance ...
     Test far away, near, blocked and already retreating." This is the acceptance request of
@@ -860,7 +689,7 @@ Verdict
   - No diagnosis page. Silent skips (no mods/ or trust file, wrong contract, no profile for the
     image) are not mentioned. Add the Q3 checklist as references/troubleshooting.md.
 
-18.4 references/verification.md
+12.4 references/verification.md
   - Explains recording well but has no checklist: first hit frame equals first divergence frame,
     nearby case changes, distant and unrelated cases equal, starting state equal, removal restores
     all five files. Add it.
@@ -870,7 +699,7 @@ Verdict
   - Keyboard layout and SDL details belong in a play section, not in verification.
   - The game release paragraph is unrelated to verifying a mod. Move it.
 
-18.5 scripts/inspect_game.py
+12.5 scripts/inspect_game.py
   - JSON pretty-printing makes each instruction row about ten lines. A busy address prints
     hundreds of lines. Print one TSV line per row, at most 20 rows, then the count and a file path.
   - `ram` mixes reads and writes without saying so. Add a Kind column (read, write, rmw).
@@ -878,14 +707,14 @@ Verdict
   - No "next:" hint after an empty or large result.
   - No tests of its own beyond verify-release.py, which supplies the known answers.
 
-18.6 Templates and packaging
-  - Decision: see 18.3. Follow: decimal player number and hex addresses in one settings string;
+12.6 Templates and packaging
+  - Decision: see 12.3. Follow: decimal player number and hex addresses in one settings string;
     say so in the error message and the docs, or make all values hex.
   - No Probe template. Add it (appendix B), with tests for every addressing mode.
   - command.release.sh is solid: one project check, name check, package, show, release. Keep it.
   - agents/openai.yaml default prompt is fine.
 
-18.7 Proposed layout of skill 1.1.0
+12.7 Proposed layout of skill 1.1.0
   SKILL.md                  route by request, rules, the six commands, report format (about 40 lines)
   references/investigate.md the worked example on the synthetic fixture, every command with its
                             real output, then "if the output is empty or too large" per step
@@ -901,7 +730,7 @@ Verdict
   Test: a doc-drift check that runs every command in investigate.md on the fixture and compares
   the printed output with the text in the document. The worked example then cannot rot.
 
-18.8 Order of work for the next thread
+12.8 Order of work for the next thread
   1. Remove the guard paragraph from mods.md first, before any Qwen4 baseline run. Otherwise the
      baseline measures coaching. Record the original 1.0.1 archive digest for the report.
   2. Run the unchanged-apart-from-that skill with Qwen4 to get the baseline transcript.
@@ -914,10 +743,10 @@ Verdict
   1.0.1 without it. Done in the same commit as this file. Original 1.0.1 skill tree at 78a6d48:
   git object b50df1bd1e3f0d9c7ca35c602cbd36e26be23992. Report the baseline as "1.0.1 minus the
   guard paragraph", not as the released 1.0.1.
-  Every step obeys 18.9: nothing added to the skill may depend on this repository.
+  Every step obeys 12.9: nothing added to the skill may depend on this repository.
 
 
-18.9 Independence: the skill must work with nothing but itself and the user's game
+12.9 Independence: the skill must work with nothing but itself and the user's game
   Rule [P]
     The installed skill folder plus the user's generated game folder are the whole world. A user
     has no checkout of this repository, no history, no task files, no howto guides, no test
@@ -941,7 +770,7 @@ Verdict
         project's release history, stated without a way to detect the version. Replace with a
         check the model can run: read the usage line of Host/GameHost.cs or gameplay-mods.txt in
         the game folder, or run the game with no arguments and read the usage message.
-      - mods.md's guard paragraph depends on a private session (18.3).
+      - mods.md's guard paragraph depends on a private session (12.3).
     Not found: links to repository files, logs, howto guides or history. Keep it that way.
 
   Things in this answers file that must NOT go into the skill [P]
@@ -952,9 +781,8 @@ Verdict
       without line numbers.
     - The Qwen4 runner, sampling settings, turn limits and evaluation gates (sections 7 and 9).
       They belong to the evaluation harness, outside the evaluated workspace.
-    - The doc-drift test and the failing tests of section 16. They live in this repository and
+    - The doc-drift test and the failing tests of section 10. They live in this repository and
       test the skill; the skill never mentions them.
-    - SNES material (sections 10-15). A separate future skill.
     - Measured numbers from appendix A are allowed only if the skill ships the generator
       (scripts/make_fixture.py) so the user can reproduce them.
 
