@@ -503,8 +503,17 @@ Levels 6 and 7 in parallel with live recovery
   plain .NET. CenterY ran 404 times and CenterX ran 221 times, 73 more
   than the returned vertical action. A center edit affects shared callers.
 
+
+  Missing ActionChecks, Veto and live values failed the neighbor test.
+  Expose short-circuited checks and use each predicate in the game.
+  Editing the first veto exposed the second in both versions. All 408
+  tests passed. Dendy guarded-lode matched 33 facts, five recording
+  files and 404 horizontal actions including both reads on 240. None
+  of those actions was blocked. All 148 vertical checks showed Unknown.
+  At 779 the baseline read 3 through a separately selected row.
+
   Next red test
-    action_checks_should_explain_boundaries_and_ordered_neighbor_vetoes_without_reading_skipped_fields
+    action_checks_should_follow_a_selected_row_and_skip_the_column_read_at_the_vertical_edge
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

@@ -69,6 +69,10 @@ internal sealed partial class GameplayWriter
             {
                 lines.Add($"  Check LiveActions.Moved in {live}/LiveMotion.cs for fine offsets and facing.");
             }
+            if (files.ContainsKey($"Rules/{actor}/ActionChecks.cs"))
+            {
+                lines.Add($"  Follow Veto to the boundary and neighbor tests in Rules/{actor}/ActionChecks.cs.");
+            }
             if (files.ContainsKey($"Rules/{actor}/ActionStep.cs"))
             {
                 lines.Add($"  Edit the StayOn methods in Rules/{actor}/ActionStep.cs to change when a step crosses a cell.");

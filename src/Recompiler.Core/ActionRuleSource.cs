@@ -5,11 +5,13 @@ public sealed class ActionRuleSource(string name, UnsignedRelation x, UnsignedRe
     public string Motion() => $$"""
         namespace Recovered.{{name}};
 
+        public enum ActionVeto { Unknown, None, Boundary, First, Second }
         public enum HorizontalFacing { Unknown, DecreaseX, IncreaseX }
 
         public readonly record struct ActionPosition(Position Cell, byte OffsetX, byte? OffsetY, HorizontalFacing Facing);
 
-        public readonly record struct ActionMotion(Decision Decision, ActionPosition Before, ActionPosition After)
+        public readonly record struct ActionMotion(Decision Decision, ActionPosition Before, ActionPosition After,
+            ActionVeto Veto, byte? FirstCheck, byte? SecondCheck)
         {
             public bool CrossedCell => Before.Cell != After.Cell;
         }

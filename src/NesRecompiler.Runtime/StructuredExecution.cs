@@ -29,6 +29,12 @@ public sealed partial class RecompiledMachine
         branchInput = (Cycles, ProgramCounter, value);
     }
 
+    public void LoadYForBranch(byte value)
+    {
+        LoadY(value);
+        branchInput = (Cycles, ProgramCounter, value);
+    }
+
     public void DecrementForBranch(ushort address)
     {
         byte result = 0;

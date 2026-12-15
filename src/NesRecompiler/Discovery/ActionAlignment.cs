@@ -38,7 +38,7 @@ internal sealed class ActionAlignmentRecovery(ExecutionMap map)
         return null;
     }
 
-    private bool LeadsTo(TraceSite call, TraceSite change)
+    internal bool LeadsTo(TraceSite call, TraceSite change)
     {
         TraceSite? current = call;
         for (var index = 0; index < 8 && current != null; index++)

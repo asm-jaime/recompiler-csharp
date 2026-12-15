@@ -47,6 +47,90 @@ public sealed partial class GameMapTests
         return Cartridge(Convert.ToHexString(bytes));
     }
 
+    private Runtime.NromCartridge CheckedActions()
+    {
+        var bytes = AlignedActions().ProgramRom.Span[..0x280].ToArray();
+        void Put(int offset, string hex)
+        {
+            Convert.FromHexString(hex.Replace(" ", "")).CopyTo(bytes, offset);
+        }
+        Put(0x41, "4c 00 82");
+        Put(0x46, "4c 40 82");
+        Put(0x200, "a6 37 e0 04 b0 1c a4 30 f0 15 88 b1 26 c9 08 f0 0e c9 02 f0 0a c9 01 f0 06 b1 28 c9 05 d0 03 4c 00 81 20 a0 81 4c a0 80");
+        Put(0x240, "a6 37 e0 03 90 1e a4 30 c0 1b f0 15 c8 b1 26 c9 08 f0 0e c9 02 f0 0a c9 01 f0 06 b1 28 c9 05 d0 03 4c 00 81 20 a0 81 4c c0 80");
+        return Cartridge(Convert.ToHexString(bytes));
+    }
+
+    [Test]
+    public void action_checks_should_explain_boundaries_and_ordered_neighbor_vetoes_without_reading_skipped_fields()
+    {
+        // Arrange
+        var cartridge = CheckedActions();
+        var files = Trace(cartridge, 1, [0x8041, 0x8046, 0x80e0]);
+        List<string> Run()
+        {
+            var program = CompileGameSources(files, """
+                using NesRecompiler.Runtime;
+                using Recovered.ChooseAction_00017_8017;
+
+                public sealed class Caller
+                {
+                    public void Watch(DendyConsole console, System.Action<string> record)
+                    {
+                        var checks = new ActionChecks();
+                        byte Unexpected() => throw new System.InvalidOperationException();
+                        record($"{checks.CheckDecreaseX(0, 3, Unexpected, Unexpected)} {checks.CheckDecreaseX(0, 4, Unexpected, Unexpected)}");
+                        var live = new LiveActions(console);
+                        var first = true;
+                        live.Moved += move =>
+                        {
+                            if (first)
+                            {
+                                first = false;
+                                var before = move.Before;
+                                var expected = checks.CheckIncreaseX(before.Cell.X, before.OffsetX,
+                                    () => move.FirstCheck ?? Unexpected(), () => move.SecondCheck ?? Unexpected());
+                                record($"{expected} {move.Veto} [{move.FirstCheck},{move.SecondCheck}] {move.After.OffsetX}");
+                            }
+                        };
+                    }
+                }
+                """, out var observe);
+            var events = new List<string>();
+            foreach (var (x, offset, first, second) in new[] { (27, 3, 8, 5), (0, 2, 8, 5), (0, 3, 8, 5), (0, 3, 0, 5), (0, 3, 0, 6) })
+            {
+                var console = DendyConsole.PowerOn(cartridge);
+                observe(console, events.Add);
+                console.FrameStarting += (frame, ram, pads) =>
+                {
+                    ram[0x27] = 5;
+                    ram[0x29] = 6;
+                    ram[0x401] = (byte)x;
+                    ram[0x421] = (byte)offset;
+                    ram[0x501 + x] = (byte)first;
+                    ram[0x601 + x] = (byte)second;
+                };
+                console.RunFrame(program);
+            }
+            return events;
+        }
+
+        // Act
+        var original = Run();
+        const string path = "Rules/ChooseAction_00017_8017/ActionChecks.cs";
+        files[path] = files[path].Replace("value == 8", "value == 9");
+        var edited = Run();
+
+        // Assert
+        Assert.That(original.Chunk(2).Select(pair => pair[0]), Is.All.EqualTo("Boundary None"));
+        Assert.That(original.Chunk(2).Select(pair => pair[1]), Is.EqualTo(new[]
+        {
+            "Boundary Boundary [,] 3", "None None [,] 3", "First First [8,] 3",
+            "Second Second [0,5] 3", "None None [0,6] 4"
+        }));
+        Assert.That(edited[5], Is.EqualTo("Second Second [8,5] 3"));
+    }
+
     [Test]
     public void accepted_actions_should_align_the_other_axis_before_stepping_and_preserve_facing_on_vertical_moves()
     {

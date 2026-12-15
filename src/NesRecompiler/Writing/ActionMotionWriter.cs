@@ -13,6 +13,7 @@ internal sealed partial class GameplayWriter
             return;
         }
         WriteActionSteps(files, name, motion.Steps, new ActionAlignmentRecovery(map).Find(motion, decision));
+        var checks = WriteActionChecks(files, name, motion, storage, decision);
         string Scratch(MotionField? field) => field switch
         {
             null => "null",
@@ -46,10 +47,13 @@ internal sealed partial class GameplayWriter
                 private Decision? moving;
                 private ActionPosition before;
                 private int savedFields;
+                private ActionVeto veto;
+                private byte? firstCheck;
+                private byte? secondCheck;
 
                 partial void WatchMotion(DendyConsole console)
                 {
-            {{string.Join("\n", hooks)}}
+            {{string.Join("\n", hooks.Concat(checks))}}
                 }
 
                 partial void ResetMotion() => moving = null;
@@ -58,6 +62,9 @@ internal sealed partial class GameplayWriter
                 {
                     moving = choice;
                     savedFields = 0;
+                    veto = ActionVeto.Unknown;
+                    firstCheck = null;
+                    secondCheck = null;
                     before = new ActionPosition(choice.Entry, {{Scratch(motion.Horizontal)}}, {{Scratch(motion.Vertical)}},
                         Facing({{Scratch(motion.Facing)}}));
                 }
@@ -77,7 +84,7 @@ internal sealed partial class GameplayWriter
                         var cell = new Position(ram[0x{{storage.SaveX.Code.Operand:X4}} + slot], ram[0x{{storage.SaveY.Code.Operand:X4}} + slot]);
                         var after = new ActionPosition(cell, {{Saved(motion.Horizontal)}}, {{Saved(motion.Vertical)}},
                             Facing({{Saved(motion.Facing)}}));
-                        Moved?.Invoke(new ActionMotion(choice, before, after));
+                        Moved?.Invoke(new ActionMotion(choice, before, after, veto, firstCheck, secondCheck));
                     }
                 }
 

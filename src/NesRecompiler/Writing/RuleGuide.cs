@@ -109,6 +109,13 @@ internal sealed partial class GameplayWriter
                 guide.Add("    Compare OffsetX and OffsetY even when CrossedCell is false. Missing axes are null.");
                 guide.Add("    Facing is inferred from opposite horizontal actions. An unrecognized value is Unknown.");
             }
+            if (files.ContainsKey($"{rules}/ActionChecks.cs"))
+            {
+                guide.Add($"  {rules}/ActionChecks.cs");
+                guide.Add("    Check methods take the cell and offset on the requested axis. Supply each neighbor read as a function.");
+                guide.Add("    SkipChecksOn methods bypass both the boundary and neighbor checks. Reject methods test one value at a time.");
+                guide.Add("    LiveActions.Moved reports Veto. FirstCheck and SecondCheck are null when absent. Unknown means the path was unresolved.");
+            }
             if (files.ContainsKey($"{rules}/ActionStep.cs"))
             {
                 guide.Add($"  {rules}/ActionStep.cs");
