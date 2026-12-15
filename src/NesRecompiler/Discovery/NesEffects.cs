@@ -35,7 +35,22 @@ public sealed class NesEffects
             Operation.BranchIfEqual => site with { Kind = EffectKind.BranchIfZero, Target = target },
             Operation.BranchIfNotEqual => site with { Kind = EffectKind.BranchIfNotZero, Target = target },
             Operation.LoadAccumulator or Operation.LoadAccumulatorAbsolute when field != null =>
-                site with { Kind = EffectKind.TestZero, Field = field },
+                site with { Kind = EffectKind.TestZero, Field = field, Register = "A", RegisterBits = 8 },
+            Operation.StoreAccumulator or Operation.StoreAccumulatorZeroPage or Operation.StoreAccumulatorAbsolute when field != null =>
+                site with { Kind = EffectKind.Store, Field = field, Register = "A", RegisterBits = 8 },
+            Operation.ClearCarry or Operation.SetCarry =>
+                site with { Kind = EffectKind.PrepareCarry, Carry = instruction.Operation == Operation.SetCarry },
+            Operation.AddWithCarry or Operation.SubtractWithCarry when instruction.Mode == AddressMode.Immediate =>
+                site with
+                {
+                    Kind = EffectKind.ChangeRegister, Register = "A", RegisterBits = 8,
+                    Carry = instruction.Operation == Operation.SubtractWithCarry,
+                    Delta = instruction.Operation switch
+                    {
+                        Operation.AddWithCarry => instruction.Operand,
+                        _ => -instruction.Operand
+                    }
+                },
             Operation.Increment when field != null => site with { Kind = EffectKind.Add, Field = field, Delta = 1 },
             Operation.Decrement when field != null => site with { Kind = EffectKind.Add, Field = field, Delta = -1 },
             _ => site

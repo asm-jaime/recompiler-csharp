@@ -150,8 +150,14 @@ Level 3 progress
   No matching conditional update was generated for those seven games.
   Decoded examples instead show a load into a register, immediate add or
   subtract and save to the same field on both targets.
+
+  The register update test failed on missing shared analysis and source.
+  Both decoders now describe same-field changes through one register.
+  The common pass rejects a different register, width, field or carry.
+  All 364 tests passed. Static matches per Genesis example range from
+  28 to 32 sites. Confirm actual execution separately.
   Next red test
-    shared_register_updates_should_require_the_same_field_width_register_and_carry
+    register_update_should_run_the_portable_method_and_preserve_high_register_bits
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

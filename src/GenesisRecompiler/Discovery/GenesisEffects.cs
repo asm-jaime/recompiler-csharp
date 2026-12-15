@@ -14,6 +14,25 @@ public sealed class GenesisEffects
         var mapped = Enumerable.Range((int)instruction.Address, instruction.Length).ToArray();
         var site = new InstructionEffect(instruction.Address, instruction.Next, mapped, EffectKind.Opaque);
         var field = Field(instruction.Destination, instruction.Size);
+        if (instruction.Operation == Operation.Move &&
+            instruction.Destination is { Mode: AddressingMode.DataRegister } register &&
+            Field(instruction.Source, instruction.Size) is { } loaded)
+        {
+            return site with
+            {
+                Kind = EffectKind.TestZero, Field = loaded, Register = $"D{register.Register}", RegisterBits = loaded.Bits
+            };
+        }
+        if (instruction.Operation is Operation.AddQuick or Operation.SubtractQuick &&
+            instruction.Destination is { Mode: AddressingMode.DataRegister } changed)
+        {
+            var amount = (int)instruction.Source!.Value;
+            return site with
+            {
+                Kind = EffectKind.ChangeRegister, Register = $"D{changed.Register}", RegisterBits = Bits(instruction.Size),
+                Delta = instruction.Operation switch { Operation.AddQuick => amount, _ => -amount }
+            };
+        }
         return instruction.Operation switch
         {
             Operation.BranchToSubroutine => site with { Kind = EffectKind.Call, Target = instruction.Target },
@@ -22,6 +41,8 @@ public sealed class GenesisEffects
                 site with { Kind = EffectKind.BranchIfZero, Target = instruction.Target },
             Operation.Branch when instruction.Condition == Condition.NotEqual =>
                 site with { Kind = EffectKind.BranchIfNotZero, Target = instruction.Target },
+            Operation.Move when field != null && instruction.Source is { Mode: AddressingMode.DataRegister } source =>
+                site with { Kind = EffectKind.Store, Field = field, Register = $"D{source.Register}", RegisterBits = field.Bits },
             Operation.Test when field != null => site with { Kind = EffectKind.TestZero, Field = field },
             Operation.AddQuick when field != null =>
                 site with { Kind = EffectKind.Add, Field = field, Delta = (int)instruction.Source!.Value },
@@ -31,9 +52,12 @@ public sealed class GenesisEffects
         };
     }
 
+    private int Bits(OperandSize size) =>
+        size switch { OperandSize.Byte => 8, OperandSize.Word => 16, OperandSize.Long => 32, _ => 0 };
+
     private MemoryField? Field(Operand? operand, OperandSize size)
     {
-        var bits = size switch { OperandSize.Byte => 8, OperandSize.Word => 16, OperandSize.Long => 32, _ => 0 };
+        var bits = Bits(size);
         var alignment = bits switch { 8 => 1, _ => 2 };
         if (bits == 0)
         {

@@ -112,6 +112,45 @@ public sealed class UpdateTests
         return update;
     }
 
+    [Test]
+    public void shared_register_updates_should_require_the_same_field_width_register_and_carry()
+    {
+        // Arrange
+        var nes = Nes("a5 28 38 e9 01 85 28 60");
+        var genesis = Genesis("1438 9000 5302 11c2 9000 4e75");
+        var word = Genesis("3638 9000 5043 31c3 9000 4e75");
+        var unrelated = new[]
+        {
+            Nes("a5 28 18 e9 01 85 28 60"),
+            Nes("a5 28 38 69 01 85 28 60"),
+            Nes("a5 28 18 69 01 85 29 60"),
+            Genesis("1438 9000 5301 11c2 9000 4e75"),
+            Genesis("1438 9000 5302 11c2 9001 4e75"),
+            Genesis("1438 9000 5342 11c2 9000 4e75"),
+            Genesis("1438 9000 5302 11c1 9000 4e75")
+        };
+        var recovery = new RegisterUpdateRecovery();
+
+        // Act
+        var updates = new[] { nes, genesis, word }.Select(graph => recovery.Discover(graph).Single()).ToArray();
+        var sources = updates.Select(update => new RegisterUpdateSource(update).Write("Countdown")).ToArray();
+
+        // Assert
+        Assert.That(unrelated.SelectMany(recovery.Discover), Is.Empty);
+        Assert.That(updates.Select(update => update.Change.Register), Is.EqualTo(new[] { "A", "D2", "D3" }));
+        Assert.That(updates.Select(update => update.Change.Delta), Is.EqualTo(new[] { -1, -1, 8 }));
+        Assert.That(sources[0], Is.EqualTo(sources[1]));
+        foreach (var source in sources.Take(2))
+        {
+            var run = CompileCountdown(source, "byte");
+            Assert.That(run(0), Is.EqualTo(255));
+            Assert.That(run(17), Is.EqualTo(16));
+            var edited = CompileCountdown(source.Replace("Amount => 1", "Amount => 4"), "byte");
+            Assert.That(edited(1), Is.EqualTo(253));
+        }
+        Assert.That(CompileCountdown(sources[2], "ushort")(65535), Is.EqualTo(7));
+    }
+
     private EffectGraph Nes(string code, int start = 0)
     {
         var image = new byte[16 + 0x4000];
