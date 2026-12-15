@@ -63,7 +63,12 @@ internal sealed partial class GameplayWriter
         }
         if (rules.Count > 0)
         {
-            files[$"Rules/{name}/ActionChecks.cs"] = new ActionCheckSource(name).Write(rules);
+            var source = new ActionCheckSource(name);
+            files[$"Rules/{name}/ActionChecks.cs"] = source.Write(rules);
+            if (bindings.Any(binding => binding.Name == name && binding.Member == "ActionStep.CenterX"))
+            {
+                files[$"Rules/{name}/ActionMovement.cs"] = source.WriteMovement(rules);
+            }
             files[$"Recompiled/{name}/ActionCheckAdapter.cs"] = $$"""
                 public sealed partial class RecompiledProgram
                 {

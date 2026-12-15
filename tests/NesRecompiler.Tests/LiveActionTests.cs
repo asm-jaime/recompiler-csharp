@@ -62,6 +62,73 @@ public sealed partial class GameMapTests
     }
 
     [Test]
+    public void returned_movement_should_separate_the_proposed_step_from_vetoes_commits_and_missing_permission()
+    {
+        // Arrange
+        var cartridge = CheckedActions();
+        var compilation = new NesPipeline().CompileGame(cartridge, [0x8041, 0x8046, 0x80e0]);
+        var map = new ExecutionMap(cartridge, compilation.Instructions);
+        map.Run(new SourceCompiler().Compile(compilation.Source), 1, []);
+        var files = new ProjectSource().Write(compilation, cartridge, map, includeModTemplate: true);
+        var program = CompileGameSources(files, """
+            using NesRecompiler.Runtime;
+            using Recovered.ChooseAction_00017_8017;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var movement = new ActionMovement();
+                    var position = new ActionPosition(new Position(1, 2), 6, 1, HorizontalFacing.DecreaseX);
+                    byte Unexpected() => throw new System.InvalidOperationException();
+                    var missing = movement.Evaluate(position, ActionKind.IncreaseY, Unexpected, Unexpected);
+                    record($"{missing.Veto} {missing.Result.HasValue} {missing.Proposal.OffsetY}");
+                    var live = new LiveActions(console);
+                    var pending = true;
+                    live.Moved += motion =>
+                    {
+                        if (!pending)
+                        {
+                            return;
+                        }
+                        pending = false;
+                        var order = "";
+                        var attempt = movement.Evaluate(motion.Before, motion.Decision.Action,
+                            () => { order += "A"; return motion.FirstCheck ?? Unexpected(); },
+                            () => { order += "B"; return motion.SecondCheck ?? Unexpected(); });
+                        record($"{attempt.Proposal.Cell.X}+{attempt.Proposal.OffsetX} {attempt.Veto} {order} {attempt.Result == motion.After}");
+                    };
+                }
+            }
+            """, out var observe);
+        var events = new List<string>();
+
+        // Act
+        foreach (var (first, second) in new[] { (8, 5), (0, 5), (0, 6) })
+        {
+            var console = DendyConsole.PowerOn(cartridge);
+            observe(console, events.Add);
+            console.FrameStarting += (frame, ram, pads) =>
+            {
+                ram[0x27] = 5;
+                ram[0x29] = 6;
+                ram[0x421] = 6;
+                ram[0x501] = (byte)first;
+                ram[0x601] = (byte)second;
+            };
+            console.RunFrame(program);
+        }
+
+        // Assert
+        Assert.That(events.Chunk(2).Select(pair => pair[0]), Is.All.EqualTo("Unknown False 2"));
+        Assert.That(events.Chunk(2).Select(pair => pair[1]), Is.EqualTo(new[]
+        {
+            "1+0 First A True", "1+0 Second AB True", "1+0 None AB True"
+        }));
+        Assert.That(files["map.txt"], Does.Contain("ActionMovement.Evaluate"));
+    }
+
+    [Test]
     public void action_checks_should_follow_a_selected_row_and_skip_the_column_read_at_the_vertical_edge()
     {
         // Arrange

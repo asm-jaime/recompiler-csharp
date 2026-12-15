@@ -240,6 +240,10 @@ Working baseline
   cell and offset on that axis and lazy neighbor reads. LiveActions.Moved
   reports Veto and the check bytes when read. Unknown preserves unmatched
   paths. An accepted step can stay in the same cell.
+  When both the full step and checks are available, run
+  ActionMovement.Evaluate in plain .NET. It returns the proposed position,
+  veto and expected position. An unknown permission leaves Result null.
+  Compare with the actual saved position from LiveActions.Moved.
   The game can skip a decision or load a slot for another purpose.
   DrawingCopies.Drawn reports each linked sprite at the end of its
   coordinate store. DendyConsole.AfterInstruction uses the original

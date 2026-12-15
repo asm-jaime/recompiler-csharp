@@ -5,6 +5,44 @@ public sealed record ActionChecks(string Name, CheckTest Skip, CheckTest Boundar
 
 public sealed class ActionCheckSource(string name)
 {
+    public string WriteMovement(IEnumerable<ActionChecks> checks) => $$"""
+        namespace Recovered.{{name}};
+
+        public readonly record struct ActionAttempt(ActionPosition Proposal, ActionVeto Veto, ActionPosition? Result);
+
+        public sealed class ActionMovement
+        {
+            private readonly ActionStep step = new();
+            private readonly ActionChecks checks = new();
+
+            public ActionAttempt Evaluate(ActionPosition before, ActionKind request,
+                System.Func<byte> readFirst, System.Func<byte> readSecond)
+            {
+                var proposal = step.Update(before, request);
+                var veto = request switch
+                {
+        {{string.Join("\n", checks.Select(Dispatch))}}
+                    _ => ActionVeto.Unknown
+                };
+                ActionPosition? result = veto switch
+                {
+                    ActionVeto.None => proposal,
+                    ActionVeto.Unknown => null,
+                    _ => before
+                };
+                return new ActionAttempt(proposal, veto, result);
+            }
+        }
+        """;
+
+    private string Dispatch(ActionChecks check)
+    {
+        var axis = check.Name.Last();
+        var offset = axis switch { 'X' => "before.OffsetX", _ => "before.OffsetY!.Value" };
+        var reads = check.Second.Length switch { 0 => "readFirst", _ => "readFirst, readSecond" };
+        return $"            ActionKind.{check.Name} => checks.Check{check.Name}(before.Cell.{axis}, {offset}, {reads}),";
+    }
+
     public string Write(IEnumerable<ActionChecks> checks) => $$"""
         namespace Recovered.{{name}};
 

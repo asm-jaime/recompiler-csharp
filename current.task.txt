@@ -659,9 +659,16 @@ Levels 6 and 7 in parallel with live recovery
   standalone checks, the Genesis opponent check and all eight private
   precompiled mods passed including hashes and undo.
 
-  Next red test
-    returned_movement_should_separate_the_proposed_step_from_vetoes_commits_and_missing_permission
+  returned_movement_should_separate_the_proposed_step_from_vetoes_commits_and_missing_permission
+  failed compiling the independent caller because ActionMovement was
+  missing. Emit Evaluate for complete steps with checks. Keep the proposed
+  move visible even when rejected. Leave the result unknown without a
+  matching gate. The portable caller agreed with all 552 observed saves
+  in the original Lode Runner run. All 33 facts and five files matched.
+  All 426 tests passed in Debug and Release. Built both packages and
+  verified the CLI on Linux. Next check the saved demo and archive.
 
+Early investigation notes
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
   check may never run. Bomberman uses coarse and sub-cell fields per axis.

@@ -96,6 +96,15 @@ Recovered decisions
   A matching load and save pair can expose an index and stored values.
   Separate the transient arguments from persistent entries and screen copies.
 
+  For a returned move, look for ActionMovement.cs in the rule directory.
+  Call Evaluate with the position before the move, the returned direction
+  and two functions that supply the neighbor bytes. It computes Proposal
+  even if a check blocks movement. Only a reached check calls its function.
+  Result holds the proposal on success, the starting position on a veto
+  and null if the direction has no recovered check. Compare Veto and
+  Result with LiveActions.Moved after the save, even across a frame break.
+  The host runs the individual checks and changes at their original times.
+
   branches.tsv lists destinations of relative branches by live PC and PRG.
   Unobserved means no such edge in the trace. Check transfers.tsv for observed
   indirect jumps and unresolved.tsv for unvisited candidates. decisions.tsv
