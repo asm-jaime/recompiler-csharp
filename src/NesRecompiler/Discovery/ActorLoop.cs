@@ -54,20 +54,9 @@ internal sealed class ActorLoopRecovery(ExecutionMap map)
             return null;
         }
 
-        var steps = new Dictionary<int, Displacement>();
-        for (var index = 0; index <= heading.Mask; index++)
+        if (new DirectionRecovery().Deltas(map.Cartridge, heading) is not { } steps)
         {
-            if ((index & heading.Mask) != index)
-            {
-                continue;
-            }
-            int Delta(TraceSite table) => (sbyte)map.Cartridge.Read((ushort)(table.Code.Operand + index));
-            if (heading.Horizontal.Code.Operand + index > ushort.MaxValue ||
-                heading.Vertical.Code.Operand + index > ushort.MaxValue)
-            {
-                return null;
-            }
-            steps.Add(index, new Displacement(Delta(heading.Horizontal), Delta(heading.Vertical)));
+            return null;
         }
         var axis = (align.Code.Operand == storage.X.Base) switch
         {

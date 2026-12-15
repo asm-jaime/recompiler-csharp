@@ -1,3 +1,5 @@
+using NesRecompiler.Runtime;
+using Recompiler.Core;
 using NesRecompiler.Decoding;
 using static NesRecompiler.Decoding.Operation;
 
@@ -41,6 +43,30 @@ internal sealed class DirectionRecovery
             }
         }
         return null;
+    }
+
+    public Dictionary<int, Displacement>? Deltas(NromCartridge cartridge, DirectionTable heading)
+    {
+        if (cartridge.UsesMmc3 || heading.Mask > 15)
+        {
+            return null;
+        }
+        var steps = new Dictionary<int, Displacement>();
+        for (var index = 0; index <= heading.Mask; index++)
+        {
+            if ((index & heading.Mask) != index)
+            {
+                continue;
+            }
+            int Delta(TraceSite table) => (sbyte)cartridge.Read((ushort)(table.Code.Operand + index));
+            if (heading.Horizontal.Code.Operand + index > ushort.MaxValue ||
+                heading.Vertical.Code.Operand + index > ushort.MaxValue)
+            {
+                return null;
+            }
+            steps.Add(index, new Displacement(Delta(heading.Horizontal), Delta(heading.Vertical)));
+        }
+        return steps;
     }
 
     private TraceSite? Table(TraceSite sum)

@@ -1,0 +1,111 @@
+using NesRecompiler.Runtime;
+
+namespace NesRecompiler.Tests;
+
+public sealed partial class GameMapTests
+{
+    [Test]
+    public void perpendicular_turn_should_align_before_veto_and_preserve_reversals()
+    {
+        // Arrange
+        var cartridge = TwoAxisTurn();
+        var files = Trace(cartridge, 4);
+        var console = DendyConsole.PowerOn(cartridge);
+        var events = new List<string>();
+        var program = CompileGameSources(files, """
+            using Recovered.Actor_0300_0310;
+            using NesRecompiler.Runtime;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var movement = new Movement();
+                    var actor = new Actor(0, Direction.Right, Direction.Up, new Position(19, 22));
+                    var blocked = movement.Update(actor, 1, () => throw new System.Exception());
+                    var reverse = actor with { Facing = Direction.Left };
+                    var free = movement.Update(reverse, 0, () => 0);
+                    record($"{blocked.Outcome} {blocked.Actor.Facing} {blocked.Actor.Position.X},{blocked.Actor.Position.Y}");
+                    record($"{free.Outcome} {free.Actor.Facing} {free.Actor.Position.X},{free.Actor.Position.Y}");
+
+                    var actors = new LiveActors(console);
+                    actors.Selected += current =>
+                    {
+                        if (current.Slot == 0)
+                        {
+                            record($"{current.Request} from {current.Facing} {current.Position.X},{current.Position.Y}");
+                        }
+                    };
+                    actors.Proposed += step =>
+                    {
+                        if (step.Actor.Slot == 0)
+                        {
+                            record($"try {step.Actor.Position.X},{step.Actor.Position.Y} -> {step.Target.X},{step.Target.Y}");
+                        }
+                    };
+                    actors.Finished += (result, veto) =>
+                    {
+                        if (result.Actor.Slot == 0)
+                        {
+                            record($"{result.Outcome} {veto} {result.Actor.Position.X},{result.Actor.Position.Y}");
+                        }
+                    };
+                }
+            }
+            """, out var observe);
+        console.FrameStarting += (frame, ram, pads) =>
+        {
+            if (frame == 2)
+            {
+                ram[0x40] = 1;
+            }
+            if (frame == 3)
+            {
+                ram[0x40] = 0;
+                ram[0x50] = 7;
+                ram[0x340] = 1;
+                ram[0x300] = 17;
+            }
+            if (frame == 4)
+            {
+                ram[0x50] = 0;
+            }
+        };
+
+        // Act
+        observe(console, events.Add);
+        for (var index = 0; index < 4; index++)
+        {
+            console.RunFrame(program);
+        }
+
+        // Assert
+        Assert.That(events, Is.EqualTo(new[]
+        {
+            "Blocked Right 16,24", "Committed Right 20,22",
+            "Right from Up 19,22", "try 16,24 -> 17,24", "Blocked First 16,24",
+            "Left from Right 17,24", "try 17,24 -> 16,24", "Blocked Second 17,24",
+            "Left from Left 17,24", "try 17,24 -> 16,24", "Committed None 16,24"
+        }));
+        Assert.That(console.Peek(0x207), Is.EqualTo(16));
+    }
+
+    private NromCartridge TwoAxisTurn()
+    {
+        return Cartridge("""
+            a9 20 85 40 85 50
+            a9 13 8d 00 03 a9 16 8d 10 03 a9 03 8d 40 03 a9 02 8d 41 03
+            a9 80 8d 00 20 4c 1f 80
+            a2 01 a0 00
+            86 15 bd 40 03 85 16 20 50 80 84 17 20 7d 80 a4 17
+            bd 00 03 99 03 02 bd 10 03 99 00 02 c8 c8 c8 c8 ca 10 dc a9 02 8d 14 40 40
+            bd 20 03 29 03 c5 16 f0 1c 49 02 c5 16 f0 16
+            bd 00 03 18 69 04 29 f8 9d 00 03 bd 10 03 18 69 04 29 f8 9d 10 03
+            a5 16 09 40 9d 20 03 60
+            bd 20 03 29 03 a8 b9 b6 80 18 7d 00 03 85 30 b9 ba 80 18 7d 10 03 85 31
+            b5 40 30 1c f0 04 c9 20 90 16 b5 50 30 12 f0 04 c9 08 90 0c
+            a6 15 a5 30 9d 00 03 a5 31 9d 10 03 60
+            00 ff 00 01 ff 00 01 00
+            """, 0x22);
+    }
+}

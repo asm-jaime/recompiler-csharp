@@ -37,5 +37,6 @@ internal sealed partial class GameplayWriter
         summary.Add("Check takes the first byte and a function that supplies the second only if needed.");
         summary.Add("The timed game reads the values and calls the two minimum tests on the nonzero, low-half paths.");
         summary.Add("Address calculations, helper calls and effects after a veto remain in Recompiled/.");
+        WriteTurn(files, storage, actor, checks.First, checks.Second);
     }
 }

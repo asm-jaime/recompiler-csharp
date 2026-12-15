@@ -6,8 +6,6 @@ public sealed partial class MovementSource
     {
         var alignment = model.Alignment;
         var type = model.CoordinateType;
-        var cases = model.UniqueSteps
-            .Select(delta => $"        Direction.{delta.Direction} => new({Offset("X", delta.X)}, {Offset("Y", delta.Y)}),");
         return $$"""
             namespace Recovered.{{model.Name}};
 
@@ -45,15 +43,74 @@ public sealed partial class MovementSource
                     return position with { {{alignment.Axis}} = aligned };
                 }
 
+            {{ProposalMethod()}}
+
+                public bool CanMove(bool blocked) => !blocked;
+
+                public Drawing Draw(Actor actor, int sprite) => new(actor.Slot, sprite, actor.Position);
+            }
+            """;
+    }
+
+    private string ProposalMethod()
+    {
+        var cases = model.UniqueSteps
+            .Select(delta => $"        Direction.{delta.Direction} => new({Offset("X", delta.X)}, {Offset("Y", delta.Y)}),");
+        return $$"""
                 public Position Propose(Position position, Direction facing) => facing switch
                 {
             {{string.Join("\n", cases)}}
                     _ => throw new System.ArgumentOutOfRangeException(nameof(facing))
                 };
+            """;
+    }
 
-                public bool CanMove(bool blocked) => !blocked;
+    public string TurningMovement(TurnAlignment vertical)
+    {
+        var horizontal = model.Alignment;
+        return $$"""
+            namespace Recovered.{{model.Name}};
 
-                public Drawing Draw(Actor actor, int sprite) => new(actor.Slot, sprite, actor.Position);
+            public sealed class Movement
+            {
+                private readonly StepChecks checks = new();
+
+                public Result Update(Actor actor, byte first, System.Func<byte> readSecond)
+                {
+                    if (actor.Request == Direction.None)
+                    {
+                        return new Result(actor, Outcome.Idle);
+                    }
+
+                    actor = Turn(actor);
+                    var target = Propose(actor.Position, actor.Facing);
+                    if (checks.Check(first, readSecond) != Veto.None)
+                    {
+                        return new Result(actor, Outcome.Blocked);
+                    }
+                    return new Result(actor with { Position = target }, Outcome.Committed);
+                }
+
+                public Actor Turn(Actor actor)
+                {
+                    var position = actor.Position;
+                    if (NeedsAlignment(actor.Facing, actor.Request))
+                    {
+                        position = new Position(
+                            unchecked(({{model.CoordinateType}})((position.X + {{horizontal.Bias}}) & {{horizontal.Mask}})),
+                            unchecked(({{model.CoordinateType}})((position.Y + {{vertical.Bias}}) & {{vertical.Mask}})));
+                    }
+                    return actor with { Position = position, Facing = actor.Request };
+                }
+
+                public bool NeedsAlignment(Direction facing, Direction request) => (facing, request) switch
+                {
+                    (Direction.Left or Direction.Right, Direction.Up or Direction.Down) => true,
+                    (Direction.Up or Direction.Down, Direction.Left or Direction.Right) => true,
+                    _ => false
+                };
+
+            {{ProposalMethod()}}
             }
             """;
     }

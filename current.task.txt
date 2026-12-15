@@ -57,8 +57,19 @@ Level 3 progress
   including 225280 DMA writes one cycle later in each run. No independent
   register or PCM comparison. Standalone context, mods, mod-release,
   project and split passed. Repeat on the finished build.
+
+  A two-axis turn fixture failed on missing Movement and LiveActors.
+  Generated methods recover perpendicular alignment and distinguish either
+  veto from a commit. Reversals skip alignment. All 353 tests passed.
+  Fresh named turn/ build passed 39 facts and both five-file comparisons.
+  The external turn-caller/ observer matched all 653 baseline attempts
+  including 127 first and 43 second vetoes and 483 commits. 280 requests
+  were linked to the same frame and slot. 373 remain unknown. Main and
+  second used 167 and 155 recovered comparison branches. The probe turn
+  at 407 aligned X from 90 to 88 before stepping up. At 460 it turned
+  right with no displacement. Eligibility and live drawing remain open.
   Next red test
-    perpendicular_turn_should_align_before_veto_and_preserve_reversals
+    drawing_helper_should_report_live_copies_and_forget_the_slot_after_return
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

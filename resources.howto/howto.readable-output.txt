@@ -219,3 +219,13 @@ Live actors and independent rules
   them. BranchOnComparison resumes from flags in that case. Advance uses
   the CPU addition if carry was set on entry. Inspect StructuredBranches
   and ResumedBranches on RecompiledMachine for comparison counts.
+
+  When direction codes have verified opposite deltas and the turn routine
+  skips both alignment writes for reversals, Movement.Turn handles that
+  adjustment. Movement.Update takes the byte at the first check and a
+  function returning the second. Supply a request for an eligible step.
+  The host retains scheduling, helper calls and effects after each check.
+  LiveActors.Selected reports entry to the turn logic. Proposed can occur
+  without that event, including for other slots. In that case Request is
+  Unknown. Finished reports a veto or a completed pair of writes. A turn
+  in a frame with no proposal can still change facing and alignment.
