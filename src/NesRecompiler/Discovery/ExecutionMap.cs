@@ -21,6 +21,15 @@ public sealed partial class ExecutionMap
 {
     private readonly NromCartridge cartridge;
     internal NromCartridge Cartridge => cartridge;
+    internal Instruction? FixedInstruction(ushort address)
+    {
+        if (cartridge.UsesMmc3 || address < 0x8000 ||
+            !candidates.TryGetValue(cartridge.ProgramOffset(address), out var instructions))
+        {
+            return null;
+        }
+        return instructions.FirstOrDefault(code => code.Address == address);
+    }
     internal List<ActorStorage> ActorTables { get; } = [];
     private ActorTrace Actors { get; } = new();
     private readonly Dictionary<int, List<Instruction>> candidates;

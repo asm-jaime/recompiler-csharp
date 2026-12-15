@@ -133,6 +133,11 @@ Working baseline
   descending slot loops with a packed selector and a fixed handler table.
   See Gameplay/README.txt for available bindings.
 
+  A scalar NROM actor can have a cell and an offset on each axis.
+  For matched direction calls and drawing fields, see Rules/<actor>/
+  Movement.cs and Recompiled/<actor>/LiveActor.cs. The timed code shares
+  the neighbor veto. Supply the neighbor test to run Update in plain .NET.
+
   Open resources/index.html for the tile finder. Edit CHR ROM sheets in
   resources/graphics/{sprites,backgrounds} and text in resources/palettes.
   See howto.change-png-resource.txt. The original image remains unchanged.

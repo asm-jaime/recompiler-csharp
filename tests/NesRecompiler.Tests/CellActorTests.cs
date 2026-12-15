@@ -1,0 +1,117 @@
+using NesRecompiler.Runtime;
+
+namespace NesRecompiler.Tests;
+
+public sealed partial class GameMapTests
+{
+    [Test]
+    public void scalar_movement_should_follow_cell_offsets_veto_and_carry_in_both_axes()
+    {
+        // Arrange
+        var cartridge = CellActor();
+        var files = Trace(cartridge, 4);
+        const string caller = """
+            using NesRecompiler.Runtime;
+            using Recovered.CellActor_0040_0042;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var actor = new LiveActor(console);
+                    var movement = new Movement();
+                    actor.Finished += step =>
+                    {
+                        var expected = movement.Update(step.Before, step.Request, () => step.Blocked);
+                        if (expected != step)
+                        {
+                            throw new System.Exception($"Expected {expected}, observed {step}");
+                        }
+                        record($"{step.Request} {step.Before.X},{step.Before.Y} {step.Outcome} {step.After.X},{step.After.Y}");
+                    };
+                    var start = new Position(1, 1, 0, 4);
+                    record(movement.Update(start, Direction.Right, () => throw new System.Exception()).Outcome.ToString());
+                    record(movement.Update(start, Direction.None, () => throw new System.Exception()).Outcome.ToString());
+                }
+            }
+            """;
+        string[] Run()
+        {
+            var program = CompileGameSources(files, caller, out var observe);
+            var console = DendyConsole.PowerOn(cartridge);
+            var events = new List<string>();
+            observe(console, events.Add);
+            console.FrameStarting += (frame, ram, pads) =>
+            {
+                if (frame == 2)
+                {
+                    ram[0x10] = 2;
+                    ram[0x40] = 3;
+                    ram[0x41] = 7;
+                    ram[0x43] = 6;
+                }
+                if (frame == 3)
+                {
+                    ram[0x10] = 4;
+                    ram[0x11] = 1;
+                }
+                if (frame == 4)
+                {
+                    ram[0x10] = 1;
+                    ram[0x11] = 0;
+                }
+                if (frame == 5)
+                {
+                    ram[0x10] = 8;
+                    ram[0x43] = 0;
+                }
+            };
+            for (var frame = 1; frame <= 5; frame++)
+            {
+                console.RunFrame(program);
+            }
+            events.Add($"draw {console.Peek(0x207)},{console.Peek(0x204)}");
+            return events.ToArray();
+        }
+
+        // Act
+        var original = Run();
+        var rules = "Rules/CellActor_0040_0042/Movement.cs";
+        files[rules] = files[rules].Replace("=> !blocked;", "=> false;");
+        var restricted = Run();
+
+        // Assert
+        Assert.That(original, Is.EqualTo(new[]
+        {
+            "Committed", "Idle", "Right 31,6 Committed 32,5", "Down 32,5 Blocked 32,5",
+            "Left 32,5 Committed 31,4", "Up 31,0 Committed 30,2047", "draw 30,255"
+        }));
+        Assert.That(restricted, Is.EqualTo(new[]
+        {
+            "Committed", "Idle", "Right 31,6 Blocked 31,6", "Down 31,6 Blocked 31,6",
+            "Left 31,6 Committed 30,6", "Up 30,0 Blocked 30,0", "draw 30,0"
+        }));
+    }
+
+    private NromCartridge CellActor()
+    {
+        return Cartridge("""
+            a9 0f 85 10 a9 04 85 41 85 43 a9 80 8d 00 20 4c 0f 80
+            a5 10 aa 29 04 f0 03 20 9e 80 8a 29 01 f0 03 20 62 80
+            8a 29 02 f0 03 20 40 80 8a 29 08 f0 03 20 80 80
+            20 de 80 a9 02 8d 14 40 40 a5 11 60
+            a5 41 c9 04 b0 05 e6 41 4c 61 80
+            20 3d 80 d0 11 20 cf 80 e6 41 a5 41 c9 08 d0 06 a9 00 85 41 e6 40 60
+            a5 41 c9 05 90 05 c6 41 4c 7f 80
+            20 3d 80 d0 0d 20 cf 80 c6 41 10 06 a9 07 85 41 c6 40 60
+            a5 43 c9 05 90 05 c6 43 4c 9d 80
+            20 3d 80 d0 0d 20 c0 80 c6 43 10 06 a9 07 85 43 c6 42 60
+            a5 43 c9 04 b0 05 e6 43 4c bf 80
+            20 3d 80 d0 11 20 c0 80 e6 43 a5 43 c9 08 d0 06 a9 00 85 43 e6 42 60
+            a5 41 c9 04 90 05 f0 06 c6 41 60 e6 41 60 60
+            a5 43 c9 04 90 05 f0 06 c6 43 60 e6 43 60 60
+            a5 40 0a 0a 0a 18 65 41 85 21 a5 42 0a 0a 0a 18 65 43 85 22
+            a0 04 20 f8 80 60 a5 22 99 00 02 a5 21 99 03 02 60
+            """, 0x12);
+    }
+}

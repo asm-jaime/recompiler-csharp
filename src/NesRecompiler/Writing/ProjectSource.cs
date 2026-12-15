@@ -86,7 +86,22 @@ public sealed class ProjectSource
                         other = $"Unresolved{page.Key:X2}";
                         missing = $"{other}(machine); return;";
                     }
-                    unresolved.Add(writer.Method(other, fallback, banked, i => operations.Write(i)));
+                    var firstLine = PartialHeader.Count(character => character == '\n') + 2 +
+                        unresolved.Sum(item => item.Count(character => character == '\n') + 1);
+                    unresolved.Add(writer.Method(other, fallback, banked, instruction =>
+                    {
+                        if (gameplay.Operations.TryGetValue(instruction, out var operation))
+                        {
+                            return operation;
+                        }
+                        return operations.Write(instruction);
+                    }, locate: (instruction, line) =>
+                    {
+                        if (gameplay.StaticSites.Contains(instruction))
+                        {
+                            locations.Add(instruction, $"Recompiled/Unresolved/Bank_{bank.Key:X2}.cs:{firstLine + line}");
+                        }
+                    }));
                 }
                 if (known.Length > 0)
                 {

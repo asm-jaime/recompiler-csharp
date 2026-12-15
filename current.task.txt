@@ -85,8 +85,19 @@ Level 3 progress
   RAM across main and second. Movement handlers selected by state numbered
   1127 and 1095 respectively. This measures eligibility, not calls or
   persistent ownership. Other handlers remain unclassified.
+
+  Missing scalar movement types led to recovery of single-actor cells
+  and offsets, direction calls, a neighbor veto, perpendicular alignment
+  and cell carry in both directions. The standalone rule and timed branch
+  share CanMove, including an untraced veto path. A predicate edit changed
+  the expected live position and sprite. All 356 tests passed. Fresh cell/
+  Bomberman on Dendy matched 34 facts and all five files. cell-caller/
+  checked all 211 attempts against baseline positions and the rule given
+  the live veto. 60 right, 49 down and 49 up committed. 45 left and 8 up
+  blocked. The separate A probe still stops at DMC on 610. The world
+  lookup, scheduling and drawing remain in the timed game.
   Next red test
-    scalar_movement_should_follow_cell_offsets_veto_and_carry_in_both_axes
+    scalar_drawing_should_follow_each_sprite_until_the_outer_call_returns
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
