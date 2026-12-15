@@ -29,6 +29,13 @@ public sealed partial class RecompiledMachine
         branchInput = (Cycles, ProgramCounter, value);
     }
 
+    public void DecrementForBranch(ushort address)
+    {
+        byte result = 0;
+        ModifyMemory(address, value => result = Decrement(value));
+        branchInput = (Cycles, ProgramCounter, result);
+    }
+
     public void BranchOnLoad(byte opcode, byte displacement, Func<byte, bool> choose)
     {
         if (branchInput is { } input && input.Cycle == Cycles && input.Next == ProgramCounter)
@@ -48,6 +55,7 @@ public sealed partial class RecompiledMachine
         UseFallback("Live flags");
         var resume = opcode switch
         {
+            0x10 => !Negative,
             0x30 => Negative,
             0xF0 => Zero,
             _ => throw new ArgumentOutOfRangeException(nameof(opcode))

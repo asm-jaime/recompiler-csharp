@@ -1,3 +1,4 @@
+using NesRecompiler.Discovery;
 using NesRecompiler.Runtime;
 
 namespace NesRecompiler.Tests;
@@ -20,6 +21,64 @@ public sealed partial class GameMapTests
         Put(0xc0, "a9 01 85 35 e6 37 a5 37 c9 07 90 06 e6 30 a9 00 85 37 4c 4b 80");
         Put(0x100, "a6 15 a5 30 9d 00 04 a5 31 9d 10 04 a5 37 9d 20 04 a5 35 9d 30 04 4c 5d 80");
         return Cartridge(Convert.ToHexString(bytes));
+    }
+
+    [Test]
+    public void action_steps_should_use_the_same_cell_crossing_tests_in_plain_csharp_and_at_the_timed_branches()
+    {
+        // Arrange
+        var cartridge = FineActions();
+        var compilation = new NesPipeline().CompileGame(cartridge, [0x8041, 0x8046]);
+        var map = new ExecutionMap(cartridge, compilation.Instructions);
+        map.Run(new SourceCompiler().Compile(compilation.Source), 1, []);
+        var files = new ProjectSource().Write(compilation, cartridge, map, includeModTemplate: true);
+        List<string> Run()
+        {
+            var program = CompileGameSources(files, """
+                using NesRecompiler.Runtime;
+                using Recovered.ChooseAction_00017_8017;
+
+                public sealed class Caller
+                {
+                    public void Watch(DendyConsole console, System.Action<string> record)
+                    {
+                        var step = new ActionStep();
+                        var right = step.IncreaseX(0, 5);
+                        var left = step.DecreaseX(100, 1);
+                        var wrap = step.DecreaseX(0, 0);
+                        record($"{right.Cell}+{right.Offset} {left.Cell}+{left.Offset} {wrap.Cell}+{wrap.Offset}");
+                        var live = new LiveActions(console);
+                        live.Moved += move => record($"{move.After.Cell.X}+{move.After.OffsetX}");
+                    }
+                }
+                """, out var observe);
+            var console = DendyConsole.PowerOn(cartridge);
+            var events = new List<string>();
+            var calls = new HashSet<string>();
+            console.Cpu.RuleCompleted += visit => calls.Add(visit.Rule.Split('.').Last());
+            observe(console, events.Add);
+            console.FrameStarting += (frame, ram, pads) =>
+            {
+                ram[0x421] = 5;
+                ram[0x422] = 1;
+            };
+            console.RunFrame(program);
+            Assert.That(calls, Does.Contain("StayOnIncreaseX"));
+            Assert.That(calls, Does.Contain("StayOnDecreaseX"));
+            return events;
+        }
+
+        // Act
+        var original = Run();
+        const string path = "Rules/ChooseAction_00017_8017/ActionStep.cs";
+        files[path] = files[path].Replace("nextOffset < 7", "nextOffset < 6")
+            .Replace("nextOffset < 128", "nextOffset is > 0 and < 128");
+        var edited = Run();
+
+        // Assert
+        Assert.That(original.Take(3), Is.EqualTo(new[] { "0+6 100+0 255+7", "0+6", "100+0" }));
+        Assert.That(edited.Take(3), Is.EqualTo(new[] { "1+0 99+7 255+7", "1+0", "99+7" }));
+        Assert.That(files["map.txt"], Does.Contain("ActionStep.cs"));
     }
 
     [Test]

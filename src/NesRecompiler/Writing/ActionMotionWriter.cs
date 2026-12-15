@@ -12,6 +12,7 @@ internal sealed partial class GameplayWriter
         {
             return;
         }
+        WriteActionSteps(files, name, motion.Steps);
         string Scratch(MotionField? field) => field switch
         {
             null => "null",

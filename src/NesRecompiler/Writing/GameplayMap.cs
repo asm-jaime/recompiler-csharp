@@ -65,6 +65,14 @@ internal sealed partial class GameplayWriter
                 lines.Add($"  Edit TestX or TestY in Rules/{actor}/ActionRule.cs to change a comparison.");
                 lines.Add("  Other branches can change the action. Check the saved position for actual movement.");
             }
+            if (files.ContainsKey($"{live}/LiveMotion.cs"))
+            {
+                lines.Add($"  Check LiveActions.Moved in {live}/LiveMotion.cs for fine offsets and facing.");
+            }
+            if (files.ContainsKey($"Rules/{actor}/ActionStep.cs"))
+            {
+                lines.Add($"  Edit the StayOn methods in Rules/{actor}/ActionStep.cs to change when a step crosses a cell.");
+            }
             if (files.ContainsKey($"Rules/{actor}/IndexedStep.cs"))
             {
                 lines.Add($"  Open Rules/{actor}/IndexedStep.cs at IndexedStep.Run for the loop and drawing indices.");

@@ -210,6 +210,9 @@ Working baseline
   When the action saves fine offsets, LiveActions.Moved compares the
   position and inferred horizontal facing before dispatch and after the
   save sequence. A decision can span frames. Check CrossedCell separately.
+  ActionStep takes a cell and offset for an accepted step. Its StayOn
+  methods test the changed offset in the game. Direct branch entry
+  resumes with live flags. Crossing can differ between directions.
   The game can skip a decision or load a slot for another purpose.
   DrawingCopies.Drawn reports each linked sprite at the end of its
   coordinate store. DendyConsole.AfterInstruction uses the original

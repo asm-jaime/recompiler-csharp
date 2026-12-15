@@ -4,9 +4,16 @@ using static NesRecompiler.Decoding.Operation;
 namespace NesRecompiler.Discovery;
 
 internal sealed record MotionField(TraceSite Scratch, TraceSite Save);
-internal sealed record OffsetStep(TraceSite Change, TraceSite Branch, TraceSite Reset);
+internal sealed record OffsetStep(string Name, TraceSite Change, TraceSite Branch, TraceSite Reset)
+{
+    public TraceSite? Compare => Change.Code.Operation switch
+    {
+        Increment => Change.Next!.Next,
+        _ => null
+    };
+}
 internal sealed record ActionMotion(MotionField Horizontal, MotionField? Vertical, MotionField Facing,
-    TraceSite Left, TraceSite Right, TraceSite[] Saves);
+    TraceSite Left, TraceSite Right, TraceSite[] Saves, OffsetStep[] Steps);
 
 internal sealed class ActionMotionRecovery
 {
@@ -43,7 +50,7 @@ internal sealed class ActionMotionRecovery
             }
         }
         return new ActionMotion(horizontal, vertical, facing, left, right,
-            [storage.SaveX, storage.SaveY, .. fields.Select(field => field.Save)]);
+            [storage.SaveX, storage.SaveY, .. fields.Select(field => field.Save)], steps.Values.OfType<OffsetStep>().ToArray());
     }
 
     private MotionField? Field(MotionField[] fields, TraceSite use) =>
@@ -98,7 +105,7 @@ internal sealed class ActionMotionRecovery
                 store.Code.Operand == change.Code.Operand).ToArray();
             if (resets is [var reset])
             {
-                candidates.Add(new OffsetStep(change, branch, reset));
+                candidates.Add(new OffsetStep(effect.Name, change, branch, reset));
             }
         }
         return candidates switch { [var step] => step, _ => null };

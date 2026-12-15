@@ -485,8 +485,17 @@ Levels 6 and 7 in parallel with live recovery
   and inferred horizontal facing. Match on the decision frame. Matching
   by the save frame initially differed for 14 actions spanning frames.
 
+
+  The step test failed compiling ActionStep, then needed the standalone
+  project option for its map check. Both branch edits advanced the crossing
+  in the fixture. All 406 tests passed. Dendy step-lode passed 33 facts
+  and all five recording comparisons. The three predicates ran 279, 125
+  and 148 times for DecreaseX, IncreaseX and IncreaseY respectively.
+  All 552 moving-axis results matched in a separate .NET project with
+  ActionStep.cs alone. The external caller also matched all 552 saves.
+
   Next red test
-    action_steps_should_use_the_same_cell_crossing_tests_in_plain_csharp_and_at_the_timed_branches
+    accepted_actions_should_align_the_other_axis_before_stepping_and_preserve_facing_on_vertical_moves
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
