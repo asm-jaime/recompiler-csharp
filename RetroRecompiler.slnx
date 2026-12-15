@@ -17,6 +17,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/GenesisRecompiler.Tests/GenesisRecompiler.Tests.csproj" />
     <Project Path="tests/NesRecompiler.Tests/NesRecompiler.Tests.csproj" />
+    <Project Path="tests/SharedRecovery.Tests/SharedRecovery.Tests.csproj" />
   </Folder>
   <Folder Name="/tests.e2e/genesis/">
     <Project Path="tests.e2e/genesis/comparator/GenesisRecompiler.Comparator.csproj" />

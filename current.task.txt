@@ -118,8 +118,17 @@ Level 3 progress
   and two flag fallbacks. The earlier approved guard DLL matched its
   baseline on all five files. Bypass and undo matched unmodified play.
   A typed override, other path conditions and drawing remain open.
+
+  Level 9b started alongside level 3. The shared test initially failed
+  to build because EffectGraph was missing. NES and Genesis adapters now
+  describe a zero test, optional call and return, branch and conditional
+  update. The common pass emitted identical executable byte rules for four
+  relocated or register-varied programs. Independent C# checks exercised
+  wrap, veto and an inverted condition. All 360 tests passed. This first
+  pass handles a single gate and update. Register joins, general memory
+  effects, wider cases and timed binding on both targets remain open.
   Next red test
-    shared_recovery_should_emit_the_same_typed_rule_for_6502_and_68000
+    shared_countdown_should_use_one_value_when_the_test_and_update_share_storage
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

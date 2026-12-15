@@ -1,0 +1,86 @@
+using System.Buffers.Binary;
+using System.Reflection;
+using System.Runtime.Loader;
+using GenesisRecompiler;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using NesRecompiler;
+using NesRecompiler.Runtime;
+using Recompiler.Core;
+
+namespace SharedRecovery.Tests;
+
+public sealed class UpdateTests
+{
+    [Test]
+    public void shared_recovery_should_emit_the_same_typed_rule_for_6502_and_68000()
+    {
+        // Arrange
+        var programs = new[]
+        {
+            Nes("20 09 80 d0 03 fe 00 03 60 bd 20 03 60"),
+            Nes("20 49 80 d0 03 fe 40 04 60 bd 60 04 60", 0x40),
+            Genesis("207c 00ff 1000 6108 6604 5230 1000 4e75 4a30 1020 4e75"),
+            Genesis("267c 00ff 3000 6108 6604 5233 5020 4e75 4a33 5040 4e75", 0x240)
+        };
+        var recovery = new ConditionalUpdateRecovery();
+
+        // Act
+        var findings = programs.Select(program => recovery.Discover(program).Single()).ToArray();
+        var rules = findings.Select(finding => new ConditionalUpdateSource(finding).Write("HorizontalStep")).ToArray();
+
+        // Assert
+        Assert.That(rules.Distinct().Count(), Is.EqualTo(1));
+        Assert.That(findings.Select(item => item.Call!.Address), Is.EqualTo(new uint[] { 0x8000, 0x8040, 0x206, 0x246 }));
+        Assert.That(findings.Select(item => item.Change.Address), Is.EqualTo(new uint[] { 0x8005, 0x8045, 0x20A, 0x24A }));
+        Assert.That(findings.Select(item => item.Change.Field!.Index), Is.EqualTo(new[] { "X", "X", "D1", "D5" }));
+        foreach (var rule in rules)
+        {
+            var run = Compile(rule, "HorizontalStep");
+            Assert.That(run(12, 0), Is.EqualTo(13));
+            Assert.That(run(12, 1), Is.EqualTo(12));
+            Assert.That(run(255, 0), Is.Zero);
+            Assert.That(run(255, 255), Is.EqualTo(255));
+            var changed = Compile(rule.Replace("condition == 0", "condition != 0"), "HorizontalStep");
+            Assert.That(changed(12, 0), Is.EqualTo(12));
+            Assert.That(changed(12, 1), Is.EqualTo(13));
+        }
+    }
+
+    private EffectGraph Nes(string code, int start = 0)
+    {
+        var image = new byte[16 + 0x4000];
+        "NES\x1A"u8.CopyTo(image);
+        image[4] = 1;
+        Convert.FromHexString(code.Replace(" ", "")).CopyTo(image, 16 + start);
+        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(16 + 0x3FFC), (ushort)(0x8000 + start));
+        var decoded = new NesPipeline().Compile(NromCartridge.FromINes(image));
+        return new NesEffects().Lift(decoded.Instructions);
+    }
+
+    private EffectGraph Genesis(string code, int start = 0x200)
+    {
+        var image = new byte[0x400];
+        BinaryPrimitives.WriteInt32BigEndian(image.AsSpan(4), start);
+        Convert.FromHexString(code.Replace(" ", "")).CopyTo(image, start);
+        var decoded = new GenesisPipeline().Compile(image);
+        return new GenesisEffects().Lift(decoded.Program);
+    }
+
+    private Func<byte, byte, byte> Compile(string source, string name)
+    {
+        var references = new[] { typeof(object).Assembly, Assembly.Load("System.Runtime") }
+            .Select(assembly => MetadataReference.CreateFromFile(assembly.Location));
+        var compilation = CSharpCompilation.Create("Rule", [CSharpSyntaxTree.ParseText(source)], references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, checkOverflow: true));
+        using var stream = new MemoryStream();
+        var result = compilation.Emit(stream);
+        Assert.That(result.Success, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
+        var context = new AssemblyLoadContext(Guid.NewGuid().ToString(), isCollectible: true);
+        stream.Position = 0;
+        var type = context.LoadFromStream(stream).GetType("Recovered." + name, true)!;
+        var update = type.GetMethod("Update")!.CreateDelegate<Func<byte, byte, byte>>(Activator.CreateInstance(type));
+        context.Unload();
+        return update;
+    }
+}

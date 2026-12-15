@@ -1,0 +1,31 @@
+namespace Recompiler.Core;
+
+public enum EffectKind { Opaque, Call, Return, TestZero, BranchIfZero, BranchIfNotZero, Add }
+public enum ByteOrder { LittleEndian, BigEndian }
+public enum MemoryEffect { Read, Write, StackRead, StackWrite }
+
+public sealed record MemoryField(string? BaseRegister, int Offset, string? Index, int IndexBits, int Bits,
+    ByteOrder Order, int Alignment);
+
+public sealed record InstructionEffect(uint Address, uint Next, IReadOnlyList<int> MappedBytes,
+    EffectKind Kind, uint? Target = null, MemoryField? Field = null, int Delta = 0)
+{
+    public IReadOnlyList<MemoryEffect> Accesses => Kind switch
+    {
+        EffectKind.TestZero => [MemoryEffect.Read],
+        EffectKind.Add => [MemoryEffect.Read, MemoryEffect.Write],
+        EffectKind.Call => [MemoryEffect.StackWrite],
+        EffectKind.Return => [MemoryEffect.StackRead],
+        _ => []
+    };
+}
+
+public sealed class EffectGraph(IEnumerable<InstructionEffect> instructions)
+{
+    private readonly Dictionary<uint, InstructionEffect> unique = instructions.GroupBy(site => site.Address)
+        .Where(group => group.Count() == 1).ToDictionary(group => group.Key, group => group.Single());
+
+    public IEnumerable<InstructionEffect> Sites => unique.Values;
+
+    public InstructionEffect? At(uint address) => unique.GetValueOrDefault(address);
+}

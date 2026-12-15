@@ -13,6 +13,9 @@ Goal
   tests. Neither requires another checkout. Share recovery of readable C#,
   typed gameplay and mod composition as the common pipeline develops. Keep
   CPU semantics, devices, timing and verification specific to each console.
+  Tests in tests/SharedRecovery.Tests feed the two decoders into EffectGraph
+  and ConditionalUpdateRecovery. The pass works on decoded instructions and
+  field references. Unsupported operations remain opaque.
 
 Genesis / Mega Drive
   dotnet run --project src/GenesisRecompiler.Cli -- GAME.bin OUT MyGame
