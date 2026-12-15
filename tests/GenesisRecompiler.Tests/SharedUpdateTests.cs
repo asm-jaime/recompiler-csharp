@@ -7,6 +7,39 @@ namespace GenesisRecompiler.Tests;
 public sealed class SharedUpdateTests
 {
     [Test]
+    public void genesis_profile_should_distinguish_the_conditional_test_from_a_skipped_or_executed_amount()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(4, 0x200)
+            .Words(0x200, 0x4A78, 0x9000, 0x6704, 0x5378, 0x9000, 0x4E75);
+        var source = new RoutineSourceWriter().Write(new GenesisPipeline().Compile(rom.Bytes), "RecompiledProgram");
+        var type = new InMemoryCompiler().Compile(source).GetType("RecompiledProgram", true)!;
+        RecompiledMachine Run(ushort value)
+        {
+            var memory = new ProgramRuntimeMemory(rom.Bytes);
+            var machine = new RecompiledMachine(memory) { Status = 0x2700, Profile = new InstructionProfile() };
+            machine.AddressRegisters[7] = 0xFFFE00;
+            machine.PushLong(0x100);
+            memory.Write(machine, 0xFF9000, RecompiledSize.Word, value);
+            type.GetMethod("Run")!.Invoke(Activator.CreateInstance(type, machine), [0x200u, 0x100u]);
+            machine.RequireReturn(0x100);
+            return machine;
+        }
+
+        // Act
+        var stopped = Run(0);
+        var advanced = Run(1);
+
+        // Assert
+        Assert.That(stopped.RuleVisits[0x206], Is.EqualTo(1));
+        Assert.That(stopped.Profile!.Rules.Keys, Is.EqualTo(new[] { 0x204 }));
+        Assert.That(advanced.RuleVisits[0x206], Is.EqualTo(2));
+        Assert.That(advanced.Profile!.Rules.Keys, Is.EquivalentTo(new[] { 0x204, 0x206 }));
+        Assert.That(advanced.Profile.Rules.Values, Is.All.EqualTo(0x206));
+    }
+
+    [Test]
     public void genesis_game_should_run_shared_updates_for_indexed_steps_and_word_countdowns()
     {
         // Arrange

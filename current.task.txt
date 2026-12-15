@@ -649,8 +649,18 @@ Levels 6 and 7 in parallel with live recovery
   of this shape. Review found a conditional memory amount read missing
   from the Genesis profile.
 
+  The conditional memory fixture recorded one call even on the
+  accepted path. Record the amount read at the original instruction.
+  A skipped update still reports one call. All 425 tests passed.
+  The six NTSC games have no conditional amount sites. Compared their
+  recordings with the prior build and all 1011 frames per game with
+  the reference. Existing independent differences held. Dendy matched
+  NesHawk RAM, pixels and adjusted events over 5100 frames. All five
+  standalone checks, the Genesis opponent check and all eight private
+  precompiled mods passed including hashes and undo.
+
   Next red test
-    genesis_profile_should_distinguish_the_conditional_test_from_a_skipped_or_executed_amount
+    returned_movement_should_separate_the_proposed_step_from_vetoes_commits_and_missing_permission
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

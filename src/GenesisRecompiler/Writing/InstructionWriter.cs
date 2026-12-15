@@ -198,8 +198,8 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
             Operation.MoveQuick => [$"{machine}.MoveQuick({(int)source!.Value}, {destination!.Register});"],
             Operation.LoadEffectiveAddress => [$"{machine}.LoadEffectiveAddress({Location(source!, OperandSize.None)}, {destination!.Register});"],
             Operation.PushEffectiveAddress => [$"{machine}.PushEffectiveAddress({Location(source!, OperandSize.None)});"],
-            Operation.Add or Operation.AddImmediate or Operation.AddQuick => [Arithmetic("Add", instruction)],
-            Operation.Subtract or Operation.SubtractImmediate or Operation.SubtractQuick => [Arithmetic("Subtract", instruction)],
+            Operation.Add or Operation.AddImmediate or Operation.AddQuick => Arithmetic("Add", instruction),
+            Operation.Subtract or Operation.SubtractImmediate or Operation.SubtractQuick => Arithmetic("Subtract", instruction),
             Operation.AddAddress => [$"{machine}.AddAddress({Size(size)}, {Location(source!, size)}, {destination!.Register});"],
             Operation.SubtractAddress => [$"{machine}.SubtractAddress({Size(size)}, {Location(source!, size)}, {destination!.Register});"],
             Operation.AddExtended => [Binary("AddExtended", instruction)],
@@ -393,11 +393,11 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
         return Location(source, instruction.Size);
     }
 
-    private string Arithmetic(string verb, Instruction instruction)
+    private IEnumerable<string> Arithmetic(string verb, Instruction instruction)
     {
         if (instruction.Destination is { Mode: AddressingMode.AddressRegister } address)
         {
-            return $"{machine}.{verb}Address({Size(instruction.Size)}, {Location(instruction.Source!, instruction.Size)}, {address.Register});";
+            return [$"{machine}.{verb}Address({Size(instruction.Size)}, {Location(instruction.Source!, instruction.Size)}, {address.Register});"];
         }
 
         if (updates?.GetValueOrDefault(instruction.Address) is { } rule)
@@ -413,12 +413,16 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
                 };
                 var subtract = instruction.Operation switch { Operation.SubtractQuick => "true", _ => "false" };
                 var input = $"unchecked(({type}){machine}.DataRegisters[{data.Register}])";
-                return $"{machine}.UpdateRegister({Size(instruction.Size)}, {data.Register}, {subtract}, {prefix}{rule}.Update({input}));";
+                return [$"{machine}.UpdateRegister({Size(instruction.Size)}, {data.Register}, {subtract}, {prefix}{rule}.Update({input}));"];
             }
             var destination = Location(instruction.Destination!, instruction.Size);
-            return $"{machine}.{verb}({Size(instruction.Size)}, {machine}.Immediate({prefix}{rule}.Amount), {destination});";
+            return
+            [
+                $"{machine}.RecordRule(0x{instruction.Address:X});",
+                $"{machine}.{verb}({Size(instruction.Size)}, {machine}.Immediate({prefix}{rule}.Amount), {destination});"
+            ];
         }
-        return Binary(verb, instruction);
+        return [Binary(verb, instruction)];
     }
 
     private string Binary(string verb, Instruction instruction)
