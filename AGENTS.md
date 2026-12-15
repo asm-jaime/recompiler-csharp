@@ -1,7 +1,6 @@
 # NES / Dendy recompiler
 
 Read starting.point.txt and current.task.txt first. Keep the project independent.
-Use ../recompiler-genesis-to-csharp as a read-only design reference when available.
 Keep permanent context in starting.point.txt and progress in current.task.txt.
 Keep only .txt guides in resources.howto/. See resources.howto/howto.take-a-task.txt.
 Move finished tasks to resources.history/task.NAME.txt when complete.

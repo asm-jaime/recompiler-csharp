@@ -1,0 +1,129 @@
+TASK: make scenes editable: every sprite, background and palette of the game as named files, for the whole game
+STATUS: open (2026-12-16). For the recompiler first (../recompiler-genesis-to-csharp), then taken into this game.
+
+GOAL
+The music is editable as text because the driver's song data was understood: songs, instruments, commands. Pictures
+can become editable the same way. Today pictures/ holds what a run happened to draw (only the scenes it visited), and
+resources/graphics/compressed/ holds every graphic of the cartridge, but as raw tile strips without colours, and the
+sprites appear scrambled. The goal: every graphic of the game as a picture in its true shape and its true colours,
+named by what it is (battle ship kind 3, Joao's portrait, the Lisbon tile set). Editing that picture changes the
+cartridge content, as text and music do, and the game draws the change everywhere, without first visiting the scene.
+
+WHAT A SCENE IS
+A scene is what the game puts on the screen for one place or moment (the title, the sea, a port town, a building,
+a battle, a dialogue). The game builds every scene from the same five actions:
+  1. unpack   a compressed graphic from the cartridge to RAM or to video memory (VRAM)
+  2. upload   tiles from RAM to VRAM at a tile number (by DMA or the data port)
+  3. palette  16 colours from the cartridge or RAM into one of the 4 palette lines (CRAM)
+  4. cells    name table words (tile number, palette line, flips, priority) for plane A or B: the backgrounds
+  5. sprite   8-byte sprite records (y, size and link, tile word, x) into a RAM list that a DMA copies to the
+              sprite table in VRAM
+Each sprite is drawn from the cartridge data through all five actions: (1) and (2) put its tiles into VRAM, (3) sets
+its colours and (5) gives its shape and frame. The cartridge never says "this is a ship"; the code that joins the
+five actions does. Recognising a sprite means following that code.
+
+WHY THE CARTRIDGE STRIPS LOOK SCRAMBLED
+A Genesis sprite of W by H cells (size bits in the record: width = bits 10-11 plus 1, height = bits 8-9 plus 1) uses
+W*H consecutive tiles in column order: tile n sits at column n / H, row n % H. A 2x2 ship is tiles 0,1 down the
+left column and 2,3 down the right. Drawn as a 16-wide strip, those tiles come out side by side. Once the shape is
+known, the picture is the tiles placed column by column; saving puts them back in the same order, so the bytes do
+not change. Frames (directions, animation steps) are further groups of W*H tiles in the same piece.
+
+HOW TO RECOGNISE IT (the recompiler has the code, the data flow and the run; it needs all three)
+
+A. Roles of routines, by behaviour, not by address
+   unpack:  reads a cartridge stream byte by byte and writes RAM or the VDP data port in sequence, with a loop that
+            copies earlier output (the LZ back reference). Its arguments: source pointer, destination (RAM address
+            or VRAM tile).
+   upload:  sets a VRAM write address on the control port (or a DMA source, length and VRAM destination) and then
+            writes RAM words. Arguments: RAM source, VRAM tile, tile count.
+   palette: sets a CRAM write address and writes words, or queues them for the vertical blank. Arguments: source,
+            first colour, count.
+   cells:   writes words to a plane's name table (the plane base comes from registers 2 and 4), directly or through
+            a RAM buffer copied in the vertical blank.
+   sprite list: the RAM buffer whose DMA destination is the sprite table (register 5). Any routine that writes
+            8-byte records into it is a sprite writer.
+   The recompiler already lowers video port writes (VideoPortAdapter, the typed video calls) and records uploads
+   with their origin (VideoUploadRecorder), so roles can be named from those.
+
+B. Static: follow each call of unpack, upload and palette back to where its arguments come from
+   A constant: one graphic. A table read, base plus index times 4: a table of graphics; every entry is a graphic of
+   the same kind, the visited ones and the others. The index itself is often read from another table (ship kind to
+   variant). Write each chain down: "battle ship graphic = table 1A1E54 [ table 08C8A6 [ship kind] + 4 when
+   animation < 20 ]". The same for the sprite writers: follow the size word and the tile word back to constants and
+   tables (tile = VRAM base + table 08D582 [direction] * 4, flip = table 08D576 [direction]). That gives the shape
+   (from the size word), the frames (from the tile offset table) and the palette line (tile word bits 13-14) of
+   every graphic uploaded at that VRAM base.
+
+C. Run: watch what is really drawn
+   For each frame and each sprite on the screen: which VRAM tiles it shows, and, through the recorder, which
+   cartridge piece and offset those tiles came from; its size, palette line, flips. For each plane cell the same.
+   Collect this over the recorded runs (a new game, a port, a voyage, a battle, the shipyard). It confirms the
+   static chains and fills in what the data flow cannot decide (an index computed in a way the analysis does not
+   follow).
+
+D. Join
+   Each cartridge graphic gets: its kind and index (from B), its shape and frames (sprite writer, or the cells that
+   use it for a background), its palette (the palette action of the same scene, line from the tile word). A graphic
+   reached only at run time keeps the shape seen there. A graphic neither analysis reaches stays a raw tile strip,
+   as today, and the report lists it.
+
+WHAT TO WRITE (resources, editable, packed back into the cartridge)
+  graphics/<kind>/<name>.png       the picture in its true shape, frames side by side, indexed with the 16 colours
+                                   of its palette line (index 0 transparent). Names from the kind and the index:
+                                   graphics/battle-ships/ship-kind-03.png, graphics/portraits/joao.png,
+                                   graphics/towns/lisbon-tiles.png.
+  graphics/<kind>/<name>.txt       piece XXXXXX (cartridge start of the compressed piece), shape WxH cells, frames N,
+                                   palette line and source, how the game reaches it (the chain from B), the scenes it
+                                   was seen in.
+  palettes/<scene>.png             the 4 lines a scene loads, as today's palettes/*.png, named by scene.
+  scenes/<scene>.txt               a readable list of what the scene loads: the graphics with their VRAM tiles, the
+                                   palettes, the backgrounds (plane, size, source). For reading first; editing
+                                   positions and layout is a later step.
+Graphics not yet understood stay in graphics/compressed/XXXXXX.png. A piece is written in exactly one place.
+
+LOADING BACK
+A picture is cut into 8x8 tiles in the order of its shape (column order inside each frame), packed as the piece's
+bytes and compressed by the game's LZ format; a piece that grows moves into free cartridge space with its pointer
+changed (this game has that since 7157f77). Colours stay the 16 of the palette line, as in the cartridge (more
+colours stay the job of the pictures/ drawing layer). A palette picture changes the palette bytes. With nothing
+edited the cartridge is byte for byte the original.
+
+CHECKS
+  - Unedited, writing and loading back gives the original cartridge (this game: sha 5c1d7270...).
+  - Every recorded run stays equal frame by frame with the written files loaded.
+  - For every graphic with a shape: drawing it in that shape gives the same pixels the run showed on the screen
+    wherever it was seen (that proves shape, frames and palette).
+  - An edited graphic shows in a scene the extraction run never visited (for example a battle ship kind no run met:
+    edit its file, start a battle with that kind, see it).
+  - The report counts graphics by state: shaped and coloured, shaped only, raw.
+
+IN THIS GAME (uwnh2), starting points from the hand-ported classes and the cards (addresses as leads)
+  unpack     003C5E to RAM, 003FB4 to VRAM (NamesEntryLayout: 003FB4 [VRAM 2B00, piece from 14DAEA])
+  upload     0042DE [RAM source, VRAM tile, tile count]
+  sprite list RAM F08A to F28A, copied to the sprite table each vertical blank (ApplicationSpriteUploadWork, card 2730)
+  battle ship BattleShipSprite: ship kind (0..24) from the fleet record, variant from 08C8A6, +4 when the animation
+             value is below 20, piece from table 1A1E54, unpacked to RAM and uploaded to VRAM tile 500 (16 tiles),
+             size word 0500 (2x2 cells), tile 500 + 08D582 [direction] * 4, flip 08D576 [direction], 6 directions
+  people     ActorSpriteDescriptor: actor records at RAM A864 (12 bytes: tile, x, y, direction), direction tile
+             from 095ADC, size 0500, hflip for direction 1
+  characters CharacterGraphicsResource (02C432): scene resource 08FBDC [scene], groups 0901CC, piece unpacked to
+             RAM B100
+  sea        jump table 09335C by ship kind (only kinds 0, 1, 2 and 9 reach it; 9 was the missing 057D40, fixed in
+             417a684)
+  palettes   PortInteriorPalette and the palette upload FIFO (ApplicationPaletteUploadFifo, card 2720)
+  Other loaders worth following: BattleCommandGraphic, BlackjackGraphicsLoader, DuelGraphicsLoader,
+  PortInteriorLoader, PortInteriorNpcResource, ShipyardFigureheadGrid, ShipyardGunGrid, EndingPortraitAnimation,
+  StartupTutorialSceneAssets, VoyageJournal.
+  The 1009 compressed pieces and their single pointers: Content/Graphics/CompressedPointerIndex.cs.
+  The archived BizHawk states hold a saved game (SRAM at Waterbox 542448, 64 KB); continued with --play SAVE they
+  reach the sea, a battle or the shipyard (tests.unit/UwNH.Tests.Unit/Saves/pietro-at-sea.sram is one).
+
+STAGES
+1. Roles: name unpack, upload, palette, cells and sprite list routines in the recompiled game; report them.
+2. Static chains for every call of unpack and upload; tables enumerated; report graphics reached and not reached.
+3. Run evidence over the scripts; join with 2; shape, frames and palette per graphic.
+4. Write graphics/<kind>/ and scenes/; load back; the checks above.
+5. This game takes it: copy the recognised tables as generated Content (as CompressedPointerIndex), the writer and the
+   loader into resources/ packing; the recorded runs and the suite stay green.
+Later, its own task: scene layout as text (positions, scripted actor scenes of card 1640, backgrounds as cell maps).
