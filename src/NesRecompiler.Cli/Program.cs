@@ -10,6 +10,17 @@ if (args is ["--version"])
     return 0;
 }
 
+if (args is ["--help"])
+{
+    Console.WriteLine("""
+        nes-recompile [--target nes] IMAGE OUT [hex-entry ...] [--names FILE] [--trace FRAMES [--probe-frame N] [--input FILE] | --static]
+        nes-recompile [--target genesis] IMAGE OUT [NAME]
+        nes-recompile --target genesis --help
+        Detect iNES and SEGA headers automatically. Specify the target for ambiguous images.
+        """);
+    return 0;
+}
+
 if (args.Length < 2)
 {
     Console.Error.WriteLine("Usage: nes-recompile image.nes output-directory [hex-entry ...] [--mmc3-banks first-prg count-prg first-chr count-chr] [--names FILE] [--trace frames [--probe-frame N] [--input FILE] [frame=buttons ...] | --static]");
@@ -18,6 +29,12 @@ if (args.Length < 2)
 
 try
 {
+    var selectedTarget = new TargetSelection().Resolve(args);
+    args = selectedTarget.Arguments;
+    if (selectedTarget.Genesis)
+    {
+        return new GenesisRecompiler.Cli.GenesisCommand().Run(args);
+    }
     var output = Path.GetFullPath(args[1]);
     if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
     {
@@ -39,6 +56,7 @@ try
         options = options[5..];
     }
     var cartridge = NromCartridge.FromINes(image);
+    Console.WriteLine($"NES Dendy | {DendyConsole.CyclesPerFrame} CPU cycles/frame | {DendyConsole.FirstFrameCycles} first frame");
     Dictionary<string, string>? names = null;
     if (options is ["--names", var pathToNames, ..])
     {

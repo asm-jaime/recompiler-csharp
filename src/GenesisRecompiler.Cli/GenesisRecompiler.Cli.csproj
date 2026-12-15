@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GenesisRecompiler\GenesisRecompiler.csproj" />
+    <ProjectReference Include="../GenesisRecompiler.Runtime/GenesisRecompiler.Runtime.csproj" />
   </ItemGroup>
 
   <ItemGroup>

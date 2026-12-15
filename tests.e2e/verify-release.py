@@ -50,6 +50,7 @@ def release_should_ship_two_clis_and_a_portable_skill(release, work):
                 for reference in ("investigate", "mods", "graphics", "verification"):
                     assert f"nes-recompiler/references/{reference}.md" in entries
             else:
+                assert {"genesis-recompile.dll", "Recompiler.Core.dll", "Retro.Modding.dll"} <= set(entries)
                 cli_should_ship_both_no_mods_launchers(entries)
                 cli_should_include_instructions_for_the_extracted_archive(archive)
                 assert "Templates/Host/GameMods.cs" in entries and "Templates/Runtime/GameplayHooks.cs" in entries
@@ -96,6 +97,25 @@ def ram_lookup_should_find_indexed_and_indirect_sites(work, skill):
         "Address\tWritersPRG\tReadersPRG\tEvidence\n0311\t00010:2\t00013:2\ttrace\n")
     hits = json.loads(run(sys.executable, skill / "scripts/inspect_game.py", "ram", game, "0311"))
     assert [row["PRG"] for row in hits] == ["00010", "00013"], hits
+
+
+def packaged_cli_should_build_a_standalone_genesis_project(work, cli):
+    image = bytearray(1024)
+    image[:8] = bytes.fromhex("00fffe00 00000200")
+    image[0x100:0x110] = b"SEGA MEGA DRIVE "
+    image[0x1f0] = ord("E")
+    image[0x200:0x20c] = bytes.fromhex("1438 9000 5302 11c2 9000 60fe")
+    rom = work / "sample.bin"
+    rom.write_bytes(image)
+    game = work / "Genesis sample"
+    output = run(cli, rom, game, "Sample")
+    assert "Genesis PAL" in output and "53203424" in output
+    run(cli, "--target", "genesis", rom, game, success=False)
+    analysis = json.loads(run(cli, "--target", "genesis", "analyze", rom))
+    assert "53203424" in str(analysis)
+    assert (game / "Recompiled/Rules/Amounts/AmountRules.cs").exists()
+    run("dotnet", "build", game / "Sample.csproj", "-c", "Release", "-warnaserror")
+    assert image == rom.read_bytes()
 
 
 def packaged_mods_should_change_and_restore_a_replay(work, skill, cli):
@@ -152,5 +172,6 @@ if __name__ == "__main__":
         bundle = release_should_ship_two_clis_and_a_portable_skill(folder, scratch)
         tool = installer_should_reject_damage_and_overwrites(folder, scratch, bundle)
         ram_lookup_should_find_indexed_and_indirect_sites(scratch, bundle)
+        packaged_cli_should_build_a_standalone_genesis_project(scratch, tool)
         packaged_mods_should_change_and_restore_a_replay(scratch, bundle, tool)
-    print("Verified release archives, installer, traced game, both mods, lookups and restored replay.")
+    print("Verified release archives, installer, Genesis build, traced NES game, both mods, lookups and restored replay.")

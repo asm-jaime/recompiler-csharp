@@ -277,8 +277,16 @@ Levels 6 and 7 in parallel with live recovery
   times, the first minimum 119 and the second 43. Bomberman called CanMove
   137 times. Lode Runner called TestY 550 times and TestX 59. Hardware,
   unbound instructions and hook callbacks are outside these totals.
+
+  Combined CLI initially treated a Genesis project name as a hexadecimal
+  NES entry. Header detection and --target now preserve both command sets.
+  All 382 tests passed. Built both archives, inspected Windows contents
+  and ran the installed Linux CLI in a temporary folder. Generated and
+  built both games there. Genesis PAL analysis and NES replay, legacy
+  mods, lookups and undo passed. Windows execution remains unverified.
+
   Next red test
-    combined_cli_should_detect_images_honor_explicit_targets_and_explain_ambiguity
+    both_generators_should_ship_an_independent_buildable_modifier_template_with_contract_and_profile
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

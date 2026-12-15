@@ -4,6 +4,19 @@ Turn a supported NES, Famicom or Dendy image into a standalone, editable C# game
 The runtime targets Dendy timing. Support covers NROM and selected MMC3 cartridges.
 See [limits](#limits) before choosing a game. Supply your own cartridge image.
 
+## Combined command in local builds
+
+The current source also accepts Genesis / Mega Drive images. The command
+detects iNES and SEGA headers even when the extension is misleading. Put
+`--target nes` or `--target genesis` first for ambiguous headers. Check
+the printed timing before comparing recordings. Genesis timing is approximate.
+
+```sh
+./nes-recompile --target genesis analyze /path/to/input.bin
+./nes-recompile /path/to/input.bin /path/to/genesis MyGame
+dotnet run -c Release --project /path/to/genesis -- /path/to/input.bin
+```
+
 ## Release 1.0.1
 
 Release mods from their own projects with the skill's `templates/command.release.sh`.

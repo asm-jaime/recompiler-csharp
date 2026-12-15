@@ -12,6 +12,7 @@ public sealed class Inspection
     private readonly DataMap data;
     private readonly DataWriter writer;
     private readonly string sha1;
+    private readonly GenesisProfile profile;
     private readonly JsonSerializerOptions options = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
@@ -19,6 +20,7 @@ public sealed class Inspection
 
     public Inspection(byte[] rom)
     {
+        profile = new GenesisProfile(rom);
         var compilation = new GenesisPipeline().Compile(rom);
         program = compilation.Program;
         data = compilation.Analysis;
@@ -30,6 +32,7 @@ public sealed class Inspection
     {
         return JsonSerializer.Serialize(new
         {
+            profile,
             sha1,
             routines = program.Routines.Count,
             unresolvedJumps = program.UnresolvedJumps.Count,
@@ -68,6 +71,7 @@ public sealed class Inspection
                       orderby access.Entry, access.Site
                       select new
                       {
+                          profile,
                           view = writer.ViewName(layout),
                           layout.Stride,
                           field.Offset,
@@ -88,6 +92,7 @@ public sealed class Inspection
             ?? throw new ArgumentException($"No discovered routine starts at {entry:X6}");
         return JsonSerializer.Serialize(new
         {
+            profile,
             method = writer.Method(entry),
             routine.Source,
             calls = routine.Calls.Select(address => address.ToString("X6")),

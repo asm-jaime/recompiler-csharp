@@ -9,8 +9,11 @@ Goal
   console timing visible in every comparison.
 
   RetroRecompiler.slnx builds NES and Sega Genesis / Mega Drive. Run dotnet test
-  for both suites. Each target has its own CLI, runtime, host and reference
-  tests. Neither requires another checkout. Share recovery of readable C#,
+  for both targets and shared tests. The packaged nes-recompile command
+  and src/NesRecompiler.Cli accept both targets. Put --target nes or
+  --target genesis first to disambiguate iNES and SEGA headers. Use
+  --target genesis analyze IMAGE for JSON. Generation prints the selected
+  timing. Each target retains its own runtime, host and reference tests. Neither requires another checkout. Share recovery of readable C#,
   typed gameplay and mod composition as the common pipeline develops. Keep
   CPU semantics, devices, timing and verification specific to each console.
   Tests in tests/SharedRecovery.Tests feed the two decoders into EffectGraph
