@@ -68,8 +68,16 @@ Level 3 progress
   second used 167 and 155 recovered comparison branches. The probe turn
   at 407 aligned X from 90 to 88 before stepping up. At 460 it turned
   right with no displacement. Eligibility and live drawing remain open.
+
+  Missing DrawingCopies receiver now tracks X/Y loads through a shared
+  drawing call and releases its slot at the continuation. Reordering and
+  unrelated calls are covered. All 354 tests passed. Fresh draw/ project,
+  39 facts and two five-file matches. On main, draw-caller/ observed 3590
+  copies. All 3582 uploads in the previous drawing.tsv matched preceding
+  frame copies by slot, position, sprite and screen bytes. Eight more
+  copies at 900 had no next frame in this run.
   Next red test
-    drawing_helper_should_report_live_copies_and_forget_the_slot_after_return
+    actor_roster_should_use_the_live_dispatch_table_and_include_reused_slots
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

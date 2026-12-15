@@ -7,6 +7,7 @@ namespace NesRecompiler.Discovery;
 internal readonly record struct IndexedValue(TraceSite Load, byte Index, byte Value, int Frame, TraceSite? Scratch = null)
 {
     public int Base => Load.Code.Operand;
+    public TraceSite? Copy { get; init; }
 }
 
 internal sealed record Drawing(int Frame, int Slot, IndexedValue X, IndexedValue Y, byte ScreenX, byte ScreenY);
@@ -106,6 +107,10 @@ internal sealed class ActorTrace
         if (code.Operation == StoreAccumulatorZeroPage && source is { } value)
         {
             source = value with { Scratch = site };
+        }
+        if (source is { } originValue && code is { Operation: StoreAccumulator, Mode: AddressMode.AbsoluteX or AddressMode.AbsoluteY })
+        {
+            source = originValue with { Copy = site };
         }
         memory[address] = source;
         if (code is not { Operation: StoreAccumulator, Mode: AddressMode.ZeroPageX or AddressMode.AbsoluteX })

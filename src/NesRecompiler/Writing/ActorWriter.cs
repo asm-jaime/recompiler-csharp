@@ -57,6 +57,7 @@ internal sealed partial class GameplayWriter
                     }
                     """);
                 WriteLiveActors(files, storage, actor);
+                WriteDrawingHelpers(files, storage, actor);
                 WriteChecks(files, storage, actor);
                 var firstSteps = storage.Movements.GroupBy(step => step.Index)
                     .ToDictionary(group => group.Key, group => group.First().Frame);

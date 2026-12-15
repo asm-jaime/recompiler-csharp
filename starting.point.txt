@@ -126,6 +126,11 @@ Working baseline
   The generated game calls CanMove at the original branch. Rules/ alone
   builds with .NET. See howto.readable-output.txt for scope and limits.
 
+  A supported perpendicular turn can produce Movement.Turn, Update and
+  LiveActors for a separate turn routine and two ordered checks. Use
+  DrawingCopies.Drawn for live positions and screen copies through a
+  matched drawing helper. See Gameplay/README.txt for available bindings.
+
   Open resources/index.html for the tile finder. Edit CHR ROM sheets in
   resources/graphics/{sprites,backgrounds} and text in resources/palettes.
   See howto.change-png-resource.txt. The original image remains unchanged.
