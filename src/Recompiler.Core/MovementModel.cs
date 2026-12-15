@@ -37,22 +37,32 @@ public sealed record MovementModel(string Name, int CoordinateBits, IReadOnlyDic
 
 public sealed partial class MovementSource(MovementModel model)
 {
+    public string Values() =>
+        new ActorSource(model.Name, model.CoordinateType).Values();
+
+    public string Decode() => new ActorSource(model.Name, model.CoordinateType)
+        .Decode(model.Steps.Where(pair => model.UniqueSteps.Contains(pair.Value)));
+}
+
+public sealed class ActorSource(string name, string coordinateType)
+{
+
     public string Values() => $$"""
-        namespace Recovered.{{model.Name}};
+        namespace Recovered.{{name}};
 
         public enum Direction { {{string.Join(", ", Enum.GetNames<Direction>())}} }
         public enum Outcome { Idle, Blocked, Committed }
 
-        public readonly record struct Position({{model.CoordinateType}} X, {{model.CoordinateType}} Y);
+        public readonly record struct Position({{coordinateType}} X, {{coordinateType}} Y);
         public readonly record struct Actor(int Slot, Direction Request, Direction Facing, Position Position);
         public readonly record struct Proposal(Actor Actor, Position Target);
         public readonly record struct Result(Actor Actor, Outcome Outcome);
         public readonly record struct Drawing(int Slot, int Sprite, Position Screen);
         """;
 
-    public string Decode()
+    public string Decode(IEnumerable<KeyValuePair<int, Displacement>> steps)
     {
-        var cases = model.Steps.Where(pair => model.UniqueSteps.Contains(pair.Value))
+        var cases = steps
             .OrderBy(pair => pair.Key).Select(pair => $"        {pair.Key} => Direction.{pair.Value.Direction},");
         return $$"""
                 private Direction Decode(int code) => code switch

@@ -76,8 +76,17 @@ Level 3 progress
   copies. All 3582 uploads in the previous drawing.tsv matched preceding
   frame copies by slot, position, sprite and screen bytes. Eight more
   copies at 900 had no next frame in this run.
+
+  A separate caller failed on missing ActorRoster. The generated roster
+  reads a bounded descending loop and packed state through an indirect
+  handler table. A formerly unused slot moved in an unseen direction.
+  All 355 tests passed. Fresh roster/ passed 39 facts and both five-file
+  comparisons. Compared all 14400 end-of-frame slot snapshots to baseline
+  RAM across main and second. Movement handlers selected by state numbered
+  1127 and 1095 respectively. This measures eligibility, not calls or
+  persistent ownership. Other handlers remain unclassified.
   Next red test
-    actor_roster_should_use_the_live_dispatch_table_and_include_reused_slots
+    scalar_movement_should_follow_cell_offsets_veto_and_carry_in_both_axes
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
