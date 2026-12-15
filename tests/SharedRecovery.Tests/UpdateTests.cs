@@ -13,6 +13,44 @@ namespace SharedRecovery.Tests;
 public sealed class UpdateTests
 {
     [Test]
+    public void shared_choices_should_select_between_two_definitions_that_reach_one_store()
+    {
+        // Arrange
+        var programs = new[]
+        {
+            Nes("a5 20 f0 05 a9 04 4c 0b 80 a9 05 85 21 60"),
+            Genesis("4a38 9000 6706 143c 0004 6004 143c 0005 11c2 9001 4e75")
+        };
+        var wrongRegister = Genesis("4a38 9000 6706 143c 0004 6004 163c 0005 11c2 9001 4e75");
+        var wrongWidth = Genesis("4a38 9000 6706 143c 0004 6004 143c 0005 31c2 9002 4e75");
+        var differentExit = Nes("a5 20 f0 05 a9 04 4c 0d 80 a9 05 85 21 60");
+        var device = Nes("a5 20 f0 05 a9 04 4c 0b 80 a9 05 8d 07 20 60");
+        var recovery = new ChoiceRecovery();
+
+        // Act
+        var choices = programs.Select(graph => recovery.Discover(graph).Single()).ToArray();
+        var sources = choices.Select(choice => new ChoiceSource(choice).Write("Countdown")).ToArray();
+
+        // Assert
+        Assert.That(sources[0], Is.EqualTo(sources[1]));
+        Assert.That(choices.Select(choice => choice.Store.Address), Is.EqualTo(new uint[] { 0x800B, 0x210 }));
+        foreach (var source in sources)
+        {
+            var rule = CompileCountdown(source, "byte");
+            Assert.That(rule(0), Is.EqualTo(5));
+            Assert.That(rule(1), Is.EqualTo(4));
+            Assert.That(rule(255), Is.EqualTo(4));
+            var edited = CompileCountdown(source.Replace("WhenZero => 5", "WhenZero => 7"), "byte");
+            Assert.That(edited(0), Is.EqualTo(7));
+            Assert.That(edited(1), Is.EqualTo(4));
+        }
+        foreach (var rejected in new[] { wrongRegister, wrongWidth, differentExit, device })
+        {
+            Assert.That(recovery.Discover(rejected), Is.Empty);
+        }
+    }
+
+    [Test]
     public void flow_should_merge_reaching_definitions_across_branches_and_match_helper_returns_on_both_cpus()
     {
         // Arrange

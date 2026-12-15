@@ -337,8 +337,16 @@ Levels 6 and 7 in parallel with live recovery
   region incomplete. This analysis assumes balanced returns and does
   not prove arbitrary stack aliases or interrupt behavior. All 388 passed.
 
+
+  Shared choice test failed on missing analysis and emitter. Decoded
+  branches with two constant definitions and one store now yield the
+  same portable C# on both targets. Edited just the zero arm. Rejected
+  register and width mismatches, a different exit and a device store.
+  All 389 tests passed. Regenerated Battle City also matched all previous
+  numeric DLL runs and rejected unresolved replacements before play.
+
   Next red test
-    shared_choices_should_select_between_two_definitions_that_reach_one_store
+    nes_choice_should_execute_editable_arms_and_preserve_interior_entry_and_bus_order
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
