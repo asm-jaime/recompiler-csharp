@@ -130,6 +130,17 @@ public sealed partial class RecompiledMachine
         SetFlag(DecimalFlag, true);
     }
 
+    public byte ReadCounter(byte opcode)
+    {
+        Implied(opcode);
+        return opcode switch
+        {
+            0xE8 or 0xCA => State.X,
+            0xC8 or 0x88 => State.Y,
+            _ => throw new ArgumentOutOfRangeException(nameof(opcode))
+        };
+    }
+
     public void IncrementX()
     {
         Implied(0xE8);

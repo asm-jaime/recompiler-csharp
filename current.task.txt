@@ -631,8 +631,15 @@ Levels 6 and 7 in parallel with live recovery
   A carry-dependent change and an external exit stayed timed.
   All 422 tests passed.
 
+  Dendy loop executed zero of four calls. The new adapter fetches and
+  reads ahead as before. It updates the selected register and calls
+  Repeat with the current flag at the next instruction. Two iterations
+  matched all ten reads including the page crossing. The edited step
+  took one iteration. Resuming at the branch preserved X. All 423
+  tests passed.
+
   Next red test
-    dendy_counter_should_keep_page_crossing_reads_and_resume_on_the_live_flag_inside_the_loop
+    genesis_counter_should_update_only_the_low_word_and_use_a_live_branch_after_the_edit
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

@@ -18,6 +18,7 @@ internal sealed partial class GameplayWriter
             .Where(group => group.Count() == 1).ToDictionary(group => group.Key, group => group.Single());
         var graph = new NesEffects().Lift(sites.Values.Select(site => site.Code));
         WritePollingLoops(files, sites, graph);
+        WriteCounters(files, sites, graph);
         WriteChoices(files, sites, graph);
         foreach (var update in new ConditionalUpdateRecovery().Discover(graph))
         {
@@ -94,6 +95,30 @@ internal sealed partial class GameplayWriter
                 {{amounts.ProgramMembers()}}
                 }
                 """;
+        }
+    }
+
+    private void WriteCounters(Dictionary<string, string> files, Dictionary<uint, TraceSite> sites, EffectGraph graph)
+    {
+        foreach (var loop in new CounterRecovery().Discover(graph))
+        {
+            var change = sites[loop.Change.Address];
+            var branch = sites[loop.Branch.Address];
+            if (Operations.ContainsKey(change.Code) || Operations.ContainsKey(branch.Code))
+            {
+                continue;
+            }
+            var name = $"Counter_{change.Id}";
+            var member = $"Rule_{change.Id}";
+            files[$"Rules/{name}/Counter.cs"] = new CounterSource(loop).Write(name);
+            WriteUpdateAdapter(files, name, member);
+            Operations.Add(change.Code,
+                $"machine.Load{loop.Change.Register}({member}.Update(machine.ReadCounter(0x{change.Code.Opcode:X2})));");
+            Operations.Add(branch.Code, $"machine.BranchIfNotEqual(0x{branch.Code.Operand:X2}, {member}.Repeat(machine.Zero));");
+            bindings.Add((name, "Update", change.Code));
+            bindings.Add((name, "Repeat", branch.Code));
+            Record(name, "Change", change);
+            Record(name, "Branch", branch);
         }
     }
 

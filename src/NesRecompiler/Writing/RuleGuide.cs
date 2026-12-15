@@ -20,6 +20,7 @@ internal sealed partial class GameplayWriter
                 "UseZeroValue" or "WhenZero" or "WhenNonzero" => "Choice",
                 "Bit" or "KeepWaiting" => "Poll",
                 "Value" => "PairedValue",
+                "Update" or "Repeat" when files.ContainsKey($"Rules/{name}/Counter.cs") => "Counter",
                 "Update" => "RegisterUpdate",
                 "CanUpdateFromZeroFlag" or "Advance" => "Update",
                 _ => member.Split('.')[0]
@@ -93,6 +94,12 @@ internal sealed partial class GameplayWriter
                 }
                 guide.Add("    Pass a Button for one probe. Probes gives the frames. A tie or missing result leaves the association open.");
                 guide.Add("    Evidence belongs to the recording. It cannot identify a later occupant or establish ownership.");
+            }
+            if (files.ContainsKey($"{rules}/Counter.cs"))
+            {
+                guide.Add($"  {rules}/Counter.cs");
+                guide.Add("    Iterations runs the loop in isolation. Update changes the counter before Repeat tests for zero.");
+                guide.Add("    The game uses the same two methods separately so interrupts can change the flags.");
             }
             if (files.ContainsKey($"{rules}/Poll.cs"))
             {

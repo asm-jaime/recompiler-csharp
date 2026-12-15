@@ -5,6 +5,60 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void dendy_counter_should_keep_page_crossing_reads_and_resume_on_the_live_flag_inside_the_loop()
+    {
+        // Arrange
+        var bytes = new byte[0x104];
+        Convert.FromHexString("4CFE80").CopyTo(bytes, 0);
+        Convert.FromHexString("CAD0FD4C0181").CopyTo(bytes, 0xFE);
+        var cartridge = Cartridge(Convert.ToHexString(bytes));
+        var files = Trace(cartridge, 1);
+        var game = CompileGameSources(files);
+        var baseline = new SourceCompiler().Compile(new NesPipeline().Compile(cartridge).Source);
+        (CpuState[] Steps, BusAccess[] Accesses, RuleVisit[] Visits) Run(IRecompiledProgram program, ushort entry, byte status)
+        {
+            var bus = new FlatBus { ImageSha256 = cartridge.ImageSha256, Map = cartridge.ProgramOffset };
+            cartridge.ProgramRom.Span.CopyTo(bus.Memory.AsSpan(0x8000));
+            var machine = new RecompiledMachine(bus, new CpuState(entry, 0xFD, 0, 2, 3, status));
+            var steps = new List<CpuState>();
+            var accesses = new List<BusAccess>();
+            var visits = new List<RuleVisit>();
+            machine.BusAccessed += accesses.Add;
+            machine.RuleCompleted += visits.Add;
+            do
+            {
+                program.Step(machine);
+                steps.Add(machine.State);
+            }
+            while (machine.ProgramCounter != 0x8101 && steps.Count < 8);
+            return (steps.ToArray(), accesses.ToArray(), visits.ToArray());
+        }
+
+        // Act
+        var actual = Run(game, 0x80FE, 0x65);
+        var expected = Run(baseline, 0x80FE, 0x65);
+        var resumed = Run(game, 0x80FF, 0x67);
+
+        // Assert
+        Assert.That(actual.Steps, Is.EqualTo(expected.Steps).And.Length.EqualTo(4));
+        Assert.That(actual.Accesses, Is.EqualTo(expected.Accesses).And.Length.EqualTo(10));
+        Assert.That(actual.Accesses[5].Address, Is.EqualTo(0x81FE));
+        Assert.That(actual.Visits.Select(visit => visit.Rule), Is.EqualTo(new[]
+        {
+            "Counter_000FE_80FE.Update", "Counter_000FE_80FE.Repeat",
+            "Counter_000FE_80FE.Update", "Counter_000FE_80FE.Repeat"
+        }));
+        Assert.That(resumed.Steps.Single().X, Is.EqualTo(2));
+        Assert.That(resumed.Visits.Single().Rule, Does.EndWith(".Repeat"));
+        const string path = "Rules/Counter_000FE_80FE/Counter.cs";
+        Assert.That(((IRuleMap)game).RuleLocations.Select(location => location.Source), Is.All.EqualTo(path));
+        files[path] = files[path].Replace("value - 1", "value - 2");
+        var edited = Run(CompileGameSources(files), 0x80FE, 0x65);
+        Assert.That(edited.Steps.Length, Is.EqualTo(2));
+        Assert.That(edited.Steps.Last(), Is.EqualTo(actual.Steps.Last()));
+    }
+
+    [Test]
     public void dendy_polling_should_run_the_recovered_bit_and_repeat_test_at_separate_boundaries()
     {
         // Arrange
