@@ -11,7 +11,7 @@ internal sealed class ProjectFiles
     private const int TitleLength = 48;
 
     public WrittenProject Write(byte[] rom, string outputFolder, string? name, IReadOnlyDictionary<string, string> supportFiles,
-        IReadOnlyDictionary<string, string> sources, int routineCount, IEnumerable<string> targets)
+        IReadOnlyDictionary<string, string> sources, int routineCount, Recompiler.Core.AmountBindings amounts, RuleGuide guide)
     {
         var title = Title(rom);
         var image = Convert.ToHexStringLower(SHA1.HashData(rom));
@@ -24,7 +24,8 @@ internal sealed class ProjectFiles
             ["Directory.Build.props"] = "<Project>\n</Project>\n",
             [".gitignore"] = "bin/\nobj/\nartifacts/\n*.bin\n*.sram\ncrash.txt\ninput.settings\ncommand.release.settings\nresources/\n",
         };
-        new Recompiler.Core.ModTemplate().AddTo(files, image, targets);
+        new Recompiler.Core.ModTemplate().AddTo(files, image, amounts.Targets);
+        guide.Write(files, new GenesisProfile(rom), projectName, amounts);
         foreach (var (path, content) in sources)
         {
             files[$"Recompiled/{path}"] = content;

@@ -426,8 +426,16 @@ Levels 6 and 7 in parallel with live recovery
   both standalone generation and the raw report. All 398 passed.
   Inspected map-city. 39 facts and both five-file comparisons passed.
 
+
+  Genesis output lacked both guide files. Shared the target profile
+  between CLI and generator. map.txt and Recompiled/Rules/README.txt
+  now link portable changes, host calls and DLL targets. All 399 passed
+  including a PAL fixture. Fresh genesis-maps NTSC builds verified 203
+  links to 178 rule files. Example inputs reached 45 rules. All six
+  captures matched genesis-pair. Resource pictures and sound matched.
+
   Next red test
-    genesis_map_should_connect_profile_portable_rules_timed_calls_and_mod_targets
+    loader_should_identify_invalid_manifest_shapes_and_missing_files_before_play
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

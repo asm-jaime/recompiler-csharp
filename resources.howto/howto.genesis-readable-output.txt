@@ -5,6 +5,18 @@ Run genesis-recompile as usual. The CLI reports data groups and the number of ro
 to them. The shared count is included in the grouped count. Discovery uses only the decoded program.
 It needs no gameplay recording, address list or game-specific names.
 
+Start at map.txt
+  Check the region, clock and approximate instruction timing. Open Recompiled/Rules/README.txt
+  when present. Pick a source path from rule-visits.tsv after a --script run. Find that file in
+  the guide for editable members, matching DLL targets and the routines that can call them.
+  A rule can occur in more than one emitted routine. Counts use the decoded instruction site.
+  Multiple calls can come from one decision. Compare the same input before and after an edit.
+
+  Copy Recompiled/Rules into an empty .NET 10 project to try the rules independently. Observe
+  Calculated on the named amount object for a computed register change before the store. Use
+  the timed source to check what happens after that calculation. Read Contracts/README.txt to
+  build a separate mod. An amount target can affect several rules.
+
 Running a pass in isolation
   GenesisPipeline.Compile takes ROM bytes. To compare several configurations, decode once and use
   Analyze with the same RoutineMap. An empty pass list gives the original instruction-level baseline.

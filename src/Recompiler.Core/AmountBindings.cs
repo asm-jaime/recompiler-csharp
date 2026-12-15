@@ -5,6 +5,8 @@ public sealed class AmountBindings
     private readonly List<(string Target, string Name, string Maximum)> rules = [];
     public IEnumerable<string> Targets => rules.Select(rule => rule.Target).Distinct().Order(StringComparer.Ordinal);
 
+    public IEnumerable<string> TargetsFor(string name) => rules.Where(rule => rule.Name == name).Select(rule => rule.Target);
+
     public void Add(RegisterUpdate update, string name)
     {
         var field = update.Load.Field!;

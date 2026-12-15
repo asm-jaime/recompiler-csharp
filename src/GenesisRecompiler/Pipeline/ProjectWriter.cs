@@ -17,8 +17,9 @@ public sealed class ProjectWriter(GenesisPipeline pipeline)
     {
         var compilation = pipeline.Compile(rom);
         var amounts = new Recompiler.Core.AmountBindings();
-        var sources = new RoutineSourceWriter().WriteFiles(compilation, ProjectFiles.ProgramClass, amounts);
-        var project = new ProjectFiles().Write(rom, outputFolder, name, supportFiles, sources, compilation.Program.Routines.Count, amounts.Targets);
+        var guide = new RuleGuide();
+        var sources = new RoutineSourceWriter { Guide = guide }.WriteFiles(compilation, ProjectFiles.ProgramClass, amounts);
+        var project = new ProjectFiles().Write(rom, outputFolder, name, supportFiles, sources, compilation.Program.Routines.Count, amounts, guide);
         var data = compilation.Analysis;
         return project with
         {

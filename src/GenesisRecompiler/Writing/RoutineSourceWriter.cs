@@ -7,6 +7,8 @@ namespace GenesisRecompiler.Writing;
 
 public sealed class RoutineSourceWriter
 {
+    internal RuleGuide? Guide { get; init; }
+
     private const string MethodIndent = "    ";
     private const string StatementIndent = "        ";
     private const int TableRowLength = 12;
@@ -46,6 +48,8 @@ public sealed class RoutineSourceWriter
             }
             var name = $"Update_{update.Change.Address:X6}";
             files.Add($"Rules/{name}.cs", new ConditionalUpdateSource(update).Write(name));
+            Guide?.Add(name, "Edit CanUpdate for zero versus nonzero or Amount for the timed change.",
+                update.Branch.Address, update.Change.Address);
             var member = $"Rule_{update.Change.Address:X6}";
             source.Append($"    internal readonly Recovered.{name} {member} = new();\n");
             updates.Add(update.Change.Address, member);
@@ -56,6 +60,7 @@ public sealed class RoutineSourceWriter
             var address = update.Change.Address;
             var name = $"Update_{address:X6}";
             files.Add($"Rules/{name}.cs", new RegisterUpdateSource(update).Write(name));
+            Guide?.Add(name, $"Edit OriginalAmount. Observe the computed change through Amounts.{name}.Calculated.", address);
             amounts.Add(update, name);
             updates.Add(address, $"Amounts.{name}");
         }
@@ -64,6 +69,7 @@ public sealed class RoutineSourceWriter
             var address = pair.Load.Address;
             var name = $"Update_{address:X6}";
             files.Add($"Rules/{name}.cs", new PairedValueSource(pair).Write(name));
+            Guide?.Add(name, "Edit OriginalValue. The game reads Value once before the two writes.", address);
             amounts.Add(pair, name);
             updates.Add(address, $"Amounts.{name}");
         }
@@ -77,6 +83,7 @@ public sealed class RoutineSourceWriter
             var name = $"Update_{choice.Branch.Address:X6}";
             files.Add($"Rules/{name}.cs", new ChoiceSource(choice).Write(name));
             source.Append($"    internal readonly Recovered.{name} Rule_{choice.Branch.Address:X6} = new();\n");
+            Guide?.Add(name, "Edit UseZeroValue, WhenZero or WhenNonzero. Only the selected arm runs.", sites);
             foreach (var address in sites)
             {
                 choices.Add(address, choice);
@@ -106,6 +113,15 @@ public sealed class RoutineSourceWriter
             foreach (var routine in group)
             {
                 destination.Append('\n');
+                if (Guide is { } guide)
+                {
+                    var file = group.Key switch
+                    {
+                        null => $"{className}.cs",
+                        _ => $"Behaviour/{group.Key}.cs"
+                    };
+                    guide.Locate(routine, file);
+                }
                 WriteRoutine(destination, routine, entries, resumePoints[routine.Entry], data, updates, choices);
             }
 

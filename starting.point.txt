@@ -47,6 +47,8 @@ Genesis / Mega Drive
   dotnet run -c Release --project OUT -- GAME.bin
   GenesisPipeline uses src/Recompiler.Core to run discovery passes over
   decoded 68000 routines. The CLI embeds the Genesis runtime and host.
+  Start in map.txt and follow Recompiled/Rules/README.txt for editable
+  members, DLL targets and links back to timed routines.
   An immediate conditional quick update can generate Recompiled/Rules/.
   The timed game calls the predicate with the zero flag and reads Amount.
   Only zero versus nonzero is available there. Keep exact value tests

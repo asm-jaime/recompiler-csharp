@@ -1,6 +1,6 @@
 using GenesisRecompiler.Runtime.Hardware;
 
-namespace GenesisRecompiler.Cli;
+namespace GenesisRecompiler;
 
 public sealed class GenesisProfile(byte[] image)
 {
