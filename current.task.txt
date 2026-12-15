@@ -1,12 +1,17 @@
-TASK  Make video scenes editable in recompiled Genesis and NES / Dendy games
-STATUS  Open 2026-12-16. Investigation complete. Implementation has not started.
+TASK  Recover editable resources from ROM data flow, starting with graphics
+STATUS  Open 2026-12-16. Scope revised. Implementation starts next thread.
 
 Goal
-  Open a scene by name, find a sprite, background or palette, edit its
-  source file and see the change in the standalone game. Recover graphics
-  for the whole cartridge, including scenes no extraction run visited.
-  Start with Uncharted Waters New Horizons (UWNH2) on Genesis and prove
-  the shared design on Dendy with Battle City.
+  During ROM to C# recompilation, infer what data represents from the
+  operations that consume it. Connect generated code to editable files
+  in both directions. A developer can follow a drawing call to its art,
+  see which other calls share the bytes, change the art and verify the
+  result in the standalone game.
+
+  Build a shared analysis for Genesis and NES / Dendy. Deliver graphics,
+  palettes and their selection tables first. Recover assets across the
+  cartridge, including entries an extraction run never used. Start with
+  Uncharted Waters New Horizons (UWNH2) and prove the design on Battle City.
 
   First user example
     Generate from an opening run that never reaches battle. Find a battle
@@ -14,28 +19,80 @@ Goal
     kinds that share it. Edit the source, enter battle for the first time
     and verify the changed ship. Undo and reproduce the original run.
 
-  A scene describes what the game loads and draws for a place or moment.
-  Edit the graphics and palette sources in this task. The first scene
-  lists describe placement. Moving actors, editing scripts and changing
-  background cell maps belong to a later layout task.
+  Scene names and lists are optional navigation. A neutral group and
+  index are enough to edit a picture. No need to classify NPCs, deaths,
+  collisions, animations or scene transitions. Editing map layouts and
+  scripts is separate work. Other consumers such as text, sound and
+  indirect calls can reuse the analysis later.
 
 Start here
   Read AGENTS.md, starting.point.txt and resources.history/task.scene-feasibility.txt.
   In resources.howto/ read howto.take-a-task.txt, howto.write-tests.txt,
   howto.change-png-resource.txt and howto.genesis-change-png-resource.txt.
-  The original local brief is
-  task.make-scenes-editable.txt. Its addresses and names are leads for
-  private verification. This checkout contains both recompiler targets.
+  Read src/Recompiler.Core/EffectGraph.cs and DefinitionFlow.cs and the
+  two target adapters. See tests/SharedRecovery.Tests for examples using
+  both decoders. The original local brief, task.make-scenes-editable.txt,
+  supplies private leads for verification. This task sets the scope.
 
   Preserve existing projects and user edits. Generate fresh builds outside
   the checkout. Keep the UW port read-only. Keep images, saves, mappings,
   aliases and recordings private. The recompiler, tests and generated games
   must build independently of any sibling. Use the repository directly.
-  Changes to assistant skills are separate work.
+  Do not use or update assistant skills for this task.
 
-Next action
+Why follow data across routines
+  In the UWNH2 title run only 20 of 136 executed routines touched video
+  ports directly. The RAM unpacker had no video access. In Battle City
+  only 10 of 139 executed routines touched video ports or sprite DMA.
+  A sprite writer prepared ordinary RAM for a later upload. These counts
+  describe the tested inputs. Classifying whole methods by their port
+  accesses would miss useful sources and include unrelated calculations.
+
+First test
   Start with one failing NUnit test in tests/GenesisRecompiler.Tests
-    scene_manifest_should_keep_two_uses_of_one_tile_with_different_palettes
+    video_upload_should_trace_a_source_through_a_helper_to_the_rom_table_entry
+
+  Hand-assemble a small 68000 program in memory. A caller selects an
+  entry from a bounded pointer table and passes its source to a helper.
+  The helper uploads a complete pattern to a known VRAM destination.
+  Include unrelated data with identical bytes. Decode the actual program.
+  Assert the selected table entry, exact ROM range, helper call, upload
+  site and destination without matching by pixel hash. Relocate the data
+  in a follow-up test. Then recover a second valid entry without running
+  that selection and reject an unproven table bound.
+
+  Verify the intended failure, make the smallest general change, then run
+  dotnet test for the full solution. Repeat one test at a time. Record
+  progress, observed failures, decisions and the next test here.
+
+1. Trace known consumers back to their sources
+  Use decoded instructions and mapped operands. Start at operations whose
+  hardware destination and access mode are known. A video port access
+  proves the access. Determine its purpose from the command, address,
+  register state and subsequent use. Separate status reads and control
+  writes from transfers of pattern, palette, cell and sprite data.
+
+  Extend shared interprocedural data-flow analysis in Recompiler.Core.
+  Trace arguments backward across calls and returns, register and stack
+  definitions, joins, RAM buffers, queues and decompression. Follow
+  constants, indexed loads, nested lookups and pointer arithmetic. Recover
+  table bounds from evidence and enumerate valid entries, including ones
+  absent from the trace. Stop at unresolved aliases or conflicting writes
+  and report the missing link. Keep target hardware details in adapters.
+
+  Recognize unpackers, uploads, palette loaders, cell writers and sprite
+  list builders by behavior. Preserve original instruction locations and
+  mapped source bytes. Never depend on game names, fixed game addresses,
+  captured answers or parsing generated C# in production analysis.
+
+2. Follow the bytes forward to each use
+  Track which source occupies each tile slot when it is used. Join static
+  references with runtime evidence. Recover shape, frame selection and
+  colors from consumers. A transfer alone cannot establish a picture's
+  dimensions. One source can have several arrangements and palettes.
+
+  Next Genesis fixture
+    resource_should_keep_two_uses_of_one_tile_with_different_palettes
 
   Build a small video program in memory. Use the same uploaded pattern in
   two cells with different palette lines and flips in one frame. Assert
@@ -44,16 +101,12 @@ Next action
   VideoUploadRecorder.Mark currently skips later uses of that tile in the
   same frame. Keep existing extraction behavior working.
 
-  Verify the intended failure, make the smallest general change, then run
-  dotnet test for the full solution. Repeat one test at a time. Record
-  progress, observed failures, decisions and the next test here.
   First Dendy test in tests/NesRecompiler.Tests
-    scene_manifest_should_distinguish_banked_tiles_at_the_same_ppu_address
+    resource_should_distinguish_banked_tiles_at_the_same_ppu_address
 
-1. Capture sources and uses
-  Share the scene, source, frame, palette and placement model in
-  Recompiler.Core. Give each source a stable identity tied to the verified
-  image and mapped bytes. Store each use separately. Record layer, position,
+  Share the resource and use model across both targets. Give each source
+  a stable identity tied to the verified image and mapped bytes.
+  Store each use separately. Record layer, position,
   dimensions, tile order, flips, priority, palette selection, time and origin.
   Distinguish a source from a VRAM slot, a screen location and a pixel hash.
   Preserve overwrites, partial uploads, reused slots and changes during a
@@ -74,35 +127,32 @@ Next action
     timing. Group sprite parts only with evidence from the game.
     A sampled pixel map alone loses hidden layers and repeated instances.
 
-2. Recover the source chains
-  Identify unpackers, uploads, palette loaders, cell writers and sprite
-  list builders by decoded behavior. Link their callers, arguments and
-  writes to generated C# and cartridge bytes. Follow constants, table
-  lookups, nested indices, frame selection, copies through RAM and queues.
-  Enumerate bounded tables including unused entries. Record unresolved
-  bounds or ambiguous writes. Never depend on a game name, fixed address
-  or a captured answer in production code.
-
-  Join static evidence with runs. Preserve multiple palettes, transitions
-  and fades. Report observed uses, proven static references, inferred
-  groups, private names and unknowns separately. Accept names from private
+  Preserve multiple palettes, transitions and fades. Report observed
+  uses, proven static references, inferred groups, private names and
+  unknowns separately. Accept names from private
   inputs without changing identity. Keep neutral labels when roles are
   unclear. List every candidate piece once, including unresolved pieces
   and data that may be maps rather than art.
 
-3. Generate the editing files
+3. Generate readable C# and editing files
+  Emit typed references to the recovered tables, graphics, frames and
+  palettes. Show the actual selection and upload in executable C# where
+  proven. Preserve instruction boundaries, ordered hardware effects and
+  fallback for unsupported paths. Link each use to the original bytes,
+  its generated caller and its editable file. Link back from the file
+  to every known caller and report unresolved references.
+
   Under resources/ write
-    scenes/<scene>.txt          Layers, assets, frames, palettes and sources
-    graphics/<kind>/<name>.png  Indexed art in its real shape, frames side by side
-    graphics/<kind>/<name>.txt  Storage order, dimensions, references and evidence
-    palettes/<scene>.png        Genesis palette lines when their source is known
+    graphics/<group>/<id>.png   Indexed art in its real shape, frames side by side
+    graphics/<group>/<id>.txt   Storage order, dimensions, references and evidence
+    palettes/<id>.png           Genesis palette lines when their source is known
 
   Preserve Dendy palette text, the tile finder and existing Genesis
   extraction and replacement workflows. Link from map.txt to a generated
   guide with a concrete edit, affected uses, verification and undo.
-  Keep a single editable owner for shared bytes. Let scenes and names
-  reference it. Retain raw sheets for unknown pieces. Flag incomplete
-  colors and sources. Preserve edits on repeated extraction.
+  Keep a single editable owner for shared bytes. Optional scene lists
+  and aliases reference that owner. Retain raw sheets for unknown pieces.
+  Flag incomplete colors and sources. Preserve edits on repeated extraction.
 
 4. Load changes back
   Reverse the layout, validate indices and dimensions, and encode the
@@ -118,6 +168,12 @@ Next action
   game. Preserve existing mod contracts, saves, --original and undo.
 
 5. Prove the result
+  Generate and build the standalone C# in isolation. Demonstrate a source
+  file edit reaching the original consumer on each target. Check that all
+  aliases see it and an unrelated identical pattern stays unchanged. Test
+  the same shared analysis with relocated operands and different registers.
+  Measure automatic recovery separately from user-supplied names.
+
   Fast fixtures cover shared tiles, distinct sources with identical bytes,
   changing palettes, flips, multi-cell sprites, slot reuse, table aliases,
   unseen entries, malformed edits and lossless round trips. Keep real
