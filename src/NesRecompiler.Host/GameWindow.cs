@@ -35,8 +35,9 @@ internal sealed partial class GameWindow : IDisposable
     private nint texture;
     private uint device;
 
-    public void Play(DendyConsole console, IRecompiledProgram program, int limit)
+    public void Play(DendyConsole console, IRecompiledProgram program, int limit, TextWriter? output)
     {
+        var log = output switch { null => null, _ => new InputLog(output) };
         Check(SDL_Init(0x20));
         SDL_SetHint("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "1");
         if (SDL_InitSubSystem(0x2000) == 0)
@@ -121,6 +122,7 @@ internal sealed partial class GameWindow : IDisposable
             console.PlayerTwo = Buttons(keys, [14, 13, 24, 12, 26, 22, 4, 7]);
             console.PlayerOne |= ReadController(controllers[0]);
             console.PlayerTwo |= ReadController(controllers[1]);
+            log?.Capture(console);
             console.RunFrame(program);
             if (!muted && device != 0)
             {

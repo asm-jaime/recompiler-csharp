@@ -11,6 +11,7 @@ internal sealed partial class PictureUnit
     private readonly bool fourScreen;
     private readonly bool vertical;
     private byte spriteAddress;
+    public byte SpriteAddress => spriteAddress;
     private byte control;
     private byte mask;
     private byte status;

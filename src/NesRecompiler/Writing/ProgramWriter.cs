@@ -62,15 +62,24 @@ internal sealed class ProgramWriter
     }
 
     public string Method(string name, IEnumerable<Instruction> instructions, bool banked,
-        Func<Instruction, string> statement, string fallback = "throw Missing(machine);")
+        Func<Instruction, string> statement, string fallback = "throw Missing(machine);",
+        Action<Instruction, int>? locate = null)
     {
         var key = banked switch
         {
             true => "machine.ProgramOffset(0)",
             false => "machine.ProgramCounter"
         };
+        var header = $$"""
+                private void {{name}}(RecompiledMachine machine)
+                {
+                    switch ({{key}})
+                    {
+            """;
+        var line = header.Count(character => character == '\n') + 1;
         var cases = instructions.Select(instruction =>
         {
+            locate?.Invoke(instruction, line++);
             if (!banked)
             {
                 var offsets = $"0x{instruction.ProgramOffset:X4}";
@@ -92,10 +101,7 @@ internal sealed class ProgramWriter
             return $"            case 0x{instruction.ProgramOffset:X5}{guard}: {statement(instruction)} return;";
         });
         return $$"""
-                private void {{name}}(RecompiledMachine machine)
-                {
-                    switch ({{key}})
-                    {
+            {{header}}
             {{string.Join(Environment.NewLine, cases)}}
                         default: {{fallback}}
                     }

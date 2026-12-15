@@ -68,6 +68,15 @@ Working baseline
   ProjectSource emits partial classes in Recompiled/ for reset, interrupts,
   routines, data, dispatch and unresolved candidates. Keep fallbacks executable.
   The generated project has no Roslyn dependency. See howto.readable-output.txt.
+  Start in map.txt. A trace records effective work RAM accesses, frame samples,
+  port activity, indexed loops, OAM copies and button experiments. Observations
+  describe this run. Names retain addresses and describe patterns. Follow
+  fields.tsv writer PRG offsets to instructions.tsv Source for file and line.
+  Generated Facts/Facts.csproj replays selected observations with no test SDK.
+  Use --play --input-log FILE and --trace FRAMES [--probe-frame N] --input FILE.
+  --record supports --input, --frames, --watch-write, --break, --ram and
+  --save-state/--load-state deterministic replay checkpoints. See editing.txt.
+
   Open resources/index.html for the tile finder. Edit CHR ROM sheets in
   resources/graphics/{sprites,backgrounds} and text in resources/palettes.
   See howto.change-png-resource.txt. The original image remains unchanged.

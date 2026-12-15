@@ -12,7 +12,7 @@ if (args is ["--version"])
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: nes-recompile image.nes output-directory [hex-entry ...] [--mmc3-banks first-prg count-prg first-chr count-chr] [--trace frames [frame=buttons ...] | --static]");
+    Console.Error.WriteLine("Usage: nes-recompile image.nes output-directory [hex-entry ...] [--mmc3-banks first-prg count-prg first-chr count-chr] [--trace frames [--probe-frame N] [--input FILE] [frame=buttons ...] | --static]");
     return 2;
 }
 
@@ -39,6 +39,12 @@ try
         options = options[5..];
     }
     var cartridge = NromCartridge.FromINes(image);
+    int? probeFrame = null;
+    if (options is ["--trace", _, "--probe-frame", var start, ..])
+    {
+        probeFrame = int.Parse(start);
+        options = [.. options[..2], .. options[4..]];
+    }
     Replay? replay = options switch
     {
         ["--trace", var frames, .. var changes] => Replay.Parse(frames, changes),
@@ -56,7 +62,11 @@ try
     else
     {
         Console.WriteLine($"Tracing generated C# for {replay.Frames} Dendy frames");
-        map.Run(new TraceCompiler().Compile(compilation.Source), replay.Frames, replay.Changes);
+        map.Run(new TraceCompiler().Compile(compilation.Source), replay.Frames, replay.Changes, replay.Second, probeFrame);
+        foreach (var failure in map.IncompleteProbes)
+        {
+            Console.Error.WriteLine($"Input experiment incomplete: {failure}");
+        }
     }
     var files = new ProjectSource().Write(compilation, cartridge, map);
     Directory.CreateDirectory(output);
@@ -92,6 +102,8 @@ try
             <Nullable>enable</Nullable>
           </PropertyGroup>
           <ItemGroup>
+            <Compile Remove="Facts/**/*.cs" />
+            <None Update="instructions.tsv" CopyToOutputDirectory="PreserveNewest" />
             <None Update="resources/graphics/**/*.png;resources/palettes/*.txt;resources/graphics.txt;resources/index.html;resources/graphics/*.tsv"
                   CopyToPublishDirectory="PreserveNewest" />
           </ItemGroup>
@@ -103,6 +115,48 @@ try
         return new GameHost().Run(args, new RecompiledProgram(), "{{cartridge.ImageSha256}}");
         """);
     File.WriteAllText(Path.Combine(output, "editing.txt"), """
+        Read map.txt first. It summarizes this Dendy trace. For static projects regenerate
+        into an empty folder with --trace FRAMES and input changes to collect runtime evidence.
+        Use hexadecimal addresses and PRG offsets. Counts and frame numbers are decimal.
+
+        Find an edit
+          1. Pick a button response in input.tsv or a coordinate in sprites.tsv.
+             A difference can be indirect. Check the frame, slot and source at another moment.
+          2. Look up the RAM byte in fields.tsv. WritersPRG and ReadersPRG give offset:count.
+             Indexed and indirect accesses use the effective address. Interrupt pushes are
+             labeled interrupt. Data reads exclude dummy reads. RMW records both writes.
+          3. Match PRG in instructions.tsv. Source gives file:line as generated.
+             After edits, use Method and the case label. See routines.tsv for roles.
+             objects.tsv lists regularly spaced fields touched in observed backward loops.
+             relations.tsv counts shrinking byte distances and equality coincidences.
+             phases.tsv lists changes in executed methods and coincident state changes.
+             Treat these patterns as candidates. Unseen paths can behave differently.
+
+        From this directory, build with dotnet build Game.csproj -c Release.
+        Use dotnet bin/Release/net10.0/Game.dll rom.nes followed by one of these examples.
+          --play --input-log pads.txt
+          --record before 200 --input pads.txt --no-mods
+          --record watch 200 --input pads.txt --frames 50-60 --watch-write 0311
+          --record stop 200 --input pads.txt --frames 50-60 --break 00049 --ram 0300-0311
+          --record first 200 --input pads.txt --save-state 100 checkpoint.txt
+          --record rest 200 --load-state checkpoint.txt 140=80 150=00
+        Substitute your image, final frame and addresses. Input lines are frame=P1 or
+        frame=P1,P2 in hex button masks. Pass --input pads.txt to --trace FRAMES too.
+        Use --trace FRAMES --probe-frame N to add each P1 button from N in separate runs.
+        By default probes start at the first of the last 60 frames if P1 was read.
+        --frames N or --frames N-M limits debug output and breaks. --ram dumps at
+        the recorded boundary or just before a breakpoint. --watch-write keeps running.
+        A checkpoint stores cartridge identity and the input prefix. Load replays that
+        prefix from power-on. Use the same code, resources and deterministic mods.
+        Supply only later changes with absolute frame numbers. Battery saves used by
+        --play are separate. Recordings and traces start without that persistent save.
+
+        Traced projects include Facts/GameFacts.cs. Run the recorded checks with
+          dotnet run -c Release --project Facts -- rom.nes
+        Append bin/Release/net10.0 to include approved DLLs there. A changed fact
+        exits with code 1. Compare the same inputs after undo. Patterns and checks
+        cover this trace only. Inspect the detailed TSV rows before assigning meaning.
+
         Open resources/index.html to find sprites and backgrounds. See resources/graphics.txt.
         Run command.play.sh or command.play.ps1 after saving changes.
         See gameplay-mods.txt for trusted DLLs, RAM, controller and instruction hooks.

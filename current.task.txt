@@ -1,5 +1,42 @@
 TASK  Let the recompiler describe a game: data map, map.txt, fact tests and debug options
-STATUS  Prepared 2026-12-15. Implementation has not started.
+STATUS  In progress 2026-12-15. Trace guide, debug tools and generated checks implemented.
+
+Progress 2026-12-15
+  Steps 1-8 now have synthetic tests including exact map text, generated C# compilation,
+  a broken timer, effective RAM access, input and source line lookups. The portable skill
+  starts at map.txt and its ram command uses observed writer and reader sites when present.
+  The static path preserves direct lookups. No installed skill or published release changed.
+
+  A 900-frame private Dendy session recorded from windowed play replayed to the same
+  terminal PC, cycles and RAM marker. Generating the project with --probe-frame 800 took
+  16.68 s including CLI startup, Roslyn and export. fields.tsv was 144770 bytes. The guide
+  identified indexed tables, button-responsive OAM coordinates and routine roles. All
+  33 checks passed. A separate 900-frame private script passed 33 checks. Disabling one
+  counter increment in a disposable copy failed exactly its counter check.
+
+  Replay compatibility with --no-mods passed for all five files on one 200-frame NROM
+  run and two 150-frame MMC3 runs. BizHawk 2.11 check-dendy.sh passed. The independent
+  200-frame Dendy comparison matched RAM, pixels and 60976 events, with the known
+  one-cycle offset on 48640 DMA writes. Standalone project, split, graphics, selection,
+  window, mods, mod-release and release checks passed on Linux. All 140 fast tests passed
+  in Debug and Release. Packaged Linux and Windows x64 archives and ran verify-release.py
+  on Linux, including the synthetic indexed and indirect lookup. Windows execution untested.
+
+  Limits and next work
+    Checkpoints reconstruct the deterministic input prefix. They cannot capture hidden
+    state in nondeterministic DLLs or a battery save used by windowed play. The input
+    experiment can run up to eight additional replays. Classification is heuristic.
+    A sprite coordinate responding to input can be a downstream effect. Current copy
+    links require adjacent loads and stores. Tables require regular indexed addresses
+    inside a backward branch. Phases are changes in routine sets and can be short.
+    Numeric equality and smaller distances cannot establish a collision or intent.
+    Fact checks cover the summary, using RAM histories and executed sites. They do
+    not prove the interpretation of a role or cover every TSV row.
+
+    Next verify which responsive sprite belongs to a controlled object across two
+    encounters. Run the separate unassisted Qwen4 trial from resources.history/
+    skill-improvement/current.task.txt with an isolated agent runner and private inputs.
+    No Qwen4 trial result yet. Keep this task open through that verification.
 
 Why
   The Qwen4 modding trial is parked in resources.history/skill-improvement/. Its research showed

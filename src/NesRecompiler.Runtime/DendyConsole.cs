@@ -49,6 +49,7 @@ public sealed partial class DendyConsole : IConsoleBus
         set => picture.Sampled = value;
     }
     public GraphicsOverrides Graphics => picture.Graphics;
+    public byte SpriteAddress => picture.SpriteAddress;
     public byte[] Pixels => picture.Pixels;
     public ReadOnlySpan<short> Samples => audio.Samples;
     public bool IrqAsserted => audio.Interrupt || memory.Mapper?.Interrupt == true;

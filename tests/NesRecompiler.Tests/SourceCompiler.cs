@@ -28,6 +28,21 @@ internal sealed class SourceCompiler
         return type.GetMethod("Step")!.CreateDelegate<Action<int, RecompiledMachine>>(Activator.CreateInstance(type));
     }
 
+    public string[] CheckFacts(Dictionary<string, string> files, NromCartridge cartridge)
+    {
+        var sources = files.Where(file => file.Key.EndsWith(".cs") && !file.Key.StartsWith("Facts/"))
+            .Select(file => file.Value).Append(files["Facts/GameFacts.cs"]);
+        var references = new[] { typeof(object).Assembly, Assembly.Load("System.Runtime"), Assembly.Load("System.Collections"),
+            typeof(RecompiledMachine).Assembly, typeof(Host.GameHost).Assembly }.Select(assembly => MetadataReference.CreateFromFile(assembly.Location));
+        var compilation = CSharpCompilation.Create("GameFacts", sources.Select(source => CSharpSyntaxTree.ParseText(source)),
+            references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new MemoryStream();
+        var result = compilation.Emit(stream);
+        Assert.That(result.Success, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
+        var type = Assembly.Load(stream.ToArray()).GetType("GameFacts", throwOnError: true)!;
+        return (string[])type.GetMethod("Check")!.Invoke(Activator.CreateInstance(type), [cartridge, null])!;
+    }
+
     private Type CompileType(string source)
     {
         var references = new[] { typeof(object).Assembly, Assembly.Load("System.Runtime"), typeof(RecompiledMachine).Assembly }

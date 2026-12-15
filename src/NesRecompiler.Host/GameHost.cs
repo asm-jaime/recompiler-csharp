@@ -2,7 +2,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler.Host;
 
-public sealed class GameHost
+public sealed class GameHost(string? instructionMap = null)
 {
     public int Run(string[] args, IRecompiledProgram program, string expectedImage)
     {
@@ -11,7 +11,7 @@ public sealed class GameHost
         args = args.Where(arg => arg is not ("--original" or "--no-mods")).ToArray();
         if (args.Length == 0)
         {
-            Console.Error.WriteLine("Usage: Game image.nes [--play [frames] | --record directory frames [frame=buttons ...]] [--no-mods | --original]");
+            Console.Error.WriteLine("Usage: Game image.nes [--play [frames] [--input-log FILE] | --record directory frames [--input FILE] [frame=buttons ...] [debug options]] [--no-mods | --original]");
             return 2;
         }
         try
@@ -33,17 +33,26 @@ public sealed class GameHost
             }
             if (args.Length >= 4 && args[1] == "--record")
             {
-                var replay = Replay.Parse(args[3], args.Skip(4));
-                Record(console, program, args[2], replay.Frames, replay.Changes);
+                var replay = new ReplayDebug(console, program, args[3], args[4..],
+                    instructionMap ?? Path.Combine(AppContext.BaseDirectory, "instructions.tsv"));
+                Record(console, program, args[2], replay);
             }
-            else if (args.Length is 2 or 3 && args[1] == "--play")
+            else if (args.Length >= 2 && args[1] == "--play")
             {
                 var limit = int.MaxValue;
-                if (args.Length == 3)
+                var index = 2;
+                if (index < args.Length && args[index] != "--input-log")
                 {
-                    limit = FrameCount(args[2]);
+                    limit = FrameCount(args[index++]);
                 }
-                Play(console, program, cartridge, limit);
+                string? log = args[index..] switch
+                {
+                    [] => null,
+                    ["--input-log", var path] => path,
+                    _ => throw new FormatException("Expected --play [frames] [--input-log FILE].")
+                };
+                using var output = log switch { null => null, _ => File.CreateText(log) };
+                Play(console, program, cartridge, limit, output);
             }
             else if (args.Length == 1)
             {
@@ -87,7 +96,7 @@ public sealed class GameHost
         return count;
     }
 
-    private void Play(DendyConsole console, IRecompiledProgram program, NromCartridge cartridge, int limit)
+    private void Play(DendyConsole console, IRecompiledProgram program, NromCartridge cartridge, int limit, TextWriter? output)
     {
         var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
             Environment.SpecialFolderOption.DoNotVerify),
@@ -103,7 +112,7 @@ public sealed class GameHost
             data.CopyTo(console.ProgramRam, 0);
         }
         using var window = new GameWindow();
-        window.Play(console, program, limit);
+        window.Play(console, program, limit, output);
         if (cartridge.BatteryBacked)
         {
             Directory.CreateDirectory(directory);
@@ -113,8 +122,25 @@ public sealed class GameHost
         }
     }
 
-    private void Record(DendyConsole console, IRecompiledProgram program, string directory, int frames, Dictionary<int, byte> script)
+    private void Record(DendyConsole console, IRecompiledProgram program, string directory, ReplayDebug replay)
     {
+        byte held = 0;
+        byte second = 0;
+        void SetButtons(int number)
+        {
+            if (replay.Input.Changes.TryGetValue(number, out var buttons))
+            {
+                held = buttons;
+                second = replay.Input.Second[number];
+            }
+            console.PlayerOne = held;
+            console.PlayerTwo = second;
+        }
+        for (var frame = 1; frame <= replay.ResumeFrame; frame++)
+        {
+            SetButtons(frame);
+            console.RunFrame(program);
+        }
         Directory.CreateDirectory(directory);
         using var audio = File.Create(Path.Combine(directory, "audio.pcm"));
         using var memory = File.Create(Path.Combine(directory, "ram.bin"));
@@ -122,7 +148,7 @@ public sealed class GameHost
         using var events = File.CreateText(Path.Combine(directory, "events.log"));
         using var states = File.CreateText(Path.Combine(directory, "frames.log"));
         var work = new byte[2048];
-        var boundary = (long)DendyConsole.FirstFrameCycles;
+        var boundary = DendyConsole.FirstFrameCycles + (long)replay.ResumeFrame * DendyConsole.CyclesPerFrame;
         console.Cpu.BusAccessed += access =>
         {
             if (console.Cycles == boundary)
@@ -132,6 +158,7 @@ public sealed class GameHost
                     work[index] = console.Peek(index);
                 }
                 memory.Write(work);
+                replay.DumpAtBoundary();
                 boundary += DendyConsole.CyclesPerFrame;
             }
             var address = access.Address;
@@ -142,16 +169,14 @@ public sealed class GameHost
                 events.WriteLine($"{console.Cycles} {access.Kind} {address:X4} {access.Value:X2}");
             }
         };
-        byte held = 0;
-        for (var frame = 1; frame <= frames; frame++)
+        for (var frame = replay.ResumeFrame + 1; frame <= replay.Input.Frames; frame++)
         {
-            if (script.TryGetValue(frame, out var buttons))
+            SetButtons(frame);
+            replay.Run(frame);
+            if (replay.Stopped)
             {
-                held = buttons;
+                break;
             }
-            console.PlayerOne = held;
-            console.PlayerTwo = 0;
-            console.RunFrame(program);
             audio.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(console.Samples));
             pixels.Write(console.Pixels);
             var cpu = console.Cpu.State;

@@ -165,7 +165,34 @@ including mirrored entries. Only executed candidates become observed code.
 An unsupported opcode on the live path still stops the trace. Keep the
 unresolved files so paths outside the recording can run.
 
-Start with `editing.txt`, `Recompiled/Reset.cs` and `Recompiled/Interrupts.cs`.
+Read `map.txt` first. Find a button response in `input.tsv` or an indexed loop
+in `objects.tsv`. Look up the effective RAM address in `fields.tsv`, follow
+the writer offset to `instructions.tsv` and open its Source file and line. After
+edits move those lines, match Method to File in
+`routines.tsv`. `editing.txt` explains the evidence and debugging commands.
+
+For an interactive trace use `--play --input-log pads.txt` in a generated game.
+Pass `--input pads.txt` after `--trace FRAMES` or `--record DIR FRAMES`.
+The log records both controllers. Choose a frame count covering the input.
+When the game reads P1, the compiler replays the script with each additional
+button held through the final 60 frames. Use `--trace FRAMES --probe-frame N`
+to start these experiments at a particular moment. These runs cost extra time.
+A button response may include downstream changes and screen copies.
+
+From a traced project, substitute observed addresses and your own inputs.
+
+```sh
+dotnet build Game.csproj -c Release
+dotnet bin/Release/net10.0/Game.dll rom.nes --record watch 200 --frames 120-125 --watch-write 0311
+dotnet bin/Release/net10.0/Game.dll rom.nes --record stop 200 --break 00049 --ram 0300-0311
+dotnet run -c Release --project Facts -- rom.nes
+```
+
+The facts project reruns the original trace inputs. A changed check prints
+its label and returns exit code 1. Append the directory containing approved
+mods to include them. See `editing.txt` for replay checkpoints and limitations.
+
+Open `Recompiled/Reset.cs` and `Recompiled/Interrupts.cs` for console entries.
 `Routines/` groups low-level C# methods by entry bank. `Data/` holds RAM
 addresses and editable ROM tables. Use `tables.tsv` to find readers and
 `transfers.tsv` for observed destinations. Keep `Dispatch/` and `Unresolved/`

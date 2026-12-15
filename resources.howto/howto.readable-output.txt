@@ -14,6 +14,39 @@ Keep a map from emitted methods to CPU addresses, program offsets and mapping co
    and show representative C# before and after. Readability requires a human review too.
 
 Generated project
+  Read map.txt first. Its trace summary is capped so the full details stay in TSVs.
+  Follow fields.tsv WritersPRG or ReadersPRG to instructions.tsv Source (file and
+  1-based line at generation), then check the method, CPU address and physical
+  mapping. After source edits the lines may have moved. --watch-write and --break
+  print entry registers and the source location. Use --frames N-M to narrow a run.
+
+  Access evidence comes from the live CPU. RamAccessed streams the bus operation,
+  mode through Instruction, registers, logical frame and mirrored RAM index.
+  fields.tsv aggregates real reads, both RMW writes, stack operations and DMA.
+  It excludes dummy reads. An interrupt push has no instruction. The value
+  range covers bus traffic. Patterns use ram.bin boundary timing. Timer requires
+  at least three consecutive frame steps of +1 or -1, including wrap. Counter
+  requires two or more such steps in at most a tenth of the intervals. State
+  means two to eight values over at least three times as many sampled frames.
+  Scratch requires at least four writers
+  and a same-frame read after a write. These are fallible structural labels.
+
+  objects.tsv groups regular indexed sets in observed backward branches. Check
+  each index with --watch-write. sprites.tsv follows an adjacent RAM load and
+  accumulator store through OAM DMA or a direct OAM write. input.tsv compares
+  RAM and write counts when one extra P1 button is held. Choose --trace FRAMES
+  --probe-frame N to start earlier or later than the default final 60 frames.
+  relations.tsv counts numeric distance reductions. Equality is byte equality.
+  phases.tsv separates consecutive frames with different sets of executed methods.
+  ChangedStates is correlation. routines.tsv reports observed port and loop sites.
+  No role implies gameplay intent.
+
+  From a traced project run dotnet run -c Release --project Facts -- rom.nes
+  and compare changed checks after an edit. Supply the game build directory
+  as a second argument to include trusted mods. See editing.txt for debug options.
+  Checkpoints store the verified cartridge digest and input history. They require
+  the same deterministic setup. Loading reruns the prefix before recording.
+
   Start at Recompiled/Reset.cs. Interrupts.cs holds observed interrupt entries.
   Follow Address_Routine constants or transfers.tsv into Routines/Bank_XX.
   A routine name includes its physical PRG offset and a CPU entry address.

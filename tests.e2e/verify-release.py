@@ -77,6 +77,20 @@ def installer_should_reject_damage_and_overwrites(release, work, skill):
     return cli
 
 
+def ram_lookup_should_find_indexed_and_indirect_sites(work, skill):
+    game = work / "indexed"
+    game.mkdir()
+    (game / "instructions.tsv").write_text(
+        "CPU\tPRG\tOperation\tMode\tOperand\n"
+        "8010\t00010\tStoreAccumulator\tAbsoluteX\t0310\n"
+        "8013\t00013\tLoadAccumulator\tIndirectIndexed\t0010\n"
+        "8015\t00015\tStoreAccumulator\tAbsolute\t0311\n")
+    (game / "fields.tsv").write_text(
+        "Address\tWritersPRG\tReadersPRG\tEvidence\n0311\t00010:2\t00013:2\ttrace\n")
+    hits = json.loads(run(sys.executable, skill / "scripts/inspect_game.py", "ram", game, "0311"))
+    assert [row["PRG"] for row in hits] == ["00010", "00013"], hits
+
+
 def packaged_mods_should_change_and_restore_a_replay(work, skill, cli):
     image = bytearray(16 + 16384 + 8192)
     image[:6] = b"NES\x1a\x01\x01"
@@ -130,5 +144,6 @@ if __name__ == "__main__":
         scratch = Path(temporary).resolve()
         bundle = release_should_ship_two_clis_and_a_portable_skill(folder, scratch)
         tool = installer_should_reject_damage_and_overwrites(folder, scratch, bundle)
+        ram_lookup_should_find_indexed_and_indirect_sites(scratch, bundle)
         packaged_mods_should_change_and_restore_a_replay(scratch, bundle, tool)
     print("Verified release archives, installer, traced game, both mods, lookups and restored replay.")

@@ -17,7 +17,7 @@ public sealed class TileUse(TileSample sample, int frame, int id)
     public int LastFrame { get; set; } = frame;
 }
 
-public sealed class ExecutionMap
+public sealed partial class ExecutionMap
 {
     private readonly NromCartridge cartridge;
     private readonly Dictionary<int, List<Instruction>> candidates;
@@ -41,6 +41,7 @@ public sealed class ExecutionMap
         console = DendyConsole.PowerOn(cartridge);
         candidates = instructions.GroupBy(i => i.ProgramOffset).ToDictionary(group => group.Key, group => group.ToList());
         console.Cpu.DataRead += ObserveData;
+        console.Cpu.BusAccessed += ObserveBus;
         if (!cartridge.CharacterRom.IsEmpty)
         {
             console.TileSampled = ObserveTile;
@@ -71,10 +72,12 @@ public sealed class ExecutionMap
 
     private void ObserveData(ushort address)
     {
+        operandRead = true;
         if (address < 0x8000 || current is null)
         {
             return;
         }
+        Role(current, "RomRead");
         var offset = console.ProgramOffset(address);
         if (!Data.TryGetValue(offset, out var readers))
         {
@@ -204,8 +207,13 @@ public sealed class ExecutionMap
         }
     }
 
-    public void Run(IRecompiledProgram program, int frames, Dictionary<int, byte> buttons)
+    public void Run(IRecompiledProgram program, int frames, Dictionary<int, byte> buttons, Dictionary<int, byte>? second = null, int? probeFrame = null)
     {
+        ProbeStart = probeFrame ?? Math.Max(1, frames - 59);
+        if (ProbeStart < 1 || ProbeStart > frames)
+        {
+            throw new ArgumentOutOfRangeException(nameof(probeFrame));
+        }
         var observer = new Observer(this, program);
         var interval = Math.Max(1, frames / 12);
         for (frame = 1; frame <= frames; frame++)
@@ -213,11 +221,14 @@ public sealed class ExecutionMap
             if (buttons.TryGetValue(frame, out var next))
             {
                 console.PlayerOne = next;
+                console.PlayerTwo = second?.GetValueOrDefault(frame) ?? 0;
             }
+            Script.Add((console.PlayerOne, console.PlayerTwo));
             if (frame == frames || frame == 60 || frame % interval == 0)
             {
                 scene = new Scene();
             }
+            FrameSites.Add(new HashSet<Instruction>(ReferenceEqualityComparer.Instance));
             console.RunFrame(observer);
             if (scene is not null)
             {
@@ -229,6 +240,10 @@ public sealed class ExecutionMap
                 scene = null;
             }
         }
+        if (ReadController && frames >= 2)
+        {
+            Experiment(program);
+        }
     }
 
     private sealed class Observer(ExecutionMap map, IRecompiledProgram program) : IRecompiledProgram
@@ -237,8 +252,12 @@ public sealed class ExecutionMap
 
         public void Step(RecompiledMachine machine)
         {
+            map.active = null;
+            map.copySource = null;
+            map.registers = machine.State;
             if (machine.TryEnterInterrupt())
             {
+                map.loaded = null;
                 entry = (machine.ProgramCounter == map.cartridge.NmiVector) switch
                 {
                     true => "Nmi",
@@ -248,6 +267,7 @@ public sealed class ExecutionMap
             }
             var pc = machine.ProgramCounter;
             var instruction = map.At(pc) ?? throw new InvalidOperationException($"No trace candidate at CPU ${pc:X4} in frame {map.frame}.");
+            map.FrameSites[^1].Add(instruction);
             map.Visit(instruction, pc);
             if (entry.Length != 0)
             {
@@ -263,6 +283,13 @@ public sealed class ExecutionMap
                 map.Link(instruction, map.At((ushort)(pc + 3)));
             }
             map.current = instruction;
+            map.active = instruction;
+            map.pointerReads = 0;
+            if (instruction.Operation is Operation.StoreAccumulator or Operation.StoreAccumulatorAbsolute or Operation.StoreAccumulatorZeroPage)
+            {
+                map.copySource = map.loaded;
+            }
+            map.loaded = null;
             program.Step(machine);
         }
     }

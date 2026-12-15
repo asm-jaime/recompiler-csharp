@@ -21,18 +21,16 @@ public sealed class ProjectSource
         files["RecompiledProgram.cs"] = writer.Main(pages.Select(page => page.Key), cartridge.ImageSha256, banked);
 
         var owners = new Dictionary<Instruction, string>();
+        var locations = new Dictionary<Instruction, string>();
         var methods = new Dictionary<string, List<string>>();
         var ram = new SortedSet<ushort>();
-        var routines = map.Routines().ToArray();
+        var guide = new GameGuide(map);
+        var routines = map.Routines().Select(routine =>
+            (Name: guide.Method(routine.Name, routine.Body), routine.Body)).ToArray();
         var roots = routines.ToDictionary(routine => routine.Body[0], routine => routine.Name);
         foreach (var (name, body) in routines)
         {
-            var path = name switch
-            {
-                "Reset" => "Reset.cs",
-                "Nmi" or "Irq" => "Interrupts.cs",
-                _ => $"Routines/Bank_{body[0].ProgramOffset / 8192:X2}/{name}.cs"
-            };
+            var path = guide.Path(name, body[0]);
             foreach (var instruction in body)
             {
                 owners.Add(instruction, name);
@@ -46,6 +44,8 @@ public sealed class ProjectSource
             var entry = map.Visited[start].Min();
             list.Add($"    private const ushort Address_{name} = 0x{entry:X4};");
             var ordered = body.OrderBy(i => i.ProgramOffset < start.ProgramOffset).ThenBy(i => i.ProgramOffset);
+            var methodLine = PartialHeader.Count(character => character == '\n') + 2 +
+                list.Sum(item => item.Count(character => character == '\n') + 1);
             list.Add(writer.Method(name, ordered, banked, instruction =>
             {
                 if (instruction.Operation is Operation.JumpToSubroutine or Operation.JumpAbsolute &&
@@ -54,8 +54,8 @@ public sealed class ProjectSource
                 {
                     return operations.Write(instruction, "Address_" + destination);
                 }
-                return operations.Write(instruction, Operand(instruction, ram, banked));
-            }));
+                return operations.Write(instruction, Operand(instruction, ram, banked, guide));
+            }, locate: (instruction, line) => locations.Add(instruction, $"Recompiled/{path}:{methodLine + line}")));
         }
         foreach (var (path, source) in methods)
         {
@@ -96,9 +96,10 @@ public sealed class ProjectSource
             }
         }
 
-        var data = new DataWriter();
+        guide.Write(files, owners);
+        var data = new DataWriter(guide);
         data.Write(files, cartridge, map, ram);
-        files["instructions.tsv"] = Map(compilation.Instructions.Where(owners.ContainsKey), map, owners);
+        files["instructions.tsv"] = Map(compilation.Instructions.Where(owners.ContainsKey), map, owners, locations);
         files["unresolved.tsv"] = Map(compilation.Instructions.Where(i => !owners.ContainsKey(i)), map, owners);
         files["transfers.tsv"] = string.Join(Environment.NewLine,
             map.Transfers.OrderBy(entry => entry.Key.ProgramOffset).SelectMany(entry =>
@@ -124,7 +125,8 @@ public sealed class ProjectSource
             "Sheet\tColumn\tRow\tCHR\tPPU\tPalette\tInk1\tInk2\tInk3\tFirstFrame\tLastFrame\tFirstX\tFirstY\tFirstOAM\tFlipX\tFlipY\tBehind"));
     }
 
-    private string Map(IEnumerable<Instruction> instructions, ExecutionMap map, Dictionary<Instruction, string> owners)
+    private string Map(IEnumerable<Instruction> instructions, ExecutionMap map, Dictionary<Instruction, string> owners,
+        Dictionary<Instruction, string>? locations = null)
     {
         var rows = instructions.OrderBy(i => i.ProgramOffset).Select(instruction =>
         {
@@ -133,13 +135,23 @@ public sealed class ProjectSource
             {
                 addresses = string.Join(",", pcs.Order().Select(pc => pc.ToString("X4")));
             }
-            return $"{addresses}\t{instruction.ProgramOffset:X5}\t{instruction.OperandOffset:X5}\t{instruction.HighOffset:X5}\t" +
+            var row = $"{addresses}\t{instruction.ProgramOffset:X5}\t{instruction.OperandOffset:X5}\t{instruction.HighOffset:X5}\t" +
                 $"{instruction.Operation}\t{instruction.Mode}\t{instruction.Operand:X4}\t{owners.GetValueOrDefault(instruction, "Unresolved")}";
+            if (locations != null)
+            {
+                row += "\t" + locations[instruction];
+            }
+            return row;
         });
-        return string.Join(Environment.NewLine, rows.Prepend("CPU\tPRG\tOperandPRG\tHighPRG\tOperation\tMode\tOperand\tMethod"));
+        var header = "CPU\tPRG\tOperandPRG\tHighPRG\tOperation\tMode\tOperand\tMethod";
+        if (locations != null)
+        {
+            header += "\tSource";
+        }
+        return string.Join(Environment.NewLine, rows.Prepend(header));
     }
 
-    private string? Operand(Instruction instruction, SortedSet<ushort> ram, bool banked)
+    private string? Operand(Instruction instruction, SortedSet<ushort> ram, bool banked, GameGuide guide)
     {
         if (instruction.Mode is AddressMode.Immediate or AddressMode.Relative or AddressMode.Implied or AddressMode.Accumulator ||
             instruction.Operation is Operation.JumpAbsolute or Operation.JumpToSubroutine)
@@ -149,7 +161,7 @@ public sealed class ProjectSource
         if (instruction.Operand < 0x800)
         {
             ram.Add(instruction.Operand);
-            return $"Ram.Ram_{instruction.Operand:X4}";
+            return "Ram." + guide.RamName(instruction.Operand);
         }
         if (instruction.Mode != AddressMode.Absolute)
         {
@@ -173,11 +185,15 @@ public sealed class ProjectSource
         return "Ports." + register;
     }
 
-    private string Partial(IEnumerable<string> methods) => $$"""
+    private const string PartialHeader = """
         using NesRecompiler.Runtime;
 
         public sealed partial class RecompiledProgram
         {
+        """;
+
+    private string Partial(IEnumerable<string> methods) => $$"""
+        {{PartialHeader}}
         {{string.Join(Environment.NewLine, methods)}}
         }
         """;

@@ -7,7 +7,7 @@ description: Recompile a supplied NES, Famicom or Dendy cartridge into a standal
 
 Resolve scripts, templates and references relative to this skill. Keep the user's ROM, generated code, profiles, recordings and saves private. Use a separate folder for each base game. Preserve edits and use a new output folder when regenerating.
 
-For an existing game, start in its folder with `editing.txt`, `gameplay-mods.txt`, `Program.cs` and `Recompiled/`. Building, inspecting and modding that game require no CLI installation. Check `Host/GameMods.cs` for the supported contract in older games.
+For an existing game, read `map.txt` first. Follow [Find a decision](references/investigate.md) to the relevant file and verify the baseline with `dotnet run -c Release --project Facts -- rom.nes`. Older projects can start with `editing.txt`, `gameplay-mods.txt`, `Program.cs` and `Recompiled/`. Building, inspecting and modding that game require no CLI installation. Check `Host/GameMods.cs` for the supported contract in older games.
 
 ## Generate a project
 

@@ -52,7 +52,7 @@ public sealed partial class DendyConsole
 
 public sealed partial class RecompiledMachine
 {
-    internal bool InterruptPending => irqPending || nmiPending;
+    public bool InterruptPending => irqPending || nmiPending;
 
     internal void UpdateRegisters(ReadOnlySpan<byte> values)
     {

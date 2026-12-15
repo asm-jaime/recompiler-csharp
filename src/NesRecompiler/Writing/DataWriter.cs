@@ -4,14 +4,57 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler.Writing;
 
-internal sealed class DataWriter
+internal sealed class DataWriter(GameGuide guide)
 {
+    private string Sites(Dictionary<int, long> sites)
+    {
+        return string.Join(",", sites.OrderBy(pair => pair.Key).Select(pair => pair.Key switch
+        {
+            -1 => $"interrupt:{pair.Value}",
+            _ => $"{pair.Key:X5}:{pair.Value}"
+        }));
+    }
+
     public void Write(Dictionary<string, string> files, NromCartridge cartridge, ExecutionMap map, IEnumerable<ushort> ram)
     {
+        var fields = map.Fields.Values.OrderBy(field => field.Address).Select(field =>
+        {
+            var (kind, detail) = field.Classify(map.Snapshots);
+            return $"{field.Address:X4}\t{Sites(field.Writers)}\t{Sites(field.Readers)}\t{field.FirstFrame}\t{field.LastFrame}\t" +
+            $"{field.Values.Min():X2}\t{field.Values.Max():X2}\t{field.Values.Count}\t{kind}\t{detail}\ttrace";
+        });
+        files["fields.tsv"] = string.Join(Environment.NewLine, fields.Prepend(
+            "Address\tWritersPRG\tReadersPRG\tFirstFrame\tLastFrame\tMin\tMax\tDistinct\tKind\tDetail\tEvidence"));
+        var tables = map.ObjectTables().ToArray();
+        var inputs = map.Responses.Select(response =>
+        {
+            var matches = tables.Where(table => table.Bases.Any(start =>
+                response.Address >= start && response.Address < start + table.Count * table.Stride &&
+                (response.Address - start) % table.Stride == 0));
+            var related = matches.Select(table => table.Bases[0].ToString("X4")).ToList();
+            if (response.Coordinate is { } sprite)
+            {
+                related.Add($"OAM{sprite.Slot}.{sprite.Component}");
+            }
+            var bases = string.Join(",", related);
+            return $"{response.Button}\t{response.Address:X4}\t{response.First}\t{response.Differences}\t{response.Change}\t" +
+                $"{response.ExtraWrites}\t{bases}\t{map.ProbeStart}\tinput experiment";
+        });
+        files["input.tsv"] = string.Join(Environment.NewLine, inputs.Prepend(
+            "Button\tAddress\tFirstDifference\tFramesDifferent\tDeltaVsBaseline\tExtraWrites\tTablesOrSprites\tHeldFrom\tEvidence"));
+        var objects = tables.Select(table =>
+            $"{table.Bases[0]:X4}\t{table.Count}\t{table.Stride}\t{table.Register}\t{table.Start:X5}\t{table.End:X5}\t" +
+            string.Join(",", table.Bases.Select(address => address.ToString("X4"))) + "\t" +
+            string.Join(",", table.Sites.Select(offset => offset.ToString("X5"))) + "\ttrace");
+        files["objects.tsv"] = string.Join(Environment.NewLine, objects.Prepend(
+            "Base\tEntries\tStride\tIndex\tLoopPRG\tBranchPRG\tFields\tSitesPRG\tEvidence"));
+        var sprites = map.Sprites.OrderBy(sprite => sprite.Slot).ThenBy(sprite => sprite.Component)
+            .Select(sprite => $"{sprite.Slot}\t{sprite.Component}\t{sprite.Buffer:X4}\t{sprite.Source:X4}\t{sprite.Site:X5}\ttrace");
+        files["sprites.tsv"] = string.Join(Environment.NewLine, sprites.Prepend("Slot\tComponent\tBuffer\tSource\tUploadPRG\tEvidence"));
         var constants = ram.Select(address => address switch
         {
-            < 256 => $"    public const byte Ram_{address:X4} = 0x{address:X2};",
-            _ => $"    public const ushort Ram_{address:X4} = 0x{address:X4};"
+            < 256 => $"    public const byte {guide.RamName(address)} = 0x{address:X2};",
+            _ => $"    public const ushort {guide.RamName(address)} = 0x{address:X4};"
         });
         files["Recompiled/Data/Ram.cs"] = $$"""
             internal sealed class Ram

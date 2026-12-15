@@ -30,6 +30,12 @@ def inspect(args):
     if args.query == "ram":
         if not 0 <= address <= 0x7ff:
             raise SystemExit("Use a CPU work RAM address in 0000..07FF")
+        if (args.game / "fields.tsv").exists():
+            fields = list(rows(args.game, "fields.tsv"))
+            if fields:
+                sites = {item.split(":")[0] for field in fields if int(field["Address"], 16) == address
+                         for column in ("WritersPRG", "ReadersPRG") for item in field[column].split(",") if item}
+                return [row for row in instructions if row["PRG"] in sites]
         return [row for row in instructions if row["Mode"] in ("ZeroPage", "Absolute")
                 and int(row["Operand"], 16) < 0x2000 and int(row["Operand"], 16) % 2048 == address
                 and not row["Operation"].startswith("Jump")]
