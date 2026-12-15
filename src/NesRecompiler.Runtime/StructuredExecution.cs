@@ -40,6 +40,31 @@ public sealed partial class RecompiledMachine
         Branch(opcode, displacement, taken);
     }
 
+    public void ApplyRegisterUpdate(byte opcode, byte expected, Func<byte, byte> update)
+    {
+        var operand = Immediate(opcode, expected);
+        var carry = (State.Status & Carry) != 0;
+        switch (opcode)
+        {
+            case 0x69:
+                if (!carry)
+                {
+                    operand = unchecked((byte)(update(Accumulator) - Accumulator));
+                }
+                AddWithCarry(operand);
+                break;
+            case 0xE9:
+                if (carry)
+                {
+                    operand = unchecked((byte)(Accumulator - update(Accumulator)));
+                }
+                SubtractWithCarry(operand);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(opcode));
+        }
+    }
+
     public void Advance(byte step, Func<byte, byte, byte> advance)
     {
         if ((State.Status & Carry) != 0)

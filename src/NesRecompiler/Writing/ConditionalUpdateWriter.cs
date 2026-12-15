@@ -25,12 +25,7 @@ internal sealed partial class GameplayWriter
             var name = $"Update_{change.Id}";
             var member = $"Rule_{change.Id}";
             files[$"Rules/{name}/Update.cs"] = new ConditionalUpdateSource(update).Write(name);
-            files[$"Recompiled/{name}/UpdateAdapter.cs"] = $$"""
-                public sealed partial class RecompiledProgram
-                {
-                    private readonly Recovered.{{name}} {{member}} = new();
-                }
-                """;
+            WriteUpdateAdapter(files, name, member);
             Operations.Add(branch.Code,
                 $"machine.{branch.Code.Operation}(0x{branch.Code.Operand:X2}, !{member}.CanUpdateFromZeroFlag(machine.Zero));");
             var arguments = $"0x{change.Code.Opcode:X2}, 0x{change.Code.Operand:X4}";
@@ -50,5 +45,33 @@ internal sealed partial class GameplayWriter
             Record(name, "Branch", branch);
             Record(name, "Change", change);
         }
+        foreach (var update in new RegisterUpdateRecovery().Discover(graph))
+        {
+            var change = sites[update.Change.Address];
+            if (Operations.ContainsKey(change.Code))
+            {
+                continue;
+            }
+            var name = $"Update_{change.Id}";
+            var member = $"Rule_{change.Id}";
+            files[$"Rules/{name}/RegisterUpdate.cs"] = new RegisterUpdateSource(update).Write(name);
+            WriteUpdateAdapter(files, name, member);
+            Operations.Add(change.Code,
+                $"machine.ApplyRegisterUpdate(0x{change.Code.Opcode:X2}, 0x{change.Code.Operand:X2}, {member}.Update);");
+            bindings.Add((name, "Update", change.Code));
+            Record(name, "Load", sites[update.Load.Address]);
+            Record(name, "Change", change);
+            Record(name, "Store", sites[update.Store.Address]);
+        }
+    }
+
+    private void WriteUpdateAdapter(Dictionary<string, string> files, string name, string member)
+    {
+        files[$"Recompiled/{name}/UpdateAdapter.cs"] = $$"""
+            public sealed partial class RecompiledProgram
+            {
+                private readonly Recovered.{{name}} {{member}} = new();
+            }
+            """;
     }
 }

@@ -33,6 +33,12 @@ internal sealed partial class GameplayWriter
             var live = $"Recompiled/{name}";
             guide.Add("");
             guide.Add($"Recovered.{name}");
+            if (files.ContainsKey($"{rules}/RegisterUpdate.cs"))
+            {
+                guide.Add($"  {rules}/RegisterUpdate.cs");
+                guide.Add("    Update adds or subtracts Amount and wraps at one byte.");
+                guide.Add("    On resume with a different carry the game uses the original instruction.");
+            }
             if (files.ContainsKey($"{rules}/Update.cs"))
             {
                 guide.Add($"  {rules}/Update.cs");

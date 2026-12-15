@@ -131,6 +131,11 @@ Working baseline
   ActionRule.TestX and TestY when it reaches the corresponding comparisons.
   Other conditions affect the choice and the final stored position.
 
+  For a load, carry setup, immediate arithmetic and store to the same
+  field, see Rules/Update_*/RegisterUpdate.cs. The timed game fetches the
+  verified bytes and calls Update. Resume with a different carry uses the
+  original operation. MMC3 does not use these bindings.
+
   A zero test followed by a conditional memory increment or decrement
   can generate Rules/Update_*/Update.cs. This also covers a short helper
   that reads the condition for the caller. Preserve the original read,

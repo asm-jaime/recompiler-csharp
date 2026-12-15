@@ -177,8 +177,15 @@ Level 3 progress
   extracted resources. Screenshots and sound unchanged. Before adding
   counters the reference comparison passed 1011 frames per game. Reports
   and existing independent-core differences matched 8c40b1a byte for byte.
+
+  NES register edits left (2, 125) unchanged before binding Update.
+  The test now gets (0, 123), with carry, overflow and resume checked.
+  All 368 tests passed. Fresh reg-battle/ with aliases has six generated
+  register updates, reg-bomber/ three and reg-lode/ two. The 39, 34 and
+  33 facts passed. All five captures matched 43ee4e9 for each main run
+  and for the second Battle City input. Execution counts still open.
   Next red test
-    nes_register_update_should_execute_the_portable_arithmetic_and_keep_live_carry_on_resume
+    typed_modifiers_should_compose_amounts_and_restrict_only_original_horizontal_commits
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
