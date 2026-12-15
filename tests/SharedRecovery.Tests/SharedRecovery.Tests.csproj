@@ -13,5 +13,6 @@
     <Using Include="NUnit.Framework" />
     <ProjectReference Include="../../src/GenesisRecompiler/GenesisRecompiler.csproj" />
     <ProjectReference Include="../../src/NesRecompiler/NesRecompiler.csproj" />
+    <ProjectReference Include="../../src/Retro.Modding/Retro.Modding.csproj" />
   </ItemGroup>
 </Project>

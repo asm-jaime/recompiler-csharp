@@ -9,6 +9,7 @@
     <Project Path="src/GenesisRecompiler.Runtime/GenesisRecompiler.Runtime.csproj" />
     <Project Path="src/GenesisRecompiler/GenesisRecompiler.csproj" />
     <Project Path="src/Recompiler.Core/Recompiler.Core.csproj" />
+    <Project Path="src/Retro.Modding/Retro.Modding.csproj" />
     <Project Path="src/NesRecompiler.Cli/NesRecompiler.Cli.csproj" />
     <Project Path="src/NesRecompiler.Host/NesRecompiler.Host.csproj" />
     <Project Path="src/NesRecompiler.Runtime/NesRecompiler.Runtime.csproj" />

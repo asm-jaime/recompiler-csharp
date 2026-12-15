@@ -1,0 +1,66 @@
+TYPED MODS
+==========
+
+Retro.Modding 1.0 runs on .NET 10. The reference is Retro.Modding.dll.
+The shared library can run in a plain .NET project. Check the generated
+game for target support before installing a DLL.
+
+A package has one DLL and one matching JSON file in mods/. The example
+uses a fictional speed target. Use the exact target offered by your game.
+
+  {
+    "contract": "retro.gameplay/1",
+    "id": "extra",
+    "operation": "Add",
+    "priority": 0,
+    "requires": [],
+    "conflicts": [],
+    "profiles": {
+      "lowercase-image-digest": { "target": "speed/1", "settings": "1" }
+    }
+  }
+
+  using Retro.Modding;
+
+  public sealed class Gameplay(string settings) : Modifier
+  {
+      public override long Add(uint original) => long.Parse(settings);
+  }
+
+Compile the library separately. Use one public Gameplay class with a
+string constructor in the global namespace. Keep its dependencies to
+.NET and the shared contract assembly. Restart to reload.
+
+DLLs have full local privileges. Review the code and settings first.
+Keep trusted-mods.txt beside the executable, outside mods/. Enter one
+reviewed SHA-256 digest per line. A rebuilt DLL requires approval of
+its new hash. The loader hashes and loads the same bytes. Manifests and
+settings can change without changing that hash. The caller must verify
+the image before passing its digest to ModLoader.Load.
+
+Each ID declares one operation. Requires selects dependencies that must
+also be installed. Conflicts names IDs that cannot run together. Resolve
+dependencies first. Among ready IDs use lower priority numbers first,
+then ordinal ID order. Filenames do not affect this order. If two IDs
+replace the same value, put an explicit choice in mod-winners.json next
+to the executable, for example { "speed/1": "fast" }. Remove the other
+mod if a dependency still requires the losing replacement.
+
+Amount takes an original unsigned value and a maximum. Each invocation
+calls Before, Replace, Add, Multiply and After in that phase order.
+Ordering within a phase follows the resolved plan. Replace supplies the
+starting value. Sum all signed adjustments in the original units, then
+apply all integer factors. Each contribution sees the original input.
+Use exact integer arithmetic, no rounding, and clamp once to zero through
+the maximum before After sees the result. Base methods are neutral.
+
+Restrict applies to a horizontal commit. CanCommitHorizontal can keep X
+at its original value on an otherwise allowed write. The vertical write
+still runs. The caller supplies the original permission once. A rejected
+step skips callbacks. The first false vetoes the change. The base method
+returns true and never reruns the original permission or another mod.
+
+An exception in a callback disables that ID for the session. Its contribution
+is neutral. Side effects outside the returned value cannot be rolled back.
+Arbitrary callbacks that share state or use external files may interfere
+with one another. Declare known conflicts and test combinations separately.

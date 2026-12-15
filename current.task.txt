@@ -184,8 +184,23 @@ Level 3 progress
   register updates, reg-bomber/ three and reg-lode/ two. The 39, 34 and
   33 facts passed. All five captures matched 43ee4e9 for each main run
   and for the second Battle City input. Execution counts still open.
+
+Levels 6 and 7 in parallel with live recovery
+  Missing Modifier failed the first plain .NET test. Retro.Modding now
+  combines signed additions and integer factors with a single final clamp
+  and restricts an already permitted horizontal write. 369 tests passed.
+  Missing Replace, Before and After overrides failed next. The plan orders
+  callbacks by dependency, priority and ordinal ID. Conflicts, cycles,
+  duplicate IDs, missing dependencies and replacement selection covered.
+  370 tests passed.
+  Missing ModLoader failed the separate DLL test. The loader validates
+  profiles, targets, operations and hashes before activation. Constructor
+  markers stayed absent for rejected sets. Reversed filenames and two
+  image profiles gave 6 from 2, +1 and x2. 371 tests passed. Missing fault
+  diagnostics failed next. Disable a throwing callback for the session and
+  keep other changes. All 372 tests passed. Hosts still need integration.
   Next red test
-    typed_modifiers_should_compose_amounts_and_restrict_only_original_horizontal_commits
+    amount_bindings_should_survive_relocation_and_change_portable_rules_on_both_targets
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

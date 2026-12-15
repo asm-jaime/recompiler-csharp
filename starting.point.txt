@@ -17,6 +17,10 @@ Goal
   and ConditionalUpdateRecovery. The pass works on decoded instructions and
   field references. Unsupported operations remain opaque.
 
+Shared mod contracts
+  src/Retro.Modding builds the .NET 10 contract assembly independently.
+  See resources.howto/howto.typed-mods.txt for the plan and loading rules.
+
 Genesis / Mega Drive
   dotnet run --project src/GenesisRecompiler.Cli -- GAME.bin OUT MyGame
   dotnet run -c Release --project OUT -- GAME.bin

@@ -1,0 +1,122 @@
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace Retro.Modding;
+
+public enum Capability { Amount, HorizontalCommit }
+
+public sealed class ModLoader
+{
+    public const string Contract = "retro.gameplay/1";
+
+    public ModPlan Load(string directory, string image, IReadOnlyDictionary<string, Capability> capabilities)
+    {
+        var folder = Path.Combine(directory, "mods");
+        if (!Directory.Exists(folder))
+        {
+            return new ModPlan([]);
+        }
+        var trust = Path.Combine(directory, "trusted-mods.txt");
+        var approved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (File.Exists(trust))
+        {
+            approved.UnionWith(File.ReadLines(trust).Select(line => line.Trim()));
+        }
+        try
+        {
+            var selection = Path.Combine(directory, "mod-winners.json");
+            Dictionary<string, string>? winners = null;
+            if (File.Exists(selection))
+            {
+                winners = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllBytes(selection));
+            }
+            var bindings = new List<Binding>();
+            foreach (var path in Directory.EnumerateFiles(folder, "*.json").Order(StringComparer.Ordinal))
+            {
+                if (Read(path, image, capabilities, approved) is { } binding)
+                {
+                    bindings.Add(binding);
+                }
+            }
+            var selected = new BindingOrder().Resolve(bindings, winners).ToArray();
+            return new ModPlan(selected.Select(Activate));
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException($"Check the mod manifests and mod-winners.json. {error.Message}", error);
+        }
+    }
+
+    private Binding? Read(string path, string image, IReadOnlyDictionary<string, Capability> capabilities,
+        HashSet<string> approved)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllBytes(path));
+        var root = document.RootElement;
+        if (!root.TryGetProperty("contract", out var version) || version.GetString() is not { } contract ||
+            !contract.StartsWith("retro.gameplay/", StringComparison.Ordinal))
+        {
+            return null;
+        }
+        if (contract != Contract)
+        {
+            throw new InvalidDataException($"Unsupported contract {contract} in {path}. Use {Contract}.");
+        }
+        var manifest = root.Deserialize<Manifest>(JsonSerializerOptions.Web)!;
+        var id = manifest.Id;
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            throw new InvalidDataException($"Specify a mod ID in {path}.");
+        }
+        if (manifest.Profiles?.GetValueOrDefault(image.ToLowerInvariant()) is not { } profile)
+        {
+            throw new InvalidDataException($"Mod {id} has no profile for image {image}. Install a matching profile or remove it.");
+        }
+        var target = profile.Target;
+        if (string.IsNullOrWhiteSpace(target) || !capabilities.TryGetValue(target, out var capability))
+        {
+            throw new InvalidDataException($"Mod {id} requires missing target {target} on {image}. Check the generated capabilities.");
+        }
+        if (!Enum.TryParse<Operation>(manifest.Operation, out var operation) || operation.ToString() != manifest.Operation ||
+            !Enum.IsDefined(operation) || (operation == Operation.Restrict) != (capability == Capability.HorizontalCommit))
+        {
+            throw new InvalidDataException($"Mod {id} cannot use {manifest.Operation} on {target}. Choose an operation for {capability}.");
+        }
+        var bytes = File.ReadAllBytes(Path.ChangeExtension(path, ".dll"));
+        if (!approved.Contains(Convert.ToHexString(SHA256.HashData(bytes))))
+        {
+            throw new InvalidDataException($"Mod {id} on {target} lacks SHA-256 approval. Review the DLL before updating trusted-mods.txt.");
+        }
+        return new Binding(id, target, operation, new Package(bytes, profile.Settings ?? ""),
+            manifest.Priority, manifest.Requires, manifest.Conflicts);
+    }
+
+    private Binding Activate(Binding binding)
+    {
+        try
+        {
+            var package = (Package)binding.Modifier;
+            var type = Assembly.Load(package.Bytes).GetType("Gameplay", true)!;
+            if (!type.IsPublic || type.IsAbstract || !type.IsSubclassOf(typeof(Modifier)) ||
+                type.GetConstructor([typeof(string)]) is not { } constructor ||
+                constructor.GetParameters()[0].ParameterType != typeof(string))
+            {
+                throw new InvalidDataException("Expected a public Gameplay(string settings) derived from Retro.Modding.Modifier.");
+            }
+            return binding with { Modifier = (Modifier)constructor.Invoke([package.Settings]) };
+        }
+        catch (Exception error)
+        {
+            throw new InvalidDataException($"Cannot load {binding.Id} on {binding.Target}. {error.GetBaseException().Message}", error);
+        }
+    }
+
+    private sealed record Manifest(string Id, string Operation, Dictionary<string, Profile>? Profiles,
+        int Priority = 0, string[]? Requires = null, string[]? Conflicts = null);
+    private sealed record Profile(string Target, string? Settings);
+    private sealed class Package(byte[] bytes, string settings) : Modifier
+    {
+        public byte[] Bytes => bytes;
+        public string Settings => settings;
+    }
+}
