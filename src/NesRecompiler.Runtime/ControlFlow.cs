@@ -9,6 +9,7 @@ public sealed partial class RecompiledMachine
     public void BranchIfCarryClear(byte offset) => Branch(0x90, offset, (State.Status & Carry) == 0);
     public void BranchIfCarrySet(byte offset) => Branch(0xB0, offset, (State.Status & Carry) != 0);
     public void BranchIfNotEqual(byte offset) => Branch(0xD0, offset, !Zero);
+    public void BranchIfNotEqual(byte offset, bool taken) => Branch(0xD0, offset, taken);
     public void BranchIfEqual(byte offset) => Branch(0xF0, offset, Zero);
 
     public void JumpIndirect(ushort pointer)

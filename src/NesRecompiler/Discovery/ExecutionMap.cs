@@ -20,6 +20,7 @@ public sealed class TileUse(TileSample sample, int frame, int id)
 public sealed partial class ExecutionMap
 {
     private readonly NromCartridge cartridge;
+    internal NromCartridge Cartridge => cartridge;
     internal List<ActorStorage> ActorTables { get; } = [];
     private ActorTrace Actors { get; } = new();
     private readonly Dictionary<int, List<Instruction>> candidates;

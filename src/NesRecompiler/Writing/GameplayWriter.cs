@@ -9,6 +9,8 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
     private readonly List<string> samples = ["Decision\tFrame\tEntryX\tEntryY\tOtherX\tOtherY\tResultHex\tPossibleEffect\tIndex"];
     private readonly List<string> views = [];
     private readonly List<string> methods = [];
+    public Dictionary<Instruction, string> Operations { get; } = [];
+    private readonly List<(string Name, string Role, TraceSite Site)> sites = [];
     private readonly List<string> evidence = ["Decision\tRole\tCPU\tPRG\tOperandPRG\tHighPRG\tSource\tFirstSamples_Value@Frame:X:Y"];
 
     public void Write(Dictionary<string, string> files, string image)
@@ -26,9 +28,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
             Returned(decision);
         }
         WriteActors(files);
-        files["branches.tsv"] = Branches();
         files["choices.tsv"] = string.Join(Environment.NewLine, samples);
-        files["decisions.tsv"] = string.Join(Environment.NewLine, evidence);
         if (methods.Count == 0)
         {
             return;
@@ -43,12 +43,23 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
             """;
     }
 
-    private void Record(string name, string role, TraceSite site)
+    private void Record(string name, string role, TraceSite site) => sites.Add((name, role, site));
+
+    public void WriteEvidence(Dictionary<string, string> files)
     {
-        var code = site.Code;
-        var samples = site.Examples.Take(8).Select(pair =>
-            $"{pair.Key:X2}@{pair.Value.Frame}:{pair.Value.X:X2}:{pair.Value.Y:X2}");
-        evidence.Add($"{name}\t{role}\t{site.Pc:X4}\t{code.ProgramOffset:X5}\t{code.OperandOffset:X5}\t{code.HighOffset:X5}\t{locations[code]}\t{string.Join(",", samples)}");
+        if (map.Snapshots.Count == 0)
+        {
+            return;
+        }
+        files["branches.tsv"] = Branches();
+        foreach (var (name, role, site) in sites)
+        {
+            var code = site.Code;
+            var samples = site.Examples.Take(8).Select(pair =>
+                $"{pair.Key:X2}@{pair.Value.Frame}:{pair.Value.X:X2}:{pair.Value.Y:X2}");
+            evidence.Add($"{name}\t{role}\t{site.Pc:X4}\t{code.ProgramOffset:X5}\t{code.OperandOffset:X5}\t{code.HighOffset:X5}\t{locations[code]}\t{string.Join(",", samples)}");
+        }
+        files["decisions.tsv"] = string.Join(Environment.NewLine, evidence);
     }
 
     private string Branches()

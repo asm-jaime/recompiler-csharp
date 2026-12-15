@@ -23,6 +23,8 @@ public sealed class ProjectSource
 
         var owners = new Dictionary<Instruction, string>();
         var locations = new Dictionary<Instruction, string>();
+        var gameplay = new GameplayWriter(map, locations, names);
+        gameplay.Write(files, cartridge.ImageSha256);
         var methods = new Dictionary<string, List<string>>();
         var ram = new SortedSet<ushort>();
         var guide = new GameGuide(map);
@@ -49,6 +51,10 @@ public sealed class ProjectSource
                 list.Sum(item => item.Count(character => character == '\n') + 1);
             list.Add(writer.Method(name, ordered, banked, instruction =>
             {
+                if (gameplay.Operations.TryGetValue(instruction, out var operation))
+                {
+                    return operation;
+                }
                 if (instruction.Operation is Operation.JumpToSubroutine or Operation.JumpAbsolute &&
                     map.Transfers.TryGetValue(instruction, out var targets) && targets.Count == 1 &&
                     roots.TryGetValue(targets.First(), out var destination) && map.Visited[targets.First()].Min() == instruction.Operand)
@@ -98,7 +104,7 @@ public sealed class ProjectSource
         }
 
         guide.Write(files, owners);
-        new GameplayWriter(map, locations, names).Write(files, cartridge.ImageSha256);
+        gameplay.WriteEvidence(files);
         var data = new DataWriter(guide);
         data.Write(files, cartridge, map, ram);
         files["instructions.tsv"] = Map(compilation.Instructions.Where(owners.ContainsKey), map, owners, locations);

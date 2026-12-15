@@ -2,6 +2,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Writing/GraphicsIndex.html" />
     <InternalsVisibleTo Include="NesRecompiler.Tests" />
+    <ProjectReference Include="../Recompiler.Core/Recompiler.Core.csproj" />
     <ProjectReference Include="../NesRecompiler.Runtime/NesRecompiler.Runtime.csproj" />
   </ItemGroup>
 </Project>

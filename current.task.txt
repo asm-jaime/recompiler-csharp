@@ -1,6 +1,45 @@
 TASK  Share readable executable C#, typed gameplay and DLL mods across NES and Genesis
 STATUS  In progress 2026-12-16. NES baseline 43ee4e9. Genesis baseline 8c40b1a.
-        Level 9a done first. Next is level 3. The user handles the folder rename.
+        Level 9a done first. Level 3 in progress. The user handles the folder rename.
+
+Level 3 progress
+  SDK 10.0.301. Combined baseline passed all 346 tests via rtk proxy dotnet
+  test. Plain rtk injects --report-trx, which these runners reject. Preserved
+  43ee4e9 from git archive in /tmp/retro-43ee4e9.SWOIZQ/source, with fresh
+  Release games and Dendy recordings beside it. Battle City automatic and
+  named 900 frames, 39 facts each. Held second out of generation. Bomberman
+  900 frames, 34 facts. Extra A probe stopped at DMC on 610. Lode Runner
+  2400 frames, 33 facts. These are baselines only.
+
+  First live test failed compiling the external caller (missing LiveActors).
+  Generated immutable values and live observers for a guarded NROM loop with
+  a saved slot and indexed drawing copies. Tests exercise a veto, alignment,
+  idle, a new direction, changing sprite order and a new occupant. All 347
+  tests passed on retry after MSBuild worker exits. No real game coverage
+  claimed for this pattern.
+
+  The isolation test first failed on missing Movement and World. Generated
+  typed rules for this loop and bound CanMove to the original timed branch.
+  Standalone NUnit checks use fresh .NET projects, changed input, wrap and
+  obstacles. A predicate edit changed both standalone and hosted movement
+  and drawing. All 348 tests passed. Only CanMove is shared with the timed
+  path so far.
+
+  Wider movement failed with an unrecognized non-unit step. Shared code now
+  handles signed axis deltas with explicit 8, 16 and 32 bit wrap. Checked
+  compilation and all 349 tests passed. This is a width test, not a decoded
+  Genesis example. Next red test
+    paired_steps_should_short_circuit_two_independent_range_checks
+
+  Battle City checks two fetched bytes in sequence. Each high bit vetoes,
+  zero continues, and otherwise an unsigned comparison may veto. The second
+  check may never run. Bomberman uses coarse and sub-cell fields per axis.
+  Direction bits choose helpers that can change a fine coordinate directly
+  or consult a neighbor, then align the other axis and wrap to another
+  cell. The drawing path combines four shifts and a fine offset for each
+  axis, then adds screen adjustments and uses shared sprite scratch. See
+  private baseline instructions and fields for the exact sites. Verify
+  live values and paths before promoting these patterns.
 
 First step completed 2026-12-16
   Imported Genesis source, Recompiler.Core, host, runtime, CLI, tests,

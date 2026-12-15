@@ -177,3 +177,26 @@ Paired position updates
   value is different. Confirm the first changed slot and drawing upload in a
   matched replay. Keep aliases for the type, coordinates, response, heading
   and rule in a private copy of names.json. Use the original keys on --names.
+
+Live actors and independent rules
+  Check Gameplay/README.txt for Rules/ links. For a supported indexed NROM
+  loop, construct LiveActors with the running DendyConsole before RunFrame.
+  Subscribe to Selected, Proposed, Finished and Drawn. Each callback receives
+  an immutable value. Keep snapshots for comparison. Never assume the same
+  slot on a later frame is the same occupant. A drawing reports a copy into
+  the sprite buffer. Check DMA and visibility separately.
+
+  This pattern uses a nonzero slot flag, a saved X index, a zero idle
+  request, a facing comparison, a masked alignment on a turn, paired
+  delta tables and an indexed veto byte. A blocked turn can change both
+  facing and alignment. A request is the value at the decision. Its
+  controller source may still be unknown. Unsupported or ambiguous
+  directions are Unknown. Check decisions.tsv for the original sites.
+
+  Copy Rules/ into an empty .NET 10 class library to use Movement.Update
+  with Actor and World values. Supply the slots with nonzero veto bytes
+  in World.BlockedSlots. Use Movement.Draw for the direct drawing copy.
+  The original game executes the CanMove predicate in Movement.cs on the
+  original flags at the branch. The other steps still execute through
+  timed instructions. To change this predicate in the game, rebuild it.
+  The separate Gameplay/Rule.cs v1 mod still controls only the X store.

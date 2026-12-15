@@ -112,6 +112,12 @@ Working baseline
   input effects and unseen checks limit inference. Private --names also covers
   actor types and fields. See howto.readable-output.txt.
 
+  For a guarded NROM actor loop with an indexed request, alignment,
+  two delta tables, a per-slot veto and direct sprite copies, see
+  Rules/<actor>/Movement.cs and Recompiled/<actor>/LiveActors.cs.
+  The generated game calls CanMove at the original branch. Rules/ alone
+  builds with .NET. See howto.readable-output.txt for scope and limits.
+
   Open resources/index.html for the tile finder. Edit CHR ROM sheets in
   resources/graphics/{sprites,backgrounds} and text in resources/palettes.
   See howto.change-png-resource.txt. The original image remains unchanged.
