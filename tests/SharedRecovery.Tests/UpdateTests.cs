@@ -47,6 +47,71 @@ public sealed class UpdateTests
         }
     }
 
+    [Test]
+    public void shared_countdown_should_use_one_value_when_the_test_and_update_share_storage()
+    {
+        // Arrange
+        var programs = new[]
+        {
+            Nes("a5 22 f0 02 c6 22 60"),
+            Genesis("4a38 9000 6704 5338 9000 4e75"),
+            Genesis("4a78 9000 6704 5378 9000 4e75"),
+            Genesis("4ab8 9000 6704 53b8 9000 4e75")
+        };
+        var misaligned = Genesis("4a78 9001 6704 5378 9001 4e75");
+        var recovery = new ConditionalUpdateRecovery();
+
+        // Act
+        var findings = programs.Select(program => recovery.Discover(program).Single()).ToArray();
+        var sources = findings.Select(finding => new ConditionalUpdateSource(finding).Write("Countdown")).ToArray();
+
+        // Assert
+        Assert.That(recovery.Discover(misaligned), Is.Empty);
+        Assert.That(findings.Select(item => item.Call), Is.All.Null);
+        Assert.That(findings.Select(item => item.Change.Field!.Alignment), Is.EqualTo(new[] { 1, 1, 2, 2 }));
+        Assert.That(findings.Select(item => item.Change.Field!.Order), Is.EqualTo(new[]
+        {
+            ByteOrder.LittleEndian, ByteOrder.BigEndian, ByteOrder.BigEndian, ByteOrder.BigEndian
+        }));
+        Assert.That(sources[0], Is.EqualTo(sources[1]));
+        var types = new[] { "byte", "byte", "ushort", "uint" };
+        var largest = new uint[] { 255, 255, 65535, uint.MaxValue };
+        for (var index = 0; index < sources.Length; index++)
+        {
+            var count = CompileCountdown(sources[index], types[index]);
+            Assert.That(count(0), Is.Zero);
+            Assert.That(count(1), Is.Zero);
+            Assert.That(count(largest[index]), Is.EqualTo(largest[index] - 1));
+            var edited = CompileCountdown(sources[index].Replace("condition != 0", "condition == 0"), types[index]);
+            Assert.That(edited(0), Is.EqualTo(largest[index]));
+            Assert.That(edited(1), Is.EqualTo(1));
+        }
+    }
+
+    private Func<uint, uint> CompileCountdown(string source, string type)
+    {
+        var caller = $$"""
+            public sealed class Caller
+            {
+                public uint Tick(uint remaining) => new Recovered.Countdown().Update(({{type}})remaining);
+            }
+            """;
+        var references = new[] { typeof(object).Assembly, Assembly.Load("System.Runtime") }
+            .Select(assembly => MetadataReference.CreateFromFile(assembly.Location));
+        var compilation = CSharpCompilation.Create("Timer",
+            [CSharpSyntaxTree.ParseText(source), CSharpSyntaxTree.ParseText(caller)], references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, checkOverflow: true));
+        using var stream = new MemoryStream();
+        var result = compilation.Emit(stream);
+        Assert.That(result.Success, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
+        var context = new AssemblyLoadContext(Guid.NewGuid().ToString(), isCollectible: true);
+        stream.Position = 0;
+        var observer = context.LoadFromStream(stream).GetType("Caller", true)!;
+        var update = observer.GetMethod("Tick")!.CreateDelegate<Func<uint, uint>>(Activator.CreateInstance(observer));
+        context.Unload();
+        return update;
+    }
+
     private EffectGraph Nes(string code, int start = 0)
     {
         var image = new byte[16 + 0x4000];

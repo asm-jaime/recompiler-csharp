@@ -127,8 +127,13 @@ Level 3 progress
   wrap, veto and an inverted condition. All 360 tests passed. This first
   pass handles a single gate and update. Register joins, general memory
   effects, wider cases and timed binding on both targets remain open.
+
+  A countdown caller failed when asked for an independent condition even
+  though the program tests the value it updates. An identical field now
+  yields a single argument. Byte code matched across targets. Checked 8,
+  16 and 32 bit wrap and rejected an odd word address. All 361 tests passed.
   Next red test
-    shared_countdown_should_use_one_value_when_the_test_and_update_share_storage
+    genesis_game_should_run_shared_updates_for_indexed_steps_and_word_countdowns
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

@@ -58,6 +58,13 @@ public sealed class ConditionalUpdateSource(ConditionalUpdate update)
             > 0 => $"+ {delta}",
             _ => $"- {-delta}"
         };
+        var parameters = $"{type} value, {type} condition";
+        var condition = "condition";
+        if (update.Test.Field == update.Change.Field)
+        {
+            parameters = $"{type} value";
+            condition = "value";
+        }
         return $$"""
             namespace Recovered;
 
@@ -67,9 +74,9 @@ public sealed class ConditionalUpdateSource(ConditionalUpdate update)
 
                 public {{type}} Advance({{type}} value) => unchecked(({{type}})(value {{change}}));
 
-                public {{type}} Update({{type}} value, {{type}} condition)
+                public {{type}} Update({{parameters}})
                 {
-                    if (!CanUpdate(condition))
+                    if (!CanUpdate({{condition}}))
                     {
                         return value;
                     }
