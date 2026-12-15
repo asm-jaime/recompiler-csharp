@@ -12,16 +12,20 @@ public sealed class ChoiceRecovery : IAnalysisPass<EffectGraph, Choice>
             if (branch is not { Kind: EffectKind.BranchIfZero or EffectKind.BranchIfNotZero, Target: { } target } ||
                 graph.At(branch.Next) is not { Kind: EffectKind.Constant, Literal: not null } fallThrough ||
                 graph.At(target) is not { Kind: EffectKind.Constant, Literal: not null } taken ||
-                graph.At(taken.Next) is not { Kind: EffectKind.Store, Field: { } field, Register: { } register } store ||
-                graph.At(fallThrough.Next) is not { Kind: EffectKind.Jump } jump || jump.Target != store.Address ||
+                Store(graph, taken.Next) is not { Field: { } field, Register: { } register } store ||
+                graph.At(fallThrough.Next) is not { Kind: EffectKind.Jump } jump || jump.Target != taken.Next ||
                 fallThrough.Address == taken.Address || fallThrough.Register != register || taken.Register != register ||
                 fallThrough.RegisterBits != field.Bits || taken.RegisterBits != field.Bits || field.Index == register)
             {
                 continue;
             }
             var flow = new DefinitionFlow(graph, branch.Address, store.Address);
-            var definitions = flow.RegisterBefore(store.Address, register, field.Bits);
+            var definitions = flow.RegisterBefore(taken.Next, register, field.Bits);
             if (definitions.NeedsInput || !definitions.Sources.SetEquals([fallThrough.Address, taken.Address]))
+            {
+                continue;
+            }
+            if (taken.Next != store.Address && !Restored(graph, flow, taken.Next, store))
             {
                 continue;
             }
@@ -31,6 +35,35 @@ public sealed class ChoiceRecovery : IAnalysisPass<EffectGraph, Choice>
                 _ => new Choice(branch, fallThrough, taken, store)
             };
         }
+    }
+
+    private InstructionEffect? Store(EffectGraph graph, uint join)
+    {
+        var site = graph.At(join);
+        if (site is { Kind: EffectKind.Push })
+        {
+            var seen = new HashSet<uint>();
+            while (site is { Kind: EffectKind.Push or EffectKind.Pop or EffectKind.Constant } && seen.Add(site.Address))
+            {
+                site = graph.At(site.Next);
+            }
+        }
+        return site switch { { Kind: EffectKind.Store } => site, _ => null };
+    }
+
+    private bool Restored(EffectGraph graph, DefinitionFlow flow, uint join, InstructionEffect store)
+    {
+        var saved = graph.At(join)!;
+        var definitions = flow.RegisterBefore(store.Address, store.Register!, store.RegisterBits);
+        if (definitions.NeedsInput || definitions.Sources.ToArray() is not [var address] ||
+            graph.At(address) is not { Kind: EffectKind.Pop } restore ||
+            saved.Register != store.Register || saved.RegisterBits != store.RegisterBits ||
+            restore.RegisterBits != store.RegisterBits)
+        {
+            return false;
+        }
+        var values = flow.StackBefore(restore.Address);
+        return !values.NeedsInput && values.Sources.SetEquals([join]);
     }
 }
 

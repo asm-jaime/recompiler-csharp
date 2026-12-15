@@ -13,6 +13,36 @@ namespace SharedRecovery.Tests;
 public sealed class UpdateTests
 {
     [Test]
+    public void shared_choices_should_follow_the_saved_value_through_a_temporary_register_change()
+    {
+        // Arrange
+        var nes = Nes("a5 20 f0 05 a9 04 4c 0b 80 a9 05 48 a9 0f 68 85 21 60");
+        var genesis = Genesis("4a38 9000 6706 143c 0004 6004 143c 0005 1f02 143c 000f 141f 11c2 9001 4e75");
+        var wrongSource = Genesis("4a38 9000 6706 143c 0004 6004 143c 0005 1f03 143c 000f 141f 11c2 9001 4e75");
+        var overwritten = Nes("a5 20 f0 05 a9 04 4c 0b 80 a9 05 48 a9 0f 68 a9 00 85 21 60");
+        var wrongSave = Nes("a5 20 f0 05 a9 04 4c 0b 80 a9 05 48 a9 0f 48 68 85 21 60");
+        var recovery = new ChoiceRecovery();
+
+        // Act
+        var choices = new[] { nes, genesis }.Select(graph => recovery.Discover(graph).Single()).ToArray();
+        var sources = choices.Select(choice => new ChoiceSource(choice).Write("Countdown")).ToArray();
+
+        // Assert
+        Assert.That(choices.Select(choice => choice.Store.Address), Is.EqualTo(new uint[] { 0x800F, 0x218 }));
+        Assert.That(sources[0], Is.EqualTo(sources[1]));
+        foreach (var source in sources)
+        {
+            var update = CompileCountdown(source, "byte");
+            Assert.That(update(0), Is.EqualTo(5));
+            Assert.That(update(1), Is.EqualTo(4));
+        }
+        foreach (var graph in new[] { wrongSource, overwritten, wrongSave })
+        {
+            Assert.That(recovery.Discover(graph), Is.Empty);
+        }
+    }
+
+    [Test]
     public void shared_flow_should_separate_index_base_and_condition_flags_across_loads_arithmetic_and_stores()
     {
         // Arrange

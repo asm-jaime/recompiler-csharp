@@ -554,8 +554,15 @@ Levels 6 and 7 in parallel with live recovery
   carry through a memory increment. The 68000 store reset carry and
   retained extend. All 413 tests passed.
 
+
+  Shared recovery found no choice when the selected value was saved
+  before reusing the register. Follow converging definitions to the
+  push and check the restoring pop before the destination. Reject
+  overwrites, wrong sources and mismatched saves. The emitted methods
+  agreed on both inputs on both CPUs. All 414 tests passed.
+
   Next red test
-    shared_choices_should_follow_the_saved_value_through_a_temporary_register_change
+    rule_breakpoints_and_watches_should_name_the_executing_edit_and_preserve_checkpoint_replay_across_dma
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
