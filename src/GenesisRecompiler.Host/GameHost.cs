@@ -168,6 +168,16 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
         return RunScript(romPath, scriptPath, Path.Combine(resourcesFolder, ShotsFolder), resourcesFolder);
     }
 
+    private void WriteRuleVisits(GenesisConsole console, string outputFolder)
+    {
+        var profile = console.Bus.Region;
+        var region = profile.Pal switch { true => "PAL", false => "NTSC" };
+        var rows = console.Machine.RuleVisits.OrderBy(pair => pair.Key).Select(pair =>
+            $"Genesis\t{region}\t{profile.MasterClock}\t{GenesisConsole.MasterCyclesPerInstruction}\tRecompiled/Rules/Update_{pair.Key:X6}.cs\t{pair.Value}");
+        File.WriteAllLines(Path.Combine(outputFolder, "rule-visits.tsv"),
+            rows.Prepend("Console\tRegion\tMasterClockHz\tMasterCyclesPerInstruction\tSource\tVisits"));
+    }
+
     private int RunScript(string romPath, string scriptPath, string outputFolder, string? resourcesFolder)
     {
         var rom = LoadRom(romPath);
@@ -253,6 +263,10 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
             Shoot("crash");
         }
 
+        if (resourcesFolder is null)
+        {
+            WriteRuleVisits(console, outputFolder);
+        }
         Console.WriteLine($"script ran {console.Frames} frames; {shots} shots in {outputFolder}");
         Console.WriteLine(videoAccesses.Report());
         Console.WriteLine(console.Bus.SoundWrites.Report());

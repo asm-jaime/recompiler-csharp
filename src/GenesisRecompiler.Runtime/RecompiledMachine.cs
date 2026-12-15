@@ -404,6 +404,28 @@ public sealed class RecompiledMachine
         PushLong(location.Address);
     }
 
+    private readonly Dictionary<uint, long> ruleVisits = [];
+    public IReadOnlyDictionary<uint, long> RuleVisits => ruleVisits;
+
+    public void RecordRule(uint address)
+    {
+        ruleVisits[address] = ruleVisits.GetValueOrDefault(address) + 1;
+    }
+
+    public void UpdateRegister(RecompiledSize size, int register, bool subtract, uint result)
+    {
+        RecordRule(ProgramCounter);
+        var destination = Data(register);
+        var original = Read(destination, size);
+        var amount = subtract switch
+        {
+            true => unchecked(original - result),
+            false => unchecked(result - original)
+        };
+        Calculate(amount, original, size, subtract, false, false);
+        Write(destination, size, result);
+    }
+
     public void Add(RecompiledSize size, RecompiledLocation source, RecompiledLocation destination)
     {
         var value = Read(source, size);

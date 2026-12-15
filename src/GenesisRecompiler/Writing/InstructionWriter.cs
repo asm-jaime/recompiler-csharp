@@ -59,6 +59,7 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
             case Operation.Branch:
                 if (updates?.GetValueOrDefault(instruction.Address) is { } rule)
                 {
+                    statements.Add($"{machine}.RecordRule(0x{instruction.Next:X});");
                     statements.Add($"if (!{prefix}{rule}.CanUpdateFromZeroFlag({machine}.Condition(RecompiledCondition.Equal)))");
                 }
                 else
@@ -356,6 +357,19 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
 
         if (updates?.GetValueOrDefault(instruction.Address) is { } rule)
         {
+            if (instruction.Destination is { Mode: AddressingMode.DataRegister } data)
+            {
+                var type = instruction.Size switch
+                {
+                    OperandSize.Byte => "byte",
+                    OperandSize.Word => "ushort",
+                    OperandSize.Long => "uint",
+                    _ => throw new InvalidOperationException()
+                };
+                var subtract = instruction.Operation switch { Operation.SubtractQuick => "true", _ => "false" };
+                var input = $"unchecked(({type}){machine}.DataRegisters[{data.Register}])";
+                return $"{machine}.UpdateRegister({Size(instruction.Size)}, {data.Register}, {subtract}, {prefix}{rule}.Update({input}));";
+            }
             var destination = Location(instruction.Destination!, instruction.Size);
             return $"{machine}.{verb}({Size(instruction.Size)}, {machine}.Immediate({prefix}{rule}.Amount), {destination});";
         }

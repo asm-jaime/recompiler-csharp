@@ -114,7 +114,7 @@ internal sealed class ProjectFiles
               </PropertyGroup>
 
               <ItemGroup>
-                <Compile Remove="Recompiled/Data/*.cs;Recompiled/Behaviour/*.cs" />
+                <Compile Remove="Recompiled/Data/*.cs;Recompiled/Behaviour/*.cs;Recompiled/Rules/*.cs" />
                 {{string.Join("\n    ", generated)}}
               </ItemGroup>
 

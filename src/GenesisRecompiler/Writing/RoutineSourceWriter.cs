@@ -49,6 +49,15 @@ public sealed class RoutineSourceWriter
             updates.Add(update.Change.Address, member);
             updates.Add(update.Branch.Address, member);
         }
+        foreach (var update in new RegisterUpdateRecovery().Discover(effects))
+        {
+            var address = update.Change.Address;
+            var name = $"Update_{address:X6}";
+            files.Add($"Rules/{name}.cs", new RegisterUpdateSource(update).Write(name));
+            var member = $"Rule_{address:X6}";
+            source.Append($"    internal readonly Recovered.{name} {member} = new();\n");
+            updates.Add(address, member);
+        }
         data.WriteConstructor(source, className);
         var resumePoints = map.Routines.ToDictionary(routine => routine.Entry, ResumePoints);
         WriteRun(source);

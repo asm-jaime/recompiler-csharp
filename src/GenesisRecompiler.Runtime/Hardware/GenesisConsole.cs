@@ -9,7 +9,7 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
     private const ushort PowerOnStatus = 0x2700;
     private const uint ResetVector = 4;
     public const int MasterCyclesPerLine = 3420;
-    private const int MasterCyclesPerInstruction = 56;
+    public const int MasterCyclesPerInstruction = 56;
     private const int SoundCyclesDivider = 15;
     private const int InterruptVectorBase = 24;
     private readonly byte[] rom;
