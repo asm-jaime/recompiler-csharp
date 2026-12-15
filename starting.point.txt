@@ -1,5 +1,5 @@
-recompiler-csharp
-=================
+RetroRecompiler
+===============
 
 Goal
   Turn retro games into standalone C# projects that people can read, change,
@@ -8,7 +8,7 @@ Goal
   For NES / Famicom / Dendy, target Dendy timing explicitly. Make the selected
   console timing visible in every comparison.
 
-  The root solution also builds Sega Genesis / Mega Drive. Run dotnet test
+  RetroRecompiler.slnx builds NES and Sega Genesis / Mega Drive. Run dotnet test
   for both suites. Each target has its own CLI, runtime, host and reference
   tests. Neither requires another checkout. Share recovery of readable C#,
   typed gameplay and mod composition as the common pipeline develops. Keep

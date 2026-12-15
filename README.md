@@ -1,4 +1,4 @@
-# Retro Games to C#
+# RetroRecompiler
 
 Recompile retro games into **standalone C# projects you can play and mod**.
 Change the rules, redraw sprites or build a bot. The game checks your

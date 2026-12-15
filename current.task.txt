@@ -1,6 +1,6 @@
 TASK  Share readable executable C#, typed gameplay and DLL mods across NES and Genesis
 STATUS  In progress 2026-12-16. NES baseline 43ee4e9. Genesis baseline 8c40b1a.
-        Level 9a done first. Next is level 3. The user handles project and folder renaming.
+        Level 9a done first. Next is level 3. The user handles the folder rename.
 
 First step completed 2026-12-16
   Imported Genesis source, Recompiler.Core, host, runtime, CLI, tests,
