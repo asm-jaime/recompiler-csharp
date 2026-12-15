@@ -1,6 +1,7 @@
 import argparse
 import csv
 import json
+from itertools import zip_longest
 from pathlib import Path
 
 
@@ -9,21 +10,91 @@ def rows(game, name):
         yield from csv.DictReader(source, delimiter="\t")
 
 
-def ram_at(recording, frame):
-    if frame < 1:
-        raise SystemExit("Frames start at 1")
+def ram_window(recording, first, last):
+    if first < 1 or last < first:
+        raise SystemExit("Use a frame range with 1 <= FIRST <= LAST")
     with (recording / "ram.bin").open("rb") as ram:
-        ram.seek((frame - 1) * 2048)
-        data = ram.read(2048)
-        if len(data) != 2048:
-            raise SystemExit(f"Missing frame {frame} in {recording}")
+        ram.seek((first - 1) * 2048)
+        data = ram.read((last - first + 1) * 2048)
+        if len(data) != (last - first + 1) * 2048:
+            raise SystemExit(f"Missing frame {first + len(data) // 2048} in {recording}")
         return data
 
 
+def scan(args):
+    before = ram_window(args.original, args.first, args.last)
+    after = ram_window(args.edited, args.first, args.last)
+    changed = []
+    previous = {}
+    for address in range(2048):
+        a, b = before[address::2048], after[address::2048]
+        if a == b:
+            continue
+        differences = [i for i, pair in enumerate(zip(a, b)) if pair[0] != pair[1]]
+        first = differences[0]
+        row = dict(address=f"{address:04X}", first=args.first + first, last=args.first + differences[-1],
+                   frames=len(differences), before=a[first], after=b[first])
+        changed.append(row)
+        if len(a) >= 3 and a[:-1] != b[:-1]:
+            previous.setdefault((a[:-1], b[:-1]), []).append(row["address"])
+    for row in changed:
+        address = int(row["address"], 16)
+        key = (before[2048 + address::2048], after[2048 + address::2048])
+        matches = [name for name in previous.get(key, []) if name != row["address"]]
+        if matches:
+            row["matches_previous"] = matches[:5]
+    changed.sort(key=lambda row: row["first"])
+    result = dict(changed=len(changed), rows=changed)
+    if args.output:
+        with args.output.open("x", encoding="utf-8") as output:
+            json.dump(result, output, indent=2)
+    if len(changed) > 20:
+        result["rows"] = changed[:20]
+        result["next"] = "Narrow FIRST LAST or use --output FILE for all rows."
+    if not changed:
+        result["next"] = "No RAM change. Check the input, frame range, installed profile and hook."
+    return result
+
+
+def first_difference(left, right, size):
+    if size is None:
+        for line, pair in enumerate(zip_longest(left, right), 1):
+            if pair[0] != pair[1]:
+                return line
+        return None
+    offset = 0
+    while True:
+        a, b = left.read(65536), right.read(65536)
+        if a != b:
+            first = next(i for i, pair in enumerate(zip_longest(a, b)) if pair[0] != pair[1])
+            return (offset + first) // size + 1
+        if not a:
+            return None
+        offset += len(a)
+
+
+def compare(args):
+    first = {}
+    for name, size in [("ram.bin", 2048), ("pixels.bin", 256 * 240), ("frames.log", None),
+                       ("events.log", None), ("audio.pcm", 2)]:
+        with (args.original / name).open("rb") as left, (args.edited / name).open("rb") as right:
+            first[name] = first_difference(left, right, size)
+    equal = all(value is None for value in first.values())
+    if args.expect == "same" and not equal:
+        raise SystemExit(f"Recordings differ. First differences {json.dumps(first)}")
+    if args.expect == "changed" and equal:
+        raise SystemExit("Recordings are identical. No effect demonstrated.")
+    return dict(equal=equal, first=first)
+
+
 def inspect(args):
+    if args.query == "scan":
+        return scan(args)
+    if args.query == "compare":
+        return compare(args)
     if args.query == "diff":
-        original = ram_at(args.original, args.frame)
-        edited = ram_at(args.edited, args.frame)
+        original = ram_window(args.original, args.frame, args.frame)
+        edited = ram_window(args.edited, args.frame, args.frame)
         return {f"{i:04X}": [a, b] for i, (a, b) in enumerate(zip(original, edited)) if a != b}
     address = int(args.address, 16)
     instructions = rows(args.game, "instructions.tsv")
@@ -54,11 +125,20 @@ def main():
         command = commands.add_parser(name)
         command.add_argument("game", type=Path)
         command.add_argument("address", help="Hexadecimal address or offset")
-    diff = commands.add_parser("diff")
-    diff.add_argument("original", type=Path)
-    diff.add_argument("edited", type=Path)
-    diff.add_argument("frame", type=int)
-    print(json.dumps(inspect(parser.parse_args()), indent=2))
+    recordings = argparse.ArgumentParser(add_help=False)
+    recordings.add_argument("original", type=Path)
+    recordings.add_argument("edited", type=Path)
+    commands.add_parser("diff", parents=[recordings]).add_argument("frame", type=int)
+    window = commands.add_parser("scan", parents=[recordings], help="Changed RAM addresses in an inclusive frame range")
+    window.add_argument("first", type=int)
+    window.add_argument("last", type=int)
+    window.add_argument("--output", type=Path, help="Save all matches to a new JSON file")
+    check = commands.add_parser("compare", parents=[recordings], help="First different frame, log line or audio sample")
+    check.add_argument("--expect", choices=["same", "changed"])
+    try:
+        print(json.dumps(inspect(parser.parse_args()), indent=2))
+    except OSError as error:
+        raise SystemExit(str(error)) from error
 
 
 if __name__ == "__main__":

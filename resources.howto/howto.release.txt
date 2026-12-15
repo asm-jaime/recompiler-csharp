@@ -18,6 +18,10 @@ profile, checks for a generated rule and builds the standalone game.
 The two skill templates change an instruction result and input mask.
 The verifier also checks RAM differences, instruction lookups, the
 standalone mod release script, both no-mods launchers and undo.
+Linux also runs the extracted skill's references/example.md in a fresh
+folder with Bash, zip, Python 3 and the SDK. It checks the typed DLL,
+visible color change, unchanged clock and five identical files after undo.
+Separate action tests compile a rule and call it with both directions.
 No game assets or machine trust files belong in the packages.
 
 For a local agent test, extract nes-recompiler-skill.zip into a fresh

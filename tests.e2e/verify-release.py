@@ -1,6 +1,8 @@
 import hashlib
 import json
+import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -99,6 +101,235 @@ def ram_lookup_should_find_indexed_and_indirect_sites(work, skill):
     assert [row["PRG"] for row in hits] == ["00010", "00013"], hits
 
 
+def scan_should_find_a_transient_actor_change_missed_by_a_single_frame_diff(work, skill):
+    before = work / "idle"
+    after = work / "moving"
+    for folder, positions in [(before, [2, 3, 4, 5, 6]), (after, [2, 3, 8, 5, 6])]:
+        folder.mkdir()
+        with (folder / "ram.bin").open("wb") as output:
+            previous = 0
+            for tick, position in enumerate(positions):
+                frame = bytearray(2048)
+                frame[7] = tick
+                frame[0x126] = position
+                frame[0x24a] = previous
+                output.write(frame)
+                previous = position
+    inspect = (sys.executable, skill / "scripts/inspect_game.py")
+    assert json.loads(run(*inspect, "diff", before, after, "5")) == {}
+    scan = (*inspect, "scan", before, after)
+    result = json.loads(run(*scan, "2", "5"))
+    assert result["changed"] == 2
+    actor, copy = result["rows"]
+    assert actor == {"address": "0126", "first": 3, "last": 3, "frames": 1, "before": 4, "after": 8}
+    assert copy["address"] == "024A" and copy["first"] == copy["last"] == 4
+    assert copy["matches_previous"] == ["0126"]
+    assert json.loads(run(*scan, "1", "2"))["changed"] == 0
+    for first, last in [("0", "2"), ("4", "3"), ("1", "6")]:
+        assert "frame" in run(*scan, first, last, success=False).lower()
+    (after / "ram.bin").write_bytes(bytes([1]) * 2048 + bytes(2047))
+    assert "frame" in run(*scan, "1", "2", success=False).lower()
+    full = work / "all rows.json"
+    result = json.loads(run(*scan, "1", "1", "--output", full))
+    assert len(result["rows"]) == 20 and result["changed"] == 2048
+    assert len(json.loads(full.read_text())["rows"]) == result["changed"]
+    assert "exists" in run(*scan, "1", "1", "--output", full, success=False).lower()
+
+
+def compare_should_locate_first_differences_and_require_exact_undo(work, skill):
+    before, after = work / "clean", work / "edited"
+    before.mkdir()
+    for name, content in [("ram.bin", bytes(4096)), ("frames.log", b"one\ntwo\n"),
+                          ("pixels.bin", bytes(2 * 256 * 240)), ("events.log", b"1 Write 2000 80\n"),
+                          ("audio.pcm", bytes(6))]:
+        (before / name).write_bytes(content)
+    shutil.copytree(before, after)
+    compare = (sys.executable, skill / "scripts/inspect_game.py", "compare", before, after)
+    assert json.loads(run(*compare, "--expect", "same"))["equal"]
+    assert "identical" in run(*compare, "--expect", "changed", success=False)
+    (after / "ram.bin").write_bytes(bytes(4095) + b"X")
+    (after / "pixels.bin").write_bytes(bytes(256 * 240) + b"X" + bytes(256 * 240 - 1))
+    (after / "events.log").write_bytes(b"2 Write 2000 80\n")
+    (after / "audio.pcm").write_bytes(bytes(4))
+    report = json.loads(run(*compare, "--expect", "changed"))
+    assert not report["equal"]
+    assert report["first"] == {"ram.bin": 2, "frames.log": None, "pixels.bin": 2,
+                               "events.log": 1, "audio.pcm": 3}
+    assert "pixels.bin" in run(*compare, "--expect", "same", success=False)
+    (after / "audio.pcm").unlink()
+    assert "audio.pcm" in run(*compare, success=False)
+
+
+def skill_example_should_build_change_pixels_and_restore_all_recordings(work, skill, cli):
+    demo = work / "independent replay"
+    demo.mkdir()
+    home = work / "empty home"
+    home.mkdir()
+    guide = (skill / "references/example.md").read_text(encoding="utf-8")
+    commands = [block.split("```", 1)[0] for block in guide.split("```sh\n")[1:]]
+    assert commands
+    environment = dict(os.environ, HOME=str(home), skill=str(skill), cli=str(cli),
+                       DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1")
+    subprocess.run(["bash", "-eu", "-o", "pipefail", "-c", "\n".join(commands)],
+                   cwd=demo, env=environment, check=True)
+    for folder, step in [("before", 3), ("changed", 4), ("restored", 3)]:
+        ram = (demo / "check" / folder / "ram.bin").read_bytes()
+        pixels = (demo / "check" / folder / "pixels.bin").read_bytes()
+        expected = bytes(tick * step for tick in range(6))
+        assert ram[0x50::2048] == expected and ram[0x51::2048] == bytes(range(6))
+        assert pixels[::256 * 240] == expected
+    for name in ("ram.bin", "frames.log", "pixels.bin", "audio.pcm", "events.log"):
+        assert (demo / "check/before" / name).read_bytes() == (demo / "check/restored" / name).read_bytes()
+    with zipfile.ZipFile(demo / "kit/Extra/artifacts/Extra.zip") as archive:
+        assert sorted(archive.namelist()) == ["Extra.dll", "Extra.json"]
+
+
+def typed_mod_should_use_only_offered_targets_and_test_in_a_fresh_copy(work, skill, cli):
+    example = work / "typed"
+    example.mkdir()
+    subprocess.run([sys.executable, skill / "scripts/make_fixture.py"], cwd=example, check=True)
+    game = example / "Pulse"
+    run(cli, example / "pulse.nes", game, "--trace", "6")
+    shutil.copy(example / "pulse.nes", game / "rom.nes")
+    mod = example / "Step"
+    tool = (sys.executable, skill / "scripts/mod.py")
+    target = "amount.ram-50.u8.add-3/1"
+    assert target in run(*tool, "list", game)
+    assert "target" in run(*tool, "new", game, mod, "unknown", success=False)
+    assert "outside" in run(*tool, "new", game, game / "mod", target, success=False)
+    run(*tool, "new", game, mod, target, "--value", "4")
+    assert "empty" in run(*tool, "new", game, mod, target, success=False)
+    profile = json.loads((mod / "Step.json").read_text())["profiles"]
+    assert profile[hashlib.sha256((game / "rom.nes").read_bytes()).hexdigest()]["target"] == target
+    trial = (sys.executable, skill / "scripts/trial.py", game, mod, example / "trial")
+    assert "approve-test" in run(*trial, success=False)
+    assert not (example / "trial").exists()
+    assert "undo OK" in run(*trial, "--approve-test")
+    assert not list(game.rglob("trusted-mods.txt"))
+    assert not list((example / "trial").rglob("trusted-mods.txt"))
+    assert "exists" in run(*trial, "--approve-test", success=False)
+    assert (example / "trial/changed/ram.bin").read_bytes()[0x50::2048] == bytes(range(0, 24, 4))
+
+
+def action_table_should_show_both_inputs_for_observed_positions(work, skill, cli):
+    game = work / "positions"
+    game.mkdir()
+    (game / "rom.nes").write_bytes(bytes(32))
+    (game / "Contracts").mkdir()
+    shutil.copy(cli.parent / "Retro.Modding.dll", game / "Contracts")
+    (game / "Gameplay").mkdir()
+    target = "horizontal-action.ram-40-44/1"
+    (game / "Gameplay/README.txt").write_text(f"Typed Replace target {target} can change Turn.")
+    (game / "choices.tsv").write_text(
+        "Decision\tFrame\tEntryX\tEntryY\tOtherX\tOtherY\tResultHex\tPossibleEffect\tIndex\n"
+        "Turn\t5\t15\t8\t12\t7\t01\tDecreaseX\t2\n")
+    mod = work / "Turn"
+    run(sys.executable, skill / "scripts/mod.py", "new", game, mod, target)
+    run("dotnet", "build", mod / "Turn.csproj", "-c", "Release", "-warnaserror")
+    output = run(sys.executable, skill / "scripts/actions.py", game, mod / "bin/Release/net10.0/Turn.dll",
+                 work / "table", "--approve-test")
+    assert "2 15,8 12,7 DecreaseX IncreaseX" in output, output
+
+
+def action_list_should_show_sample_and_build_one_method_from_command(work, skill, cli):
+    game = work / "scene"
+    game.mkdir()
+    (game / "rom.nes").write_bytes(bytes(32))
+    (game / "Contracts").mkdir()
+    shutil.copy(cli.parent / "Retro.Modding.dll", game / "Contracts")
+    (game / "Gameplay").mkdir()
+    target = "horizontal-action.ram-80-88/1"
+    (game / "Gameplay/README.txt").write_text(f"Typed Replace target {target} can change Select.")
+    (game / "choices.tsv").write_text(
+        "Decision\tFrame\tEntryX\tEntryY\tOtherX\tOtherY\tResultHex\tPossibleEffect\tIndex\n"
+        "Select\t16\t20\t3\t12\t4\t01\tDecreaseX\t6\n")
+    tool = (sys.executable, skill / "scripts/mod.py")
+    listing = run(*tool, "list", game)
+    assert "16 6 20,3 12,4 DecreaseX" in listing, listing
+    mod = work / "OneWay"
+    body = "if (choice.Slot == 6) { return HorizontalAction.IncreaseX; } return choice.Original;"
+    run(*tool, "new", game, mod, target, "--body", body)
+    run("dotnet", "build", mod / "OneWay.csproj", "-c", "Release", "-warnaserror")
+    result = run(sys.executable, skill / "scripts/actions.py", game, mod / "bin/Release/net10.0/OneWay.dll",
+                 work / "sample", "--approve-test")
+    assert "6 20,3 12,4 IncreaseX IncreaseX" in result
+
+
+def position_samples(game, cli):
+    game.mkdir()
+    (game / "rom.nes").write_bytes(bytes(32))
+    (game / "Contracts").mkdir()
+    shutil.copy(cli.parent / "Retro.Modding.dll", game / "Contracts")
+    (game / "Gameplay").mkdir()
+    target = "horizontal-action.ram-70-71/1"
+    (game / "Gameplay/README.txt").write_text(target)
+    (game / "choices.tsv").write_text(
+        "Frame\tEntryX\tEntryY\tOtherX\tOtherY\tIndex\n"
+        "1\t6\t4\t2\t7\t1\n2\t0\t9\t4\t8\t2\n3\t7\t8\t7\t8\t3\n")
+    return target
+
+
+def action_conditions_should_set_direction_and_keep_unmatched_inputs(work, skill, cli):
+    game = work / "switches"
+    target = position_samples(game, cli)
+    mod = work / "SwitchesMod"
+    tool = (sys.executable, skill / "scripts/mod.py")
+    listing = run(*tool, "list", game, mod)
+    assert f"{target} --left-if" in listing, listing
+    command = (*tool, "new", game, mod, target)
+    run(*command, "--left-if", "dy < 0", "--value", "1", success=False)
+    run(*command, "--left-if", "dy < 0", "--right-if", "dx == -4")
+    run("dotnet", "build", mod / "SwitchesMod.csproj", "-c", "Release", "-warnaserror")
+    result = run(sys.executable, skill / "scripts/actions.py", game,
+                 mod / "bin/Release/net10.0/SwitchesMod.dll", work / "directions", "--approve-test")
+    assert "1 6,4 2,7 DecreaseX DecreaseX" in result, result
+    assert "2 0,9 4,8 IncreaseX IncreaseX" in result, result
+    assert "3 7,8 7,8 DecreaseX IncreaseX" in result, result
+
+
+def action_move_should_use_one_condition_with_both_sides_and_ties(work, skill, cli):
+    game = work / "motion"
+    target = position_samples(game, cli)
+    tool = (sys.executable, skill / "scripts/mod.py")
+    assert "move " in run(*tool, "list", game)
+    for mode, first, second in [
+        ("toward", "DecreaseX DecreaseX", "IncreaseX IncreaseX"),
+        ("away", "IncreaseX IncreaseX", "DecreaseX DecreaseX"),
+        ("left", "DecreaseX DecreaseX", "DecreaseX DecreaseX"),
+        ("right", "IncreaseX IncreaseX", "IncreaseX IncreaseX"),
+    ]:
+        mod = work / mode
+        condition = "dy <= 1" if mode in ("toward", "away") else "choice.Slot != 3"
+        run(*tool, "move", game, mod, mode, "--when", condition)
+        run("dotnet", "build", mod / f"{mode}.csproj", "-c", "Release", "-warnaserror")
+        result = run(sys.executable, skill / "scripts/actions.py", game,
+                     mod / f"bin/Release/net10.0/{mode}.dll", work / f"{mode}Results", "--approve-test")
+        assert f"1 6,4 2,7 {first}" in result, result
+        assert f"2 0,9 4,8 {second}" in result, result
+        assert "3 7,8 7,8 DecreaseX IncreaseX" in result, result
+    (game / "Gameplay/README.txt").write_text(target + "\nhorizontal-action.ram-72-73/1")
+    command = (*tool, "move", game, work / "Ambiguous", "right", "--when", "dy > 1")
+    assert "--target" in run(*command, success=False)
+    run(*command, "--target", target)
+
+
+def action_preview_should_print_one_runnable_command_and_only_movement_data(work, skill, cli):
+    game = work / "position preview"
+    target = position_samples(game, cli)
+    (game / "Gameplay/README.txt").write_text(target + "\namount.ram-90.u8.add-3/1")
+    mod = work / "Preview"
+    command = (sys.executable, skill / "scripts/mod.py", "move", game, mod)
+    preview = run(*command)
+    assert not mod.exists()
+    assert target in preview and "1 1 6,4 2,7" in preview, preview
+    assert "amount." not in preview and "--body" not in preview and " new " not in preview
+    next_command, = [line for line in preview.splitlines() if line.startswith("python3 ")]
+    run(*command, "left", success=False)
+    run(*command, "--when", "dx < 0", success=False)
+    run(*shlex.split(next_command.replace("DIRECTION", "right").replace("CONDITION", "dy > 0")))
+    assert "if (dy > 0)" in (mod / "Gameplay.cs").read_text()
+
+
 def packaged_cli_should_build_a_standalone_genesis_project(work, cli):
     image = bytearray(1024)
     image[:8] = bytes.fromhex("00fffe00 00000200")
@@ -179,6 +410,16 @@ if __name__ == "__main__":
         bundle = release_should_ship_two_clis_and_a_portable_skill(folder, scratch)
         tool = installer_should_reject_damage_and_overwrites(folder, scratch, bundle)
         ram_lookup_should_find_indexed_and_indirect_sites(scratch, bundle)
+        scan_should_find_a_transient_actor_change_missed_by_a_single_frame_diff(scratch, bundle)
+        compare_should_locate_first_differences_and_require_exact_undo(scratch, bundle)
+        if sys.platform.startswith("linux"):
+            typed_mod_should_use_only_offered_targets_and_test_in_a_fresh_copy(scratch, bundle, tool)
+            action_table_should_show_both_inputs_for_observed_positions(scratch, bundle, tool)
+            action_list_should_show_sample_and_build_one_method_from_command(scratch, bundle, tool)
+            action_conditions_should_set_direction_and_keep_unmatched_inputs(scratch, bundle, tool)
+            action_move_should_use_one_condition_with_both_sides_and_ties(scratch, bundle, tool)
+            action_preview_should_print_one_runnable_command_and_only_movement_data(scratch, bundle, tool)
+            skill_example_should_build_change_pixels_and_restore_all_recordings(scratch, bundle, tool)
         packaged_cli_should_build_a_standalone_genesis_project(scratch, tool)
         packaged_mods_should_change_and_restore_a_replay(scratch, bundle, tool)
     print("Verified release archives, installer, Genesis build, traced NES game, both mods, lookups and restored replay.")

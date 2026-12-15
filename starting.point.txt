@@ -325,8 +325,10 @@ Working baseline
   Keep reversible graphics and sound overrides outside the original image.
 
   Distribute nes-recompile as standalone Linux and Windows x64 archives.
-  The portable nes-recompiler skill includes the installer, map and replay
-  helpers and independent Decision and Follow examples. See howto.release.txt.
+  The portable nes-recompiler skill includes the installer and the independent
+  Decision and Follow examples. In scripts/ use mod.py list and new for typed
+  DLLs, trial.py for an approved test copy, inspect_game.py scan and compare
+  for replay differences. See references/example.md and howto.release.txt.
 
 Layout (including planned layers)
   resources.games.nes/               Private NES images, one default per archive, extras in variants/

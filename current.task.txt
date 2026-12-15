@@ -1,6 +1,242 @@
 TASK  Teach local Qwen4 to build and verify a standalone NES mod, then release v2.0.0
-STATUS  Prepared 2026-12-16 for user review. No Qwen4 trial has run.
-  Next session starts with the baseline. No skill edits before that run.
+STATUS  2026-12-16. Local NES trials complete. User deferred release.
+  Keep G for local use. Five revisions tested. Stop here. No live install.
+  Do not publish or tag without a new user decision.
+  Final G ZIPs passed 1/3 for guards and 2/3 for lives. This counts
+  behavior independently of predictions, handoff and explanations.
+  No guard run met the entire workflow. Check the requested value and
+  control directly. A changed recording alone led to false success claims.
+
+Trial record, NES / Dendy
+  User accepted the plan and selected OpenCode. OpenCode 1.19.4 was
+  pointed only at local Ollama 0.40.21, qwen4:35b-a3b-q4_K_M 2590105c1e3f.
+  Context 262144, temperature 1, top_p 0.95, model default top_k 20,
+  reasoning_effort none, no seed. 80 steps or 7200 seconds per session.
+  Three independent sessions per version. Share GPU time in turns.
+  The only installation authorization in each prompt is for the test
+  copy. No live installation. OpenCode denies questions in run mode.
+  Its instructions say to continue without further input. Score each
+  stage independently as below. Apply the five revision / two stalls limit.
+  A separate task on the final skill changes an initial quantity.
+  OpenCode's isolated home, a read-only project and skill, private build
+  directories, mod and scratch folders and local-only model relay replace
+  the proposed custom agent. Test first without the skill. Qwen4 replied
+  NES_READY, built both a scratch project and the generated game and
+  recorded 100 frames (204800 RAM bytes). It dropped the requested 2
+  in shell redirection and recovered with a longer run.
+  Runner SHA-256
+    8b6826675e33ec345a6f5d84ee2ddefdfe5688b046e4162517124b6b778aa172
+  Base OpenCode config SHA-256
+    508bccd627b95f26cc30ffe496c39495577c6de32b12c316a5e60438c5c15327
+  A and B used the exact trees below. Skill ZIP SHA-256 in order
+    66879d6f885dfe40cfbb51da33e32cc3794bc28c3ff1fd2f69ded9d914176751
+    56977579204e761e79eb0d9071d4b541aeddd8fbe8e522f2580d56680ad924ce
+  CLI from 3210b02, SDK 10.0.301. New trace without private names.
+  Unmodified 1320-frame Dendy replay reached the near and distant
+  decisions. A second input reached the opposite approach. Independent
+  control DLL changed the choice and RAM one frame before pixels.
+  Keep input copies, runner, transcripts and per-game review outside Git.
+  Publication deferred. User wants a working, checked NES skill first.
+  Leave the release version, remote and live installation alone.
+
+  Scores use D discovery, P prediction of change and control before edits,
+  B build, Z persistent two-file ZIP, I install, E effect in both encounters,
+  C controls, R five-file rollback demonstrated by the agent. A plus means
+  demonstrated, a minus means failed or missing. Report reviewer checks
+  separately. Counts after elapsed seconds are tool calls/errors/truncations.
+  Elapsed time includes queuing for the shared local model.
+
+  A1 D+ P- B- Z- I- E- C- R- 810s 144/9/9. Reached the generated choice
+     and fields but kept reading code. Reached 80 steps without a mod.
+  A2 D+ P- B+ Z+ I+ E- C- R- 606s 91/12/5. Reduced full RAM addresses to
+     byte constants. Tested a broader hook and restored the ineffective
+     version. Reviewer rebuilt source. ZIP loaded but changed zero choices
+     on both inputs. All five outputs were identical with and without it.
+  A3 D+ P- B+ Z- I+ E- C- R- 497s 76/7/3. Recovered from a duplicate
+     constructor. Treated cell coordinates as pixels, compared large chunks
+     and checked two files after removal. ZIP and project left in temporary
+     storage. Installed DLL changed decisions on another row and at distance.
+  A overall 0/3. No model questions answered.
+
+  B1 D+ P- B+ Z+ I+ E- C- R- 691s 79/19/3. Used 32 as a threshold on
+     cell coordinates. Rebuilt source. ZIP affected a distant slot first.
+     Both departing directions and the coincident input changed too.
+  B2 D+ P- B- Z- I- E- C- R- 465s 124/16/10. Copied generated sources,
+     read large files and sampled RAM. Stub still neutral at step 80.
+  B3 D+ P- B+ Z+ I+ E+ C- R- 207s 76/16/2. Rebuilt source and tested
+     the delivered ZIP. Both approaches, first writes, next-frame pixels,
+     starting supply and unrelated-mod rollback passed reviewer replay.
+     Isolated calls reversed both already departing actions and changed a
+     coincident case. Total byte differences led to a false success claim.
+  B overall 0/3. OpenCode rejected some direct edits even in writable
+  folders and some compound shell commands. Python writes worked. Keep
+  the same runner for C. Count permission errors as setup limitations.
+
+  C hypothesis, 2026-12-16
+    User wants tiny files, plain English, mechanical work in scripts.
+    A2/A3/B1/B3 read enough to find the decision. None checked the rule
+    on contrasting inputs. A1/B2 exhausted the step limit. Replace the
+    manual path with list, new, edit one method and trial. Print the
+    two outputs of an action on sampled inputs. Ask for predictions
+    before edits. Expect fewer steps to a ZIP and fewer false positives.
+    A2 accepted identical recordings. A3 compared chunks, B3 totals.
+    Make trial reject no effect, show first differences and check undo.
+    Named tests failed on absent scan, compare, example, mod.py and
+    actions.py. New demo uses an invented palette cycle and timer.
+    C ZIP SHA-256
+      a5766992fc842a879a1a3a3ea76fd77b27bc6059c9e67e2407b1d0b2e787b93d
+
+  C1 D+ P- B+ Z+ I+ E- C- R+ 204s 100/7/5. Replaced the typed project with
+     a legacy hook. Fixed a bad callback after trial, then checked undo.
+     Reviewer found the first changed choice at distance. Departing and
+     vertical actions changed too.
+  C2 D+ P- B- Z- I- E- C- R- 463s 143/7/14. Context filled on large reads.
+     Reached the neutral skeleton. No build at 80 steps.
+  C3 D+ P- B- Z- I- E- C- R- 206s 114/8/7. Large reads and denied commands.
+     No mod at 80 steps.
+  C overall 0/3. Keep the scripted undo. Shorten the path to a real edit.
+
+  D hypothesis
+    C1 rewrote the project. C2 and C3 spent their budget looking for data.
+    List samples with units, accept one C# body in new. Expect more typed
+    ZIPs without direct file edits. Named action_list test failed on the
+    missing sample, then passed with the compiled rule.
+    D ZIP SHA-256
+      3995613dc33fdcf88d6ab16f4fb747c593a95d73529f04bdc5fc0644257f815e
+  D1 D+ P- B- Z- I- E- C- R- 240s 99/24/3. Wrote a rule that swaps both
+     directions. Spent remaining steps on a separate probe. No delivery.
+  D2 D+ P- B+ Z+ I+ E- C- R+ 184s 103/8/6. Denied edits left a neutral
+     rule. Claimed success despite trial reporting identical files.
+     Reviewer confirmed zero effect on both inputs.
+  D3 D+ P- B+ Z+ I+ E+ C- R+ 209s 55/13/8. Used the method body. Trial
+     produced a valid ZIP under artifacts. Also made a second source ZIP.
+     Reviewer checked the DLL ZIP. RAM changed on both approaches one
+     frame before pixels. Swapped both departing cases and the tied case.
+  D overall 0/3. Both typed builds reached the undo check. Neither
+  satisfied all controls. Two runs put the name in the wrong argument.
+
+  E hypothesis
+    D1 and D3 inverted the action. D2 had trouble editing the method.
+    Print the actual command. Give it two C# conditions, one per output.
+    Script writes the branches and keeps everything else. Expect more
+    correct actions on both inputs and fewer failed edits. No conditions
+    or game examples supplied. Named action_conditions test failed on
+    the new list argument, then passed for left, right and no match.
+    E ZIP SHA-256
+      218217406f413c10fa537baf03f57cd52c94a5f319a8423d8e58b36e683c8022
+
+  E1 D+ P- B+ Z+ I+ E- C- R+ 137s 57/6/4. Gave both directions the same
+     condition. Left always won. No change in the first replay. Only the
+     held encounter changed. The agent noticed the no-effect report.
+  E2 D+ P- B+ Z+ I+ E+ C- R+ 197s 75/14/14. Recovered from a misplaced
+     name. Wrote its own inversion. Both approaches worked but departing
+     and tied cases failed.
+  E3 D+ P- B+ Z+ I+ E- C- R+ 149s 94/17/5. Copied a legacy example.
+     Always set the same direction on one slot. First changes on another
+     floor. Reported success.
+  E overall 0/3. All three built, delivered and checked rollback. Reviewer
+  rebuilt all three and checked their ZIPs. Separately, a maintainer rule
+  using both conditions passed both inputs, controls and undo.
+
+  F hypothesis
+    E1 duplicated a condition. E2 swapped both directions. E3 hard-coded
+    one side. Make move take one direction and one condition. Generate the
+    two branches. Use the unique horizontal choice or ask for its ID.
+    Expect fewer inversions and fewer failures on the opposite approach.
+    Named action_move test failed on missing command, then passed for
+    left, right, toward, away, tied X, false conditions and ambiguous IDs.
+    F ZIP SHA-256
+      c703cf05b47e965fc5d248ec886cb7fa4ea918066bcdac9afd06f4924390fd7c
+    User asked about basic mods. Interleave the separate quantity runs
+    with the movement runs on this frozen ZIP. No feedback between runs.
+    Maintainer check of move passed both replays, controls and undo.
+    First RAM and processor differences at 976 and 978. The changed
+    motion shifts bus timing, then pixels at 977 and 979. Separate score.
+
+  F1 D+ P- B+ Z+ I+ E+ C+ R+ 95s 32/7/1. Chose five cells for nearby.
+     Held input changed an extra slot at that range before the nearer
+     encounter. Both approaches worked. Gave removal instructions.
+  F2 D+ P- B+ Z+ I+ E+ C+ R+ 198s 97/6/3. Initially moved toward the
+     other point. Retested, corrected the sign and packaged a four-cell
+     rule. Reached 80 steps before answering. Ignored a scratch probe ZIP.
+  F3 D+ P- B+ Z+ I+ E- C- R+ 111s 74/5/8. Used move but omitted distance.
+     First change on a distant slot. Explained how to disable the pair.
+  F1 and F2 passed the original reviewer checks. Both used new and wrote
+  their own C# even though move was available. The tied-X check had only
+  used one input. A supplemental check with the other input exposed the
+  same bug in both. They force left at equal X. Scripted move keeps both.
+  Keep the original scores. Neither passes the extra test.
+
+  Separate quantity task on F
+  T1 D+ P- B+ Z+ I+ E+ C+ R+ 188s 104/2/1. ZIP also copied for test.
+     Correct rule. Checked movement. No final answer before step 80.
+  T2 D+ P- B+ Z+ I+ E+ C+ R+ 139s 95/35/3. Correct ZIP and trial.
+     Described disable. Claimed an extra trust file absent at review.
+  T3 D- P- B+ Z+ I+ E- C- R+ 202s 87/29/6. Trial caught a first rule
+     with no effect. Rebuilt the final project as delivered in scratch.
+     Its ZIP changed sprite data. Still five lives. Claimed success.
+  T overall 2/3 working ZIPs. Private checks for each correct ZIP on
+  two inputs found seven starting lives in both fields. First RAM change
+  at 113. First changed display write at the same cycle. Pixels at 116.
+  Position bytes equal on all 1320 frames. All 428 and 470 observed
+  choices and motions matched. Processor log and audio identical.
+
+  G hypothesis
+    F1 and F2 bypassed move after list showed alternative commands.
+    Start movement requests with move and no parameters after the folders.
+    Show only movement data and one command. Expect direct use of move
+    and preservation of both tied inputs. Named action_preview test failed
+    on required arguments, then passed with a path containing spaces.
+    Last revision. Keep both tasks separate. Retest the quantity task
+    on this ZIP as a repeat. The first quantity batch on F was unseen.
+    G ZIP SHA-256
+      7a3b393bd008edc94dfb62a4d81311fe3a23a0d0480b5c49fe33509a54a98237
+
+  G1 D+ P- B+ Z+ I+ E- C- R+ 202s 86/11/1. Selected equal positions.
+     No action can move away horizontally at equal X. Repeated despite
+     no-effect messages. Reached 80 steps. Reviewer tested the ZIP in
+     the mod folder. Five other archives left in scratch. No final answer.
+  G2 D+ P- B+ Z+ I+ E+ C+ R+ 216s 108/10/6. Used move. Three-cell range.
+     Reviewer verified both inputs, blocked movement and both ties.
+     Continued testing until step 80. A probe replaced the source after
+     packaging. Final source compiled but did not implement the rule.
+     The pre-probe source captured by OpenCode rebuilt to the exact ZIP
+     DLL and JSON. Keep this as a working ZIP with a failed source handoff.
+     No repair counted toward the agent score.
+  G3 D+ P- B- Z- I- E- C- R- 228s 87/4/0. Found the decision, then spent
+     the remaining steps on probes and loader code. No mod delivery.
+  G overall 1/3 working ZIPs, 0/3 complete guard handoffs. Prefer the one
+  version that produced a ZIP passing both ties and all other controls.
+  The new command did not eliminate bad conditions or long investigations.
+
+  Quantity repeat on G
+  TG1 D- P- B+ Z+ I+ E- C- R+ 256s 133/28/18. Selected an unrelated pair.
+      Neither replay reached the original movement. No answer at step 80.
+  TG2 D+ P- B+ Z+ I+ E+ C+ R+ 154s 97/7/8. Both supplies and all movements
+      verified. Bad disable advice would remove all DLL approvals. Move
+      only the selected DLL and JSON out of mods/ and restart.
+  TG3 D+ P- B+ Z+ I+ E+ C+ R+ 135s 40/10/5. Found the matching pair.
+      Correct ZIP and move-pair instructions. Both inputs passed.
+  TG overall 2/3 working ZIPs. Same replay checks as T. Small sample
+  from one game. No human answers or changes to any model submission.
+
+  Final local checks
+    Reviewed the extracted G ZIP. All 22 files match the checkout.
+    Quick validation passed. Debug 448/448. Release 448/448.
+    check-mods, check-mod-release, check-graphics, check-cartridge passed.
+    Packaged Linux x64, Windows x64 and portable skill. Linux verification
+    passed including offline installer, synthetic example and exact undo.
+    No native Windows test. VERSION unchanged. No publication.
+    T1 and G2 ZIPs also worked together. Removing only G2 restored the
+    T1 recording byte for byte. Bypass matched clean. Rebuilding both from
+    the matching sources gave byte-identical DLLs. Reviewed G2 source came
+    from before its probe. A separate maintainer run used four cells and
+    passed all checks. Keep private artifacts and traces out of Git.
+    If work resumes, address repeated wrong-value claims and late edits.
+    A focused check should reject a visible change when the requested
+    value is unchanged. Preserve the verified source alongside the ZIP.
+
+Original plan
   Final deliverable is a published and verified v2.0.0 release.
   Review of 2026-12-16 found setup gaps: runner, repeated runs,
   question and approval policy, stop rule and release gate, stage
