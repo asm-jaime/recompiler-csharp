@@ -512,8 +512,18 @@ Levels 6 and 7 in parallel with live recovery
   of those actions was blocked. All 148 vertical checks showed Unknown.
   At 779 the baseline read 3 through a separately selected row.
 
+
+  The vertical fixture failed compiling CheckIncreaseY. Follow the call
+  that selects the pointer pair then the column load. The edge bypasses
+  both operations. All 409 tests passed. Fresh rows-lode matched 33 facts,
+  five Dendy recording files and all 552 decisions including check values,
+  full positions and facing. Matched all of them in a plain .NET project.
+  Observed 212 skips, 100 single reads and 240 paired reads. No unmodified
+  veto observed. The scalar input probe found 445 selections at the mask
+  chain with 234 idle and 211 requested directions on the 900-frame run.
+
   Next red test
-    action_checks_should_follow_a_selected_row_and_skip_the_column_read_at_the_vertical_edge
+    scalar_input_should_expose_idle_and_run_all_requested_directions_in_dispatch_order
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

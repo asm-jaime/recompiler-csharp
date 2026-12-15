@@ -216,6 +216,10 @@ Working baseline
   If both alignment helpers match, ActionStep.Update returns the full
   position for an accepted action. CenterX and CenterY also control
   alignment for other callers of those helpers.
+  For matched gates before alignment, ActionChecks takes the current
+  cell and offset on that axis and lazy neighbor reads. LiveActions.Moved
+  reports Veto and the check bytes when read. Unknown preserves unmatched
+  paths. An accepted step can stay in the same cell.
   The game can skip a decision or load a slot for another purpose.
   DrawingCopies.Drawn reports each linked sprite at the end of its
   coordinate store. DendyConsole.AfterInstruction uses the original

@@ -21,7 +21,7 @@ internal sealed class ActionCheckRecovery(ExecutionMap map)
             var candidates = new ReturnedRecovery().Reachable(action.Destination)
                 .Where(site => site.Code is { Operation: LoadX or LoadY, Mode: AddressMode.ZeroPage } &&
                     site.Code.Operand == step.Change.Code.Operand)
-                .Select(site => Match(site, action, step, save)).OfType<ActionCheck>().ToArray();
+                .Select(site => Match(site, action, step, save, decision)).OfType<ActionCheck>().ToArray();
             if (candidates is [var check])
             {
                 yield return check;
@@ -29,7 +29,7 @@ internal sealed class ActionCheckRecovery(ExecutionMap map)
         }
     }
 
-    private ActionCheck? Match(TraceSite load, ChoiceEffect action, OffsetStep step, TraceSite save)
+    private ActionCheck? Match(TraceSite load, ChoiceEffect action, OffsetStep step, TraceSite save, ReturnedDecision decision)
     {
         var register = load.Code.Operation switch { LoadX => CompareX, _ => CompareY };
         var change = action.Update.Code.Operation switch { Increment => IncrementY, _ => DecrementY };
@@ -52,7 +52,7 @@ internal sealed class ActionCheckRecovery(ExecutionMap map)
             map.FixedInstruction(boundary.TakenPc) is not { Operation: JumpAbsolute } reject ||
             reject.Operand != save.Pc || reject.NextAddress != align.Pc ||
             boundary.Next is not { } neighbor || neighbor.Code.Operation != change ||
-            neighbor.Next is not { Code: { Operation: LoadAccumulator, Mode: AddressMode.IndirectIndexed } } first)
+            NeighborRead(neighbor, decision) is not { } first)
         {
             return null;
         }
@@ -80,6 +80,33 @@ internal sealed class ActionCheckRecovery(ExecutionMap map)
                 second = input;
                 input = second.Next;
             }
+        }
+        return null;
+    }
+
+    private TraceSite? NeighborRead(TraceSite neighbor, ReturnedDecision decision)
+    {
+        if (neighbor.Next is { Code: { Operation: LoadAccumulator, Mode: AddressMode.IndirectIndexed } } direct)
+        {
+            return direct;
+        }
+        if (neighbor.Next is { Code.Operation: JumpToSubroutine } row &&
+            row.At(row.Code.Operand)?.Block().ToArray() is
+            [
+                { Code: { Operation: LoadAccumulator, Mode: AddressMode.AbsoluteY } },
+                { Code.Operation: StoreAccumulatorZeroPage } low,
+                { Code: { Operation: LoadAccumulator, Mode: AddressMode.AbsoluteY } },
+                { Code.Operation: StoreAccumulatorZeroPage } high,
+                { Code.Operation: ReturnFromSubroutine }
+            ] &&
+            high.Code.Operand == low.Code.Operand + 1 &&
+            row.Continuations.Count == 1 &&
+            row.Continuations.Single() is { Code: { Operation: LoadY, Mode: AddressMode.ZeroPage } } column &&
+            column.Code.Operand == decision.X.Argument.Code.Operand &&
+            column.Next is { Code: { Operation: LoadAccumulator, Mode: AddressMode.IndirectIndexed } } read &&
+            read.Code.Operand == low.Code.Operand)
+        {
+            return read;
         }
         return null;
     }

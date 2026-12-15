@@ -62,6 +62,73 @@ public sealed partial class GameMapTests
     }
 
     [Test]
+    public void action_checks_should_follow_a_selected_row_and_skip_the_column_read_at_the_vertical_edge()
+    {
+        // Arrange
+        var bytes = CheckedActions().ProgramRom.Span[..0x300].ToArray();
+        void Put(int offset, string hex)
+        {
+            Convert.FromHexString(hex.Replace(" ", "")).CopyTo(bytes, offset);
+        }
+        Put(0xe0, "4c 80 82");
+        Put(0x280, "a4 38 c0 03 90 1d a4 31 c0 0d b0 14 c8 20 c0 82 a4 30 b1 26 c9 02 f0 08 c9 08 f0 04 c9 01 d0 03 4c 00 81 20 80 81 4c e3 80");
+        Put(0x2c0, "b9 00 05 85 26 b9 20 05 85 27 60");
+        var cartridge = Cartridge(Convert.ToHexString(bytes));
+        var files = Trace(cartridge, 1, [0x8041, 0x8046, 0x80e0]);
+        var program = CompileGameSources(files, """
+            using NesRecompiler.Runtime;
+            using Recovered.ChooseAction_00017_8017;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var checks = new ActionChecks();
+                    var live = new LiveActions(console);
+                    live.Moved += move =>
+                    {
+                        if (move.Decision.Action == ActionKind.IncreaseY)
+                        {
+                            var before = move.Before;
+                            var expected = checks.CheckIncreaseY(before.Cell.Y, before.OffsetY.Value,
+                                () => move.FirstCheck ?? throw new System.InvalidOperationException());
+                            record($"{expected} {move.Veto} [{move.FirstCheck},{move.SecondCheck}] {move.After.Cell.Y}+{move.After.OffsetY}");
+                        }
+                    };
+                }
+            }
+            """, out var observe);
+        List<string> Run(int row, int value)
+        {
+            var console = DendyConsole.PowerOn(cartridge);
+            var events = new List<string>();
+            observe(console, events.Add);
+            console.FrameStarting += (frame, ram, pads) =>
+            {
+                ram[0x403] = 5;
+                ram[0x443] = 6;
+                ram[0x520 + row + 1] = 6;
+                ram[0x605] = (byte)value;
+            };
+            console.BeforeInstruction(0x165, (frame, pc, offset, ram, registers) => ram[0x413] = (byte)row);
+            console.BeforeInstruction(0x2c0, (frame, pc, offset, ram, registers) => events.Add("row"));
+            console.RunFrame(program);
+            return events;
+        }
+
+        // Act
+        var blocked = Run(9, 1);
+        var passed = Run(9, 3);
+        var edge = Run(13, 3);
+
+        // Assert
+        Assert.That(blocked.Take(2), Is.EqualTo(new[] { "row", "First First [1,] 9+6" }));
+        Assert.That(passed.Take(2), Is.EqualTo(new[] { "row", "None None [3,] 10+0" }));
+        Assert.That(edge.First(), Is.EqualTo("Boundary Boundary [,] 13+6"));
+        Assert.That(edge, Does.Not.Contain("row"));
+    }
+
+    [Test]
     public void action_checks_should_explain_boundaries_and_ordered_neighbor_vetoes_without_reading_skipped_fields()
     {
         // Arrange
