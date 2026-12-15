@@ -113,3 +113,67 @@ Recovered decisions
   symbols are emitted. Names are scoped by decision. References come from
   the same symbols as declarations. External mod source is never rewritten.
   Run tests.e2e/standalone/check-context.sh to exercise the standalone workflow.
+
+Paired position updates
+  Choose a trace with at least two slots moving and being drawn. Put the
+  probe before a change in direction. Open map.txt and Gameplay/README.txt.
+  In Gameplay/Decisions.cs, start with ObservedSlotsFor and ProbesFor.
+  Observed slots are indices at paired stores. There may be holes, dormant
+  slots and later reuse. There is no persistent object identity. A probe adds
+  a held P1 button to the script. It can change other actors indirectly.
+  RespondedFirstToP1 marks a unique earliest slot across matching axes of
+  directional probes. Check a second time and another script before naming it.
+
+  ActorTrace follows non-wrapping X-indexed RAM reads through A, X, Y,
+  transfers, direct scratch and selected arithmetic. A saved selector must
+  reload X before two zero-page loads and corresponding indexed writes.
+  Both fields must return to their own base and live index in the same frame.
+  The observed index sets must match and their address ranges must be disjoint.
+  Drawing needs both coordinate sources at the same index in a sprite DMA
+  upload for at least two slots. Drawing rows include uploads outside movement,
+  including earlier uses of the same memory. ScreenX and ScreenY are OAM bytes.
+  The sprite may be hidden. Upload order can vary. Follow decisions.tsv DrawX
+  and DrawY to the indexed loads. Caller gives the observed call at the
+  selector's stack depth. Use instructions.tsv and the mapped byte columns
+  to check the exact executable source. Sprite DMA tracking retains up to
+  65536 pairs with origins in the same or previous trace frame.
+
+  MovementReplay runs the original input again for each recovered pair.
+  movement.tsv records up to 8192 attempts per pair, with decimal positions,
+  hexadecimal check bytes in first-use order, P1 mask, branch sites and actual
+  changes. A proposal starts with the staged bytes. A committed sample reports
+  the values at the stores after intervening edits. SkippedPair means a return
+  without those stores. Check the actual displacement too. Unknown covers
+  interrupted, incomplete and long paths. Tracking ends at a frame boundary
+  or after 512 instructions. Guard recovery follows up to 12 supported
+  branches at the tracked stack depth. It handles accumulator loads, zero
+  and sign tests and immediate comparisons. An unsupported suffix is marked
+  in the TSV. Observed methods summarize outcomes for a supported prefix.
+  They return null for unobserved or conflicting paths. Calls can perform
+  more checks. No proposal, a veto, and a zero displacement are distinct.
+
+  Heading is available for a masked indexed field selecting two ROM delta
+  tables with consistent observed unit proposals. X increases rightwards
+  and Y downwards in these examples. Other encodings remain Unknown.
+  Check StepExample.P1Request separately. The same P1 mask appears on other
+  slots and need not be the command that the game accepted. A turn can
+  adjust coordinates before the proposal. This analysis does not reconstruct
+  the map, collision geometry, all callers or all possible entries.
+
+  The generated Rule.cs receives the live slot, proposedX and proposedY on
+  the original path to the first store. A horizontal boundary edit with
+  default names can use this body where both properties were recovered.
+
+    if (actor.RespondedFirstToP1 && actor.Heading == StepDirection.Right &&
+        actor.X <= boundary && proposedX > boundary)
+    {
+        return actor.X;
+    }
+    return proposedX;
+
+  Declare boundary in that method after measuring a clear path. This hook
+  does not cancel Y, change facing or run on an already rejected move.
+  The game still performs its original bus accesses. Only the replacement
+  value is different. Confirm the first changed slot and drawing upload in a
+  matched replay. Keep aliases for the type, coordinates, response, heading
+  and rule in a private copy of names.json. Use the original keys on --names.

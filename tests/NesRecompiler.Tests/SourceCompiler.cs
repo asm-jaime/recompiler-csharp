@@ -7,9 +7,9 @@ namespace NesRecompiler.Tests;
 
 internal sealed class SourceCompiler
 {
-    private delegate void Hook(int frame, int pc, int offset, Span<byte> ram, Span<byte> registers);
+    public delegate void Hook(int frame, int pc, int offset, Span<byte> ram, Span<byte> registers);
 
-    public Func<byte, byte, byte, byte> CompileMod(Dictionary<string, string> files, string rule)
+    public Hook CompileHook(Dictionary<string, string> files, string rule)
     {
         var sources = new[] { files["Gameplay/Views.cs"], files["Gameplay/Adapter.cs"], rule };
         var references = new[] { typeof(object).Assembly, Assembly.Load("System.Runtime") }
@@ -20,7 +20,12 @@ internal sealed class SourceCompiler
         var result = compilation.Emit(stream);
         Assert.That(result.Success, Is.True, string.Join(Environment.NewLine, result.Diagnostics));
         var type = Assembly.Load(stream.ToArray()).GetType("GameplayV1", true)!;
-        var hook = type.GetMethod("BeforeInstruction")!.CreateDelegate<Hook>(Activator.CreateInstance(type, ""));
+        return type.GetMethod("BeforeInstruction")!.CreateDelegate<Hook>(Activator.CreateInstance(type, ""));
+    }
+
+    public Func<byte, byte, byte, byte> CompileMod(Dictionary<string, string> files, string rule)
+    {
+        var hook = CompileHook(files, rule);
         return (index, value, target) =>
         {
             var ram = new byte[2048];

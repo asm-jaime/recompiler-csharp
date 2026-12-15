@@ -87,6 +87,14 @@ Working baseline
   confirmed decision and field names. See howto.readable-output.txt and
   tests.e2e/standalone/check-context.sh.
 
+  For paired indexed position stores linked to sprite DMA, ActorTrace follows
+  indexed loads through registers and scratch. MovementReplay replays the same
+  input to observe proposals, branch paths and actual stores. Read movement.tsv,
+  drawing.tsv and Gameplay/Decisions.cs. Views.cs exposes the live slot at the
+  horizontal write. Rule.cs can change that write only. Slot reuse, indirect
+  input effects and unseen checks limit inference. Private --names also covers
+  actor types and fields. See howto.readable-output.txt.
+
   Open resources/index.html for the tile finder. Edit CHR ROM sheets in
   resources/graphics/{sprites,backgrounds} and text in resources/palettes.
   See howto.change-png-resource.txt. The original image remains unchanged.

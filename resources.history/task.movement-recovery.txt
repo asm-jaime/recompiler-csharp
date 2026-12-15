@@ -1,0 +1,257 @@
+TASK  Recover recognizable gameplay objects and editable movement rules
+STATUS  Completed 2026-12-15. One supported paired-store pattern.
+
+Result
+  A separate typed rule kept the selected slot from crossing a vertical
+  boundary while moving right. Both the automatic names and the private
+  aliases worked without a RAM address, CPU register or encoded direction
+  in the edit. The original game still decides whether the store happens.
+  Both runs matched the independently written low-level edit. This recovers
+  the requested edit for the observed path. A complete movement model
+  comparable to the playground remains out of reach. Active membership,
+  exact input handling, alignment and collision geometry still need analysis.
+
+  Kept the private comparison, actual free and blocked C# samples, manual
+  adapter, generated games, aliases, inputs and both typed edits in ignored
+  artifacts/movement-demo/. Read its README.txt. After reviewing the private
+  code, run bash artifacts/movement-demo/check.sh with the local cartridge.
+  It uses an isolated temporary game, loads the test DLL only there and
+  verifies the first changed position, pixels, movement away and undo.
+  No cartridge, generated game, aliases or approval in Git.
+
+Method
+  Built git archive 74c9b8d in a fresh private directory. Checked SHA-256
+  against NESMerge.tsv before generation. Reached the first stage with
+  deterministic Start presses. Used 900 Dendy frames, --probe-frame 390
+  and --input main for matched traces. Reserved second for verification.
+  Also delayed one press at a time at two separate moments. In both cases
+  the same slot responded first. A separate turn experiment showed an
+  alignment correction before movement and a turn without displacement.
+  Verified an idle slot. Did not establish reuse after a respawn. Live
+  view tests replace the occupant's values and exercise changing OAM slots.
+
+  The only hand-written reference was af1e035 in the sibling playground.
+  Compared its Game, Player, Tank, MapObject, GameActionHandler and PlainRules
+  members by reading the source. No dependency and no behavioral claims based
+  on that source. No playground edit or time-to-replay measurement there.
+
+Readability comparison
+  D direct in C#, T requires trace or address lookup, M missing.
+  The last two columns use Gameplay/Decisions.cs unless a file is given.
+  The private table gives the exact generated identifiers and examples.
+
+  Question       Playground                 Baseline               Automatic                       Confirmed aliases
+  Selection      D Game.cs Tanks            T fields.tsv and RAM   D ObservedSlotsFor, Views.Index D same slot evidence
+  P1 evidence    D Tank.cs Driver           T input.tsv and RAM    D ProbesFor, Views response     D named slot predicate
+  Drawing        D MapObject.cs Real/Pixel  T sprites.tsv, loads   D DrawingExample, Views.X/Y     D named center fields
+  Intent/motion  D Tank.cs Moving/Direction T instructions.tsv     D StepExample, Views.Heading    D named facing
+  Checks/store   D PlainRules.cs MoveTo     T instructions.tsv     D ObservedCommitX, Rule.cs      D named horizontal rule
+  Edit           D PerformMovementAction.cs M typed, T raw hook    D Rule.cs                       D Rule.cs
+
+  The direct answers above apply to the sampled steps and selected store.
+  For a live roster, all three cartridge columns are M. For the original
+  meaning of either tested byte and the pre-step adjustment they are T.
+  The earliest response is a probe result. A different slot changed first
+  on one direction. The private interpretation uses the two single-change
+  trials and the observed movement. A label alone proves no association.
+
+  Baseline map.txt, objects.tsv, decisions.tsv, input.tsv and sprites.tsv
+  supplied no typed hook. The first missing link was the source of the
+  drawing scratch bytes. Examined frame RAM and instructions.tsv for the
+  movement and drawing paths. Manual mod required a profile, hook PC and
+  offset, register selection, selector, heading mask and stored coordinate.
+  Roughly 15 minutes elapsed from reading the baseline map to verifying
+  that mod, including implementation and testing of the generator in between.
+  This was not a focused baseline timing. The isolated build and two manual
+  replays took about five seconds after writing the code.
+
+  The improved path used map.txt lines 1-3, Gameplay/README.txt, Views.cs,
+  Decisions.cs and Rule.cs. No manual offset lookup to author either edit.
+  About 9 seconds from reopening the automatic output to matching the first
+  edited replay, 8 seconds for the renamed version using the existing edit.
+  Measurements are wall-clock observations with prior knowledge of the
+  trace, boundary and hook. Later work added named example arguments,
+  sampled checks and source links, then repeated the runs from fresh exports.
+  No unassisted assessment or evidence of a general speedup.
+
+Implementation
+  The first red test object_view_should_keep_the_same_actor_across_load_update_and_draw
+  lacked Gameplay/Views.cs. ActorTrace tracks indexed sources, scratch and
+  write-back across calls and register transfers and links them to DMA.
+  MovementReplay follows the same program and input on a fresh console.
+  It records paired proposals, guarded paths, actual displacement and returns
+  without the pair. Generated decisions summarize observed branches only.
+  Added regressions for a third veto, unsupported suffix, caller continuation,
+  input ties, inactive slots, scratch reuse, unrelated arrays, changing
+  sprite order, no displacement, live aliases and name conflicts.
+  See howto.readable-output.txt for shape constraints and sample caps.
+
+Verification
+  Both improved games and the original build passed 39 generated facts each
+  outside the checkout. The Recompiled trees matched. Movement evidence
+  contained 483 paired commits and 170 returns without the pair. First
+  changed choice and RAM at frame 752, 87 changed pixels at 753. The second
+  replay changed RAM at 767 and pixels at 768. A different slot moved
+  independently at the first boundary. Its step was unchanged. Earlier
+  motion, obstacle and release matched. Turning and motion away worked.
+  Later movement in another slot diverged at 783 and 781 respectively.
+  The unchanged rule, --no-mods with the edit installed and removal of the
+  mod matched the five original files on each script and export. Manual,
+  automatically named and privately named edits matched one another for
+  ram.bin, frames.log, events.log, pixels.bin and audio.pcm on both scripts.
+
+  Independent BizHawk 2.11 NesHawk Dendy checks passed for both original
+  trajectories. All 900 RAM and pixel frames matched on each. Compared
+  274553 and 274523 selected events including 225280 DMA writes one cycle
+  later on each run. No independent PCM, register or mod equivalence claim.
+
+  Tried Bomberman before changing the algorithm for any other game. A
+  second script with one Start press reached movement. Four directional
+  probes identified sprite 24. No paired actor or typed store. The A probe
+  stopped at DMC playback in frame 610. All 34 baseline facts passed.
+  A minimal unsupported case would use a single scalar coordinate pair
+  with an in-place increment and separate indexed drawing, without a
+  saved selector or paired write-back. Do not assign an actor from a sprite
+  difference alone. A separate missing case for alignment would adjust the
+  perpendicular coordinate on a turn before a vetoed step.
+  Lode Runner at 2400 frames with probe 674 preserved the returned action,
+  33 facts and the existing guard mod. Repeated its private check against
+  fresh generated output. First RAM and pixels changed at 2126 and 2127,
+  and undo matched. The skill and its pending trial were left alone.
+
+  All 162 Debug and Release tests passed. Ran check-dendy.sh and standalone
+  context, graphics, mod-release, mods, project, release, selection, split
+  and window scripts. Built both x64 archives and passed verify-release.py
+  on Linux. No Windows execution or public release.
+
+Original brief
+TASK  Recover recognizable gameplay objects and editable movement rules
+STATUS  Prepared 2026-12-15. No Battle City gameplay or readability result yet.
+
+Question
+  Can a C# developer follow one actor from input through a movement decision to
+  the screen, then change that decision as easily as in the hand-written model?
+  Use Battle City for the first comparison. Improve the general recompiler.
+  Measure what it can recover automatically and what still needs human names.
+
+Reference and baseline
+  Read AGENTS.md, starting.point.txt, resources.history/task.structured-gameplay-recovery.txt
+  and resources.howto/howto.{write-tests,readable-output,gameplay-mods,comparator}.txt.
+  Baseline 74c9b8d has two decision patterns, generated views and 150 fast tests.
+  Preserve a build from that revision. Keep all runs in separate private directories.
+
+  Read ../battle-city-1990-playground at af1e035 as a design reference only.
+  This is a hand-written interpretation from memory. Its rules can differ from
+  the cartridge. Use the original trace and independent Dendy replay for behavior.
+  Do not modify, link, import or require the playground. Compare these concepts.
+
+    Game/Game.cs                         Players, Tanks, TanksOnSpawn, MapObjects
+    Players/Player.cs and Tanks/Tank.cs   player association, role, facing, moving
+    MapObjects/MapObject.cs              Real, Pixel and Tile representations
+    GameActionHandlers/PerformMovementAction.cs
+                                         request, turn, proposed move, block, commit
+    Rules/PlainRules.cs                  direction, displacement and collision tests
+
+  For example, follow SetDirectionMoving, SetDirection, MarkBlocked and MoveTo.
+  A tank can face right while its position stays unchanged. The handler can
+  adjust alignment before testing a step. Find what actually happens on NES.
+  Treat the class boundaries and names as questions. Avoid imposing inheritance,
+  GUIDs, timers or coordinate conversions without evidence.
+
+First experiment
+  1. Use resources.roms/Battle City (J) [!].nes from the local NESMerge.tsv.
+     Only cartridge loading has been checked. Verify the image hash locally.
+     Generate a baseline, build the standalone game and reach active gameplay.
+     Use --play --input-log FILE or deterministic input changes. Recompile into
+     a fresh directory with --trace FRAMES --probe-frame N --input FILE.
+     Record Dendy timing, inputs, probe frame and commands for matched reruns.
+  2. Obtain a free movement, a turn, a held direction against an obstacle,
+     release, and movement away. Include another independently moving actor.
+     Vary one input at two different moments. Reserve a second input sequence
+     for verification. Check an inactive slot and reuse after respawn where seen.
+     Separate lack of coverage from failure to infer a relationship.
+  3. Starting at map.txt, try the edit below with existing generated files.
+     Record the first manual inference needed. Capture the same comparison
+     for the playground source, improved output, and improved output after
+     private naming. Keep initial observations before inspecting low-level code.
+
+Readability comparison
+  Prepare a side-by-side table with source file and member for each answer.
+
+    1  Where are the active actors, and how is one selected across updates?
+    2  Which actor responds to P1, and what is the evidence for that association?
+    3  Which coordinates drive the game and which values are drawing copies?
+    4  Can we distinguish requested direction, facing and actual displacement?
+    5  What allows or blocks a step, and where does the position change?
+    6  Where can a mod change this result for just the selected actor?
+
+  Mark each answer direct in typed C#, requires tracing or address lookup,
+  or missing. Show the actual C# for one free and one blocked step, with the
+  corresponding reference members. Record files opened, manual lookups,
+  edit locations and time to a verified change. Disclose prior knowledge.
+  Report automated recovery separately from confirmed aliases. Count the
+  movement model as close only when all six answers are directly available
+  through the generated C# and the edit passes replay. State any gaps plainly.
+
+Implementation, one failing test at a time
+  First NUnit test in tests/NesRecompiler.Tests
+    object_view_should_keep_the_same_actor_across_load_update_and_draw
+
+  Build a small in-memory program with two active entries and one inactive
+  slot. Load indexed position fields into shared scratch, call a movement
+  routine, save the result and draw using a different sprite order. Assert
+  the generated typed view selects the right live entry through each phase.
+  Run the named test and verify failure, implement the smallest general fix,
+  then run dotnet test. Repeat for each increment. Keep real runs in tests.e2e.
+
+  A. Recover objects across routines. Start with ExecutionMap, TraceGraph,
+     ObjectTables and EntryStorage. Follow index definitions, transfers,
+     saved arguments and write-back across calls and joins. Require compatible
+     stride, index range and lifetime. Test unrelated arrays sharing X,
+     scratch reuse, changing OAM slots, inactive entries and recycled slots.
+     Keep a slot distinct from a persistent identity. Preserve PC and bank aliases.
+  B. Recover movement. Follow input to the selected entry and compare proposed
+     with committed coordinates. Test a third condition that vetoes a step,
+     a facing change without displacement, and two causes of no movement.
+     A stationary frame alone cannot establish a collision. Preserve unknown
+     conditions, conflicting observations and unvisited alternatives explicitly.
+  C. Emit a small navigable object model under Gameplay/ with typed views over
+     live state, a readable movement explanation and an editable Rule.cs hook.
+     Start at map.txt. Show relevant fields, callers, conditions, effects and
+     replay examples. Keep evidence and links to exact executable source
+     available separately. Reuse the model across decisions. Use neutral
+     names for uncertain roles and units. Extend private --names regeneration
+     to object types and members, testing declarations and uses across files.
+     Do not require a specific folder hierarchy or a class per RAM byte.
+
+Proof of modding
+  In a separate copy of the generated mod project, prevent only the P1 actor
+  from crossing a chosen vertical boundary while moving right. Choose a clear
+  path the unmodified actor crosses. Express the rule using generated actor,
+  position and proposed movement values. Allow turning and movement away.
+  Preserve the original decision when it already blocks movement. Keep raw
+  RAM, registers, PRG offsets and numeric direction encodings inside adapters.
+  Changing input globally, patching the screen or restoring RAM next frame
+  would bypass the decision under test.
+
+  Demonstrate the first changed choice, position and visible effect. Check
+  the other actor at that moment, motion before the boundary, leftward motion,
+  an existing obstacle and the second replay. Record any later divergence.
+  Compare an unchanged rule, --no-mods and undo against the original baseline.
+  Require byte equality for ram.bin, frames.log, events.log, pixels.bin and
+  audio.pcm on matched runs. Build and run generated Facts outside the checkout.
+  Run the independent Dendy comparator and report its actual coverage.
+
+Generality and limits
+  Before changing the algorithm for another title, run the same generator on
+  Bomberman (U) [!] as an unseen movement case. Record which concepts transfer
+  and which fail. Repeat the existing Lode Runner example as a regression.
+  Keep private images, inputs, generated sources, aliases and captures out
+  of Git. No game-specific recognizers, hard-coded offsets or runtime
+  dependency on reference/. Preserve timed execution, fallback dispatch and
+  nes.gameplay/1 compatibility. Keep the skill and its pending trial separate.
+
+  Finish with Debug and Release tests, applicable standalone checks including
+  check-context.sh, and release verification. Report before/after evidence,
+  unresolved assumptions and the smallest regression for any missing inference.
+  Update starting.point.txt for supported changes and archive the finished task.

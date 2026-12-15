@@ -20,6 +20,8 @@ public sealed class TileUse(TileSample sample, int frame, int id)
 public sealed partial class ExecutionMap
 {
     private readonly NromCartridge cartridge;
+    internal List<ActorStorage> ActorTables { get; } = [];
+    private ActorTrace Actors { get; } = new();
     private readonly Dictionary<int, List<Instruction>> candidates;
     private readonly DendyConsole console;
     private readonly Dictionary<Instruction, HashSet<Instruction>> links = [];
@@ -240,6 +242,18 @@ public sealed partial class ExecutionMap
                 scene = null;
             }
         }
+        foreach (var storage in Actors.Find(this))
+        {
+            ActorTables.Add(storage);
+            var replay = DendyConsole.PowerOn(cartridge);
+            var movement = new MovementReplay(storage, program, replay, Sites);
+            foreach (var pads in Script)
+            {
+                replay.PlayerOne = pads.First;
+                replay.PlayerTwo = pads.Second;
+                replay.RunFrame(movement);
+            }
+        }
         if (ReadController && frames >= 2)
         {
             Experiment(program);
@@ -258,6 +272,7 @@ public sealed partial class ExecutionMap
             if (machine.TryEnterInterrupt())
             {
                 map.site = null;
+                map.Actors.Interrupt();
                 map.loaded = null;
                 entry = (machine.ProgramCounter == map.cartridge.NmiVector) switch
                 {
@@ -293,6 +308,7 @@ public sealed partial class ExecutionMap
             }
             map.loaded = null;
             program.Step(machine);
+            map.Actors.Finish(instruction);
         }
     }
 

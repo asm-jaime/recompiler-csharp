@@ -24,9 +24,10 @@ internal sealed partial class GameplayWriter
         }
         if (name.Length == 0 || !char.IsAsciiLetterUpper(name[0]) ||
             name.Any(character => !char.IsAsciiLetterOrDigit(character) && character != '_') ||
-            name is "At" or "Index" or "StoredX" or "StoredY" or "BeforeInstruction" or "GameplayV1" or
+            name is "StepDirection" or "StepExample" or "DrawingExample" or "P1Probe" or
+                "At" or "Index" or "StoredX" or "StoredY" or "BeforeInstruction" or "GameplayV1" or
                 "GetType" or "ToString" or "GetHashCode" or "Equals" or "TraceExplanation" or "Finalize" or "MemberwiseClone" ||
-            name == scope + "State" || name == scope + "Entry" || !assigned.Add((scope, name)))
+            name == scope || name == scope + "State" || name == scope + "Entry" || !assigned.Add((scope, name)))
         {
             throw new InvalidDataException($"Expected a distinct PascalCase identifier for {key}.");
         }
@@ -108,7 +109,7 @@ internal sealed partial class GameplayWriter
 
             Decisions.cs explains parts of observed paths. The game still executes Recompiled/.
             Views.cs reads live state at the hook. Adapter.cs supplies the result before use.
-            The mod runs Rule.cs. Return result to preserve the choice. Other paths and other
+            The mod runs Rule.cs. The original return preserves the choice. Other paths and other
             mods can still affect the outcome. Inspect decisions.tsv for executable sources,
             branches.tsv for unseen edges and choices.tsv for dispatch samples (up to 1024
             per site, decimal coordinates). Confirm interpretations in another encounter.

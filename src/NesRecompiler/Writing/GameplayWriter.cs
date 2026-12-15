@@ -25,6 +25,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
         {
             Returned(decision);
         }
+        WriteActors(files);
         files["branches.tsv"] = Branches();
         files["choices.tsv"] = string.Join(Environment.NewLine, samples);
         files["decisions.tsv"] = string.Join(Environment.NewLine, evidence);

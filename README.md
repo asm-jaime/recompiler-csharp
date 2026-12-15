@@ -172,6 +172,15 @@ Read `map.txt` first. When a trace matches a supported decision, follow
 `ContextMod.csproj` and use the generated image profile with the mod loader.
 The game still executes the timed instructions under `Recompiled/`.
 
+When the trace includes a paired position update and sprite uploads,
+start in `Gameplay/Decisions.cs`. Read the observed slots, P1 probes, proposed
+positions and drawing examples together. In `Gameplay/Views.cs`, a slot reads
+the current position at the write. The horizontal rule receives both proposed
+coordinates. Return `proposedX` to preserve the game’s choice or the slot’s
+current X to suppress that horizontal change. A step the game already rejected
+does not reach the hook. See [the evidence guide](resources.howto/howto.readable-output.txt)
+for `movement.tsv`, `drawing.tsv` and the limits of these inferences.
+
 To carry confirmed names forward, copy `names.json` to a private location,
 change its values and pass `--names FILE` before `--trace` for the same image.
 The generator updates declarations and references together. Your separate

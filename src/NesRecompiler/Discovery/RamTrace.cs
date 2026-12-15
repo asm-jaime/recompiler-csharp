@@ -108,9 +108,14 @@ public sealed partial class ExecutionMap
             Fields.Add(address, field);
         }
         field.Record(observed);
+        if (!dma)
+        {
+            Actors.Access(site, observed);
+        }
         if (dma)
         {
             dmaByte = address;
+            Actors.Upload(frame, console.SpriteAddress, address, access.Value);
         }
         else if (active != null)
         {

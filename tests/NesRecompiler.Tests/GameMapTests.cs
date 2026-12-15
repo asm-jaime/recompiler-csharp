@@ -3,7 +3,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler.Tests;
 
-public sealed class GameMapTests
+public sealed partial class GameMapTests
 {
     [Test]
     public void recovery_should_keep_a_loop_intact_when_an_interrupt_returns_inside_it()

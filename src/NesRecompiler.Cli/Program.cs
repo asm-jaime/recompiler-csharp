@@ -78,9 +78,15 @@ try
     var files = new ProjectSource().Write(compilation, cartridge, map, names);
     if (files.ContainsKey("Gameplay/Rule.cs"))
     {
-        files["map.txt"] = """
+        var evidence = files.ContainsKey("movement.tsv") switch
+        {
+            true => "Follow slots in Views.cs, movement.tsv and drawing.tsv.",
+            false => "See choices.tsv for dispatch samples."
+        };
+        files["map.txt"] = $$"""
             GAMEPLAY  See Gameplay/README.txt for observed choices, replay and undo.
-            Read Gameplay/Decisions.cs and choices.tsv. Edit Rule.cs in a separate copy of Gameplay/.
+            Read Gameplay/Decisions.cs. {{evidence}}
+            Edit Rule.cs in a separate copy of Gameplay/.
 
             """ + Environment.NewLine + files["map.txt"];
     }
@@ -137,6 +143,9 @@ try
         Recovered decisions
           When available, start in Gameplay/README.txt. Decisions.cs is explanatory.
           Copy Gameplay/ to a new sibling for your mod and edit Rule.cs there.
+          If movement.tsv exists, compare proposals and stores for one slot, then find
+          its later uploads in drawing.tsv. A slot can be reused. Read Views.cs at
+          the hook and confirm input responses on a second replay before naming roles.
           The game excludes Gameplay/ from its build. See decisions.tsv for live hooks
           and original sources. branches.tsv marks unobserved branch destinations.
           To keep confirmed names, copy names.json outside the project, edit the values

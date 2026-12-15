@@ -15,6 +15,7 @@ internal sealed class TraceSite(Instruction instruction, ushort pc)
     public Dictionary<byte, (int Frame, byte X, byte Y)> Examples { get; } = [];
 
     public HashSet<TraceSite> Continuations { get; } = [];
+    public HashSet<TraceSite> ActiveCalls { get; } = [];
     public HashSet<TraceSite> Callers { get; } = [];
     public Dictionary<(byte Index, TraceSite Target), int> Destinations { get; } = [];
     public List<(int Frame, byte Result, byte[] Page)> Returns { get; } = [];
@@ -99,6 +100,11 @@ public sealed partial class ExecutionMap
                 }
             }
             calls[returnStack] = null;
+        }
+        if (instruction is { Operation: LoadX, Mode: AddressMode.ZeroPage } &&
+            calls[registers.StackPointer] is { } activeCall)
+        {
+            next.ActiveCalls.Add(activeCall);
         }
         if (instruction.Operation == JumpToSubroutine)
         {
