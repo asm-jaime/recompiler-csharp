@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="../GenesisRecompiler.Host/GenesisRecompiler.Host.csproj" />
     <ProjectReference Include="../GenesisRecompiler.Runtime/GenesisRecompiler.Runtime.csproj" />
     <ProjectReference Include="../Recompiler.Core/Recompiler.Core.csproj" />
     <ProjectReference Include="../Retro.Modding/Retro.Modding.csproj" />

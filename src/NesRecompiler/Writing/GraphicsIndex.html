@@ -35,7 +35,7 @@ footer{margin:18px 0}
 <main>
 <header>
 <h1>NES tile finder</h1>
-<nav><a href="graphics.txt">Editing guide</a><a href="graphics/sprites.tsv">Sprite map</a><a href="graphics/backgrounds.tsv">Background map</a></nav>
+<nav><a href="graphics.txt">Editing guide</a><a href="graphics/sprites.tsv">Sprite map</a><a href="graphics/backgrounds.tsv">Background map</a><a href="graphics/uses.tsv">Sampled uses</a></nav>
 </header>
 <div class="grid">
 <section>
@@ -47,7 +47,9 @@ footer{margin:18px 0}
 <section>
 <div class="controls"><select id="layer" aria-label="Layer"><option value="sprite">Sprites</option><option value="background">Backgrounds</option></select><select id="bank" aria-label="CHR bank"></select></div>
 <div id="sheet"><img id="png" alt="Editable CHR bank"><div id="focus"></div></div>
-<a id="file"></a>
+<div>Layer only · <a id="file"></a></div>
+<div>Both layers and PPU reads · <a id="shared"></a></div>
+<small>Edit each tile in one place. Shared edits can change sprite zero hit.</small>
 <div id="info"></div>
 <p id="description">Pick a square to see its recorded colors.</p>
 <div id="variants"></div>
@@ -68,6 +70,9 @@ function showTile(index, preferred) {
   el('png').src=path;
   el('file').href=path;
   el('file').textContent=path;
+  const shared='graphics/shared/'+data.sheets[+bank.value];
+  el('shared').href=shared;
+  el('shared').textContent=shared;
   el('focus').style.left=col*12.5+'%';
   el('focus').style.top=row*12.5+'%';
   el('info').textContent='Column '+col+' · Row '+row+' · CHR $'+hex(bank.value*1024+index*16).padStart(5,'0');

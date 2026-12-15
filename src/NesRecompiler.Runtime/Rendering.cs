@@ -1,7 +1,7 @@
 namespace NesRecompiler.Runtime;
 
 public readonly record struct TileSample(int Offset, int Pattern, int Palette, byte Ink1, byte Ink2, byte Ink3,
-    int X, int Y, int Object, byte Flags);
+    int X, int Y, int Object, byte Flags, int Left = 0, int Top = 0, int Rows = 1);
 
 internal sealed partial class PictureUnit
 {
@@ -184,7 +184,7 @@ internal sealed partial class PictureUnit
         var group = (names[NameIndex(attribute)] >> shift) & 3;
         if (Sampled is not null)
         {
-            Capture(pattern, group, x, -1, 0);
+            Capture(pattern, group, x, -1, 0, x - (horizontal & 7), line - (pattern & 7), 1);
         }
         return group * 4 + color;
     }
@@ -227,7 +227,8 @@ internal sealed partial class PictureUnit
             }
             if (Sampled is not null)
             {
-                Capture(pattern, 4 + (flags & 3), x, offset / 4, flags);
+                Capture(pattern, 4 + (flags & 3), x, offset / 4, flags, sprites[offset + 3],
+                    sprites[offset] + 1 + ((line - sprites[offset] - 1) & 8), 1 + ((control >> 5) & 1));
             }
             if (background != 0 && (flags & 0x20) != 0)
             {
@@ -238,13 +239,13 @@ internal sealed partial class PictureUnit
         return background;
     }
 
-    private void Capture(int pattern, int group, int x, int sprite, byte flags)
+    private void Capture(int pattern, int group, int x, int sprite, byte flags, int left, int top, int rows)
     {
         var tile = pattern & ~15;
         var offset = mapper?.CharacterOffset(tile) ?? tile;
         var slot = group * 4;
         Sampled?.Invoke(new TileSample(offset, tile, group, palette[slot + 1], palette[slot + 2],
-            palette[slot + 3], x, line, sprite, flags));
+            palette[slot + 3], x, line, sprite, flags, left, top, rows));
     }
 
     private int Texel(byte[] layer, int pattern, int shift)

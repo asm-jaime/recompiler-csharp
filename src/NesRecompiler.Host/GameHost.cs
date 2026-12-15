@@ -11,14 +11,26 @@ public sealed class GameHost(string? instructionMap = null)
         args = args.Where(arg => arg is not ("--original" or "--no-mods")).ToArray();
         if (args.Length == 0)
         {
-            Console.Error.WriteLine("Usage: Game image.nes [--play [frames] [--input-log FILE] | --record directory frames [--input FILE] [frame=buttons ...] [--coverage FILE] [debug options]] [--no-mods | --original]");
+            Console.Error.WriteLine("Usage: Game image.nes [--pack-cartridge OUTPUT | --play [frames] [--input-log FILE] | --record directory frames [--input FILE] [frame=buttons ...] [--coverage FILE] [debug options]] [--no-mods | --original]");
             return 2;
         }
         try
         {
-            var cartridge = NromCartridge.FromINes(File.ReadAllBytes(args[0]));
+            var image = File.ReadAllBytes(args[0]);
+            var cartridge = NromCartridge.FromINes(image);
             var console = DendyConsole.PowerOn(cartridge);
             console.Cpu.RequireImage(expectedImage);
+            if (args is [_, "--pack-cartridge", var destination])
+            {
+                if (!original)
+                {
+                    image = new GraphicsResources().Pack(ResourceFolder(), image);
+                }
+                using var file = new FileStream(destination, FileMode.CreateNew, FileAccess.Write);
+                file.Write(image);
+                Console.WriteLine($"Wrote {image.Length} bytes to {destination} with shared CHR only.");
+                return 0;
+            }
             if (!original)
             {
                 if (program is IProgramData data)

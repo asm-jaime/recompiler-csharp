@@ -48,6 +48,7 @@ public sealed partial class DendyConsole : IConsoleBus
         get => picture.Sampled;
         set => picture.Sampled = value;
     }
+    public void DefineCharacters(ReadOnlySpan<byte> source) => picture.DefineCharacters(source);
     public GraphicsOverrides Graphics => picture.Graphics;
     public byte SpriteAddress => picture.SpriteAddress;
     public byte[] Pixels => picture.Pixels;

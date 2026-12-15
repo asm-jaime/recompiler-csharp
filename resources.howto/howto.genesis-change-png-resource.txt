@@ -1,8 +1,56 @@
 HOW TO CHANGE A PNG RESOURCE
 ----------------------------
 
-A graphic extracted from the game can be edited and drawn back in place of the ROM's pattern. The edit is not a free
-painting: the PNG is a sheet of 8 x 8 tiles whose pixels are palette indices, and the game still chooses the colours.
+Cartridge sources
+  Start in resources/sources.txt in a freshly generated game. Search
+  for a generated routine, instruction address or ROM offset. The text
+  next to each PNG lists known callers, pointer entries and layout.
+  GraphicCatalog.cs supplies the same source ranges to the loader.
+
+  graphics/rom/ holds complete tiles from supported VRAM transfers.
+  graphics/compressed/ holds complete pointer-backed word streams.
+  A stream can contain other data. Check the caller before editing.
+  An unresolved consumer means the role is unknown. An inferred shape
+  uses the sprite size, frame step and upload count. The candidates on
+  a Selector line are zero-based indices for that variant offset.
+  The table length and preservation of registers across calls can be
+  unknown. Check the live selection before relying on a candidate.
+
+  For a sheet with 2 x 2 cells, each frame is 16 x 16 pixels. Paint one
+  pixel with a different ink in the first frame. Keep the dimensions,
+  zero padding, indexed mode and ink numbers 0 through 15. The loader
+  packs cells down each column, then across, then advances to the next
+  frame. A frame list such as 0,1X,1 means the last two selections share
+  the second stored frame. X flips horizontally and Y vertically.
+  Raw sheets use row order. Grayscale previews have no verified palette.
+
+  When a complete CRAM source is known, palettes/ has a 16 x 1 indexed
+  PNG. Edit the palette entries using channel levels 00, 22, 44, 66,
+  88, AA, CC or EE. Leave the swatches in order. The game still selects
+  the line and can change colors later.
+
+  Play or run --script with the verified original. Source PNGs are read
+  from the generated project, or resources/ beside the ROM in a release.
+  The loader changes a private copy before the game consumes the bytes.
+  Test with drawing replacements set aside. Compare the same input with
+  --original. Remove an edited source PNG to undo that edit.
+
+  To write a new image from the generated project, run
+    dotnet run -c Release -- --pack-cartridge COPY.bin GAME.bin
+  Only catalogued source edits are included. Keep GAME.bin for play.
+  Existing destinations, invalid source edits and compressed growth
+  beyond the original stream are refused. There is no free-space search
+  or header checksum repair. Unchanged streams keep every original byte.
+
+Drawing replacements from a run
+  F12 and --extract export observed graphics. These files change drawing
+  only. Extraction starts from the original cartridge. In a fresh output
+  folder graphics/uses.tsv records the last sampled frame. Script shots
+  also get a TSV next to the screenshot. Each row records one placement,
+  tile slot, source evidence, palette, flips and priority. A RAM upload
+  name identifies content. A direct ROM DMA can identify mapped bytes.
+  Mixed ownership can remain unresolved. These are frame snapshots.
+  VisiblePixels is blank when composition has not been measured.
 
 NAME below is the game program: `./command.play.sh` (or command.play.ps1) in the generated project, which runs it
 with rom.bin of the project folder, or NAME.exe / `dotnet NAME.dll` in a release build.
@@ -52,7 +100,7 @@ with rom.bin of the project folder, or NAME.exe / `dotnet NAME.dll` in a release
    - `NAME --script SCRIPT_FILE SHOTS ROM_FILE` writes shots with the resources loaded, and with --original added the
      shots of the original, for a before and after.
 
-5. What the game sees
+5. What the game sees with drawing replacements
    - Nothing changes for the game: video memory, palettes and registers keep the bytes the game wrote; only the pixels
      drawn on screen are taken from your file.
    - An edited tile is drawn only while its video memory slot still holds exactly the bytes of the upload it was
@@ -62,6 +110,6 @@ with rom.bin of the project folder, or NAME.exe / `dotnet NAME.dll` in a release
    - A tile only partly covered by its upload (an upload that starts or ends inside a tile) keeps its original
      pixels.
 
-6. Not possible yet
+6. Drawing replacement limits
    - True colour (RGB or RGBA) art, more than 16 colours per tile, larger tiles (2x, 4x), new palette files. These
      come in later tasks; an indexed edit made now keeps working then.

@@ -21,6 +21,53 @@ public sealed class ResourceExtractionTests
     }
 
     [Test]
+    public void resource_extraction_should_write_each_sampled_use_with_its_upload_and_palette()
+    {
+        // Arrange
+        var (rom, _) = TwoTilesOnPlaneA(program => program, program => program.VramWrite(0xC000).Data(0x2001, 0x4801));
+        VideoUploadRecorder? recorder = null;
+        new ConsoleProgram().RunFrames(rom, 2, started => recorder = started.RecordUploads());
+
+        // Act
+        new ResourceExtractor().Write(recorder!, folder);
+        var lines = File.ReadAllLines(Path.Combine(folder, "graphics", "uses.tsv"));
+
+        // Assert
+        Assert.That(lines[0], Is.EqualTo(Recompiler.Core.ResourceUse.Header));
+        var cells = lines.Skip(1).Select(line => line.Split('\t')).Where(row => row[1] == "PlaneA" && row[4] == "1").ToArray();
+        Assert.That(cells.Select(row => row[5]).Distinct().Single(), Does.StartWith("ram-").And.EndWith("+0"));
+        Assert.That(cells.Select(row => row[6]), Is.EquivalentTo(new[] { "1", "2" }));
+    }
+
+    [Test]
+    public void resource_should_keep_two_uses_of_one_tile_with_different_palettes()
+    {
+        // Arrange
+        var (rom, bytes) = TwoTilesOnPlaneA(program => program, program => program
+            .CramWrite(0x40).Data(Colours().Reverse().ToArray())
+            .VramWrite(0xC000).Data(0x2001, 0xD801));
+        VideoUploadRecorder? recorder = null;
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom, 2, started => recorder = started.RecordUploads());
+        var uses = recorder!.Uses.Where(use => use.Layer == "PlaneA" && use.Tile == 1).OrderBy(use => use.X).ToArray();
+
+        // Assert
+        Assert.That(uses.Select(use => use.Source).Distinct().Count(), Is.EqualTo(1));
+        Assert.That(uses.Select(use => (use.X, use.Y, use.Palette, use.FlipX, use.FlipY, use.Priority)),
+            Is.EqualTo(new[] { (0, 0, 1, false, false, false), (8, 0, 2, true, true, true) }));
+        Assert.That(Enumerable.Range(32, 64).Select(console.VideoMemory.ReadVram), Is.EqualTo(bytes));
+        foreach (var use in uses)
+        {
+            var ink = use.X switch { 0 => 1, _ => 13 };
+            var color = console.Video.Palettes.Rgb(use.Palette, ink, ColorIntensity.Normal);
+            var offset = (use.X + 1) * 3;
+            Assert.That(console.Renderer.Rgb.AsSpan(offset, 3).ToArray(),
+                Is.EqualTo(new byte[] { (byte)(color >> 16), (byte)(color >> 8), (byte)color }));
+        }
+    }
+
+    [Test]
     public void resource_extraction_should_write_an_indexed_png_and_palette_for_each_upload_drawn_as_tiles()
     {
         // Arrange

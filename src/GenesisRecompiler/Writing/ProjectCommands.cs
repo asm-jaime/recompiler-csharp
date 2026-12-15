@@ -175,7 +175,7 @@ public sealed class ProjectCommands(string projectName, string title)
                   find resources -type f \( \
                     -path 'resources/resources.txt' -o -path 'resources/sounds.txt' -o \
                     -path 'resources/graphics/*.png' -o -path 'resources/graphics/*.layout.txt' -o \
-                    -path 'resources/palettes/*.txt' -o -path 'resources/sounds/*.wav' -o \
+                    -path 'resources/palettes/*.txt' -o -path 'resources/palettes/*.png' -o -path 'resources/sounds/*.wav' -o \
                     -path 'resources/z80/*.txt' \
                   \) -exec cp --parents -t "$stage" {} +
                 )

@@ -10,7 +10,7 @@ public sealed class IndexedPngWriter
     private const byte IndexedColour = 3;
     private const byte Transparent = 0;
 
-    public void Write(string path, int width, int height, byte[] indices, int[] paletteRgb, int bitDepth = DefaultBitDepth)
+    public void Write(string path, int width, int height, byte[] indices, int[] paletteRgb, int bitDepth = DefaultBitDepth, bool transparent = true)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         using var file = File.Create(path);
@@ -22,7 +22,10 @@ public sealed class IndexedPngWriter
         header[9] = IndexedColour;
         WriteChunk(file, "IHDR", header);
         WriteChunk(file, "PLTE", Palette(paletteRgb));
-        WriteChunk(file, "tRNS", [Transparent]);
+        if (transparent)
+        {
+            WriteChunk(file, "tRNS", [Transparent]);
+        }
         WriteChunk(file, "IDAT", Compressed(width, height, indices, bitDepth));
         WriteChunk(file, "IEND", []);
     }

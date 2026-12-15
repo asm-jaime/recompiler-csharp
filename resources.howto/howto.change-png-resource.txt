@@ -8,7 +8,30 @@ shows original frames. Pick a pixel to find the mapped bank and tile and the
 palette in use there. Each tile square starts at column and row zero within
 its sheet. Click the file links or open those paths in an editor.
 
-PNG sheets
+Source edits
+  The tile finder links each selection to graphics/shared/chr-NNN.png.
+  This sheet represents one physical CHR ROM bank. An edit follows it
+  through bank switches and reaches background and sprite fetches as
+  well as PPU reads. It can change sprite zero hit and game timing.
+  Keep the corresponding tile unchanged in the two layer sheets.
+  The loader rejects simultaneous source and layer edits to one tile.
+
+  In a traced project, search resources/graphics/uses.tsv for the
+  physical bank and hexadecimal byte offset within it. For example,
+  chr-006+010 means the second tile of bank 6. Tile is the PPU pattern
+  address divided by 16. Object is the OAM slot or -1 for backgrounds.
+  VisiblePixels counts nontransparent samples after priority. A zero
+  means a sampled use was covered. The PPU only samples the first opaque
+  sprite at a pixel. Unobserved uses may exist on other frames.
+
+  From the generated project run
+    dotnet run -c Release -- GAME.nes --pack-cartridge COPY.nes
+  This checks the original image and writes shared CHR edits to a new
+  file. Keep GAME.nes for play. Layer sheets, palette text, DLLs and
+  program edits stay outside the packed image. Use --original for a
+  clean comparison or remove the changed PNG to undo.
+
+Layer PNG sheets
   Edit resources/graphics/sprites/chr-NNN.png or backgrounds/chr-NNN.png.
   Each layer has its own sheet per physical 1 KiB CHR ROM bank, numbered
   in decimal. Tile 0 starts at the top left. Tiles run across eight columns
@@ -34,7 +57,8 @@ Palette text
 Proof and recovery
   Save edits and restart the game. Remove an edited sheet, row or entire
   palette file to restore its original behavior. Preserve a clean copy to
-  start editing again. Program reads and sprite zero hit use original data.
+  start editing again. Layer-only changes leave PPU reads and sprite zero
+  hit alone. Shared changes affect both.
   The TSV files next to the sheets record the first sampled screen position,
   OAM slot, palette, flips, priority and first and last frame of a tile use.
   The two frame numbers are bounds. Uses between them can be intermittent.

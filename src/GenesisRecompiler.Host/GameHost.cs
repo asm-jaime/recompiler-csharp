@@ -24,6 +24,7 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
     private bool original;
     private bool disableMods;
 
+    public IReadOnlyList<GraphicSource> Graphics { get; init; } = [];
     public string SoundWriteHash { get; private set; } = "";
     public int ChangedPrograms { get; private set; }
 
@@ -59,6 +60,8 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
         return args.Where(argument => argument is not (OriginalOption or NoModsOption)).ToArray() switch
         {
             [] => Play(DefaultRom),
+            ["--pack-cartridge", var output] => Pack(DefaultRom, output),
+            ["--pack-cartridge", var output, var romPath] => Pack(romPath, output),
             ["--script", var scriptPath, var outputFolder] => Script(DefaultRom, scriptPath, outputFolder),
             ["--script", var scriptPath, var outputFolder, var romPath] => Script(romPath, scriptPath, outputFolder),
             ["--extract", var scriptPath, var resourcesFolder] => Extract(DefaultRom, scriptPath, resourcesFolder),
@@ -73,6 +76,7 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
         Console.Error.WriteLine($"""
             {title}
               [--original] [ROM_FILE]                      play in a window; ROM_FILE defaults to {DefaultRom}
+              --pack-cartridge OUTPUT [ROM_FILE]          write a new image with source edits only
               --script SCRIPT_FILE OUTPUT_FOLDER [ROM_FILE] run windowless and write PNG shots and stereo sound.wav
               --extract SCRIPT_FILE RESOURCES_FOLDER [ROM_FILE] export indexed PNGs, palettes, mono WAV files and Z80 assembly
             in the window F12 saves graphics, sounds and Z80 programs used so far into {ResourcesFolder}/ next to ROM_FILE
@@ -83,7 +87,33 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
         return 2;
     }
 
-    private byte[]? LoadRom(string romPath)
+    private int Pack(string romPath, string output)
+    {
+        var rom = LoadRom(romPath);
+        if (rom is null)
+        {
+            return 1;
+        }
+        using var file = new FileStream(output, FileMode.CreateNew, FileAccess.Write);
+        file.Write(rom);
+        Console.WriteLine($"Wrote {rom.Length} bytes to {output}");
+        return 0;
+    }
+
+    private string SourceFolder(string romPath)
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder != null; folder = folder.Parent)
+        {
+            if (folder.Name == "bin" && folder.Parent is { } project &&
+                File.Exists(Path.Combine(project.FullName, "GraphicCatalog.cs")))
+            {
+                return Path.Combine(project.FullName, ResourcesFolder);
+            }
+        }
+        return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(romPath))!, ResourcesFolder);
+    }
+
+    private byte[]? LoadRom(string romPath, bool extraction = false)
     {
         if (File.Exists(romPath) is false)
         {
@@ -99,6 +129,10 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
             return null;
         }
 
+        if (!original && !extraction && Graphics.Count > 0)
+        {
+            return new CartridgeGraphics().Apply(rom, SourceFolder(romPath), Graphics);
+        }
         return rom;
     }
 
@@ -227,7 +261,7 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
 
     private int RunScript(string romPath, string scriptPath, string outputFolder, string? resourcesFolder)
     {
-        var rom = LoadRom(romPath);
+        var rom = LoadRom(romPath, resourcesFolder is not null);
         if (rom is null)
         {
             return 1;
@@ -294,6 +328,10 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
         void Shoot(string name)
         {
             png.Write(Frame(console), Path.Combine(outputFolder, $"{shots:D3}-{name}-f{console.Frames}.png"));
+            if (uploads != null)
+            {
+                new ResourceExtractor().WriteUses(uploads, Path.Combine(outputFolder, $"{shots:D3}-{name}-f{console.Frames}.tsv"));
+            }
             shots++;
         }
 

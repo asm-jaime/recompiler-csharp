@@ -103,7 +103,7 @@ public sealed class DefinitionFlow
             case EffectKind.Jump:
                 yield return new Point(site.Target!.Value, caller, values);
                 yield break;
-            case EffectKind.BranchIfZero or EffectKind.BranchIfNotZero:
+            case EffectKind.BranchIfZero or EffectKind.BranchIfNotZero or EffectKind.ConditionalBranch:
                 yield return new Point(site.Target!.Value, caller, values);
                 break;
         }

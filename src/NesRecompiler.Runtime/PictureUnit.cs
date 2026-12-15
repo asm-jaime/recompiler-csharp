@@ -43,6 +43,15 @@ internal sealed partial class PictureUnit
         vertical = cartridge.VerticalMirroring;
     }
 
+    public void DefineCharacters(ReadOnlySpan<byte> source)
+    {
+        if (writablePatterns || source.Length != patterns.Length)
+        {
+            throw new InvalidDataException("Expected a complete CHR ROM replacement.");
+        }
+        source.CopyTo(patterns);
+    }
+
     public byte[] Pixels { get; } = new byte[256 * 240];
 
     public void InitializePalette()

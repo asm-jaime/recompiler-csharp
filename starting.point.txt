@@ -35,6 +35,15 @@ For NES actors ControllerEvidence.ForSlot, ForOther or ForActor
 classify recorded P1 probes. Check Probes for frames and compare the
 live selection on another run. Slot response can be indirect.
 
+Editable graphics
+  ResourceUse in Recompiler.Core records individual placements, palette
+  and flips separately from the source. Genesis uses DefinitionFlow,
+  PointerFlow and IndexedSelection on decoded operands. The compressed
+  stream scan also lists candidates without a known consumer. Dendy uses
+  the active mapper and sampled PPU fetches. See each target's PNG guide.
+  Keep the verified image. Both --pack-cartridge commands write new files.
+  The generated hosts continue to check the original image on startup.
+
 Shared mod contracts
   src/Retro.Modding builds the .NET 10 contract assembly independently.
   Generated games include Contracts/Retro.Modding.dll and README.txt.
@@ -67,6 +76,11 @@ Genesis / Mega Drive
   the generated rule. A --script run writes rule-visits.tsv beside the
   shots with executed source paths, counts and clock settings. Open
   recovery.tsv in the same folder for per-instruction coverage.
+  Look up a call or source in resources/sources.txt and the adjacent
+  PNG guides. GraphicCatalog.cs lists editable source ranges. Run
+  dotnet run -c Release --project OUT -- --pack-cartridge COPY.bin GAME.bin
+  for a new image. See howto.genesis-change-png-resource.txt for packing
+  limits and the separate --extract drawing replacements.
   Generated games require the verified image. The header selects NTSC
   or PAL. Instruction timing is approximate. See howto.genesis-reference.txt
   for dependencies, limitations, tests.e2e/genesis/ and packaging.
@@ -250,7 +264,11 @@ Working baseline
   mapped offset and start frame, read-only RAM and the final CPU state.
 
   Open resources/index.html for the tile finder. Edit CHR ROM sheets in
-  resources/graphics/{sprites,backgrounds} and text in resources/palettes.
+  resources/graphics/shared for PPU reads and both layers. Edit sprites/
+  or backgrounds/ under graphics/ for a drawing change in one layer.
+  Traced projects list sampled uses in resources/graphics/uses.tsv.
+  Palette overrides are text in resources/palettes. Pack shared CHR with
+  dotnet run -c Release --project OUT -- GAME.nes --pack-cartridge COPY.nes
   See howto.change-png-resource.txt. The original image remains unchanged.
 
   RecompiledMachine starts after reset and records each CPU bus access.

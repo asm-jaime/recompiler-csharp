@@ -1,3 +1,4 @@
+using Recompiler.Core;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
@@ -26,7 +27,12 @@ public sealed class VideoUploadRecorder : IVideoMemory
     private readonly long[] frameScores = new long[PaletteLines];
     private readonly long[] tileMarked = new long[TileCount];
     private readonly Dictionary<string, ComposedTile> composed = [];
+    private readonly HashSet<ResourceUse> uses = [];
+    private readonly Dictionary<int, string> sources = [];
+    private readonly string[] colors = new string[PaletteLines];
     private VideoUploadRecord? current;
+
+    public IReadOnlyCollection<ResourceUse> Uses => uses;
 
     public VideoUploadRecorder(VideoMemory memory)
     {
@@ -176,6 +182,8 @@ public sealed class VideoUploadRecorder : IVideoMemory
 
     public void MarkDrawn(VideoScene scene, long frame)
     {
+        uses.Clear();
+        sources.Clear();
         var registers = scene.Registers;
         if (registers.DisplayEnabled is false || registers.Mode5 is false)
         {
@@ -184,6 +192,7 @@ public sealed class VideoUploadRecorder : IVideoMemory
         for (var line = 0; line < PaletteLines; line++)
         {
             framePalettes[line] = Enumerable.Range(0, ColorsPerLine).Select(index => scene.Palettes.Rgb(line, index, ColorIntensity.Normal)).ToArray();
+            colors[line] = string.Join(",", framePalettes[line].Select(color => $"{color:X6}"));
             frameScores[line] = framePalettes[line].Distinct().Count() * DistinctColourWeight
                 + framePalettes[line].Sum(colour => ((colour >> 16) & 0xFF) + ((colour >> 8) & 0xFF) + (colour & 0xFF));
         }
@@ -217,6 +226,7 @@ public sealed class VideoUploadRecorder : IVideoMemory
                     var sourceLine = (line + vertical) & rowMask;
                     var cell = plane.Cell(sourceColumn / CellSize, sourceLine / CellSize);
                     var placement = new TilePlacement(screenColumn - (sourceColumn & (CellSize - 1)), line - (sourceLine & (CellSize - 1)));
+                    Observe(frame, plane.Kind.ToString(), cell, placement);
                     Mark(cell.Tile, cell.PaletteLine, frame, placement);
                 }
             }
@@ -250,7 +260,9 @@ public sealed class VideoUploadRecorder : IVideoMemory
                 if (inside)
                 {
                     var cell = scene.Window.Cell(column, row);
-                    Mark(cell.Tile, cell.PaletteLine, frame, new TilePlacement(column * CellSize, row * CellSize));
+                    var placement = new TilePlacement(column * CellSize, row * CellSize);
+                    Observe(frame, "Window", cell, placement);
+                    Mark(cell.Tile, cell.PaletteLine, frame, placement);
                 }
             }
         }
@@ -274,6 +286,19 @@ public sealed class VideoUploadRecorder : IVideoMemory
                     {
                         var tile = (entry.Attribute.Tile + cellColumn * entry.HeightCells + cellRow) & (TileCount - 1);
                         var placement = new TilePlacement(entry.ScreenX + cellColumn * CellSize, entry.ScreenY + cellRow * CellSize);
+                        var x = cellColumn;
+                        var y = cellRow;
+                        if (entry.Attribute.HorizontalFlip)
+                        {
+                            x = entry.WidthCells - 1 - x;
+                        }
+                        if (entry.Attribute.VerticalFlip)
+                        {
+                            y = entry.HeightCells - 1 - y;
+                        }
+                        var screen = new TilePlacement(entry.ScreenX + x * CellSize, entry.ScreenY + y * CellSize);
+                        Observe(frame, "Sprite", new CellAttribute((entry.Attribute.Value & ~0x7FF) | tile), screen,
+                            link, entry.WidthCells, entry.HeightCells, cellColumn * entry.HeightCells + cellRow);
                         Mark(tile, entry.Attribute.PaletteLine, frame, placement);
                     }
                 }
@@ -284,6 +309,41 @@ public sealed class VideoUploadRecorder : IVideoMemory
                 break;
             }
         }
+    }
+
+    private void Observe(long frame, string layer, CellAttribute cell, TilePlacement position,
+        int sprite = -1, int columns = 1, int rows = 1, int part = 0)
+    {
+        if (!sources.TryGetValue(cell.Tile, out var source))
+        {
+            source = Source(cell.Tile * BytesPerTile);
+            sources.Add(cell.Tile, source);
+        }
+        uses.Add(new ResourceUse(frame, layer, position.X, position.Y, cell.Tile, source, cell.PaletteLine,
+            colors[cell.PaletteLine], cell.HorizontalFlip, cell.VerticalFlip, cell.Priority, sprite, columns, rows, part));
+    }
+
+    private string Source(int first)
+    {
+        var slot = vramSlot[first];
+        var start = vramOffset[first];
+        for (var index = 1; index < BytesPerTile; index++)
+        {
+            if (vramSlot[first + index] != slot || vramOffset[first + index] != start + index)
+            {
+                return "unresolved";
+            }
+        }
+        if (slots[slot] is not { } record)
+        {
+            return "unresolved";
+        }
+        if (record.Upload is { Kind: VideoUploadKind.BusDma, Source: >= 0 and < CartridgeEnd } dma &&
+            dma.Increment == 2 && (dma.Destination & 1) == 0 && (dma.Source & 0x1FFFF) + start + BytesPerTile <= 0x20000)
+        {
+            return $"rom-{dma.Source + start:X6}";
+        }
+        return $"{record.Name ?? "pending"}+{start:X}";
     }
 
     private void Mark(int tile, int paletteLine, long frame, TilePlacement placement)

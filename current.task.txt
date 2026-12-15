@@ -1,5 +1,115 @@
 TASK  Recover editable resources from ROM data flow, starting with graphics
-STATUS  Open 2026-12-16. Scope revised. Implementation starts next thread.
+STATUS  Open 2026-12-16. Source graphics and packing implemented for the
+  cases below. Live battle colors, wider recovery and verification remain.
+
+Progress 2026-12-16
+  First named failure was the missing Genesis video source recovery.
+  The hand-assembled helper fixture now selects the mapped pointer and
+  exact upload across relocation and register changes. Masked bounds
+  enumerate unseen choices. An unrestricted index produces no owner.
+  DefinitionFlow follows conditional edges in a separate resource lift.
+  PointerFlow resolves constants and bounded indexed pointers. IndexedSelection
+  follows a byte lookup, branch constants, copies and a scaled index.
+  Existing gameplay recovery still uses the original effects.
+
+  Genesis source export recognizes a narrow unrolled helper with a
+  known port command and increment. CRAM lines and raw patterns are
+  covered by fixtures. An independent word-stream decoder and encoder
+  find candidates from ordered backward pointers, alignment and complete
+  decodes. A matching pair of calls passing the same local buffer plus
+  sprite stores can infer a frame shape. This is structural evidence.
+  The analysis does not prove arbitrary helper bodies or register
+  preservation. It reports compatible selector and flag rows as candidates.
+  Raw streams can include non-graphics. Search resources/sources.txt by
+  generated routine or ROM offset. GraphicCatalog.cs drives the loader.
+  Repeated generation keeps PNG edits. Both hosts check the original
+  image and support --pack-cartridge to a new file. No relocation.
+
+  The two-use Genesis fixture exposed the old first-placement limit.
+  ResourceUse records separate cells, palettes and sprite parts in the
+  latest snapshot while keeping the old extraction index. --extract
+  writes per-shot TSVs. Direct contiguous ROM DMA has an offset. RAM
+  labels are still content identities. At opening frame 301, 48 of
+  2240 sampled cells had RAM labels and 2192 lacked a resolved source.
+  This includes blank cells. No claim of final visibility on Genesis.
+
+  Dendy bank identity passed the synthetic MMC3 swap with identical
+  tiles at one PPU address. Shared CHR edits reach both layers and PPU
+  reads. Layer overrides still change drawing only. The tile finder
+  points to both and uses.tsv gives placements and visible pixel counts.
+  An unconditional map link broke map_should_describe_the_two_actor_fixture.
+  Maps now show it when sampled scenes exist. The original test is intact.
+  New failures also caught ignored padding edits and an overflowing PNG
+  width. The loader rejects both and refuses growth outside a stream.
+
+  Private checks used fresh builds outside the checkout. Evidence and
+  temporary harnesses are under /tmp/cartridge.am8vn1nx on this machine.
+  No dependency on the port, test CPU, names, addresses or captured
+  assets was added to the generated code. No sibling files changed.
+
+  Genesis NTSC, verified UWNH2 image from artifacts/scene-check
+    Generated without a battle run. Matched all 1009 compressed offsets
+    to the read-only port inventory. Re-encoded 1009/1009 streams byte
+    for byte. Shaped with verified color 0/1009, inferred shape only
+    8/1009, raw with unresolved consumers 1001/1009. All eight report
+    four stored frames, shared selector candidates and six frame and
+    flip candidates. Zero private names supplied to generation.
+    Used independent generated routine entry after 200 boot frames
+    with initialized inputs and VDP state. For each of 25 kinds, two
+    animation inputs and six directions, all 300 matched the expected
+    512 VRAM bytes and sprite size, tile and flip words. Repeated after
+    painting the first frame of one sheet with ink 3. Exactly 90/300
+    uploads changed, covering 15 kinds in one variant. The packed
+    cartridge differed by 295 bytes, entirely inside that stream.
+    This tests the consumer directly. It does not prove live battle
+    colors, on-screen composition or a full battle replay.
+    Replayed artifacts/scene-check/fresh-comparison/title.txt with
+    the generated console. Per-frame RGB, work RAM, VRAM, CRAM, VSRAM
+    and emitted audio hashes matched over 1937 frames with bypassed,
+    loaded, removed and edited sources. Host --script also matched
+    all six PNGs, coverage and sound.wav against --original.
+
+  Battle City Dendy, 900 frames per input
+    Generated with --trace 900 --probe-frame 390 using only the main
+    input in artifacts/movement-demo. The second input was held out.
+    Loaded, --original and removed runs matched both prior recordings
+    in artifacts/typed-demo/work. All 512 physical tiles exported.
+    Sampled with shape and palette 143/512. Other 369/512 have raw
+    tile sheets without a sampled use in the finder. No actor grouping.
+    Background edit changed 728 frames on both inputs from frame 173.
+    Sprite changed 122 and 135 respectively from frame 85. Palette
+    changed 96 on both from frame 75. Only pixels.bin changed for each.
+    Shared CHR changed the same background frames and sprite zero bit
+    in status reads. First differences were at CPU cycles 14355404 and
+    14355402. RAM, audio and frame logs matched. Packed edit changed
+    exactly 16 CHR bytes. Layer and palette edits stay out of packing.
+
+    Across 13 sampled frames the finder reported 6398 uses. Summed
+    VisiblePixels matched the 389566 selected tile pixels frame by
+    frame. None of these sampled uses was fully hidden. Priority and
+    a fully covered use have a separate synthetic fixture.
+
+  Checks
+    dotnet test and dotnet test -c Release passed 448/448 each.
+    tests.e2e/standalone/check-cartridge.sh built both targets from
+    small fixtures and compared clean, edited, bypassed and removed
+    packs with expected bytes. check-graphics.sh, check-project.sh
+    and check-mods.sh passed. Published the combined CLI as self-contained
+    linux-x64. Both fresh projects built independently in Release with
+    zero warnings. Clean packed images matched both originals exactly.
+    Run publish after solution restore to avoid racing over runtime assets.
+
+  Next failing test
+    resource_should_follow_a_ram_upload_back_through_a_buffer_copy
+    Build a small decoded helper copying a ROM tile into RAM, then
+    issue a bus DMA from that buffer. Require the original mapped
+    bytes, both call sites and actual drawn use. Reject a conflicting
+    write and preserve a distinct equal source. Extend to unpackers,
+    queues, mid-frame changes, palette writes and final composition.
+    Additional work includes CHR RAM, cross-target shared analysis
+    tests, typed selection bindings, private names and full replay
+    evidence. The separate sailing dispatch stop at 2823 remains open.
+    No independent live battle save verified. Leave this task open.
 
 Goal
   During ROM to C# recompilation, infer what data represents from the

@@ -1,3 +1,4 @@
+using Recompiler.Core;
 using NesRecompiler.Decoding;
 using NesRecompiler.Runtime;
 
@@ -5,6 +6,49 @@ namespace NesRecompiler.Discovery;
 
 public sealed class Scene
 {
+    private sealed class Observation
+    {
+        public int VisiblePixels { get; set; }
+    }
+
+    private readonly Dictionary<(int Frame, TileSample Sample), Observation> observations = [];
+    private (int Frame, int X, int Y) lastDot;
+    private Observation? winner;
+
+    public IEnumerable<ResourceUse> Uses => observations.Select(item =>
+    {
+        var sample = item.Key.Sample;
+        var layer = sample.Object switch { -1 => "Background", _ => "Sprite" };
+        return new ResourceUse(item.Key.Frame, layer, sample.Left, sample.Top, sample.Pattern / 16,
+            $"chr-{sample.Offset / 1024:D3}+{sample.Offset % 1024:X3}", sample.Palette % 4,
+            $"{sample.Ink1:X2},{sample.Ink2:X2},{sample.Ink3:X2}", (sample.Flags & 64) != 0,
+            (sample.Flags & 128) != 0, sample.Object >= 0 && (sample.Flags & 32) == 0,
+            sample.Object, 1, sample.Rows, sample.Pattern / 16 % sample.Rows, item.Value.VisiblePixels);
+    });
+
+    public bool Observe(TileSample sample, int frame)
+    {
+        var key = (frame, sample with { X = 0, Y = 0 });
+        if (!observations.TryGetValue(key, out var use))
+        {
+            use = new Observation();
+            observations.Add(key, use);
+        }
+        var dot = (frame, sample.X, sample.Y);
+        if (dot == lastDot && winner != null)
+        {
+            if ((sample.Flags & 32) != 0)
+            {
+                return false;
+            }
+            winner.VisiblePixels--;
+        }
+        use.VisiblePixels++;
+        lastDot = dot;
+        winner = use;
+        return true;
+    }
+
     public int[] Tiles { get; } = new int[256 * 240];
     public byte[] Colors { get; } = new byte[256 * 240];
 }
@@ -62,7 +106,7 @@ public sealed partial class ExecutionMap
 
     private void ObserveTile(TileSample sample)
     {
-        var key = sample with { X = 0, Y = 0, Object = -1 };
+        var key = sample with { X = 0, Y = 0, Object = -1, Left = 0, Top = 0, Rows = 1 };
         if (Tiles.TryGetValue(key, out var tile))
         {
             tile.LastFrame = frame;
@@ -72,13 +116,9 @@ public sealed partial class ExecutionMap
             tile = new TileUse(sample, frame, Tiles.Count + 1);
             Tiles.Add(key, tile);
         }
-        if (scene is not null)
+        if (scene is not null && scene.Observe(sample, frame))
         {
-            var index = sample.Y * 256 + sample.X;
-            if ((sample.Flags & 32) == 0 || scene.Tiles[index] == 0)
-            {
-                scene.Tiles[index] = tile.Id;
-            }
+            scene.Tiles[sample.Y * 256 + sample.X] = tile.Id;
         }
     }
 

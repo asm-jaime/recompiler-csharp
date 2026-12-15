@@ -134,6 +134,14 @@ public sealed class ProjectSource
             .Prepend("SourcePRG\tOperation\tTargetPRG\tMethod"));
         files["resources/graphics/sprites.tsv"] = Tiles(map.Tiles.Values.Where(use => use.Sample.Object >= 0));
         files["resources/graphics/backgrounds.tsv"] = Tiles(map.Tiles.Values.Where(use => use.Sample.Object < 0));
+        files["resources/graphics/uses.tsv"] = string.Join(Environment.NewLine,
+            map.Scenes.Values.SelectMany(scene => scene.Uses).Select(use => use.Row()).Prepend(Recompiler.Core.ResourceUse.Header));
+        if (map.Scenes.Count > 0)
+        {
+            files["map.txt"] += Environment.NewLine +
+                "Pick a tile in resources/index.html. See resources/graphics.txt for shared edits, packing and undo." +
+                Environment.NewLine;
+        }
         files["resources/index.html"] = new GraphicsIndex().Write(cartridge, map);
         return files;
     }

@@ -1,6 +1,7 @@
 namespace Recompiler.Core;
 
-public enum EffectKind { Opaque, Jump, Call, Return, TestZero, BranchIfZero, BranchIfNotZero, Add, PrepareCarry, ChangeRegister, Store, Constant, Push, Pop }
+public enum EffectKind { Opaque, Jump, Call, Return, TestZero, BranchIfZero, BranchIfNotZero, Add, PrepareCarry, ChangeRegister, Store, Constant, Push, Pop,
+    Mask, ShiftLeft, LoadPointer, Copy, AddRegisters, Compare, ConditionalBranch }
 public enum ByteOrder { LittleEndian, BigEndian }
 [Flags]
 public enum ConditionFlag { None = 0, Zero = 1, Negative = 2, Carry = 4, Overflow = 8, Extend = 16 }
@@ -17,6 +18,7 @@ public sealed record InstructionEffect(uint Address, uint Next, IReadOnlyList<in
     EffectKind Kind, uint? Target = null, MemoryField? Field = null, int Delta = 0)
 {
     public string? Register { get; init; }
+    public string? InputRegister { get; init; }
     public int RegisterBits { get; init; }
     public uint? Literal { get; init; }
     public bool? Carry { get; init; }
@@ -27,7 +29,7 @@ public sealed record InstructionEffect(uint Address, uint Next, IReadOnlyList<in
 
     public IReadOnlyList<MemoryEffect> Accesses => Kind switch
     {
-        EffectKind.TestZero => [MemoryEffect.Read],
+        EffectKind.TestZero or EffectKind.LoadPointer => [MemoryEffect.Read],
         EffectKind.Store => [MemoryEffect.Write],
         EffectKind.Add => [MemoryEffect.Read, MemoryEffect.Write],
         EffectKind.Call or EffectKind.Push => [MemoryEffect.StackWrite],

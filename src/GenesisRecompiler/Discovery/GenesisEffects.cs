@@ -9,6 +9,58 @@ public sealed class GenesisEffects
     public EffectGraph Lift(RoutineMap map) =>
         new(map.Routines.SelectMany(routine => routine.Instructions).Distinct().Select(Effect));
 
+    public EffectGraph LiftResources(RoutineMap map) =>
+        new(map.Routines.SelectMany(routine => routine.Instructions).Distinct().Select(ResourceEffect));
+
+    private InstructionEffect ResourceEffect(Instruction instruction)
+    {
+        var site = Effect(instruction);
+        var address = new StaticOperands().Address(instruction.Source);
+        if (instruction is { Operation: Operation.Move or Operation.Add, Source: { Mode: AddressingMode.DataRegister } input,
+            Destination: { Mode: AddressingMode.DataRegister } output })
+        {
+            var kind = instruction.Operation switch { Operation.Move => EffectKind.Copy, _ => EffectKind.AddRegisters };
+            return site with
+            {
+                Kind = kind, Register = $"D{output.Register}", RegisterBits = Bits(instruction.Size),
+                InputRegister = $"D{input.Register}"
+            };
+        }
+        if (instruction is { Operation: Operation.CompareImmediate, Destination.Mode: AddressingMode.DataRegister })
+        {
+            return site with { Kind = EffectKind.Compare };
+        }
+        if (instruction.Operation == Operation.Branch && site.Kind == EffectKind.Opaque)
+        {
+            return site with { Kind = EffectKind.ConditionalBranch, Target = instruction.Target };
+        }
+        if (instruction.Operation == Operation.JumpToSubroutine && address.HasValue)
+        {
+            return site with { Kind = EffectKind.Call, Target = address };
+        }
+        if (instruction is { Operation: Operation.LoadEffectiveAddress, Destination: { } pointer } && address.HasValue)
+        {
+            return site with { Kind = EffectKind.Constant, Literal = address, Register = $"A{pointer.Register}", RegisterBits = 32 };
+        }
+        if (instruction is { Operation: Operation.MoveAddress, Size: OperandSize.Long, Destination: { } target } &&
+            Field(instruction.Source, instruction.Size) is { } field)
+        {
+            return site with { Kind = EffectKind.LoadPointer, Register = $"A{target.Register}", RegisterBits = 32, Field = field };
+        }
+        if (instruction is { Operation: Operation.AndImmediate or Operation.MoveQuick or Operation.LogicalShiftLeft,
+            Source: { Mode: AddressingMode.Immediate } immediate, Destination: { Mode: AddressingMode.DataRegister } data })
+        {
+            var kind = instruction.Operation switch
+            {
+                Operation.MoveQuick => EffectKind.Constant,
+                Operation.LogicalShiftLeft => EffectKind.ShiftLeft,
+                _ => EffectKind.Mask
+            };
+            return site with { Kind = kind, Literal = immediate.Value, Register = $"D{data.Register}", RegisterBits = Bits(instruction.Size) };
+        }
+        return site;
+    }
+
     private InstructionEffect Effect(Instruction instruction)
     {
         var effect = Decode(instruction);

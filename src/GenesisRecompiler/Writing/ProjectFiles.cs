@@ -11,21 +11,24 @@ internal sealed class ProjectFiles
     private const int TitleLength = 48;
 
     public WrittenProject Write(byte[] rom, string outputFolder, string? name, IReadOnlyDictionary<string, string> supportFiles,
-        IReadOnlyDictionary<string, string> sources, int routineCount, Recompiler.Core.AmountBindings amounts, RuleGuide guide)
+        IReadOnlyDictionary<string, string> sources, Discovery.RoutineMap map, Recompiler.Core.AmountBindings amounts, RuleGuide guide)
     {
         var title = Title(rom);
         var image = Convert.ToHexStringLower(SHA1.HashData(rom));
         var projectName = name ?? ProjectName(title);
+        using var model = new StreamReader(typeof(Recompiler.Core.ResourceUse).Assembly.GetManifestResourceStream("ResourceUse.cs")!);
         var files = new Dictionary<string, string>
         {
             [$"{projectName}.csproj"] = ProjectFile(sources.Keys),
             ["Program.cs"] = ProgramFile(title, image),
             ["Usings.cs"] = UsingsFile(),
+            ["Runtime/ResourceUse.cs"] = model.ReadToEnd(),
             ["Directory.Build.props"] = "<Project>\n</Project>\n",
             [".gitignore"] = "bin/\nobj/\nartifacts/\n*.bin\n*.sram\ncrash.txt\ninput.settings\ncommand.release.settings\nresources/\n",
         };
         new Recompiler.Core.ModTemplate().AddTo(files, image, amounts.Targets);
         guide.Write(files, new GenesisProfile(rom), projectName, amounts);
+        var images = guide.Graphics.Write(files, map, rom, outputFolder, image);
         foreach (var (path, content) in sources)
         {
             files[$"Recompiled/{path}"] = content;
@@ -57,7 +60,7 @@ internal sealed class ProjectFiles
         const string contract = "Contracts/Retro.Modding.dll";
         Directory.CreateDirectory(Path.Combine(outputFolder, "Contracts"));
         File.Copy(typeof(Retro.Modding.Modifier).Assembly.Location, Path.Combine(outputFolder, contract), true);
-        return new WrittenProject(Path.Combine(outputFolder, $"{projectName}.csproj"), projectName, title, routineCount, files.Keys.Append(contract).Order().ToList());
+        return new WrittenProject(Path.Combine(outputFolder, $"{projectName}.csproj"), projectName, title, map.Routines.Count, files.Keys.Concat(images).Append(contract).Order().ToList());
     }
 
     private string Title(byte[] rom)
@@ -147,7 +150,7 @@ internal sealed class ProjectFiles
     {
         var escapedTitle = title.Replace("\\", "\\\\").Replace("\"", "\\\"");
         return $$"""
-            return new GenesisRecompiler.Host.GameHost("{{escapedTitle}}", "{{sha1}}", machine => new {{ProgramClass}}(machine)).Main(args);
+            return new GenesisRecompiler.Host.GameHost("{{escapedTitle}}", "{{sha1}}", machine => new {{ProgramClass}}(machine)) { Graphics = new GraphicCatalog().Sources }.Main(args);
 
             """;
     }

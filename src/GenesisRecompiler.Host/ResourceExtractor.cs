@@ -12,6 +12,16 @@ public sealed class ResourceExtractor
     private const int BytesPerTileRow = 4;
     private const string IndexFile = "resources.txt";
 
+    public void WriteUses(VideoUploadRecorder recorder, string path)
+    {
+        if (File.Exists(path))
+        {
+            return;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        File.WriteAllLines(path, recorder.Uses.Select(use => use.Row()).Prepend(Recompiler.Core.ResourceUse.Header));
+    }
+
     public ResourceExtraction Write(VideoUploadRecorder recorder, string folder)
     {
         var indexPath = Path.Combine(folder, IndexFile);
@@ -86,6 +96,7 @@ public sealed class ResourceExtractor
         }
 
         AppendIndex(indexPath, indexLines);
+        WriteUses(recorder, Path.Combine(folder, "graphics", "uses.tsv"));
         return new ResourceExtraction(graphicsWritten, graphicsPresent, composedTiles, composedSheets, palettesWritten, palettesPresent, notTiles,
             recorder.MixedTileDraws, recorder.UnknownTileDraws, recorder.FilledTileDraws);
     }

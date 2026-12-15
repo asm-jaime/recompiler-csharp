@@ -5,6 +5,7 @@ namespace GenesisRecompiler.Writing;
 
 internal sealed class RuleGuide
 {
+    public GraphicGuide Graphics { get; } = new();
     private readonly Dictionary<string, string> edits = [];
     private readonly Dictionary<uint, string> names = [];
     private readonly Dictionary<string, List<string>> calls = [];
@@ -21,6 +22,7 @@ internal sealed class RuleGuide
 
     public void Locate(Routine routine, string file)
     {
+        Graphics.Locate(routine, file);
         foreach (var instruction in routine.Instructions)
         {
             if (names.TryGetValue(instruction.Address, out var name))

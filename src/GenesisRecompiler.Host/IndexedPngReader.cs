@@ -13,7 +13,9 @@ public sealed class IndexedPngReader
     private const int ChunkOverhead = 12;
     private readonly byte[] signature = [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
-    public IndexedPng Read(string path)
+    public IndexedPng Read(string path) => Read(path, null);
+
+    public IndexedPng Read(string path, (int Width, int Height)? expected)
     {
         var bytes = File.ReadAllBytes(path);
         if (bytes.Length < SignatureLength || bytes.AsSpan(0, SignatureLength).SequenceEqual(signature) is false)
@@ -30,11 +32,11 @@ public sealed class IndexedPngReader
         int[] palette = [];
         byte[] transparency = [];
         using var compressed = new MemoryStream();
-        while (position + ChunkOverhead <= bytes.Length)
+        while (position <= bytes.Length - ChunkOverhead)
         {
             var length = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(position));
             var type = Encoding.ASCII.GetString(bytes, position + 4, 4);
-            if (length < 0 || position + ChunkOverhead + length > bytes.Length)
+            if (length < 0 || length > bytes.Length - position - ChunkOverhead)
             {
                 throw new InvalidDataException($"chunk {type} is cut short");
             }
@@ -80,15 +82,25 @@ public sealed class IndexedPngReader
             throw new InvalidDataException("interlaced");
         }
 
+        if (expected is { } size && (width, height) != size)
+        {
+            throw new InvalidDataException($"Expected {size.Width} x {size.Height} indexed pixels.");
+        }
+        if (width <= 0 || height <= 0 || ((long)width + 1) * height > Array.MaxLength)
+        {
+            throw new InvalidDataException("invalid PNG dimensions");
+        }
         compressed.Position = 0;
         using var zlib = new ZLibStream(compressed, CompressionMode.Decompress);
-        using var raw = new MemoryStream();
-        zlib.CopyTo(raw);
-        var rowLength = (width * bitDepth + 7) / 8;
-        var rows = raw.ToArray();
-        if (rows.Length < (rowLength + 1) * height)
+        var rowLength = (int)(((long)width * bitDepth + 7) / 8);
+        var rows = new byte[(rowLength + 1) * height];
+        if (zlib.ReadAtLeast(rows, rows.Length, throwOnEndOfStream: false) != rows.Length)
         {
             throw new InvalidDataException("image data is cut short");
+        }
+        if (zlib.ReadByte() != -1)
+        {
+            throw new InvalidDataException("image data exceeds PNG dimensions");
         }
 
         var previous = new byte[rowLength];

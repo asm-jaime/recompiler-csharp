@@ -6,6 +6,30 @@ namespace NesRecompiler.Tests;
 public sealed class ExecutionMapTests
 {
     [Test]
+    public void tile_finder_should_link_the_shared_source_and_sampled_uses_from_the_project_map()
+    {
+        // Arrange
+        var image = new NromImage();
+        image.Bytes[0x400D] = 0x80;
+        new byte[] { 0xA9, 0x0A, 0x8D, 1, 0x20, 0x4C, 5, 0x80 }.CopyTo(image.Bytes, 16);
+        image.Bytes[0x4010] = 0x80;
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var compilation = new NesPipeline().CompileGame(cartridge);
+        var map = new ExecutionMap(cartridge, compilation.Instructions);
+        map.Run(new SourceCompiler().Compile(compilation.Source), 3, []);
+
+        // Act
+        var files = new ProjectSource().Write(compilation, cartridge, map);
+        var finder = files["resources/index.html"];
+
+        // Assert
+        Assert.That(files["resources/graphics/uses.tsv"], Does.Contain("chr-000+000"));
+        Assert.That(finder.Contains("graphics/shared/"), Is.True);
+        Assert.That(finder.Contains("graphics/uses.tsv"), Is.True);
+        Assert.That(files["map.txt"], Does.Contain("resources/index.html").And.Contain("resources/graphics.txt"));
+    }
+
+    [Test]
     public void profile_should_separate_banked_calls_rom_reads_and_instruction_bytes()
     {
         // Arrange
