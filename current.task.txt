@@ -1,9 +1,159 @@
-STATUS  No active task.
+TASK  Make video scenes editable in recompiled Genesis and NES / Dendy games
+STATUS  Open 2026-12-16. Investigation complete. Implementation has not started.
 
-Completed 2026-12-16
-  Readable C#, typed gameplay and DLL mods for NES and Genesis.
-  See resources.history/task.typed-gameplay.txt for the supported paths,
-  coverage, comparisons and known limits. The private walkthrough is
-  artifacts/typed-demo/README.txt.
+Goal
+  Open a scene by name, find a sprite, background or palette, edit its
+  source file and see the change in the standalone game. Recover graphics
+  for the whole cartridge, including scenes no extraction run visited.
+  Start with Uncharted Waters New Horizons (UWNH2) on Genesis and prove
+  the shared design on Dendy with Battle City.
 
-Agree on the next task before opening it. The user handles the folder rename.
+  First user example
+    Generate from an opening run that never reaches battle. Find a battle
+    ship by kind and direction. See the actual frame, palette and other
+    kinds that share it. Edit the source, enter battle for the first time
+    and verify the changed ship. Undo and reproduce the original run.
+
+  A scene describes what the game loads and draws for a place or moment.
+  Edit the graphics and palette sources in this task. The first scene
+  lists describe placement. Moving actors, editing scripts and changing
+  background cell maps belong to a later layout task.
+
+Start here
+  Read AGENTS.md, starting.point.txt and resources.history/task.scene-feasibility.txt.
+  In resources.howto/ read howto.take-a-task.txt, howto.write-tests.txt,
+  howto.change-png-resource.txt and howto.genesis-change-png-resource.txt.
+  The original local brief is
+  task.make-scenes-editable.txt. Its addresses and names are leads for
+  private verification. This checkout contains both recompiler targets.
+
+  Preserve existing projects and user edits. Generate fresh builds outside
+  the checkout. Keep the UW port read-only. Keep images, saves, mappings,
+  aliases and recordings private. The recompiler, tests and generated games
+  must build independently of any sibling. Use the repository directly.
+  Changes to assistant skills are separate work.
+
+Next action
+  Start with one failing NUnit test in tests/GenesisRecompiler.Tests
+    scene_manifest_should_keep_two_uses_of_one_tile_with_different_palettes
+
+  Build a small video program in memory. Use the same uploaded pattern in
+  two cells with different palette lines and flips in one frame. Assert
+  one source and two uses with their own layer, position, palette and flip
+  values. Verify against the rendered pixels and unchanged video memory.
+  VideoUploadRecorder.Mark currently skips later uses of that tile in the
+  same frame. Keep existing extraction behavior working.
+
+  Verify the intended failure, make the smallest general change, then run
+  dotnet test for the full solution. Repeat one test at a time. Record
+  progress, observed failures, decisions and the next test here.
+  First Dendy test in tests/NesRecompiler.Tests
+    scene_manifest_should_distinguish_banked_tiles_at_the_same_ppu_address
+
+1. Capture sources and uses
+  Share the scene, source, frame, palette and placement model in
+  Recompiler.Core. Give each source a stable identity tied to the verified
+  image and mapped bytes. Store each use separately. Record layer, position,
+  dimensions, tile order, flips, priority, palette selection, time and origin.
+  Distinguish a source from a VRAM slot, a screen location and a pixel hash.
+  Preserve overwrites, partial uploads, reused slots and changes during a
+  frame. Capture hidden layers before composition and identify visible uses.
+
+  Genesis
+    Follow VideoScene, VideoUploadRecorder, VideoPortAdapter, SceneRenderer,
+    ResourceExtractor and ResourceLoader. Cover plane A, plane B, window,
+    sprite records, scroll, palette lines, DMA, data ports and VRAM copies.
+    For a sprite, tile offset is column times height in cells plus row.
+    Keep stored frames distinct from flips and repeated directions.
+
+  Dendy
+    Follow ExecutionMap.Scene, GraphicsIndex, PictureUnit, Rendering,
+    GraphicsResources and GraphicsOverrides. Record nametable cells,
+    attributes, mirroring, scroll, palette writes, OAM, 8x8 and 8x16
+    sprites, CHR banks and RAM uploads. Preserve sprite zero hit and
+    timing. Group sprite parts only with evidence from the game.
+    A sampled pixel map alone loses hidden layers and repeated instances.
+
+2. Recover the source chains
+  Identify unpackers, uploads, palette loaders, cell writers and sprite
+  list builders by decoded behavior. Link their callers, arguments and
+  writes to generated C# and cartridge bytes. Follow constants, table
+  lookups, nested indices, frame selection, copies through RAM and queues.
+  Enumerate bounded tables including unused entries. Record unresolved
+  bounds or ambiguous writes. Never depend on a game name, fixed address
+  or a captured answer in production code.
+
+  Join static evidence with runs. Preserve multiple palettes, transitions
+  and fades. Report observed uses, proven static references, inferred
+  groups, private names and unknowns separately. Accept names from private
+  inputs without changing identity. Keep neutral labels when roles are
+  unclear. List every candidate piece once, including unresolved pieces
+  and data that may be maps rather than art.
+
+3. Generate the editing files
+  Under resources/ write
+    scenes/<scene>.txt          Layers, assets, frames, palettes and sources
+    graphics/<kind>/<name>.png  Indexed art in its real shape, frames side by side
+    graphics/<kind>/<name>.txt  Storage order, dimensions, references and evidence
+    palettes/<scene>.png        Genesis palette lines when their source is known
+
+  Preserve Dendy palette text, the tile finder and existing Genesis
+  extraction and replacement workflows. Link from map.txt to a generated
+  guide with a concrete edit, affected uses, verification and undo.
+  Keep a single editable owner for shared bytes. Let scenes and names
+  reference it. Retain raw sheets for unknown pieces. Flag incomplete
+  colors and sources. Preserve edits on repeated extraction.
+
+4. Load changes back
+  Reverse the layout, validate indices and dimensions, and encode the
+  original tile order. Preserve untouched bytes, padding and trailers.
+  Where a codec and pointers are proven, recompress and relocate only into
+  verified free space, updating all affected pointers. Reject unsupported
+  growth, conflicting aliases and ambiguous edits with a useful diagnostic.
+  Keep game-specific content outside the shared analysis.
+
+  Verify the original image before applying changes to a private copy.
+  Show which changes reach cartridge data and which only change drawing.
+  The whole-cartridge example must change the actual source used by the
+  game. Preserve existing mod contracts, saves, --original and undo.
+
+5. Prove the result
+  Fast fixtures cover shared tiles, distinct sources with identical bytes,
+  changing palettes, flips, multi-cell sprites, slot reuse, table aliases,
+  unseen entries, malformed edits and lossless round trips. Keep real
+  replays in tests.e2e with private inputs.
+
+  Genesis NTSC
+    Use the verified UWNH2 cartridge and the local scene-check evidence.
+    Account for all 1009 compressed sheets. Verify the 25 ship kinds,
+    eight shared pieces, four stored frames per piece and six directions
+    against the game. The feasibility probe used a diagnostic palette.
+    Verify actual battle colors and the held-out edit in a live run.
+    Cover the title, new game, port, sea, battle and shipyard. Provide a
+    generated catalog, writer and loader suitable for the port's packing
+    workflow. Keep integration into that separate checkout a handoff.
+
+    Known independent issue
+      The fresh game stops after frame 2823 on the mixed-fleet sailing
+      replay. The port completes 3527. See the feasibility record.
+      Keep this dispatch issue separate. Use an independent battle save
+      or verified entry for the held-out check. Report blocked paths and
+      leave unverified checks open. Do not patch a generated game by hand.
+
+  Dendy
+    Use the 900-frame Battle City inputs from the typed gameplay record.
+    Hold the second input out of recovery. Change a background, a sprite
+    and a palette. Demonstrate what changes across shared uses and what
+    stays independent. Verify a bank switch in a synthetic MMC3 fixture.
+
+  For each target
+    Unedited packing must reproduce the original bytes. Compare recorded
+    runs frame by frame for picture, memory and sound with resources
+    loaded, bypassed and removed. Check every shaped use against the
+    renderer, accounting for priority and occlusion. Explain unexpected
+    differences at the first changed frame. Report counts for shaped and
+    colored, shaped only, raw and unresolved sources, with denominators.
+    Preserve previous tests. Run Debug and Release, standalone resource
+    checks and packaged generation for both targets. Update supported
+    commands in starting.point.txt and guides when implemented. Commit
+    verified work and archive only when the agreed checks pass.

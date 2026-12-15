@@ -95,3 +95,24 @@ Recommended first implementation
   The existing Release suite passed 426 tests. Local evidence is under
   artifacts/scene-check/README.txt. See howto.change-png-resource.txt
   and howto.genesis-change-png-resource.txt in resources.howto/.
+
+Fresh UWNH2 comparison, 2026-12-16
+  Regenerated the verified Genesis NTSC image with the combined CLI at
+  f140ed9. Built the standalone Release project. All six screenshots
+  and sound.wav from the 1937-frame title script matched the archived
+  recompiler run. The title ship appeared. Extraction still covers only
+  graphics used during the run.
+
+  Used the port's SailingTests input and a copy of Pietro's saved SRAM.
+  Passed the save to the generated GenesisConsole constructor from an
+  independent caller. The default --script path starts without this save.
+  The port at 68a61ff finished 3527 frames. The regenerated game stopped
+  after 2823. Ship kind 9 selected a one-instruction return routine that
+  discovery missed. Confirmed separately by reading the table entry and
+  calling the generated dispatcher. The port has a local fix in 417a684.
+  Recompilation alone does not carry that fix over.
+
+  This is a dispatch failure. It limits the sailing replay independently
+  of whether graphics can be recovered statically. No fix attempted.
+  Scripts and logs are in artifacts/scene-check/fresh-comparison/.
+  Follow-up work starts in current.task.txt with editable video scenes.
