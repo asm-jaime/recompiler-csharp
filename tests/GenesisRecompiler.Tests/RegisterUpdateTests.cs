@@ -7,6 +7,70 @@ namespace GenesisRecompiler.Tests;
 public sealed class RegisterUpdateTests
 {
     [Test]
+    public void genesis_polling_should_test_the_recovered_bit_after_each_live_read_and_resume_with_live_flags()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(4, 0x200)
+            .Words(0x200, 0x3239, 0x00C0, 0x0004, 0x0801, 0x0003, 0x67F4, 0x4E75);
+        var compilation = new GenesisPipeline().Compile(rom.Bytes);
+        var source = new RoutineSourceWriter().Write(compilation, "RecompiledProgram");
+        (uint Value, long Visits, uint[] Steps) Run(string code, bool changeStatus = false)
+        {
+            var port = new ChangingPort(changeStatus);
+            var memory = new GenesisMemory(rom.Bytes, new byte[65536], port);
+            var machine = new RecompiledMachine(memory) { Status = 0x2700, Devices = port };
+            machine.DataRegisters[1] = 0xABCD0000;
+            machine.AddressRegisters[7] = 0xFFFE00;
+            machine.PushLong(0x100);
+            var program = new InMemoryCompiler().Compile(code).GetType("RecompiledProgram", true)!;
+            program.GetMethod("Run")!.Invoke(Activator.CreateInstance(program, machine), [0x200u, 0x100u]);
+            machine.RequireReturn(0x100);
+            return (machine.DataRegisters[1], machine.RuleVisits.GetValueOrDefault(0x20Au), port.Steps.ToArray());
+        }
+
+        // Act
+        var original = Run(source);
+        var edited = Run(source.Replace("Bit => 3", "Bit => 4"));
+        var resumed = Run(source, true);
+
+        // Assert
+        Assert.That(original.Visits, Is.EqualTo(4));
+        Assert.That(original.Steps, Is.EqualTo(new[] { 0x200, 0x206, 0x20A, 0x200, 0x206, 0x20A, 0x20C }));
+        Assert.That(original.Value, Is.EqualTo(0xABCD0008u));
+        Assert.That(edited.Steps, Is.EqualTo(new[] { 0x200, 0x206, 0x20A, 0x20C }));
+        Assert.That(edited.Value, Is.EqualTo(0xABCD0010u));
+        Assert.That(resumed.Steps, Is.EqualTo(edited.Steps));
+        Assert.That(resumed.Visits, Is.EqualTo(2));
+    }
+
+    private sealed class ChangingPort(bool changeStatus) : IRecompiledDevices
+    {
+        private readonly Queue<uint> values = new([16, 8]);
+        public List<uint> Steps { get; } = [];
+
+        public void Instruction(RecompiledMachine machine, uint address)
+        {
+            Steps.Add(address);
+            if (address == 0x20A && changeStatus)
+            {
+                machine.Status = 0x2700;
+            }
+        }
+
+        public uint Read(RecompiledMachine machine, uint address, RecompiledSize size)
+        {
+            Assert.That((address, size), Is.EqualTo((0xC00004u, RecompiledSize.Word)));
+            return values.Dequeue();
+        }
+
+        public void Write(RecompiledMachine machine, uint address, RecompiledSize size, uint value)
+        {
+            throw new InvalidOperationException();
+        }
+    }
+
+    [Test]
     public void genesis_choice_should_execute_the_shared_predicate_and_only_the_selected_value()
     {
         // Arrange

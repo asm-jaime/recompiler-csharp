@@ -286,3 +286,8 @@ Polling loops
   against a saved value. The method returns the number of reads including
   the final one, or null if the limit expires. A game has no such limit.
   Changing the branch can leave the game waiting forever.
+
+  On Genesis, follow ReadsUntilReady in Recompiled/Rules/README.txt.
+  An immediate bit test uses the selected bit of the data register.
+  Choose a bit inside the loaded width. The test leaves the register
+  intact. The program still calls the video device for each port read.

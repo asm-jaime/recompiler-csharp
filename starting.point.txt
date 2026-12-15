@@ -23,7 +23,11 @@ Goal
   indices and individual condition flags. ChoiceRecovery turns a zero branch with
   two constants and a common store into WhenZero and WhenNonzero. The
   adapters evaluate the decision and load the selected value at separate
-  instruction boundaries. Unsupported operations remain opaque.
+  instruction boundaries. PollingRecovery follows short loops that load
+  or compare a sample and repeat based on the zero flag. Edit KeepWaiting
+  or the recovered Bit in the portable rule. Use ReadsUntilReady for
+  bounded standalone checks. The game keeps every read and interrupt
+  boundary. Unsupported operations remain opaque.
 
 For NES actors ControllerEvidence.ForSlot, ForOther or ForActor
 classify recorded P1 probes. Check Probes for frames and compare the

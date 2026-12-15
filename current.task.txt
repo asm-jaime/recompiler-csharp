@@ -604,8 +604,16 @@ Levels 6 and 7 in parallel with live recovery
   polling calls at eight sites. All facts and five recordings per
   script matched the preserved game.
 
+  The 68000 test counted zero of four calls. Use Bit in the register
+  test and KeepWaiting at the branch. Editing the bit or changing
+  the live flags shortened the two reads to one. Preserved the upper
+  word. All 420 tests passed. Fresh genesis-wait matched screenshots
+  and audio for all six NTSC examples with and without resources.
+  Pong called 11 rules at 15 sites, 7963082 calls including polling.
+  The VDP read and its timing stay in the hardware adapter.
+
   Next red test
-    genesis_polling_should_test_the_recovered_bit_after_each_live_read_and_resume_with_live_flags
+    typed_cell_restriction_should_veto_only_checked_steps_for_the_selected_direction_and_position
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

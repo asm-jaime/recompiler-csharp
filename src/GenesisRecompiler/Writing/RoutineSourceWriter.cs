@@ -39,6 +39,7 @@ public sealed class RoutineSourceWriter
         source.Append($"public sealed class {className} : IRecompiledProgram\n{{\n");
         var updates = new Dictionary<uint, string>();
         var choices = new Dictionary<uint, Choice>();
+        var polls = new Dictionary<uint, PollingLoop>();
         var effects = new GenesisEffects().Lift(map);
         foreach (var update in new ConditionalUpdateRecovery().Discover(effects))
         {
@@ -89,6 +90,27 @@ public sealed class RoutineSourceWriter
                 choices.Add(address, choice);
             }
         }
+        foreach (var loop in new PollingRecovery().Discover(effects))
+        {
+            var address = loop.Branch.Address;
+            var sites = new List<uint> { address };
+            if (loop.Test is { } test)
+            {
+                sites.Add(test.Address);
+            }
+            if (sites.Any(site => updates.ContainsKey(site) || choices.ContainsKey(site) || polls.ContainsKey(site)))
+            {
+                continue;
+            }
+            var name = $"Update_{address:X6}";
+            files.Add($"Rules/{name}.cs", new PollingSource(loop).Write(name));
+            source.Append($"    internal readonly Recovered.{name} Rule_{address:X6} = new();\n");
+            Guide?.Add(name, $"ReadsUntilReady samples the value read at {loop.Read.Address:X6}. KeepWaiting repeats on the live flag. Only standalone reads have a limit.", sites.ToArray());
+            foreach (var site in sites)
+            {
+                polls.Add(site, loop);
+            }
+        }
         if (amounts.Targets.Any())
         {
             files.Add("Rules/Amounts/AmountRules.cs", amounts.Write());
@@ -122,7 +144,7 @@ public sealed class RoutineSourceWriter
                     };
                     guide.Locate(routine, file);
                 }
-                WriteRoutine(destination, routine, entries, resumePoints[routine.Entry], data, updates, choices);
+                WriteRoutine(destination, routine, entries, resumePoints[routine.Entry], data, updates, choices, polls);
             }
 
             if (group.Key is not null)
@@ -230,7 +252,7 @@ public sealed class RoutineSourceWriter
     }
 
     private void WriteRoutine(StringBuilder source, Routine routine, IReadOnlySet<uint> entries, SortedSet<uint> resumePoints, DataWriter data,
-        IReadOnlyDictionary<uint, string> updates, IReadOnlyDictionary<uint, Choice> choices)
+        IReadOnlyDictionary<uint, string> updates, IReadOnlyDictionary<uint, Choice> choices, IReadOnlyDictionary<uint, PollingLoop> polls)
     {
         var addresses = routine.Instructions.Select(instruction => instruction.Address).ToHashSet();
         var labels = new SortedSet<uint>(routine.JumpTargets.Where(addresses.Contains));
@@ -242,7 +264,7 @@ public sealed class RoutineSourceWriter
             program = "program";
         }
 
-        var instructions = new InstructionWriter("machine", data.Locations(routine.Entry), updates, prefix, choices);
+        var instructions = new InstructionWriter("machine", data.Locations(routine.Entry), updates, prefix, choices, polls);
         var transfer = new RoutineTransfer(addresses, entries, labels, data.Method, prefix);
         var startsBelowEntry = routine.Instructions.Count > 0 && routine.Instructions[0].Address != routine.Entry;
         if (startsBelowEntry)

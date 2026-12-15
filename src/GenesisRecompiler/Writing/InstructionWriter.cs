@@ -28,7 +28,8 @@ public sealed class RecompilerGap(Instruction instruction, string reason)
 }
 
 public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operand, string>? locations = null,
-    IReadOnlyDictionary<uint, string>? updates = null, string prefix = "", IReadOnlyDictionary<uint, Choice>? choices = null)
+    IReadOnlyDictionary<uint, string>? updates = null, string prefix = "", IReadOnlyDictionary<uint, Choice>? choices = null,
+    IReadOnlyDictionary<uint, PollingLoop>? polls = null)
 {
     private const uint DataPort = 0xC00000;
     private readonly VideoPortNames videoPorts = new();
@@ -58,7 +59,13 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
                 statements.AddRange(transfer.Jump(instruction.Target));
                 return statements;
             case Operation.Branch:
-                if (choices?.GetValueOrDefault(instruction.Address) is { } choice)
+                if (polls?.GetValueOrDefault(instruction.Address) is { } loop)
+                {
+                    var member = $"{prefix}Rule_{loop.Branch.Address:X6}";
+                    statements.Add($"{machine}.RecordRule(0x{loop.Branch.Address:X});");
+                    statements.Add($"if ({member}.KeepWaiting({machine}.Condition(RecompiledCondition.Equal)))");
+                }
+                else if (choices?.GetValueOrDefault(instruction.Address) is { } choice)
                 {
                     var member = $"{prefix}Rule_{choice.Branch.Address:X6}";
                     var test = $"{member}.UseZeroValue({machine}.Condition(RecompiledCondition.Equal))";
@@ -221,6 +228,11 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
             Operation.SetConditional => [$"{machine}.SetConditional(RecompiledCondition.{instruction.Condition}, {Location(destination!, OperandSize.Byte)});"],
             Operation.ArithmeticShiftLeft or Operation.ArithmeticShiftRight or Operation.LogicalShiftLeft or Operation.LogicalShiftRight
                 or Operation.RotateLeft or Operation.RotateRight or Operation.RotateExtendLeft or Operation.RotateExtendRight => [Shift(instruction)],
+            Operation.BitTest when polls?.GetValueOrDefault(instruction.Address) is { } loop =>
+            [
+                $"{machine}.RecordRule(0x{loop.Branch.Address:X});",
+                $"{machine}.Bit(RecompiledBitOperation.Test, (uint){prefix}Rule_{loop.Branch.Address:X6}.Bit, {Location(destination!, size)});"
+            ],
             Operation.BitTest => [BitOperation("Test", instruction)],
             Operation.BitChange => [BitOperation("Change", instruction)],
             Operation.BitClear => [BitOperation("Clear", instruction)],
