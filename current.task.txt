@@ -362,8 +362,19 @@ Levels 6 and 7 in parallel with live recovery
   A Dendy write watch on choice-city-edit found exactly 42 changed
   scratch writes starting on frame 271. No frame-end state changed.
 
+
+  A separate renamed caller failed on missing ControllerEvidence.
+  The compiled observer folder now exposes historical P1 probes and
+  earliest, later, tied or unknown by slot or button. All 392 passed.
+  Fresh probes-city and probes-controller passed 39 facts and both
+  comparisons. The earliest matching axis changed on slot 0 at 471.
+  Down alone changed slot 5 at 504, then slot 0 at 511. The live caller
+  saw 280 main and 261 held-out requests, all for slot 0, with five
+  direction changes in each. This supports the private association on
+  these runs. Slot identity across respawns remains unproven.
+
   Next red test
-    controller_evidence_should_link_live_slots_to_tied_later_or_missing_probe_results
+    controller_evidence_should_distinguish_a_single_actor_from_table_entries_and_the_other_position
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

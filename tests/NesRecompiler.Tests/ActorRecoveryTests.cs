@@ -6,6 +6,63 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void controller_evidence_should_link_live_slots_to_tied_later_or_missing_probe_results()
+    {
+        // Arrange
+        var cartridge = DirectionTable();
+        var compilation = new NesPipeline().CompileGame(cartridge);
+        var map = new ExecutionMap(cartridge, compilation.Instructions);
+        map.Run(new SourceCompiler().Compile(compilation.Source), 6, new() { [4] = 128 });
+        var names = new Dictionary<string, string> { ["Actor_0300_0310"] = "Walker" };
+        var caller = """
+            using NesRecompiler.Runtime;
+            using Recovered.Walker;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var evidence = new ControllerEvidence();
+                    record($"{evidence.ForSlot(0)} {evidence.ForSlot(1)} {evidence.ForSlot(2)}");
+                    record($"{evidence.ForSlot(0, Button.Right)} {evidence.ForSlot(1, Button.Down)}");
+                    foreach (var probe in evidence.Probes)
+                    {
+                        record($"{probe.Button} {probe.HeldFrom} {probe.FirstChange} {probe.Slot}");
+                    }
+                }
+            }
+            """;
+        string[] Observe()
+        {
+            var files = new ProjectSource().Write(compilation, cartridge, map, names);
+            CompileGameSources(files, caller, out var watch);
+            var result = new List<string>();
+            watch(DendyConsole.PowerOn(cartridge), result.Add);
+            return result.ToArray();
+        }
+
+        // Act
+        map.Responses.Clear();
+        var missing = Observe();
+        var left = new InputResponse("Left", 0x300, 2, 2, "different", 0, 64, null, null);
+        map.Responses.Add(left);
+        map.Responses.Add(left with { Button = "Down", Address = 0x311, First = 5 });
+        map.Responses.Add(left with { Button = "Left", Address = 0x311, First = 1 });
+        var first = Observe();
+        map.Responses.Add(left with { Address = 0x301 });
+        var tied = Observe();
+
+        // Assert
+        Assert.That(missing, Is.EqualTo(new[] { "Unknown Unknown Unknown", "Unknown Unknown" }));
+        Assert.That(first, Is.EqualTo(new[]
+        {
+            "Earliest Later Unknown", "Unknown Earliest", $"Left {map.ProbeStart} 2 0", $"Down {map.ProbeStart} 5 1"
+        }));
+        Assert.That(tied[0], Is.EqualTo("Tied Tied Unknown"));
+        Assert.That(tied[3], Is.EqualTo($"Left {map.ProbeStart} 2 1"));
+    }
+
+    [Test]
     public void actor_alias_should_not_shadow_a_generated_example_type()
     {
         // Arrange

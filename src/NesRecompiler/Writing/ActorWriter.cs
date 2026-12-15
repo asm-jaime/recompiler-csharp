@@ -52,7 +52,7 @@ internal sealed partial class GameplayWriter
                         public int Index => index;
                         public byte {{x}} => ram[0x{{storage.X.Base:X4}} + index];
                         public byte {{y}} => ram[0x{{storage.Y.Base:X4}} + index];
-                    {{InputResponse(storage, key, actor)}}
+                    {{InputResponse(files, storage, key, actor)}}
                     {{Heading(storage, key, actor)}}
                     }
                     """);

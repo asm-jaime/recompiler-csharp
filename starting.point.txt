@@ -24,6 +24,10 @@ Goal
   adapters evaluate the decision and load the selected value at separate
   instruction boundaries. Unsupported operations remain opaque.
 
+For paired NES actors the compiled ControllerEvidence.ForSlot method
+classifies recorded P1 probes. Check Probes for frames and compare the
+live selection on another run. Slot response can be indirect.
+
 Shared mod contracts
   src/Retro.Modding builds the .NET 10 contract assembly independently.
   Generated games include Contracts/Retro.Modding.dll and README.txt.

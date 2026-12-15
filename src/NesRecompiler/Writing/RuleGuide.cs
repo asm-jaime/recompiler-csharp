@@ -33,6 +33,13 @@ internal sealed partial class GameplayWriter
             var live = $"Recompiled/{name}";
             guide.Add("");
             guide.Add($"Recovered.{name}");
+            if (files.ContainsKey($"{live}/ControllerEvidence.cs"))
+            {
+                guide.Add($"  {live}/ControllerEvidence.cs");
+                guide.Add("    Call ControllerEvidence.ForSlot(actor.Slot) for the earliest observed P1 response.");
+                guide.Add("    Pass a Button for one probe. Probes gives the frames. A tie or missing result leaves the association open.");
+                guide.Add("    Evidence belongs to the recorded slots. It cannot identify a later occupant or establish ownership.");
+            }
             if (files.ContainsKey($"{rules}/Choice.cs"))
             {
                 guide.Add($"  {rules}/Choice.cs");

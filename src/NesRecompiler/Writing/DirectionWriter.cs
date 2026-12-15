@@ -1,26 +1,30 @@
 using NesRecompiler.Discovery;
+using Recompiler.Core;
 
 namespace NesRecompiler.Writing;
 
 internal sealed partial class GameplayWriter
 {
-    private string InputResponse(ActorStorage storage, string key, string actor)
+    private string InputResponse(Dictionary<string, string> files, ActorStorage storage, string key, string actor)
     {
-        var probes = new List<(string Button, int Frame, int Slot)>();
+        var changes = new List<ControllerProbe>();
         foreach (var button in new[] { "Right", "Left", "Up", "Down" })
         {
             var axis = button switch { "Right" or "Left" => storage.X.Base, _ => storage.Y.Base };
-            var first = map.Responses.Where(response => response.Button == button && response.First > 0 &&
-                storage.Indices.Contains(response.Address - axis)).GroupBy(response => response.First).OrderBy(group => group.Key).FirstOrDefault();
-            if (first == null)
+            foreach (var response in map.Responses.Where(response => response.Button == button && response.First > 0))
             {
-                continue;
-            }
-            foreach (var response in first)
-            {
-                probes.Add((button, response.First, response.Address - axis));
+                var index = response.Address - axis;
+                if (storage.Indices.Contains(index))
+                {
+                    changes.Add(new ControllerProbe(button, map.ProbeStart, response.First, index));
+                }
             }
         }
+        files[$"Recompiled/{actor}/ControllerEvidence.cs"] = new ControllerEvidenceSource().Write(actor, changes);
+        summary.Add($"See Recompiled/{actor}/ControllerEvidence.cs for typed P1 probes by slot. A response can be indirect.");
+        var probes = changes.GroupBy(change => change.Button)
+            .SelectMany(group => group.GroupBy(change => change.FirstChange).OrderBy(frame => frame.Key).First())
+            .Select(change => (change.Button, Frame: change.FirstChange, change.Slot)).ToList();
         foreach (var probe in probes.OrderBy(probe => probe.Frame))
         {
             summary.Add($"  P1 {probe.Button} held from frame {map.ProbeStart} first changed the matching axis of {actor} slot {probe.Slot} " +
