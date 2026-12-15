@@ -22,7 +22,10 @@ Genesis / Mega Drive
   dotnet run -c Release --project OUT -- GAME.bin
   GenesisPipeline uses src/Recompiler.Core to run discovery passes over
   decoded 68000 routines. The CLI embeds the Genesis runtime and host.
-  Generated games require the verified image. The header selects NTSC or
+  An immediate conditional quick update can generate Recompiled/Rules/.
+  The timed game calls the predicate with the zero flag and reads Amount.
+  Only zero versus nonzero is available there. Keep exact value tests
+  outside that binding. Generated games require the verified image. The header selects NTSC or
   PAL. Instruction timing is approximate. See howto.genesis-reference.txt
   for dependencies, limitations, tests.e2e/genesis/ and packaging.
   The remaining design and working baseline below describe NES.

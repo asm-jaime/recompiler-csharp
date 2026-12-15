@@ -26,7 +26,8 @@ public sealed class RecompilerGap(Instruction instruction, string reason)
     public Instruction Instruction => instruction;
 }
 
-public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operand, string>? locations = null)
+public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operand, string>? locations = null,
+    IReadOnlyDictionary<uint, string>? updates = null, string prefix = "")
 {
     private const uint DataPort = 0xC00000;
     private readonly VideoPortNames videoPorts = new();
@@ -56,7 +57,14 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
                 statements.AddRange(transfer.Jump(instruction.Target));
                 return statements;
             case Operation.Branch:
-                statements.Add($"if ({machine}.Condition(RecompiledCondition.{instruction.Condition}))");
+                if (updates?.GetValueOrDefault(instruction.Address) is { } rule)
+                {
+                    statements.Add($"if (!{prefix}{rule}.CanUpdateFromZeroFlag({machine}.Condition(RecompiledCondition.Equal)))");
+                }
+                else
+                {
+                    statements.Add($"if ({machine}.Condition(RecompiledCondition.{instruction.Condition}))");
+                }
                 statements.Add("{");
                 statements.AddRange(transfer.Jump(instruction.Target).Select(Indent));
                 statements.Add("}");
@@ -346,6 +354,11 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
             return $"{machine}.{verb}Address({Size(instruction.Size)}, {Location(instruction.Source!, instruction.Size)}, {address.Register});";
         }
 
+        if (updates?.GetValueOrDefault(instruction.Address) is { } rule)
+        {
+            var destination = Location(instruction.Destination!, instruction.Size);
+            return $"{machine}.{verb}({Size(instruction.Size)}, {machine}.Immediate({prefix}{rule}.Amount), {destination});";
+        }
         return Binary(verb, instruction);
     }
 

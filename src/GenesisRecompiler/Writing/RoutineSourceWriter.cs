@@ -20,7 +20,11 @@ public sealed class RoutineSourceWriter
 
     public IReadOnlyDictionary<string, string> WriteFiles(Compilation<RoutineMap, DataMap> compilation, string className)
     {
-        return Sources(compilation.Program, className, compilation.Analysis).ToDictionary(file => file.Key, file => Imports + file.Value);
+        return Sources(compilation.Program, className, compilation.Analysis).ToDictionary(file => file.Key, file => file.Key.StartsWith("Rules/") switch
+        {
+            true => file.Value,
+            false => Imports + file.Value
+        });
     }
 
     private Dictionary<string, string> Sources(RoutineMap map, string className, DataMap dataMap)
@@ -30,6 +34,21 @@ public sealed class RoutineSourceWriter
         var entries = map.Entries.ToHashSet();
         var source = new StringBuilder();
         source.Append($"public sealed class {className} : IRecompiledProgram\n{{\n");
+        var updates = new Dictionary<uint, string>();
+        var effects = new GenesisEffects().Lift(map);
+        foreach (var update in new ConditionalUpdateRecovery().Discover(effects))
+        {
+            if (updates.ContainsKey(update.Change.Address) || updates.ContainsKey(update.Branch.Address))
+            {
+                continue;
+            }
+            var name = $"Update_{update.Change.Address:X6}";
+            files.Add($"Rules/{name}.cs", new ConditionalUpdateSource(update).Write(name));
+            var member = $"Rule_{update.Change.Address:X6}";
+            source.Append($"    internal readonly Recovered.{name} {member} = new();\n");
+            updates.Add(update.Change.Address, member);
+            updates.Add(update.Branch.Address, member);
+        }
         data.WriteConstructor(source, className);
         var resumePoints = map.Routines.ToDictionary(routine => routine.Entry, ResumePoints);
         WriteRun(source);
@@ -49,7 +68,7 @@ public sealed class RoutineSourceWriter
             foreach (var routine in group)
             {
                 destination.Append('\n');
-                WriteRoutine(destination, routine, entries, resumePoints[routine.Entry], data);
+                WriteRoutine(destination, routine, entries, resumePoints[routine.Entry], data, updates);
             }
 
             if (group.Key is not null)
@@ -156,7 +175,8 @@ public sealed class RoutineSourceWriter
         source.Append($"{MethodIndent}}}\n");
     }
 
-    private void WriteRoutine(StringBuilder source, Routine routine, IReadOnlySet<uint> entries, SortedSet<uint> resumePoints, DataWriter data)
+    private void WriteRoutine(StringBuilder source, Routine routine, IReadOnlySet<uint> entries, SortedSet<uint> resumePoints, DataWriter data,
+        IReadOnlyDictionary<uint, string> updates)
     {
         var addresses = routine.Instructions.Select(instruction => instruction.Address).ToHashSet();
         var labels = new SortedSet<uint>(routine.JumpTargets.Where(addresses.Contains));
@@ -168,7 +188,7 @@ public sealed class RoutineSourceWriter
             program = "program";
         }
 
-        var instructions = new InstructionWriter("machine", data.Locations(routine.Entry));
+        var instructions = new InstructionWriter("machine", data.Locations(routine.Entry), updates, prefix);
         var transfer = new RoutineTransfer(addresses, entries, labels, data.Method, prefix);
         var startsBelowEntry = routine.Instructions.Count > 0 && routine.Instructions[0].Address != routine.Entry;
         if (startsBelowEntry)

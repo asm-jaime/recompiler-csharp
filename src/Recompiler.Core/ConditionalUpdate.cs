@@ -55,8 +55,8 @@ public sealed class ConditionalUpdateSource(ConditionalUpdate update)
         var delta = update.Change.Delta;
         var change = delta switch
         {
-            > 0 => $"+ {delta}",
-            _ => $"- {-delta}"
+            > 0 => "+",
+            _ => "-"
         };
         var parameters = $"{type} value, {type} condition";
         var condition = "condition";
@@ -66,21 +66,33 @@ public sealed class ConditionalUpdateSource(ConditionalUpdate update)
             condition = "value";
         }
         return $$"""
-            namespace Recovered;
-
-            public sealed class {{name}}
+            namespace Recovered
             {
-                public bool CanUpdate({{type}} condition) => condition {{relation}} 0;
-
-                public {{type}} Advance({{type}} value) => unchecked(({{type}})(value {{change}}));
-
-                public {{type}} Update({{parameters}})
+                public sealed class {{name}}
                 {
-                    if (!CanUpdate({{condition}}))
+                    public {{type}} Amount => {{Math.Abs(delta)}};
+
+                    public bool CanUpdate({{type}} condition) => condition {{relation}} 0;
+
+                    public bool CanUpdateFromZeroFlag(bool zero)
                     {
-                        return value;
+                        if (zero)
+                        {
+                            return CanUpdate(0);
+                        }
+                        return CanUpdate(1);
                     }
-                    return Advance(value);
+
+                    public {{type}} Advance({{type}} value) => unchecked(({{type}})(value {{change}} Amount));
+
+                    public {{type}} Update({{parameters}})
+                    {
+                        if (!CanUpdate({{condition}}))
+                        {
+                            return value;
+                        }
+                        return Advance(value);
+                    }
                 }
             }
             """;

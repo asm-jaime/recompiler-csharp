@@ -132,8 +132,16 @@ Level 3 progress
   though the program tests the value it updates. An identical field now
   yields a single argument. Byte code matched across targets. Checked 8,
   16 and 32 bit wrap and rejected an odd word address. All 361 tests passed.
+
+  The Genesis fixture initially ignored the changed predicate. The writer
+  now calls the shared rule using the live zero flag and the shared Amount
+  for the original quick operation. Both edits reached hosted execution.
+  Unedited CPU and memory matched the reference. All 362 tests passed.
+  Only zero versus nonzero is available at that branch. Runtime bus and
+  flags remain native. The six previous homebrew images were found under
+  /tmp/recompiler-import.cYjiDCKQ/after and verified against their projects.
   Next red test
-    genesis_game_should_run_shared_updates_for_indexed_steps_and_word_countdowns
+    nes_game_should_run_shared_rules_and_keep_the_original_memory_cycles
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
