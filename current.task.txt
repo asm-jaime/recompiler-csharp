@@ -1,6 +1,7 @@
-TASK  Teach local Qwen4 to discover, build and verify a standalone NES mod
+TASK  Teach local Qwen4 to build and verify a standalone NES mod, then release v2.0.0
 STATUS  Prepared 2026-12-16 for user review. No Qwen4 trial has run.
   Next session starts with the baseline. No skill edits before that run.
+  Final deliverable is a published and verified v2.0.0 release.
 
 Let Qwen4's reactions guide each revision
   Treat the design below as a set of hypotheses. Decide what to change
@@ -80,8 +81,8 @@ What changed since the December 15 research
   * Existing contracts passed compatibility checks after source graphics
     landed. Keep both contracts, loaders, approvals and game release flow.
     No general table editor, new mod format or automatic expansion in scope.
-    NES gameplay first. A new Genesis skill, combined resource packages
-    and publishing are separate decisions.
+    NES gameplay first. A new Genesis skill and combined resource packages
+    remain separate decisions.
 
 Fair comparison
   The VERSION file still says 1.0.1 in different skill trees. Record the
@@ -247,16 +248,33 @@ Independent review and definition of done
     Verify the original image, game source, other mods and saves survived.
   * Run dotnet test in Debug and Release. Run tests.e2e/standalone/
     check-mods.sh, check-mod-release.sh, check-graphics.sh and
-    check-cartridge.sh. Use python3 release/package.py FRESH_OUTPUT and
-    python3 tests.e2e/verify-release.py FRESH_OUTPUT for the new package.
-    Report platforms actually checked. Do not publish or change release
-    versions as a side effect of this trial.
+    check-cartridge.sh. Keep the baseline versions intact during trials.
   * Record per run the setup, discovery, prediction, build, installation,
     observed behavior, controls, rollback, first failure and recovery.
     Classify failures as setup, guidance, missing tool, agent mistake or
     runtime limit. Never fix a submission and score it as unassisted.
     A passing guard trial establishes this task only. Report the second
     task separately before claiming the workflow generalizes.
+
+Final step  Publish v2.0.0
+  After the Qwen4 trials and independent verification, set
+  skills/nes-recompiler/VERSION to 2.0.0. This also versions the combined
+  CLI and installer. Keep nes.gameplay/1 and retro.gameplay/1 compatible.
+  Update README.md, NES.md, the release guide and the release notes in
+  .github/workflows/release.yml. Cover both console targets, editable
+  resources, typed mods, the revised skill and measured limitations.
+
+  Build and verify the final candidate in a fresh directory.
+    python3 release/package.py artifacts/v2.0.0 --tag v2.0.0
+    python3 tests.e2e/verify-release.py artifacts/v2.0.0
+
+  Check the release commit and package contents. Keep private games,
+  recordings, transcripts and trust files out. Push tag v2.0.0 on the
+  verified commit. Follow the GitHub workflow through Linux x64 and
+  Windows x64 verification and publication. Confirm the release page,
+  both CLI archives, nes-recompiler-skill.zip and checksums.txt. Verify
+  downloaded hashes and the installed CLI version. Record the release
+  URL, commit and results here before archiving the task.
 
 END OF PLAN
 
