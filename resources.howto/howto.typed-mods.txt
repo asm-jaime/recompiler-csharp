@@ -52,11 +52,11 @@ uses a fictional speed target. Use the exact target offered by your game.
       public override long Add(uint original) => long.Parse(settings);
   }
 
-Compile the library separately. Use one public Gameplay class with a
-string constructor in the global namespace. Keep its dependencies to
-Override the method for the declared operation and target. The loader
-checks every selected override before constructing the first modifier.
-.NET and the shared contract assembly. Restart to reload.
+Compile the library separately with only .NET and the shared contract
+assembly. Use one public Gameplay class in the global namespace with a
+constructor that takes a string. Override the method for the declared
+operation and target. The loader checks every selected override before
+constructing the first modifier. Restart the game to reload the DLL.
 
 DLLs have full local privileges. Review the code and settings first.
 Keep trusted-mods.txt beside the executable, outside mods/. Enter one

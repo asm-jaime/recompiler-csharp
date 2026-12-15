@@ -1,0 +1,1183 @@
+TASK  Share readable executable C#, typed gameplay and DLL mods across NES and Genesis
+STATUS  Completed 2026-12-16 for the supported paths below.
+        NES baseline 43ee4e9. Genesis baseline 8c40b1a. SDK 10.0.301.
+
+Start with a real edit
+  See the local artifacts/typed-demo/README.txt. It gives the before and
+  after C#, launch commands, comparisons and rollback. Generated projects,
+  aliases, images, captures, approvals and mod profiles stay private.
+  From the checkout root, after reviewing the DLLs and their hashes, run
+
+    bash artifacts/typed-demo/check-plain.sh
+    bash artifacts/typed-demo/check-edit.sh
+    bash artifacts/typed-demo/check-all.sh "$PWD/artifacts/typed-demo/work"
+
+  The first builds independent .NET callers for the original and regenerated
+  rules. The second changes two predicates in a copy. The third replays the
+  installed mods on disposable game copies. Logs and packages are under
+  artifacts/typed-demo/work/logs and work/final-pack. The public guides are
+  howto.readable-output.txt and howto.typed-mods.txt in resources.howto/.
+  No game project requires a sibling checkout. Folder rename left to user.
+
+  Follow map.txt to Rules/README.txt on Dendy or Recompiled/Rules/README.txt
+  on Genesis. Follow the call links to the timed code, or copy the rules
+  to a .NET project. The generated host uses one live machine state. It
+  calls the same predicates and calculations at instruction boundaries.
+  Whole-step methods let a caller supply values in isolation. Calling those
+  again inside the game would repeat effects. Unproved paths stay timed.
+
+Six questions from task.movement-recovery.txt
+  All entries below are direct typed C# for the listed paths. Read a class
+  in its namesake file unless a different file is given. Start under the
+  actor name in Rules for calculations or Recompiled for observations.
+  For DLLs follow the contract member to the private Gameplay.cs override.
+  Controller results describe an input experiment. Permanent ownership
+  and a general solution to actor identity across slot reuse remain unknown.
+
+  Battle City       Playground af1e035                 Automatic and private names
+  Selection         Game.Tanks, Player.TankId          ActorRoster.Read, Updating, LiveActors.Selected
+  P1 evidence       Tank.Driver, PlayerId              ControllerEvidence.ForSlot, Attempt.BeforeTurn
+  Game vs screen    MapObject.Real, Pixel, Tile        Actor.Position in Values, DrawingCopies.Drawn
+  Intent vs motion  Tank.SetDirectionMoving, Moving    Actor.Request, Facing, Attempt.Turned, Aligned, DeltaX/Y
+  Veto and store    PlainRules.MoveTo, Tank.MoveTo     StepChecks.Check, Movement.Update, LiveActors.Attempted
+  Edit              PerformMovementAction.cs, MoveTo       Modifier.CanCommitHorizontal in Boundary
+
+  The playground has explicit game roles. Read it for the six questions
+  only. The verified cartridge supplies behavior. Both generated builds
+  answer all six for the selected steps. A confirmed name changes the
+  namespace and links. It adds no controller evidence. The automatic and
+  named games passed the same checks. No manual address lookup is needed
+  for the edit. Identifying these patterns originally took trace analysis,
+  and the reviewer knew the old solution. No blind editing time measured.
+
+  Main and held-out second had 653 and 629 attempts. The full rule matched
+  280 and 261 known requests. Other requests stay unknown. Each run had
+  three alignments, two reversals and 3590 linked drawing copies. Compare
+  movement handler eligibility to actual attempts. They differ. The Down
+  probe first affected another slot. The delayed inputs support the private
+  slot association only for these runs. The turn probe aligned before a
+  step at 407 and turned without displacement at 460.
+
+  The source edit changed both minima. In isolation and in the game a
+  blocked step became free. At 415 the column and four drawing bytes
+  changed, then 138 pixels at 416. Copy, edit, build and verify took
+  6.884 s in a scripted repeat. The DLL edit instead holds X after both
+  checks. First held writes were at 752 and 767.
+  Only X and two copies differed. Both changed 87 pixels one frame later.
+  Earlier obstacle, release, another moving actor and motion away passed.
+  The later differences in another actor at 783 and 781 follow the new
+  position in both versions of the edit. No differing byte versus v1.
+
+  Question          Bomberman                           Lode Runner
+  Selection         LiveActor.Selected in LiveInput     ActionRoster.Read, Selected, ActionOrder.Next
+  P1 evidence       ControllerEvidence.ForActor         ControllerEvidence.ForOther and ForSlot
+  Game vs screen    Step positions, DrawingCopies.Drawn ActionPosition in ActionMotion, DrawingCopies.Drawn
+  Intent vs motion  Requested, Pose, Finished            LiveActions.Returned, Moved in LiveMotion
+  Veto and store    Movement.CanMove, Update, Finished   ActionMovement.Evaluate, LiveActions.Saved
+  Edit              Modifier.CanEnterCell in Edge        Modifier.ChooseAction in Retreat
+
+  Bomberman has a scalar actor. Requests.InOrder and Movement.Run expose
+  input order and idle. Saw 445 selections, 234 idle, 158 commits and 53
+  blocks. Down and Right affected this actor at 450. Animation suggests
+  facing, including a change without motion at 633. Verified 2372 drawing
+  copies. Both automatic and privately renamed builds held X at 30 using
+  the same DLL. The neighbor check changed the result at 468 and pixels at
+  469. Steps toward the center can bypass the check. The separate A input
+  still hits unsupported DMC playback at 610.
+
+  Lode Runner uses a one-based roster. Saw 626 selections, 552 returned
+  moves, 84 cell crossings, 14 saves across frame boundaries and 16244
+  drawing copies. All 552 portable proposals, gates and results agreed
+  with the old run. 212 skipped reads, 100 single reads and 240 paired
+  reads. Vetoes exercised in fixtures only. Horizontal facing is inferred.
+  Left first changed Other at 708 and a slot at 744. Up affected a slot
+  first. No unique P1 assignment. The edit operates on the selected
+  horizontal action before dispatch. The private role name is unnecessary
+  for the guard comparison. The original name remains automatic.
+
+Shared recovery and target responsibilities
+  Area               Shared implementation                  Specific evidence and execution
+  Analysis           EffectGraph, DefinitionFlow            Decoders, flags, aliases, entry and resume
+  Values and gates   ConditionalUpdate, RegisterUpdate,      Field widths, byte order, store timing,
+                     PairedValue, Choice                     device effects and live flags
+  Loops              PollingRecovery, CounterRecovery       Observed reads, interrupts, partial writes
+  Movement           MovementModel, portable C# emitters    Pattern selection, tables, sprite provenance
+  Mods               AmountBindings, Retro.Modding          Verified image, supported hooks, legacy order
+
+  The paired decoder tests relocate a conditional indexed change and
+  countdown, vary registers, exercise calls, joins, vetoes and wrapping,
+  and compare portable code and hosted edits. Native checks cover flags,
+  stack, alignment, partial writes and resume. The CPU reference is a
+  test dependency only. Analysis requires balanced calls and supported
+  effects. Unknown aliases, unsupported instructions and uncertain joins
+  keep timed code. NES retains mapped fetches, interrupts, dummy accesses,
+  DMA and sprite timing. Genesis retains exceptions, nonlocal returns,
+  verified RAM routines, VDP, Z80, sound and DMA. The six NTSC games did
+  not exercise the conditional update or unit register counter patterns.
+
+Execution coverage on final builds
+  Pairs mean distinct executed sites / visits. On Dendy a site includes
+  the CPU address and mapped fetch offsets. Each row covers the generation
+  trace. Rule counts are actual calls from the standalone --coverage run.
+  Adapter supplies timed inputs. Hardware counts other sites with observed
+  direct device accesses. Fallback retains the timed instruction.
+
+  Dendy             Frames   Sites   Total visits   Rule calls    Adapter   Hardware    Fallback
+  Battle City main     900    2762      10333639    39/3725968    5/1346     41/68077    2677/6538248
+  Bomberman            900    1916      10335603    28/4359557    0/0        93/379998   1795/5596048
+  Lode Runner         2400    2848      31947026    47/17969901  23/3941     49/201282   2729/13771900
+
+  Add two live-flag resumes at TestY to balance Lode Runner. Held-out
+  second ran 3735076 calls at 39 sites. Both names gave the same counts.
+  Excluding the recovered wait and counter loops leaves 6099 main, 5967
+  second, 6912 Bomberman and 10027 Lode Runner calls. Many of these are
+  arithmetic and decisions. None of these counts measures the fraction
+  of a game understood. Checked 39 named rule paths and broke at both
+  the proposal and first minimum on frame 415.
+
+  Genesis NTSC      Files run   Rule calls     Hardware      Fallback
+  battle-4tris             12   16/2894029     419/2064327   5342/11216092
+  breakout                 10   14/5653820     350/3205683   3166/7314945
+  pong                     11   15/7963082     421/4277725   3970/3933641
+  snake                    10   14/8253157     344/4367072   3286/3554219
+  space-shooter            16   21/7139709     378/3789775   3808/5244964
+  tank-battle              11   15/3753886     320/2503370   3147/9917192
+
+  Each script covers 1011 frames at 53693175 Hz master clock, 262 lines,
+  approximately 56 master cycles per instruction. Hardware here counts
+  68000 sites reaching the device ranges. It excludes separate DMA and
+  Z80 activity. Script recovery.tsv totals by rule agree with the actual
+  rule-visits.tsv files. Repeated with extracted resources. Checked 493
+  guide entries for 303 source files against the named timed callers.
+  Portable calculations include polling and register updates. Pong's
+  Calculated observer saw 159 updates ending at 159, or 636 with both mods.
+  No general actor or game-role inference claimed for Genesis.
+
+Compatibility and results
+  Eight independent DLLs passed the private checks. The same additive
+  and multiplicative DLLs changed the recovered amounts to 34 on Dendy
+  and 4 on Genesis. They matched source edits and reversed file order.
+  Both plain and hosted loaders rejected the two replacements, named
+  Fast and Slow and the affected target, and accepted a winner of Slow.
+  The two Lode Runner overrides matched the older guard edit. Bypass,
+  undo and game binary hashes passed. The shorter 820-frame trace,
+  automatic and named builds kept accepting the original boundary DLL.
+  Rebuilt Pong accepted its original DLLs. Arbitrary callback interactions
+  remain the mod author's responsibility. No runtime compiler required.
+
+  Verified all five Dendy files against 43ee4e9 for unchanged games and
+  restored runs. Compared the edits separately. All generated Facts
+  passed, 39 for each Battle City project, 34 Bomberman, 33 Lode Runner.
+  NesHawk 2.11 matched RAM and pixels over 5100 frames. Matched events
+  below include the known one-cycle delay on DMA writes. No independent
+  PCM or complete register comparison.
+
+  Dendy script       Matched events   Delayed DMA writes
+  main                       274553               225280
+  second                     274523               225280
+  Bomberman                  289496               224256
+  Lode Runner                710262               605696
+
+  Genesis vector suite includes 127 families with 20 samples each. The
+  six NTSC examples matched prior recordings with and without resources.
+  All 6066 reference frames matched RAM, VRAM, CRAM, VSRAM, VDP registers,
+  picture and sound writes. Independent emulator differences reproduced
+  the 8c40b1a reports. Each game differed in RAM on 1001 frames and sound
+  writes on 999, both starting at 11. Picture differences were 988 from
+  24 for battle-4tris, breakout and pong, 898 from 23 for snake, 989 from
+  23 for space-shooter and 970 from 24 for tank-battle. PAL checked in
+  fixtures and CLI, outside the six game runs.
+
+  Combined tests passed in Debug and Release, 426 each, none skipped.
+  Verified standalone context, mods, mod-release, project and split,
+  Genesis controller and opponent, independent game and mod builds,
+  release/package.py and tests.e2e/verify-release.py. Retested both
+  configurations and repackaged after correcting a sentence in the
+  embedded contract guide. Linux x64 installer and CLI ran both targets.
+  Windows x64 archive and checksums verified here. No Windows runtime
+  test or publication. Prior compiler warnings remain.
+
+Chronological development record
+  Open items below describe intermediate builds. The tables above are
+  the final measurements. The original scope follows under Goal.
+
+Level 3 progress
+  SDK 10.0.301. Combined baseline passed all 346 tests via rtk proxy dotnet
+  test. Plain rtk injects --report-trx, which these runners reject. Preserved
+  43ee4e9 from git archive in /tmp/retro-43ee4e9.SWOIZQ/source, with fresh
+  Release games and Dendy recordings beside it. Battle City automatic and
+  named 900 frames, 39 facts each. Held second out of generation. Bomberman
+  900 frames, 34 facts. Extra A probe stopped at DMC on 610. Lode Runner
+  2400 frames, 33 facts. These are baselines only.
+
+  First live test failed compiling the external caller (missing LiveActors).
+  Generated immutable values and live observers for a guarded NROM loop with
+  a saved slot and indexed drawing copies. Tests exercise a veto, alignment,
+  idle, a new direction, changing sprite order and a new occupant. All 347
+  tests passed on retry after MSBuild worker exits. No real game coverage
+  claimed for this pattern.
+
+  The isolation test first failed on missing Movement and World. Generated
+  typed rules for this loop and bound CanMove to the original timed branch.
+  Standalone NUnit checks use fresh .NET projects, changed input, wrap and
+  obstacles. A predicate edit changed both standalone and hosted movement
+  and drawing. All 348 tests passed. Only CanMove is shared with the timed
+  path so far.
+
+  Wider movement failed with an unrecognized non-unit step. Shared code now
+  handles signed axis deltas with explicit 8, 16 and 32 bit wrap. Checked
+  compilation and all 349 tests passed. This is a width test, not a decoded
+  Genesis example.
+
+  The ordered veto test failed on missing StepChecks. It now verifies
+  independent thresholds, skipped reads, new inputs and a changed predicate.
+  All 350 tests passed. Fresh named Battle City in checks/ beside the
+  43ee4e9 baseline built with 39 facts and matched all five files on main
+  and second. The checks agreed with 483 commits and 170 returns. Changing
+  just the first minimum from 32 to 15 failed to move at 415. A breakpoint
+  proved the second byte was also 15. First RAM change at 624, pixels at
+  626. Changing both minima moved X from 96 to 97 at 415 plus four drawing
+  bytes, changing 138 pixels at 416. Kept both private test builds. This
+  changes the original vetoes and differs from the planned restriction DLL.
+  Helper inputs, live selection, alignment and draw links remain open.
+  The first level 4 loop test failed on missing IndexedStep.cs. The
+  compiled game now executes Choose and Advance at the original boundaries.
+  An equality edit changed the value and drawing copy from 3 to 5. Both
+  paths and wrap matched state and ordered bus activity at each step
+  against the old writer and reference CPU. All 351 tests passed.
+
+  Direct branch entry initially used the edited predicate when the carry
+  happened to match. Now both minimum tests consume only an immediately
+  preceding comparison on the same machine. Other entries use flags.
+  All 352 tests passed. Fresh automatic Battle City output in checks-auto/
+  passed 39 facts and both five-file comparisons. Ran check-dendy.sh and
+  NesHawk 2.11 on checks/ before the resume adjustment. All 900 RAM and
+  pixel frames matched in both runs. Matched 274553 and 274523 events,
+  including 225280 DMA writes one cycle later in each run. No independent
+  register or PCM comparison. Standalone context, mods, mod-release,
+  project and split passed. Repeat on the finished build.
+
+  A two-axis turn fixture failed on missing Movement and LiveActors.
+  Generated methods recover perpendicular alignment and distinguish either
+  veto from a commit. Reversals skip alignment. All 353 tests passed.
+  Fresh named turn/ build passed 39 facts and both five-file comparisons.
+  The external turn-caller/ observer matched all 653 baseline attempts
+  including 127 first and 43 second vetoes and 483 commits. 280 requests
+  were linked to the same frame and slot. 373 remain unknown. Main and
+  second used 167 and 155 recovered comparison branches. The probe turn
+  at 407 aligned X from 90 to 88 before stepping up. At 460 it turned
+  right with no displacement. Eligibility and live drawing remain open.
+
+  Missing DrawingCopies receiver now tracks X/Y loads through a shared
+  drawing call and releases its slot at the continuation. Reordering and
+  unrelated calls are covered. All 354 tests passed. Fresh draw/ project,
+  39 facts and two five-file matches. On main, draw-caller/ observed 3590
+  copies. All 3582 uploads in the previous drawing.tsv matched preceding
+  frame copies by slot, position, sprite and screen bytes. Eight more
+  copies at 900 had no next frame in this run.
+
+  A separate caller failed on missing ActorRoster. The generated roster
+  reads a bounded descending loop and packed state through an indirect
+  handler table. A formerly unused slot moved in an unseen direction.
+  All 355 tests passed. Fresh roster/ passed 39 facts and both five-file
+  comparisons. Compared all 14400 end-of-frame slot snapshots to baseline
+  RAM across main and second. Movement handlers selected by state numbered
+  1127 and 1095 respectively. This measures eligibility, not calls or
+  persistent ownership. Other handlers remain unclassified.
+
+  Missing scalar movement types led to recovery of single-actor cells
+  and offsets, direction calls, a neighbor veto, perpendicular alignment
+  and cell carry in both directions. The standalone rule and timed branch
+  share CanMove, including an untraced veto path. A predicate edit changed
+  the expected live position and sprite. All 356 tests passed. Fresh cell/
+  Bomberman on Dendy matched 34 facts and all five files. cell-caller/
+  checked all 211 attempts against baseline positions and the rule given
+  the live veto. 60 right, 49 down and 49 up committed. 45 left and 8 up
+  blocked. The separate A probe still stops at DMC on 610. The world
+  lookup, scheduling and drawing remain in the timed game.
+
+  Missing Drawn event for the scalar actor now covers multiple sprite
+  copies until the outer drawing routine returns. An unrelated helper
+  invocation is excluded. All 357 tests passed. Fresh cell-draw/ verified
+  34 facts and all five files. cell-draw-caller/ matched 2372 sprite
+  positions, destinations and source positions against baseline RAM.
+
+  Rules/README.txt was missing. The CLI now links it from map.txt.
+  The guide separates portable methods, live observers and timed calls.
+  The renamed fixture compiled and every veto link resolved to CanMove,
+  including unvisited code. All 358 tests passed. Fresh cell-guide/
+  passed all 34 facts and the five-file comparison.
+
+  A missing LiveActions observer now links a returned action to the stored
+  slot. Typed TestX and TestY run on timed CPY branches. Editing TestX
+  reversed the fixture result and exercised wrap. All 359 tests passed.
+  Fresh returned/ Lode Runner on Dendy passed 33 facts and matched five
+  files. returned-caller/ matched 552 choices and 552 saved coordinates
+  against baseline. Only 84 changed coordinates. 609 structured branches
+  and two flag fallbacks. The earlier approved guard DLL matched its
+  baseline on all five files. Bypass and undo matched unmodified play.
+  A typed override, other path conditions and drawing remain open.
+
+  Level 9b started alongside level 3. The shared test initially failed
+  to build because EffectGraph was missing. NES and Genesis adapters now
+  describe a zero test, optional call and return, branch and conditional
+  update. The common pass emitted identical executable byte rules for four
+  relocated or register-varied programs. Independent C# checks exercised
+  wrap, veto and an inverted condition. All 360 tests passed. This first
+  pass handles a single gate and update. Register joins, general memory
+  effects, wider cases and timed binding on both targets remain open.
+
+  A countdown caller failed when asked for an independent condition even
+  though the program tests the value it updates. An identical field now
+  yields a single argument. Byte code matched across targets. Checked 8,
+  16 and 32 bit wrap and rejected an odd word address. All 361 tests passed.
+
+  The Genesis fixture initially ignored the changed predicate. The writer
+  now calls the shared rule using the live zero flag and the shared Amount
+  for the original quick operation. Both edits reached hosted execution.
+  Unedited CPU and memory matched the reference. All 362 tests passed.
+  Only zero versus nonzero is available at that branch. Runtime bus and
+  flags remain native. The six previous homebrew images were found under
+  /tmp/recompiler-import.cYjiDCKQ/after and verified against their projects.
+
+  Corrected two addresses in the new NES fixture before verifying the
+  edit had no effect. Generated NES rules now handle this branch and
+  update with the original memory cycles. Both paths matched baseline
+  and reference at every boundary. All 363 tests passed. Fresh shared/
+  Battle City matched 39 facts and all five files twice. All six Genesis
+  NTSC examples passed screenshot and resource replays including sound.
+  No matching conditional update was generated for those seven games.
+  Decoded examples instead show a load into a register, immediate add or
+  subtract and save to the same field on both targets.
+
+  The register update test failed on missing shared analysis and source.
+  Both decoders now describe same-field changes through one register.
+  The common pass rejects a different register, width, field or carry.
+  All 364 tests passed. Static matches per Genesis example range from
+  28 to 32 sites. Confirm actual execution separately.
+
+  The Genesis register edit initially left the game unchanged. The
+  generated game now uses Update and preserves the upper register bits.
+  Native flags use the effective difference at the selected width. All
+  365 tests passed. Standalone generation exposed duplicate MSBuild items.
+  The project test saw two copies before fixing the glob. 366 tests passed.
+  The script coverage test failed on missing rule-visits.tsv. Generated
+  games now count the calls. All 367 tests passed.
+
+  Genesis NTSC script     Rules run / generated    Calls
+  battle-4tris                     8 / 31           1988
+  breakout                         6 / 28           1157
+  pong                             7 / 29           1316
+  snake                            6 / 29           1247
+  space-shooter                   11 / 32           1177
+  tank-battle                      7 / 29            880
+
+  In genesis-reg3/ the paths resolve and counts agree with and without
+  extracted resources. Screenshots and sound unchanged. Before adding
+  counters the reference comparison passed 1011 frames per game. Reports
+  and existing independent-core differences matched 8c40b1a byte for byte.
+
+  NES register edits left (2, 125) unchanged before binding Update.
+  The test now gets (0, 123), with carry, overflow and resume checked.
+  All 368 tests passed. Fresh reg-battle/ with aliases has six generated
+  register updates, reg-bomber/ three and reg-lode/ two. The 39, 34 and
+  33 facts passed. All five captures matched 43ee4e9 for each main run
+  and for the second Battle City input. Execution counts still open.
+
+Levels 6 and 7 in parallel with live recovery
+  Missing Modifier failed the first plain .NET test. Retro.Modding now
+  combines signed additions and integer factors with a single final clamp
+  and restricts an already permitted horizontal write. 369 tests passed.
+  Missing Replace, Before and After overrides failed next. The plan orders
+  callbacks by dependency, priority and ordinal ID. Conflicts, cycles,
+  duplicate IDs, missing dependencies and replacement selection covered.
+  370 tests passed.
+  Missing ModLoader failed the separate DLL test. The loader validates
+  profiles, targets, operations and hashes before activation. Constructor
+  markers stayed absent for rejected sets. Reversed filenames and two
+  image profiles gave 6 from 2, +1 and x2. 371 tests passed. Missing fault
+  diagnostics failed next. Disable a throwing callback for the session and
+  keep other changes. All 372 tests passed. Hosts still need integration.
+
+  AmountBindings was missing. A common emitter now groups changes by
+  field expression, width and delta. The ID survives code relocation and
+  changing the arithmetic register. 373 tests passed. Missing NES Install
+  overload and contract reference failed next. A separate DLL now doubles
+  2 to 4 in a timed test. 374 tests passed. Fresh amounts/ passed all 39
+  facts and both Battle City comparisons. Genesis lacked a host binding
+  and contract reference. The script test now sees 16 instead of 8 and
+  bypass returns 8. All six games matched the previous screenshots, sound
+  and counts in genesis-amounts/. The project test then caught two files
+  in the per-rule folder. Moved the amount list to Rules/Amounts/ and
+  made its MSBuild exclusion recursive. All 375 tests passed.
+
+  A missing horizontal target rejected a separately built restriction.
+  The NES adapter now supplies the selected slot, facing and positions
+  immediately before the horizontal write, after v1 callbacks. All 376
+  tests passed. A plain caller then failed on missing CanCommitHorizontal.
+  TurningMovement now calls it after both checks and shares CommitHorizontal
+  with the installed hook. An edit changed both outcomes from 16 to 18.
+  All 377 tests passed.
+
+  Private artifacts/typed-demo/ contains independent projects and scripts.
+  Boundary.dll matched the earlier v1 edit on all five files for Battle
+  City main and second, with and without aliases. Named runs also matched
+  probe400, probe406 and probe720. First RAM changes at 752 and 767, only
+  the column and two drawing copies. Both screen changes were 87 pixels a
+  frame later. Earlier stop and release unchanged. Slot 5 reached 178 on
+  main at 752. First later difference in other slots was slot 4 at 783
+  and 781. Both runs reached 111 at 835. Bypass and undo restored both
+  baselines. Executable and contract hashes unchanged.
+
+  First shorter trace attempt rejected input beyond the end. Limited
+  generation input to frame 820 in regen/ and repeated the 900-frame
+  checks with unchanged mods. All passed. Isolated-city used the Rules
+  tree and contract only. Same DLLs passed veto, retreat, crossing,
+  other slot and combined amount 34.
+
+  Extra and DoubleStep ran unchanged on Battle City and Genesis NTSC
+  Pong. Played separately and together, reversed filenames, bypass and
+  undo. Both games rejected Fast and Slow together before play. Selecting
+  Slow worked. The pair matched separate source edits to 34 and 4 on all
+  recorded outputs. Rebuilt Pong with the recursive MSBuild exclusion.
+
+  The separate returned-action DLL failed to compile without ActionChoice.
+  Horizontal choices now reach ChooseAction with both current positions.
+  Other slots and rows retained their actions. 378 tests passed. A paired
+  value profile failed because no such target existed. The common pass
+  lifts one constant feeding two consecutive direct RAM writes. The NES
+  adapter changes the original load once, preserves the fetched bytes
+  and leaves direct store entry alone. 379 tests passed.
+  The Genesis caller observed zero replacements. MOVE immediate into a
+  data register now uses the pass too. The byte test retains the upper
+  bits and changes both destinations. 380 tests passed. All six Genesis
+  NTSC examples in genesis-pair/ matched previous shots, sound and
+  counts. They showed no additional paired value sites.
+
+  Fresh typed-lode/ passed 33 facts and all five 2400-frame comparisons.
+  Private artifacts/typed-demo/guards/ has two independent DLLs, Supply
+  for nine lives and Retreat for the same-row distance-four change.
+  check-guards.sh compared all five files with the original ShyGuards
+  edit and the unchanged v1 DLL on the new game. Both matched. Bypass,
+  --original and removal matched 43ee4e9. Game and contract unchanged.
+
+  NES rejected --coverage as an input change. Recordings can now count
+  completed rule bindings by PC, offset and member, with fallback reasons.
+  381 tests passed. Fresh coverage*/ projects matched all facts and the
+  five recording files. Counts from --original, Dendy 35464 cycles/frame.
+
+  Capture             Sites run / listed    Calls     Fallbacks
+  Battle City main         25 / 25           2241     0
+  Battle City second       25 / 25           2229     0
+  Bomberman                20 / 20           6912     0
+  Lode Runner              15 / 15           6072     2 live flags
+
+  These count only the listed bindings. Main called NeedsAlignment 5
+  times, the first minimum 119 and the second 43. Bomberman called CanMove
+  137 times. Lode Runner called TestY 550 times and TestX 59. Hardware,
+  unbound instructions and hook callbacks are outside these totals.
+
+  Combined CLI initially treated a Genesis project name as a hexadecimal
+  NES entry. Header detection and --target now preserve both command sets.
+  All 382 tests passed. Built both archives, inspected Windows contents
+  and ran the installed Linux CLI in a temporary folder. Generated and
+  built both games there. Genesis PAL analysis and NES replay, legacy
+  mods, lookups and undo passed. Windows execution remains unverified.
+
+  The isolated mod build failed with MSB1009 on missing Extra.csproj.
+  Both generators now include a guide and, where amounts exist, a ready
+  project for the first ID. Deleted each synthetic game and ROM before
+  building. Both approved modifiers changed 2 to 3. All 383 tests passed.
+  Packaged Linux verification also built the separate Genesis mod.
+  Standalone real rule projects in isolated-pong and isolated-lode depend
+  only on .NET and Retro.Modding. Reused the earlier DLLs. Pong changed
+  a step of 1 to 4 with wrap. Lode Runner returned 9 for initial supply
+  and reversed a nearby approach only. Tested the action with direct
+  typed inputs, without emulating its complete decision tree.
+
+  A numeric Replace silently passed for an action replacement and
+  constructed the mods. The loader checks every selected method against
+  its base definition before invoking any constructor. A hidden Multiply
+  also fails with the ID, target and required override. All 384 tests passed.
+
+  Mixed NES replay initially produced 43 in Facts versus 45 in the
+  game. FactRun now installs typed bindings on the same generated program.
+  A v1 hook supplied 41 and a typed multiplier doubled the step of 2.
+  Without mods the same fixture gave 2. All 385 tests passed.
+  Replayed regenerated Genesis Pong with the previous binaries. Single,
+  combined, selected and restored video and sound matched the earlier
+  outputs. Reversed file names matched. An unresolved replacement pair
+  returned a failing exit code and listed both IDs and the affected target.
+  Both bypass flags and undo restored baseline. Game DLL hashes held.
+
+  Wrong-image Facts reported an invalid manifest before checking the
+  input. Generated data installation now checks the cartridge digest
+  before modifying data or installing any mod. All 386 tests passed.
+
+  A compiled Genesis caller failed with CS1061 for Calculated. Shared
+  register rules now report immutable Before and After at the arithmetic
+  boundary. A 16-bit wrap test verified the old word is still in RAM and
+  the modifier ran once. All 387 tests passed. Built Pong again with the
+  combined CLI. An external typed subscriber saw 159 changes from 0 to
+  159 in total, or from 0 to 636 with the existing two DLLs. Both visit
+  counts, shots and audio matched their separate unobserved runs.
+
+  Cross-target flow failed to compile without DefinitionFlow. Built a
+  control flow graph with matched call frames and explicit branch and
+  return edges. Checked reaching definitions of registers, zero and
+  direct RAM through a join, helper and loop. A partial register needs
+  incoming bits. Unsupported instructions and recursive calls mark the
+  region incomplete. This analysis assumes balanced returns and does
+  not prove arbitrary stack aliases or interrupt behavior. All 388 passed.
+
+  Shared choice test failed on missing analysis and emitter. Decoded
+  branches with two constant definitions and one store now yield the
+  same portable C# on both targets. Edited just the zero arm. Rejected
+  register and width mismatches, a different exit and a device store.
+  All 389 tests passed. Regenerated Battle City also matched all previous
+  numeric DLL runs and rejected unresolved replacements before play.
+
+  NES choice execution reported no visits initially. The original
+  branch and each immediate now call the rule. A direct store uses
+  the live accumulator. State, cycles and ordered bus checks passed.
+  All 390 tests passed. Rebuilt named Battle City in choice-city.
+  Both 900-frame Dendy runs executed 95 decisions, 42 zero and 53
+  nonzero arms. All 39 facts and five files per run matched 43ee4e9.
+  A private zero arm edit left all frame-end captures identical.
+
+  The Genesis choice produced the correct RAM but no rule calls.
+  Generated branch and immediate loads now use the same portable rule.
+  Two calls per decision, edited arm and edited predicate verified.
+  The high data register bytes and reference result held. All 391 passed.
+  A Dendy write watch on choice-city-edit found exactly 42 changed
+  scratch writes starting on frame 271. No frame-end state changed.
+
+  A separate renamed caller failed on missing ControllerEvidence.
+  The compiled observer folder now exposes historical P1 probes and
+  earliest, later, tied or unknown by slot or button. All 392 passed.
+  Fresh probes-city and probes-controller passed 39 facts and both
+  comparisons. The earliest matching axis changed on slot 0 at 471.
+  Down alone changed slot 5 at 504, then slot 0 at 511. The live caller
+  saw 280 main and 261 held-out requests, all for slot 0, with five
+  direction changes in each. This supports the private association on
+  these runs. Slot identity across respawns remains unproven.
+
+  Scalar and returned-action callers failed on missing controller
+  evidence. Generated ForActor uses the first change to either cell
+  component on that axis. ForOther distinguishes the compared position
+  from observed saved slots. No artificial slot ID. All 393 passed.
+  In probes-bomber, Down and Right changed their axes at 450. The 34
+  facts and five files matched. In probes-lode, Left first affected
+  Other at 708 and the earliest saved slot at 744. Up affected a slot
+  before Other. Individual button results can be indirect.
+
+  Live caller failed on missing Attempted. The observer now supplies
+  the original turn when known, actual alignment, both fetched values
+  or null for skipped checks, veto and displacement. All 394 passed.
+  Fresh attempt-city passed 39 facts and both five-file comparisons.
+  Portable proposals, checks and outcomes matched all 1282 attempts.
+  Main had 483 commits, 127 first vetoes and 43 second vetoes. Second
+  had 471, 115 and 43. Full Update matched all 541 known requests,
+  including three alignments and two reversals per run. Other attempts
+  had unknown requests. Probes-lode passed 33 facts and all five files.
+
+  No proposal calls in the new fixture. The timed additions now use
+  ProposeX and ProposeY with signed table values and retain carry on
+  direct entry. Used CompileGame for the baseline to include the NMI
+  path. All 395 passed. Doubling X changed the step and drawing from
+  17 to 18. Fresh named proposal-city passed 39 facts and both matches.
+  Each axis ran 653 times on main and 629 on second, no fallbacks.
+
+  The alignment edit left the timed result at 17,24. Both turn
+  patterns now share bias and mask per aligned axis and both axis
+  proposals. Verified 25,16 with the edit and a skipped alignment
+  on reversal. Full suite caught an invalid signed mask emitted for
+  uint. Width-specific unsigned literals fixed it. All 396 passed.
+
+  Edited early exits still vetoed the step. Both branches now consume
+  the fetched byte once and use live flags after interruption. Checked
+  IRQ and RTI between load and either branch against the old writer.
+  All 397 passed. In exits-city 39 facts and all five files matched on
+  both inputs. Both took three alignment paths, eight high-bit vetoes
+  and 43 second minimum vetoes. Main reached the first minimum 119
+  times and second 107. Second check reached 526 and 514 times.
+
+  map.txt started at raw addresses. Standalone projects now lead with
+  named or automatic actors, live calls, available edits and DLL targets.
+  Rules/README.txt orders gameplay first. A full run caught changes to
+  the raw two-actor report. Kept that API intact. The new test covers
+  both standalone generation and the raw report. All 398 passed.
+  Inspected map-city. 39 facts and both five-file comparisons passed.
+
+  Genesis output lacked both guide files. Shared the target profile
+  between CLI and generator. map.txt and Recompiled/Rules/README.txt
+  now link portable changes, host calls and DLL targets. All 399 passed
+  including a PAL fixture. Fresh genesis-maps NTSC builds verified 203
+  links to 178 rule files. Example inputs reached 45 rules. All six
+  captures matched genesis-pair. Resource pictures and sound matched.
+
+  Array manifests leaked InvalidOperationException before play. Added
+  file-specific diagnostics for malformed JSON and contract shape,
+  invalid dependency names and unreadable DLLs. Existing v1 contracts
+  still pass through to their own loaders. All 400 tests passed.
+
+  Missing ActionOrder and ActionRoster. A one-based round-robin
+  selector now shares its count test with portable Next. All 401
+  passed. Fresh schedule-lode matched 33 facts and five files. Compared
+  all 2400 counts and 5898 slot positions to baseline RAM. 626 timed
+  calls and selections, 552 matching returns and saves. At frame 1800
+  selection restarted at 1 after a gap from 1081. Use live state,
+  not the previous occupant or a predicted sequence across resets.
+
+  Action drawing caller failed on missing DrawingCopies. Matched
+  restores, scaled coordinates, selector and DMA buffer pairs. Shared
+  helper test excludes unrelated calls. All 402 passed. Action-draw
+  passed 33 facts and five files. Compared all 16244 event payloads
+  to writes from 43ee4e9. All values matched including 5638 screen Y
+  values of 248. Four events arrived one frame late because the next
+  instruction was in another frame. Fix completion timing next.
+
+  Missing AfterInstruction. Added a read-only observer at the end of
+  the actual instruction. The named test ends on a store at cycle
+  27392 and checks two subscribers and the next pre-instruction hook.
+  All 403 passed. Completed-lode matched 33 facts and five files.
+  The separate observer now matches every baseline bus write for all
+  16244 linked sprite copies, including the four frame numbers.
+
+  All three remaining drawing observers failed when a hook on the next
+  instruction changed X to 222. Sampling at the final store restored 54,
+  40 and 4. All 404 tests passed. Fresh completed-city and completed-bomber
+  passed 39 and 34 facts and matched all five Dendy recording files.
+  Both 900-frame city inputs matched 3590 drawing events each and the
+  scalar case matched 2372. The private action-motion-probe found fine
+  movement in 552 decisions, including 84 changes of cell.
+
+  The fine offset test failed compiling a caller of LiveActions.Moved.
+  Match the signed reverse and unsigned forward offset branches, literal
+  facing stores and corresponding restore and save pairs. Observe each
+  field save in sequence. All 405 tests passed. Fresh motion-lode passed
+  33 facts and matched all five files over 2400 Dendy frames. A private
+  caller matched all 552 recorded actions including cell, fine offsets
+  and inferred horizontal facing. Match on the decision frame. Matching
+  by the save frame initially differed for 14 actions spanning frames.
+
+  The step test failed compiling ActionStep, then needed the standalone
+  project option for its map check. Both branch edits advanced the crossing
+  in the fixture. All 406 tests passed. Dendy step-lode passed 33 facts
+  and all five recording comparisons. The three predicates ran 279, 125
+  and 148 times for DecreaseX, IncreaseX and IncreaseY respectively.
+  All 552 moving-axis results matched in a separate .NET project with
+  ActionStep.cs alone. The external caller also matched all 552 saves.
+
+  Missing ActionStep.Update failed the three-action fixture. Added
+  alignment and a full accepted step where both helper bodies match.
+  Changing CenterY moved the fixture toward the new center in isolation
+  and in the game. All 407 tests passed. Fresh aligned-lode matched 33
+  facts, all five files and 552 full positions and facings, also in
+  plain .NET. CenterY ran 404 times and CenterX ran 221 times, 73 more
+  than the returned vertical action. A center edit affects shared callers.
+
+  Missing ActionChecks, Veto and live values failed the neighbor test.
+  Expose short-circuited checks and use each predicate in the game.
+  Editing the first veto exposed the second in both versions. All 408
+  tests passed. Dendy guarded-lode matched 33 facts, five recording
+  files and 404 horizontal actions including both reads on 240. None
+  of those actions was blocked. All 148 vertical checks showed Unknown.
+  At 779 the baseline read 3 through a separately selected row.
+
+  The vertical fixture failed compiling CheckIncreaseY. Follow the call
+  that selects the pointer pair then the column load. The edge bypasses
+  both operations. All 409 tests passed. Fresh rows-lode matched 33 facts,
+  five Dendy recording files and all 552 decisions including check values,
+  full positions and facing. Matched all of them in a plain .NET project.
+  Observed 212 skips, 100 single reads and 240 paired reads. No unmodified
+  veto observed. The scalar input probe found 445 selections at the mask
+  chain with 234 idle and 211 requested directions on the 900-frame run.
+
+  LiveActor.Selected initially failed to compile. Follow the saved input
+  through four distinct masks. Movement.Run takes all selected directions
+  in order or returns Idle. A combined request moved one axis before
+  checking the next, ending at its starting position. All 410 tests passed.
+  Fresh selected-bomber matched 34 facts, five Dendy files, 445 selections
+  with positions and all 211 requested calls including blocked attempts.
+
+  The first pose fixture routed a veto around animation. Corrected it to
+  use the same continuation as the direct step. The caller then failed
+  compiling LiveActor.Pose. Follow the range and horizontal variant to
+  the saved frame used in drawing. All 411 tests passed. Fresh pose-bomber
+  matched 34 facts and all five files. Compared 445 selections and 211
+  outcomes to the old frame and variant. Facing differed from the request
+  five times. One of 53 blocks changed facing, at frame 633. The names
+  describe inferred animation direction. No independent sprite art labels.
+
+  Missing StackBefore failed the cross-target test. DefinitionFlow tracks
+  saved registers separately for each call and matches sizes on restore.
+  Reject unbalanced returns, possible overwrites and repeated unconsumed
+  pushes. NES marks possible stack-page aliases. Genesis conservatively
+  treats RAM stores as possible stack aliases. All 412 tests passed.
+
+  IndexBefore and condition flags were missing. Both adapters now
+  identify flag reads and writes for supported effects. Trace index
+  and base definitions at their address widths. The NES step retained
+  carry through a memory increment. The 68000 store reset carry and
+  retained extend. All 413 tests passed.
+
+  Shared recovery found no choice when the selected value was saved
+  before reusing the register. Follow converging definitions to the
+  push and check the restoring pop before the destination. Reject
+  overwrites, wrong sources and mismatched saves. The emitted methods
+  agreed on both inputs on both CPUs. All 414 tests passed.
+
+  Replay rejected --break-rule as an input change. Compiled a rule
+  map into generated games. Watch and break output includes the member
+  and edit file. A watched NMI update, two writes, DMA and pad reads
+  matched all five files and checkpoint suffixes. All 415 tests passed.
+  Fresh debug-city matched 39 facts and both 900-frame recordings.
+  Checked all 38 edit paths and broke on ProposeX and BelowFirstMinimum
+  at frame 415, with 15 at the veto comparison. Unknown names fail.
+
+  Missing recovery.tsv failed the mapped fetch test. Count visits and
+  device accesses separately for each complete mapping, even at the
+  same CPU and opcode address. Split MMC3 operands remained timed.
+  All 416 tests passed. Fresh profile-city and profile-auto matched 39
+  facts each and both recordings. Each made 6099 rule calls on main,
+  5967 on second. profile-bomber matched 34 facts and 6912 calls.
+  profile-lode matched 33 facts. Of 10029 bound visits, 10027 called
+  a rule and two used live flags on TestY. All five files matched
+  every Dendy baseline. Most visits remain in timed code. Investigate
+  the high-frequency wait and counter loops separately.
+
+  PAL script produced no recovery.tsv before instrumenting instruction
+  entry, rule dispatch and direct 68000 device access. Kept profiling
+  opt-in for scripts. No new files in extraction runs. All 417 tests
+  passed. Fresh genesis-profile matched all six NTSC games with and
+  without resources. All 45 executed source counts matched rule-visits
+  and every old capture matched. The most visited loop in Pong reads
+  a VDP port, tests a bit and branches on the result.
+
+  PollingRecovery and PollingSource were missing. Decoded loads,
+  comparisons and single-bit tests now drive one shared bounded loop.
+  The same portable C# stopped after the first match on both targets,
+  read again on a mismatch and returned null on exhaustion. Rejected
+  stale register bits, unrelated registers and different back edges.
+  All 418 tests passed. Host binding follows separately.
+
+  The Dendy test counted zero polling calls. Bound Bit to the checked
+  immediate and KeepWaiting to the live branch. The editable test
+  finished in one read instead of two. Both interior flag entries
+  worked. All 419 tests passed. wait-city called KeepWaiting 3719869
+  times on main and 3729109 on second. wait-bomber made 4352645
+  polling calls at eight sites. All facts and five recordings per
+  script matched the preserved game.
+
+  The 68000 test counted zero of four calls. Use Bit in the register
+  test and KeepWaiting at the branch. Editing the bit or changing
+  the live flags shortened the two reads to one. Preserved the upper
+  word. All 420 tests passed. Fresh genesis-wait matched screenshots
+  and audio for all six NTSC examples with and without resources.
+  Pong called 11 rules at 15 sites, 7963082 calls including polling.
+  The VDP read and its timing stay in the hardware adapter.
+
+  The separate DLL failed to compile on missing CanEnterCell. Added
+  CellEntry for a scalar actor. Only a successful neighbor check calls
+  the modifier. Existing tests caught a link that went through a helper
+  before reaching CanMove. Restored the direct call. All 421 passed.
+  Fresh automatic and renamed Bomberman matched 34 facts and the five
+  original files. Edge.dll kept X at 30 on 468. The offset and four
+  sprite copies changed. Pixels changed on 469. Same edited files on
+  regeneration. Both bypasses and undo restored all five files and the
+  DLL hashes held. Isolated-edge used the same DLL on plain rules.
+  Earlier motion, retreat and a blocked neighbor passed.
+
+  Missing CounterRecovery and CounterSource failed the next shared
+  test. Lift register increment and decrement with their actual flag
+  effects. A single unit change followed by a nonzero back edge now
+  emits a do loop. X, Y and a 68000 data byte generated identical
+  source. Zero took 256 or 65536 iterations according to width.
+  A carry-dependent change and an external exit stayed timed.
+  All 422 tests passed.
+
+  Dendy loop executed zero of four calls. The new adapter fetches and
+  reads ahead as before. It updates the selected register and calls
+  Repeat with the current flag at the next instruction. Two iterations
+  matched all ten reads including the page crossing. The edited step
+  took one iteration. Resuming at the branch preserved X. All 423
+  tests passed.
+
+  The 68000 loop had zero visits at the portable rule. The game now
+  runs Update and Repeat separately. All eight calls ran. The upper
+  word survived the original four iterations and both edits. MSBuild
+  workers exited in restore. All 424 tests passed on retry with six
+  processors. Fresh ready-city, ready-auto, ready-bomber and ready-lode
+  matched all facts and recordings. Lode Runner made 17969901 calls
+  including counters. Fresh genesis-ready matched all six NTSC games
+  with and without resources. None of the six reached a register loop
+  of this shape. Review found a conditional memory amount read missing
+  from the Genesis profile.
+
+  The conditional memory fixture recorded one call even on the
+  accepted path. Record the amount read at the original instruction.
+  A skipped update still reports one call. All 425 tests passed.
+  The six NTSC games have no conditional amount sites. Compared their
+  recordings with the prior build and all 1011 frames per game with
+  the reference. Existing independent differences held. Dendy matched
+  NesHawk RAM, pixels and adjusted events over 5100 frames. All five
+  standalone checks, the Genesis opponent check and all eight private
+  precompiled mods passed including hashes and undo.
+
+  returned_movement_should_separate_the_proposed_step_from_vetoes_commits_and_missing_permission
+  failed compiling the independent caller because ActionMovement was
+  missing. Emit Evaluate for complete steps with checks. Keep the proposed
+  move visible even when rejected. Leave the result unknown without a
+  matching gate. The portable caller agreed with all 552 observed saves
+  in the original Lode Runner run. All 33 facts and five files matched.
+  All 426 tests passed in Debug and Release. Built both packages and
+  verified the CLI on Linux. The final demo checks are recorded above.
+
+Early investigation notes
+  Battle City checks two fetched bytes in sequence. Each high bit vetoes,
+  zero continues, and otherwise an unsigned comparison may veto. The second
+  check may never run. Bomberman uses coarse and sub-cell fields per axis.
+  Direction bits choose helpers that can change a fine coordinate directly
+  or consult a neighbor, then align the other axis and wrap to another
+  cell. The drawing path combines four shifts and a fine offset for each
+  axis, then adds screen adjustments and uses shared sprite scratch. See
+  private baseline instructions and fields for the exact sites. Verify
+  live values and paths before promoting these patterns.
+
+First step completed 2026-12-16
+  Imported Genesis source, Recompiler.Core, host, runtime, CLI, tests,
+  comparator, mod examples, guides and packaging into this solution.
+  See resources.howto/howto.genesis-reference.txt for provenance and commands.
+  The sibling remains independent. Both CLIs work separately. Shared recovery,
+  portable gameplay, typed mods and one distribution remain open.
+
+  SDK 10.0.301. Original Release suites passed 162 NES and 183 Genesis tests.
+  genesis_cli_should_embed_the_local_runtime_and_host_sources failed on the
+  old solution name. The helper now finds the local source tree. All 346
+  tests passed in Debug, Release and a clean renamed Release checkout.
+  The Genesis package passed Linux installation, generation, standalone
+  play and template checks. Windows archive inspected only. The original
+  decoder and comparator warnings CS9124, CS0649 and CS0414 remain.
+
+  All six Genesis homebrew examples selected NTSC. All 900 generated files
+  matched 8c40b1a byte for byte. Screenshots matched the saved hashes. With
+  extracted resources, screenshots and sound matched the original runs.
+  The controller mod and opponent checks passed. Each game matched the
+  reference interpreter for 1011 frames. The independent emulator still
+  differs in RAM, video and sound writes. All comparator reports and images
+  matched 8c40b1a byte for byte. Compare this baseline again at 9c.
+  Private baseline and packages are in artifacts/genesis-import-8c40b1a/.
+
+Goal
+  A C# developer can follow input through a live object, a decision, an update
+  and drawing, then change data or behavior by overriding typed members in a
+  separately compiled DLL. The generated game executes readable C# on supported
+  paths and preserves the cartridge's behavior with no mods. Two independent
+  mods can coexist, or the loader explains what the user must resolve.
+  A developer can also run the recovered game rules in an ordinary .NET
+  project with typed inputs and data, without a console runtime or ROM.
+
+  Deliver levels 3 through 9 below. Complete typed gameplay as part of this
+  task. Carry a real movement rule through every level. Finish the remaining
+  acceptance checks too. A design, an intermediate representation, a generated
+  explanation or a working single-mod demonstration alone is insufficient.
+
+Start here
+  Read AGENTS.md, starting.point.txt, resources.history/task.movement-recovery.txt,
+  resources.history/task.structured-gameplay-recovery.txt and the guides in
+  resources.howto/ for taking a task, tests, readable output, gameplay mods,
+  comparator and release. Preserve a build of 43ee4e9 and its generated games
+  in fresh private directories. Record SDK and test baseline (346 combined).
+  Review ActorRecoveryTests, GameMapTests, SourceCompiler, ExecutionMap,
+  TraceGraph, ActorTrace, MovementReplay, ProjectSource, ProgramWriter,
+  DendyConsole.RunFrame, GameplayHooks, GameMods, FactRun and ReplayDebug.
+
+  Current Gameplay/Decisions.cs explains samples. The game excludes Gameplay/
+  from its build. Current live views and the horizontal write hook cover one
+  paired-store pattern. Other patterns include indexed step selection and
+  returned action tables. Preserve all three, --names and nes.gameplay/1.
+  Keep the prior skill trial separate. No runtime source compilation, compiler
+  service, hot reload or in-game mod build. The modder builds the DLL. The
+  recompiler and tests may still use Roslyn. Keep reference/ test-only.
+
+Shared design from the first change
+  Target NES / Famicom / Dendy and Sega Genesis / Mega Drive. Read level 9
+  before designing level 3. Inspect the imported implementation here,
+  especially src/Recompiler.Core/{RecompilationPipeline,FieldGrouping}.cs
+  and src/GenesisRecompiler/Pipeline/GenesisPipeline.cs.
+  Keep the sibling's working tree, tasks and release independent. Use paths
+  relative to this checkout so the user's rename does not affect the build.
+
+  Put common analysis, structuring, naming, typed models, C# emission and
+  mod composition in one shared implementation. Use target adapters for
+  decoding, machine semantics, discovery evidence, runtime operations and
+  verification. Reuse the existing generic pass design where it fits. Test
+  the shared representation with both byte and wider operations from day one.
+  A common pass must work without importing either console's runtime types.
+  Keep target-specific evidence such as NES sprite DMA behind the adapter.
+
+  Apply readability to every supported routine, including menus, scoring,
+  timers, object updates and resource handling. Gameplay is the first proof.
+  Start from decoded code and effect metadata. Existing generated projects can
+  be regenerated from their verified inputs. Do not assume arbitrary C# text
+  retains the original control flow, names, types, data layouts or intent.
+  Report which transformations were proven, inferred, named by the user or
+  left as executable fallback. Keep device interactions explicitly ordered.
+
+Hardware independence at levels 3 through 8
+  After the first live actor test below, add this failing NUnit test at
+  level 3 and extend it as each level adds executable behavior.
+    recovered_gameplay_should_run_in_plain_dotnet_without_console_or_rom
+
+  Build the generated gameplay files unchanged outside the checkout with
+  only .NET and their portable types and contracts. From a separate NUnit
+  project, construct actors, input and a small world using ordinary values.
+  Exercise idle, turning, alignment, a veto, a successful step and a second
+  actor. Vary obstacles and inputs beyond the recorded trace. Assert state
+  changes and any drawing or sound requests as values.
+
+  Check transitive dependencies. Require no recompiler, host, console runtime,
+  CPU, ROM, device assets or recorded answers. A RAM view, mock bus or CPU
+  dispatcher hidden behind a typed interface fails this check. Pass decoded
+  data and logical inputs explicitly. Keep decisions in the generated rules.
+  Let target adapters sample devices, supply time and apply effects in order.
+  The complete game still verifies its image and preserves hardware timing.
+
+  At levels 3 through 5, prove the running game calls these same methods.
+  Change one predicate in a test build and verify the predicted change in
+  both isolated and hosted execution. Preserve instruction boundaries and
+  resume behavior in the host. Where separation is unproven, record the
+  exact dependency and use the verified fallback. Report independent rules,
+  hardware operations and unresolved code separately for each title.
+
+  At levels 6 through 8, run the same typed mod DLLs against the isolated
+  rules and the game. Compare data overrides, vetoes, composition and
+  conflict diagnostics. Repeat after regeneration without rebuilding mods.
+
+Next change
+  Start with this failing NUnit test in tests/NesRecompiler.Tests
+    typed_gameplay_should_follow_a_live_actor_through_turn_veto_commit_and_draw
+
+  Extend coverage with a fresh in-memory NROM fixture. Use two actors, an
+  inactive slot, a saved selector, a direction change with alignment, a
+  conditional veto, a successful step and reordered sprite uploads. Reuse
+  the inactive slot later. Compile the generated C# and consume the typed
+  API from a separate C# caller. Check what the caller sees at each phase
+  against independently expected values. Change input or RAM after generation
+  and require the live result to change. Include a path absent from the trace.
+  No string-only test and no replay of recorded choices as game logic.
+
+  Run dotnet test -- --filter Name=typed_gameplay_should_follow_a_live_actor_through_turn_veto_commit_and_draw
+  Verify the intended failure, implement the smallest general fix and run
+  dotnet test. Repeat one named failing test at a time. Keep passing tests
+  intact. Use fast fixtures for hypotheses and tests.e2e for long replays.
+
+3. Complete typed gameplay
+  Generate a navigable, live C# model for each benchmark below. Provide typed
+  access to active slots, selection and lifetime, controller association,
+  requested direction, facing, position, proposed and actual movement, veto
+  conditions and drawing copies. Include scalar and indexed storage, scratch
+  shared across calls, table-selected actions and in-place updates. Distinguish
+  a turn, alignment, idle, an attempted blocked move and a committed step.
+  Expose other actors and independent causes of a stop. Separate current state,
+  short-lived values at a decision and historical examples. Do not retain spans
+  beyond their lifetime or manufacture persistent IDs from reused slot numbers.
+
+  Use the six questions in task.movement-recovery.txt as an acceptance matrix
+  per game. Require direct typed answers for the demonstrated gameplay paths,
+  including the actual edit point. Follow map.txt to working C# without looking
+  up RAM, registers, offsets or numeric direction encodings. Show provenance
+  separately down to mapped bytes and executable source. Test live selection,
+  input ties, missing observations, conflicting paths, changing OAM order,
+  recycled slots and a single actor without paired stores. Preserve uncertainty.
+  Confirm roles with independent input variations. Test private renaming across
+  declarations and uses. Score automatic recovery and confirmed names separately.
+  Record missing answers as open work. Track coverage by pattern and by title.
+
+4. Structured executable C#
+  Build an intermediate representation from decoded instructions, mapped
+  locations and control flow. Track register, flag, stack, memory and index
+  definitions through joins and calls. Represent ordered side effects and
+  exit conditions explicitly. Recover expressions, local variables, branches,
+  loops, arguments and return values. Share evidence with level 3. Never parse
+  generated dispatcher text or infer unreachable paths from an incomplete trace.
+
+  First execution test
+    structured_step_should_execute_both_paths_and_preserve_each_cpu_boundary
+  Start with the indexed choice, wrapped update and drawing copy in TwoActors.
+  Compile the emitted method, exercise below, equal, above and wrap cases and
+  prove dispatch actually reaches it. Change its decision in a test build and
+  verify the predicted RAM and display effect. Compare unedited execution
+  against baseline and the test CPU after every instruction. Include ordered
+  reads and writes, dummy cycles, flags, stack, PC and cycle count.
+
+  Preserve the single-instruction Step contract. RunFrame currently checks
+  hooks and frame boundaries between instructions. Test interrupts, DMA, I/O,
+  page crossings, breakpoints, watches, checkpoint replay and hooks inside
+  recovered regions. Preserve digest, fetch and mapping checks, mirrored PCs,
+  MMC3 bank changes and split operands. Support entry and resume at interior
+  instructions. Fall back at the exact live boundary without repeating effects.
+  Keep a baseline execution path for differential tests. Report structured
+  methods actually executed, visits, fallback reasons and first divergence.
+
+5. Domain model
+  Turn proven relationships into ordinary C# methods, value types, properties
+  and typed collections. Separate gameplay from the CPU and hardware adapters.
+  Use meaningful names where established and neutral names elsewhere. Keep game
+  facts in private inputs. Reuse the model across decisions. Show a readable
+  executable update loop and a movement method that handles a turn, computes
+  a proposal, tests permission and commits the result. Verify the real call
+  chain from the standalone host. Keep one authoritative state and one execution
+  of each effect. Compare the generated result with the read-only playground
+  at af1e035 for readability. Use the cartridge for behavior.
+
+6. Stable overridable API
+  Separate generated implementation from the public mod contract. Target a
+  standalone host, runtime, generated core, shared modding assembly and mods/
+  folder. Keep Game.csproj, Game.dll, build, play, recording and release flows
+  working. Give modders a versioned reference assembly, examples and standalone
+  project templates. Independent DLLs must share contract type identity and
+  require no reference to private generated classes, source tree or compiler.
+
+  Support C# inheritance and override for data and behavior. Demonstrate a
+  real typed value change and a movement restriction. For example, a modder
+  could derive from a movement modifier and write a rule like this where the
+  recovered contract supports it. Exact API names are design choices.
+
+    public override bool CanMove(Actor actor, Position target)
+    {
+        if (actor.IsPlayerOne && actor.Facing == Direction.Right &&
+            actor.Position.X <= BoundaryX && target.X > BoundaryX)
+        {
+            return false;
+        }
+        return base.CanMove(actor, target);
+    }
+
+  Define what base means. Keep the original timed decision single-evaluated
+  even if an override calls base repeatedly or omits it. A restriction cannot
+  authorize a rejected step. Do not expose a late position store as a general
+  collision predicate. Use a more precise contract if only that store is proven.
+  Build the game once. Build, install, replace and remove each mod separately.
+  Restart to load changes. Verify the game binaries remain byte-identical.
+
+7. Composition and conflicts
+  Compose independent subclasses through a host-controlled chain or typed
+  operations. Inheritance alone cannot merge sibling overrides. Give each mod
+  a stable ID and declare targets, operation kinds, dependencies, ordering
+  and compatibility. Resolve a deterministic plan before applying changes.
+  Specify and test the following semantics.
+
+    Add and multiply   Combine contributions with documented phase order,
+                       units, overflow, bounds and rounding. Test 2, +1 and x2.
+    Restrict           Combine vetoes with the original permission.
+    Before and after   Execute once in documented order with stable tie breaks.
+    Replace            Require a declared winner or explicit user selection.
+    Incompatible       Report mod IDs, target, reason and remedy before play.
+
+  Test each mod alone, together, reversed file names, equal priority, missing
+  dependencies, cycles, duplicate IDs, exceptions and ambiguous replacements.
+  No silent last-writer wins. Report unresolved interactions with arbitrary
+  callbacks. Preserve v1 ordering and define mixed v1 and typed behavior.
+  Keep image validation, local hash approval before loading any DLL code,
+  settings, saves, --no-mods and --original. DLLs have full local privileges.
+  Check unapproved assemblies, wrong images and unsupported API versions.
+
+8. Regeneration compatibility
+  Use stable contract IDs and versioned capabilities independent of private
+  names, source file order and physical hook locations. Bind the contract to
+  the correct verified image through generated adapters. Compile a mod once,
+  regenerate the same game with changed names, trace coverage and code layout,
+  then run the identical DLL without rebuilding it. Verify equivalent behavior
+  on compatible targets and actionable diagnostics for missing or incompatible
+  targets. Reuse an existing v1 DLL unchanged. Test migration, bypass and undo.
+
+9. Integrate Sega Genesis / Mega Drive and prove shared recovery
+  Deliver one recompiler distribution that accepts either target and produces
+  a standalone C# game. Support explicit target selection, reject ambiguous
+  images with a useful diagnostic and preserve existing NES commands. Expose
+  the selected console, region and timing in every report. Keep target-specific
+  CLI features, asset workflows, save handling and legacy mod contracts usable.
+
+  9a. Source migration completed first. Use the imported 68000 decoder,
+  RoutineMap, data passes, writer, runtime and host. Preserve the recorded
+  baseline, tests and notices. Keep builds, tests, packaging and generated
+  games independent of sibling checkouts. Share levels 3 through 8.
+
+  9b. Add a failing cross-target test
+    shared_recovery_should_emit_the_same_typed_rule_for_6502_and_68000
+  Hand-assemble two small programs with equivalent indexed movement, a branch,
+  a helper call and a veto. Decode both with their actual front ends. Check
+  that the same passes recover the same logical rule and emit executable C#.
+  Vary addresses and register choices. Exercise a second example outside
+  movement, such as a timer or score update. Change one shared transformation
+  and verify that both targets use it. A launcher calling two independent
+  generators or two sets of canned C# examples does not meet this check.
+  Run the same isolated .NET tests on both targets' generated movement and
+  nonmovement rules. Compare results for equivalent typed inputs. Repeat
+  the independence checks on the real games in the acceptance runs below.
+
+  Carry widths, signedness, wrapping, byte order, alignment, partial register
+  writes, condition codes, address spaces, memory effects, instruction origins,
+  timing and resume points through the common representation. Test differing
+  overflow and byte order explicitly. Keep NES mapper aliases and interrupts,
+  Genesis 68000 exceptions, nonlocal returns, verified RAM code and VDP,
+  Z80, sound and DMA behavior in their target implementations. Compare each
+  program with its own baseline and test reference at its observable boundaries.
+  Only compare shared logical outcomes across consoles.
+
+  9c. Run a supported Genesis homebrew game as well as the NES cases below.
+  Demonstrate an executed structured routine, live typed fields, an independent
+  precompiled mod, composition, conflict diagnostics, regeneration and undo
+  on Genesis. Where both games expose the same capability, run one unchanged
+  modifier DLL with separate verified image profiles. Reject unsupported
+  bindings clearly. Preserve genesis.player-two/1 and genesis.sprite-color/1
+  as well as nes.gameplay/1. Keep platform-specific hooks out of the common API.
+
+  Run the Genesis vector and regression suites, example replays and comparator
+  using the selected Genesis NTSC or PAL profile. Compare the same input on
+  the previous and new Genesis builds. Report CPU, memory, video and sound
+  coverage and any pre-existing independent-core differences separately.
+  Keep Dendy checks specific to NES. Test the packaged CLI for both platforms
+  and build both generated projects in isolation without either checkout.
+  Include a table of shared passes, target-specific responsibilities, actual
+  execution coverage, fallbacks and remaining gaps per target.
+
+NES acceptance runs
+  Battle City is the primary comparison. Read ignored artifacts/movement-demo/
+  README.txt, main, second, probe400, probe720, probe406 and aliases.json when
+  available. Use the locally verified image, Dendy, --trace 900 --probe-frame
+  390 --input main. Preserve existing projects. Use fresh outputs with and
+  without aliases. Hold second out of recovery. Repeat the selected rightward
+  boundary edit, earlier obstacle, release, alignment, turn without displacement,
+  motion away and independent actor checks. Compare first changed choice, RAM
+  and pixels with the existing private edit. Explain any later divergence.
+  Demonstrate a second independently authored DLL and real conflict handling.
+
+  Lode Runner uses ../lode-runner-as-csharp/rom.nes and the changes in its
+  trace-input.txt, 2400 Dendy frames and probe 674. Preserve the earlier guard
+  edit and returned action. Port it to the typed API and compare both versions.
+  Bomberman is a required generality case. Use 900 Dendy frames, probe 450
+  and artifacts/movement-demo/bomberman-input if available. Establish the
+  actual coordinate storage and decision before adding a general regression.
+  Follow the actor through movement and sprite output. Account for the known
+  DMC limitation separately. No game-specific recognizers or hard-coded sites.
+
+Completion and handoff
+  Build standalone games, generated Facts and separate mod projects outside
+  the checkout. On matched NES runs compare ram.bin, frames.log, events.log,
+  pixels.bin and audio.pcm byte for byte for baseline, unchanged typed rule,
+  bypass and undo. Compare edited runs against their expected effects. Run
+  the independent Dendy comparator and report actual coverage and deviations.
+  Run Debug and Release tests, applicable standalone checks including context,
+  mods, mod-release, project and split, plus release packaging and verification.
+  Keep ROMs, game-specific data, generated games, aliases, captures, saves and
+  trust entries out of Git. Preserve the original projects and settings.
+
+  Deliver working code, end-to-end checks, generated editing and mod guides,
+  a private runnable example, before/after C# and a measured coverage table.
+  Record progress, decisions, failures and next failing test here after each
+  milestone. Do not stop at the first milestone. Keep unfinished levels open.
+  Update starting.point.txt for supported changes. Commit verified work and
+  archive this task under resources.history/ when the agreed checks pass.
