@@ -5,22 +5,33 @@ namespace NesRecompiler.Writing;
 
 internal sealed partial class GameplayWriter
 {
-    private string InputResponse(Dictionary<string, string> files, ActorStorage storage, string key, string actor)
+    private sealed record Coordinates(int? Slot, int[] X, int[] Y);
+
+    private List<ControllerProbe> WriteControllerEvidence(Dictionary<string, string> files, string actor,
+        ProbeSubjects subjects, IEnumerable<Coordinates> coordinates)
     {
         var changes = new List<ControllerProbe>();
-        foreach (var button in new[] { "Right", "Left", "Up", "Down" })
+        foreach (var position in coordinates)
         {
-            var axis = button switch { "Right" or "Left" => storage.X.Base, _ => storage.Y.Base };
-            foreach (var response in map.Responses.Where(response => response.Button == button && response.First > 0))
+            foreach (var button in new[] { "Right", "Left", "Up", "Down" })
             {
-                var index = response.Address - axis;
-                if (storage.Indices.Contains(index))
+                var axis = button switch { "Right" or "Left" => position.X, _ => position.Y };
+                var first = map.Responses.Where(response => response.Button == button && response.First > 0 &&
+                    axis.Contains(response.Address)).Min(response => (int?)response.First);
+                if (first is { } frame)
                 {
-                    changes.Add(new ControllerProbe(button, map.ProbeStart, response.First, index));
+                    changes.Add(new ControllerProbe(button, map.ProbeStart, frame, position.Slot));
                 }
             }
         }
-        files[$"Recompiled/{actor}/ControllerEvidence.cs"] = new ControllerEvidenceSource().Write(actor, changes);
+        files[$"Recompiled/{actor}/ControllerEvidence.cs"] = new ControllerEvidenceSource().Write(actor, changes, subjects);
+        return changes;
+    }
+
+    private string InputResponse(Dictionary<string, string> files, ActorStorage storage, string key, string actor)
+    {
+        var coordinates = storage.Indices.Select(slot => new Coordinates(slot, [storage.X.Base + slot], [storage.Y.Base + slot]));
+        var changes = WriteControllerEvidence(files, actor, ProbeSubjects.Slots, coordinates);
         summary.Add($"See Recompiled/{actor}/ControllerEvidence.cs for typed P1 probes by slot. A response can be indirect.");
         var probes = changes.GroupBy(change => change.Button)
             .SelectMany(group => group.GroupBy(change => change.FirstChange).OrderBy(frame => frame.Key).First())

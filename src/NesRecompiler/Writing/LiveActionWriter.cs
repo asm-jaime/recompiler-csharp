@@ -45,6 +45,11 @@ internal sealed partial class GameplayWriter
             return;
         }
         WriteActionSite(files, name, decision, storage);
+        var slots = decision.Dispatch.Returns.Select(sample => sample.Page[storage.Index.Code.Operand]).Distinct();
+        var positions = slots.Select(slot => new Coordinates(slot,
+            [storage.SaveX.Code.Operand + slot], [storage.SaveY.Code.Operand + slot]));
+        var other = new Coordinates(null, [decision.X.Compare.Code.Operand], [decision.Y.Compare.Code.Operand]);
+        WriteControllerEvidence(files, name, ProbeSubjects.SlotsAndOther, positions.Append(other));
         var rule = new ActionRuleSource(name, Relation(decision.X.Branch.Code), Relation(decision.Y.Branch.Code));
         files[$"Rules/{name}/ActionRule.cs"] = rule.Write(decision.Effects.Select(effect => effect.Name));
         var member = $"Action_{name}";

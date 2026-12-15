@@ -373,8 +373,18 @@ Levels 6 and 7 in parallel with live recovery
   direction changes in each. This supports the private association on
   these runs. Slot identity across respawns remains unproven.
 
+
+  Scalar and returned-action callers failed on missing controller
+  evidence. Generated ForActor uses the first change to either cell
+  component on that axis. ForOther distinguishes the compared position
+  from observed saved slots. No artificial slot ID. All 393 passed.
+  In probes-bomber, Down and Right changed their axes at 450. The 34
+  facts and five files matched. In probes-lode, Left first affected
+  Other at 708 and the earliest saved slot at 744. Up affected a slot
+  before Other. Individual button results can be indirect.
+
   Next red test
-    controller_evidence_should_distinguish_a_single_actor_from_table_entries_and_the_other_position
+    live_attempt_should_report_turn_alignment_skipped_checks_and_actual_displacement_without_replaying_reads
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

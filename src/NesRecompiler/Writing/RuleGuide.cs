@@ -36,9 +36,20 @@ internal sealed partial class GameplayWriter
             if (files.ContainsKey($"{live}/ControllerEvidence.cs"))
             {
                 guide.Add($"  {live}/ControllerEvidence.cs");
-                guide.Add("    Call ControllerEvidence.ForSlot(actor.Slot) for the earliest observed P1 response.");
+                if (files.ContainsKey($"{live}/LiveActor.cs"))
+                {
+                    guide.Add("    ForActor tracks the first change to the cell or offset along each P1 direction.");
+                }
+                else
+                {
+                    guide.Add("    ForSlot compares the recorded axis response of a slot with other positions.");
+                    if (files.ContainsKey($"{live}/LiveActions.cs"))
+                    {
+                        guide.Add("    ForOther tracks the other position used by the decision. Its probes have no slot.");
+                    }
+                }
                 guide.Add("    Pass a Button for one probe. Probes gives the frames. A tie or missing result leaves the association open.");
-                guide.Add("    Evidence belongs to the recorded slots. It cannot identify a later occupant or establish ownership.");
+                guide.Add("    Evidence belongs to the recording. It cannot identify a later occupant or establish ownership.");
             }
             if (files.ContainsKey($"{rules}/Choice.cs"))
             {

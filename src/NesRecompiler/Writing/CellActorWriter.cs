@@ -24,6 +24,11 @@ internal sealed partial class GameplayWriter
             files[$"Rules/{name}/Movement.cs"] = rules.Write();
             files[$"Recompiled/{name}/LiveActor.cs"] = CellObserver(name, actor);
             WriteCellDrawing(files, name, actor);
+            WriteControllerEvidence(files, name, ProbeSubjects.Single,
+            [
+                new Coordinates(null, [actor.X.Cell.Code.Operand, actor.X.Offset.Code.Operand],
+                    [actor.Y.Cell.Code.Operand, actor.Y.Offset.Code.Operand])
+            ]);
             files[$"Recompiled/{name}/MovementAdapter.cs"] = $$"""
                 public sealed partial class RecompiledProgram
                 {

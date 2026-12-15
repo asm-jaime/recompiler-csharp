@@ -24,8 +24,8 @@ Goal
   adapters evaluate the decision and load the selected value at separate
   instruction boundaries. Unsupported operations remain opaque.
 
-For paired NES actors the compiled ControllerEvidence.ForSlot method
-classifies recorded P1 probes. Check Probes for frames and compare the
+For NES actors ControllerEvidence.ForSlot, ForOther or ForActor
+classify recorded P1 probes. Check Probes for frames and compare the
 live selection on another run. Slot response can be indirect.
 
 Shared mod contracts
