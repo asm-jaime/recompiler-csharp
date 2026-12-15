@@ -23,6 +23,7 @@ internal sealed partial class GameplayWriter
             var rules = new CellMovementSource(name, actor.X.Size, actor.Steps[0].Center);
             files[$"Rules/{name}/Movement.cs"] = rules.Write();
             files[$"Recompiled/{name}/LiveActor.cs"] = CellObserver(name, actor);
+            WriteCellDrawing(files, name, actor);
             files[$"Recompiled/{name}/MovementAdapter.cs"] = $$"""
                 public sealed partial class RecompiledProgram
                 {
@@ -87,7 +88,7 @@ internal sealed partial class GameplayWriter
 
             namespace Recovered.{{name}};
 
-            public sealed class LiveActor
+            public sealed partial class LiveActor
             {
                 public event Action<Position, Direction>? Requested;
                 public event Action<Step>? Finished;
@@ -99,7 +100,10 @@ internal sealed partial class GameplayWriter
                 public LiveActor(DendyConsole console)
                 {
             {{string.Join("\n", subscriptions)}}
+                    InstallDrawing(console);
                 }
+
+                partial void InstallDrawing(DendyConsole console);
 
                 private Position Read(ReadOnlySpan<byte> ram) => new(
                     ram[0x{{actor.X.Cell.Code.Operand:X2}}], ram[0x{{actor.X.Offset.Code.Operand:X2}}],

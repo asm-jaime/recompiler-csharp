@@ -93,6 +93,55 @@ public sealed partial class GameMapTests
         }));
     }
 
+    [Test]
+    public void scalar_drawing_should_follow_each_sprite_until_the_outer_call_returns()
+    {
+        // Arrange
+        var code = CellActor().ProgramRom.Span[..0x160].ToArray();
+        Convert.FromHexString("204081").CopyTo(code, 0x34);
+        Convert.FromHexString("A004200081A00CE62120008160").CopyTo(code, 0xF2);
+        Convert.FromHexString("A522990002A521990302A522186908990402A52199070260").CopyTo(code, 0x100);
+        Convert.FromHexString("20DE80A9998521A01420008160").CopyTo(code, 0x140);
+        var cartridge = Cartridge(Convert.ToHexString(code), 0x12);
+        var files = Trace(cartridge, 4);
+        var program = CompileGameSources(files, """
+            using NesRecompiler.Runtime;
+            using Recovered.CellActor_0040_0042;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var actor = new LiveActor(console);
+                    actor.Drawn += copy => record($"{copy.Position.X},{copy.Position.Y} {copy.Sprite} {copy.ScreenX},{copy.ScreenY}");
+                }
+            }
+            """, out var observe);
+        var console = DendyConsole.PowerOn(cartridge);
+        var copies = new List<string>();
+        observe(console, copies.Add);
+        console.FrameStarting += (frame, ram, pads) =>
+        {
+            if (frame == 2)
+            {
+                ram[0x10] = 0;
+                ram[0x40] = 33;
+                ram[0x42] = 2;
+            }
+        };
+
+        // Act
+        console.RunFrame(program);
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(console.Peek(0x217), Is.EqualTo(0x99));
+        Assert.That(copies, Is.EqualTo(new[]
+        {
+            "268,20 1 12,20", "268,20 2 12,28", "268,20 3 13,20", "268,20 4 13,28"
+        }));
+    }
+
     private NromCartridge CellActor()
     {
         return Cartridge("""

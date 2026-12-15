@@ -137,6 +137,8 @@ Working baseline
   For matched direction calls and drawing fields, see Rules/<actor>/
   Movement.cs and Recompiled/<actor>/LiveActor.cs. The timed code shares
   the neighbor veto. Supply the neighbor test to run Update in plain .NET.
+  A matched drawing routine adds LiveActor.Drawn with the full position,
+  sprite number and screen bytes before upload.
 
   Open resources/index.html for the tile finder. Edit CHR ROM sheets in
   resources/graphics/{sprites,backgrounds} and text in resources/palettes.

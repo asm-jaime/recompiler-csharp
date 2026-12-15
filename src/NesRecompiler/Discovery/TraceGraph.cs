@@ -101,7 +101,7 @@ public sealed partial class ExecutionMap
             }
             calls[returnStack] = null;
         }
-        if (instruction is { Operation: LoadX, Mode: AddressMode.ZeroPage } &&
+        if (instruction is { Operation: LoadX or StoreAccumulatorZeroPage, Mode: AddressMode.ZeroPage } &&
             calls[registers.StackPointer] is { } activeCall)
         {
             next.ActiveCalls.Add(activeCall);

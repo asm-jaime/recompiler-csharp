@@ -96,8 +96,14 @@ Level 3 progress
   the live veto. 60 right, 49 down and 49 up committed. 45 left and 8 up
   blocked. The separate A probe still stops at DMC on 610. The world
   lookup, scheduling and drawing remain in the timed game.
+
+  Missing Drawn event for the scalar actor now covers multiple sprite
+  copies until the outer drawing routine returns. An unrelated helper
+  invocation is excluded. All 357 tests passed. Fresh cell-draw/ verified
+  34 facts and all five files. cell-draw-caller/ matched 2372 sprite
+  positions, destinations and source positions against baseline RAM.
   Next red test
-    scalar_drawing_should_follow_each_sprite_until_the_outer_call_returns
+    rule_guide_should_link_live_calls_portable_code_and_the_timed_edit_point
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
