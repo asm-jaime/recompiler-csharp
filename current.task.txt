@@ -1,5 +1,6 @@
-TASK  Complete typed gameplay and generate executable C# with composable DLL mods
-STATUS  Prepared 2026-12-16. Baseline 43ee4e9. Implementation has not started.
+TASK  Share readable executable C#, typed gameplay and DLL mods across NES and Genesis
+STATUS  Prepared 2026-12-16. NES baseline 43ee4e9. Genesis reference 8c40b1a.
+        Implementation has not started. The user handles project and folder renaming.
 
 Goal
   A C# developer can follow input through a live object, a decision, an update
@@ -8,7 +9,7 @@ Goal
   paths and preserves the cartridge's behavior with no mods. Two independent
   mods can coexist, or the loader explains what the user must resolve.
 
-  Deliver levels 3 through 8 below. Complete typed gameplay as part of this
+  Deliver levels 3 through 9 below. Complete typed gameplay as part of this
   task. Carry a real movement rule through every level. Finish the remaining
   acceptance checks too. A design, an intermediate representation, a generated
   explanation or a working single-mod demonstration alone is insufficient.
@@ -30,6 +31,30 @@ Start here
   Keep the prior skill trial separate. No runtime source compilation, compiler
   service, hot reload or in-game mod build. The modder builds the DLL. The
   recompiler and tests may still use Roslyn. Keep reference/ test-only.
+
+Shared design from the first change
+  Target NES / Famicom / Dendy and Sega Genesis / Mega Drive. Read level 9
+  before designing level 3. Inspect ../recompiler-genesis-to-csharp read-only,
+  especially starting.point.txt, src/Recompiler.Core/{RecompilationPipeline,
+  FieldGrouping}.cs and src/GenesisRecompiler/Pipeline/GenesisPipeline.cs.
+  Keep the sibling's working tree, tasks and release independent. Use paths
+  relative to this checkout so the user's rename does not affect the build.
+
+  Put common analysis, structuring, naming, typed models, C# emission and
+  mod composition in one shared implementation. Use target adapters for
+  decoding, machine semantics, discovery evidence, runtime operations and
+  verification. Reuse the existing generic pass design where it fits. Test
+  the shared representation with both byte and wider operations from day one.
+  A common pass must work without importing either console's runtime types.
+  Keep target-specific evidence such as NES sprite DMA behind the adapter.
+
+  Apply readability to every supported routine, including menus, scoring,
+  timers, object updates and resource handling. Gameplay is the first proof.
+  Start from decoded code and effect metadata. Existing generated projects can
+  be regenerated from their verified inputs. Do not assume arbitrary C# text
+  retains the original control flow, names, types, data layouts or intent.
+  Report which transformations were proven, inferred, named by the user or
+  left as executable fallback. Keep device interactions explicitly ordered.
 
 First change
   Start with this failing NUnit test in tests/NesRecompiler.Tests
@@ -169,7 +194,60 @@ First change
   on compatible targets and actionable diagnostics for missing or incompatible
   targets. Reuse an existing v1 DLL unchanged. Test migration, bypass and undo.
 
-Real acceptance runs
+9. Integrate Sega Genesis / Mega Drive and prove shared recovery
+  Deliver one recompiler distribution that accepts either target and produces
+  a standalone C# game. Support explicit target selection, reject ambiguous
+  images with a useful diagnostic and preserve existing NES commands. Expose
+  the selected console, region and timing in every report. Keep target-specific
+  CLI features, asset workflows, save handling and legacy mod contracts usable.
+
+  9a. Inventory the existing Genesis implementation and its tests, notices,
+  dependencies and supported inputs. Preserve a reproducible baseline from
+  the recorded revision. Reuse its decoder, RoutineMap, data passes, fallback
+  writer, runtime and host through a versioned component or a one-time source
+  migration into this project with provenance and tests. Choose the approach
+  that keeps one maintained implementation per concern. No edits in the sibling,
+  sibling ProjectReference, absolute paths or second checkout required to build,
+  test, publish or run. Retain applicable notices. Avoid rebuilding the 68000
+  backend or maintaining a second copy of levels 3 through 8.
+
+  9b. Add a failing cross-target test
+    shared_recovery_should_emit_the_same_typed_rule_for_6502_and_68000
+  Hand-assemble two small programs with equivalent indexed movement, a branch,
+  a helper call and a veto. Decode both with their actual front ends. Check
+  that the same passes recover the same logical rule and emit executable C#.
+  Vary addresses and register choices. Exercise a second example outside
+  movement, such as a timer or score update. Change one shared transformation
+  and verify that both targets use it. A launcher calling two independent
+  generators or two sets of canned C# examples does not meet this check.
+
+  Carry widths, signedness, wrapping, byte order, alignment, partial register
+  writes, condition codes, address spaces, memory effects, instruction origins,
+  timing and resume points through the common representation. Test differing
+  overflow and byte order explicitly. Keep NES mapper aliases and interrupts,
+  Genesis 68000 exceptions, nonlocal returns, verified RAM code and VDP,
+  Z80, sound and DMA behavior in their target implementations. Compare each
+  program with its own baseline and test reference at its observable boundaries.
+  Only compare shared logical outcomes across consoles.
+
+  9c. Run a supported Genesis homebrew game as well as the NES cases below.
+  Demonstrate an executed structured routine, live typed fields, an independent
+  precompiled mod, composition, conflict diagnostics, regeneration and undo
+  on Genesis. Where both games expose the same capability, run one unchanged
+  modifier DLL with separate verified image profiles. Reject unsupported
+  bindings clearly. Preserve genesis.player-two/1 and genesis.sprite-color/1
+  as well as nes.gameplay/1. Keep platform-specific hooks out of the common API.
+
+  Run the Genesis vector and regression suites, example replays and comparator
+  using the selected Genesis NTSC or PAL profile. Compare the same input on
+  the previous and new Genesis builds. Report CPU, memory, video and sound
+  coverage and any pre-existing independent-core differences separately.
+  Keep Dendy checks specific to NES. Test the packaged CLI for both platforms
+  and build both generated projects in isolation without either checkout.
+  Include a table of shared passes, target-specific responsibilities, actual
+  execution coverage, fallbacks and remaining gaps per target.
+
+NES acceptance runs
   Battle City is the primary comparison. Read ignored artifacts/movement-demo/
   README.txt, main, second, probe400, probe720, probe406 and aliases.json when
   available. Use the locally verified image, Dendy, --trace 900 --probe-frame
@@ -191,7 +269,7 @@ Real acceptance runs
 
 Completion and handoff
   Build standalone games, generated Facts and separate mod projects outside
-  the checkout. On matched runs compare ram.bin, frames.log, events.log,
+  the checkout. On matched NES runs compare ram.bin, frames.log, events.log,
   pixels.bin and audio.pcm byte for byte for baseline, unchanged typed rule,
   bypass and undo. Compare edited runs against their expected effects. Run
   the independent Dendy comparator and report actual coverage and deviations.

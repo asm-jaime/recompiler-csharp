@@ -7,6 +7,12 @@ Goal
   the game code. A C# runtime supplies the console hardware. A reference emulator is a test tool.
   Target Dendy explicitly. Make the selected console timing visible in every comparison.
 
+  Planned second target is Sega Genesis / Mega Drive. Share recovery of
+  readable executable C#, typed gameplay and mod composition across targets.
+  Keep CPU semantics, device behavior, timing and verification specific to
+  each console. Keep the build independent of any sibling checkout. The
+  working baseline and commands below describe the NES implementation.
+
 Priorities
   1. Equal. Prove CPU state, memory operations, timing and observable output with tests.
   2. Readable. Recover routines, named data and structured control flow where supported by evidence.
