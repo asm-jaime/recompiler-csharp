@@ -32,7 +32,6 @@ coverage/
 tools/bizhawk*/
 tools/oracle-vectors/
 resources.roms*/
-/resources.roms
 resources.games.*/
 captures/
 *.pcm

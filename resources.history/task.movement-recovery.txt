@@ -159,7 +159,7 @@ Reference and baseline
   GUIDs, timers or coordinate conversions without evidence.
 
 First experiment
-  1. Use resources.roms/Battle City (J) [!].nes from the local NESMerge.tsv.
+  1. Use resources.games.nes/Battle City (J) [!].nes from the local NESMerge.tsv.
      Only cartridge loading has been checked. Verify the image hash locally.
      Generate a baseline, build the standalone game and reach active gameplay.
      Use --play --input-log FILE or deterministic input changes. Recompile into
