@@ -256,3 +256,13 @@ Live actors and independent rules
   could fall back to live flags. Read source= for the timed caller and
   edit= for the portable rule. A watch lists a rule only when that
   instruction performs the write. A later store can be separate.
+
+  Sort recovery.tsv by Visits to find frequently executed code in the
+  generation trace. Compare CPU and all three PRG offsets. Two rows can
+  share an opcode and fetch different operands after a bank switch.
+  Rule identifies a binding. Check --coverage for calls on a given run.
+  Adapter supplies timed inputs. Hardware marks other fixed sites with
+  observed device accesses. Fallback keeps the timed instruction, including
+  banked mappings and split fetches. DeviceAccesses counts observed CPU
+  accesses to ports and mapper writes outside DMA. Source links each row
+  to the timed instruction. Unseen paths have no visit evidence.

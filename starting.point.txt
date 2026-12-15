@@ -151,7 +151,10 @@ Working baseline
   actor types and fields. See howto.readable-output.txt.
 
   With --record, add --coverage FILE to count completed rule calls
-  and live fallback reasons after any checkpoint replay.
+  and live fallback reasons after any checkpoint replay. Use --break-rule
+  "RULE" with a name from that file to stop before the bound instruction.
+  Compare with recovery.tsv for generation trace visits per mapped fetch,
+  observed device accesses and instructions left in timed code.
   Read Rules/README.txt when generated. It links the portable methods to
   timed calls and observers. A source edit needs a rebuild. --original
   still executes the compiled source. Keep an unedited build for comparison.

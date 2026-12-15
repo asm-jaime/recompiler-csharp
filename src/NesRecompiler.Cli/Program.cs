@@ -149,6 +149,7 @@ try
 
         Recovered decisions
           See Contracts/README.txt for typed DLLs and the independent Extra project when available.
+          recovery.tsv groups discovery visits by PC and mapped bytes. Compare with --coverage after building.
           Open Rules/README.txt when present. Game.csproj builds the C# under Rules/.
           Use --coverage FILE during recording to list executed rules. Pass --break-rule "NAME"
           on another recording to stop before a rule. Use its exact Rule column, including spaces.

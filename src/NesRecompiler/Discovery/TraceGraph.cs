@@ -7,6 +7,8 @@ internal sealed class TraceSite(Instruction instruction, ushort pc)
 {
     public Instruction Code { get; } = instruction;
     public ushort Pc { get; } = pc;
+    public long Visits { get; set; }
+    public long DeviceAccesses { get; set; }
     public ushort NextPc => (ushort)(Pc + Code.NextAddress - Code.Address);
     public ushort TakenPc => (ushort)(NextPc + (sbyte)Code.Operand);
     public string Id => $"{Code.ProgramOffset:X5}_{Pc:X4}";
@@ -82,6 +84,7 @@ public sealed partial class ExecutionMap
             next = new TraceSite(instruction, pc);
             sites.Add(key, next);
         }
+        next.Visits++;
         if (site?.Code.Operation == ReturnFromSubroutine)
         {
             site.Destinations.TryAdd((registers.Y, next), frame);

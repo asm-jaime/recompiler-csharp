@@ -570,8 +570,19 @@ Levels 6 and 7 in parallel with live recovery
   Checked all 38 edit paths and broke on ProposeX and BelowFirstMinimum
   at frame 415, with 15 at the veto comparison. Unknown names fail.
 
+  Missing recovery.tsv failed the mapped fetch test. Count visits and
+  device accesses separately for each complete mapping, even at the
+  same CPU and opcode address. Split MMC3 operands remained timed.
+  All 416 tests passed. Fresh profile-city and profile-auto matched 39
+  facts each and both recordings. Each made 6099 rule calls on main,
+  5967 on second. profile-bomber matched 34 facts and 6912 calls.
+  profile-lode matched 33 facts. Of 10029 bound visits, 10027 called
+  a rule and two used live flags on TestY. All five files matched
+  every Dendy baseline. Most visits remain in timed code. Investigate
+  the high-frequency wait and counter loops separately.
+
   Next red test
-    recovery_report_should_count_visits_per_mapped_fetch_and_keep_split_operands_in_timed_fallback
+    script_should_separate_executed_rules_device_accesses_and_timed_fallback_by_genesis_instruction
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

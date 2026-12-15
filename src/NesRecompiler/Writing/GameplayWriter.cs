@@ -64,6 +64,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
         }
         files["branches.tsv"] = Branches();
         WriteRuleGuide(files);
+        WriteRecoveryReport(files);
         foreach (var (name, role, site) in sites)
         {
             var code = site.Code;

@@ -6,6 +6,50 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void recovery_report_should_count_visits_per_mapped_fetch_and_keep_split_operands_in_timed_fallback()
+    {
+        // Arrange
+        var image = new NromImage(2);
+        image.Bytes[6] = 0x40;
+        Array.Fill(image.Bytes, (byte)2, 16, 32768);
+        Convert.FromHexString("00E000E000E0").CopyTo(image.Bytes, 16 + 0x7FFA);
+        Convert.FromHexString("A9078D0080A9018D018020FF9F8520A9028D018020FF9F85214C19E0").CopyTo(image.Bytes, 16 + 0x6000);
+        image.Bytes[16 + 0x1FFF] = 0xA9;
+        Convert.FromHexString("2A60").CopyTo(image.Bytes, 16 + 0x2000);
+        Convert.FromHexString("3860").CopyTo(image.Bytes, 16 + 0x4000);
+        var banked = NromCartridge.FromINes(image.Bytes);
+        var mirrors = Cartridge("20 0d 80 a9 00 85 20 20 0d c0 4c 0a 80 a5 20 d0 02 e6 20 60");
+        var files = Trace(banked, 1);
+        var program = CompileGameSources(files);
+        var baseline = new SourceCompiler().Compile(new NesPipeline().CompileGame(banked).Source);
+        List<BusAccess> Run(IRecompiledProgram game, List<byte> loads)
+        {
+            var console = DendyConsole.PowerOn(banked);
+            var bus = new List<BusAccess>();
+            console.Cpu.BusAccessed += bus.Add;
+            console.AfterInstruction(0x1FFF, (frame, pc, offset, ram, state) => loads.Add(state.Accumulator));
+            console.RunFrame(game);
+            return bus;
+        }
+
+        // Act
+        var loads = new List<byte>();
+        var actual = Run(program, loads);
+        var expected = Run(baseline, []);
+        var mirrored = Trace(mirrors, 1);
+
+        // Assert
+        Assert.That(actual, Is.EqualTo(expected));
+        Assert.That(loads, Is.EqualTo(new[] { 42, 56 }));
+        var report = files["recovery.tsv"];
+        Assert.That(report, Does.Contain("NES\tDendy\t9FFF\t01FFF\t02000\t\t1\tFallback\tSplit fetch")
+            .And.Contain("NES\tDendy\t9FFF\t01FFF\t04000\t\t1\tFallback\tSplit fetch")
+            .And.Contain("NES\tDendy\tA001\t02001\t\t\t1\tFallback\tBanked mapping"));
+        Assert.That(mirrored["recovery.tsv"], Does.Contain("800F\t0000F\t00010\t\t1\tRule\tUpdate_00011_8011.CanUpdateFromZeroFlag")
+            .And.Contain("C00F\t0000F\t00010\t\t1\tRule\tUpdate_00011_C011.CanUpdateFromZeroFlag"));
+    }
+
+    [Test]
     public void rule_breakpoints_and_watches_should_name_the_executing_edit_and_preserve_checkpoint_replay_across_dma()
     {
         // Arrange

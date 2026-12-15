@@ -63,6 +63,8 @@ internal sealed partial class GameplayWriter
             "To stop before a rule, pass --break-rule with its exact Rule from --coverage. Quote names with spaces.",
             "Keep a clean copy for comparison. --original still runs your compiled source edits.",
             "",
+            "recovery.tsv counts traced instructions by mapped bytes. Rule and Adapter describe generated bindings.",
+            "Use --coverage on the generated game for actual calls and live fallbacks.",
             "For live events, construct the observer with the game's DendyConsole before running frames.",
             "The paths below start at the project root. See decisions.tsv for the original instructions.",
             "Unresolved/ contains unvisited code. These bindings describe possible calls on that path."

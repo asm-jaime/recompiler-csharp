@@ -65,6 +65,10 @@ public sealed partial class ExecutionMap
         operandRead = false;
         if (active != null && dmaRemaining == 0 && access.Address >= 0x2000)
         {
+            if (site != null && (access.Address <= 0x4017 || access is { Address: >= 0x8000, Kind: BusAccessKind.Write }))
+            {
+                site.DeviceAccesses++;
+            }
             ObservePort(active, access, data);
         }
         if (access is { Address: 0x4014, Kind: BusAccessKind.Write })
