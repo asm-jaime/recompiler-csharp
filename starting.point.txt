@@ -2,10 +2,11 @@ recompiler-csharp
 =================
 
 Goal
-  Turn the program in a player's NES / Famicom / Dendy cartridge image into a standalone
-  C# project that a person can read, change, build and play. The generated methods execute
+  Turn retro games into standalone C# projects that people can read, change,
+  build and play. Extend support to more consoles over time. The generated methods execute
   the game code. A C# runtime supplies the console hardware. A reference emulator is a test tool.
-  Target Dendy explicitly. Make the selected console timing visible in every comparison.
+  For NES / Famicom / Dendy, target Dendy timing explicitly. Make the selected
+  console timing visible in every comparison.
 
   The root solution also builds Sega Genesis / Mega Drive. Run dotnet test
   for both suites. Each target has its own CLI, runtime, host and reference

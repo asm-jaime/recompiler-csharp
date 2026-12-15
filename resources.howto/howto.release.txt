@@ -18,7 +18,7 @@ The verifier also checks RAM differences, instruction lookups, the
 standalone mod release script, both no-mods launchers and undo.
 No game assets or machine trust files belong in the packages.
 
-For a local Codex test, extract nes-recompiler-skill.zip into a fresh
+For a local agent test, extract nes-recompiler-skill.zip into a fresh
 skills folder. From nes-recompiler/ run scripts/install.py with Python.
 Without arguments it prints the expected per-user executable path. Use
 --from-dir with the absolute path of the release and --destination with

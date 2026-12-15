@@ -1,13 +1,15 @@
-# NES & Sega Genesis to C#
+# Retro Games to C#
 
-Recompile a supported ROM into a **standalone C# game you can play and mod**.
+Recompile retro games into **standalone C# projects you can play and mod**.
 Change the rules, redraw sprites or build a bot. The game checks your
 original ROM at launch and leaves it untouched.
 
-| Console | Guide | Codex skill |
+## Supported consoles
+
+| Console | Guide | AI agent skill |
 | --- | --- | --- |
-| NES · Famicom · Dendy | [NES guide](NES.md) | [`$nes-recompiler`](skills/nes-recompiler/SKILL.md) |
-| Sega Genesis · Mega Drive | [Genesis guide](resources.howto/howto.genesis-reference.txt) | [`$genesis-recompiler`](skills/genesis-recompiler/SKILL.md) |
+| NES · Famicom · Dendy | [NES guide](NES.md) | [`nes-recompiler`](skills/nes-recompiler/SKILL.md) |
+| Sega Genesis · Mega Drive | [Genesis guide](resources.howto/howto.genesis-reference.txt) | [`genesis-recompiler`](skills/genesis-recompiler/SKILL.md) |
 
 ## Recompile and play
 
@@ -38,9 +40,9 @@ to disable them.
 - **[NES mods](resources.howto/howto.gameplay-mods.txt)** can change game rules and controller input. Open `resources/index.html` to find and edit sprites.
 - **[Genesis mods](resources.howto/howto.genesis-gameplay-mods.txt)** can control player two or recolor sprites. Press F12 to export graphics and sounds for editing.
 
-## Use with Codex
+## AI agent skills
 
-Copy the matching folder from [skills/](skills/) into `~/.codex/skills/`.
-Start a new Codex session in your generated game folder and try this.
+Install the matching [skill folder](skills/) in your coding agent, or point
+it directly at the folder’s `SKILL.md`. Try this in a generated game project.
 
-> $nes-recompiler Find the rule that controls movement speed. Make a reversible mod and compare the same replay with and without it.
+> Find what controls movement speed. Make a reversible mod and compare the same replay with and without it.

@@ -71,7 +71,7 @@ jobs:
           Generated game releases include play-no-mods.bat and play-no-mods.sh for a single session
           without gameplay DLLs. Existing nes.gameplay/1 mods remain compatible.
 
-          Extract nes-recompiler-skill.zip into your Codex skills directory for guided modding,
+          Extract nes-recompiler-skill.zip into your coding agent's skills directory for guided modding,
           replay analysis and two nes.gameplay/1 examples. The skill can install the matching CLI.
 
           Building games and mods needs the .NET 10 SDK. Windowed play needs SDL2.

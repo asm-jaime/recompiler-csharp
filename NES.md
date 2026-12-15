@@ -18,7 +18,7 @@ or PowerShell `Get-FileHash`. Extract the entire archive into a new directory.
 | --- | --- |
 | `nes-recompiler-linux-x64.zip` | Self-contained `nes-recompile` and project templates |
 | `nes-recompiler-win-x64.zip` | Self-contained `nes-recompile.exe` and project templates |
-| `nes-recompiler-skill.zip` | Codex skill, installer, RAM and PRG lookups, two mod templates |
+| `nes-recompiler-skill.zip` | AI agent skill, installer, RAM and PRG lookups, two mod templates |
 
 From the extracted CLI folder on Linux, run the commands below. On Windows
 use `.\nes-recompile.exe` in PowerShell. Keep the output outside the extracted
@@ -36,10 +36,10 @@ Windowed play needs SDL2. For headless testing replace `--play` with
 `--record before 600 100=08 110=00`. This presses Start at frame 100 and
 releases it at 110. Adjust the inputs to reach the scene of interest.
 
-For Codex, extract the skill ZIP into `~/.codex/skills/` (or your configured
-skills directory). Start a new session in the generated game and ask
-`$nes-recompiler` to investigate a gameplay rule, build a mod and compare
-the original and changed runs. The skill works without the source checkout.
+Extract the skill ZIP into your coding agent’s skills directory or ask it
+to read `nes-recompiler/SKILL.md` from the extracted folder. Keep the
+scripts and references alongside it. The skill works without the source checkout.
+
 Run `python3 scripts/install.py --from-dir /path/to/release` from inside the
 skill for offline CLI installation, or use `--install` for the matching GitHub
 release. Both verify the archive. Use Python 3.9+ or `py -3` on Windows.
