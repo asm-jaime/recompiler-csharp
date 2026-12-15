@@ -71,9 +71,11 @@ public sealed partial class MovementSource
                     return new Result(actor with { Position = target }, Outcome.Committed);
                 }
 
+            {{AlignmentProperties(alignment)}}
+
                 public Position Align(Position position)
                 {
-                    var aligned = unchecked(({{type}})((position.{{alignment.Axis}} + {{alignment.Bias}}) & {{alignment.Mask}}));
+                    var aligned = unchecked(({{type}})((position.{{alignment.Axis}} + Bias{{alignment.Axis}}) & Mask{{alignment.Axis}}));
                     return position with { {{alignment.Axis}} = aligned };
                 }
 
@@ -85,6 +87,19 @@ public sealed partial class MovementSource
             }
             """;
     }
+
+    private string AlignmentProperties(TurnAlignment alignment) => $$"""
+            public {{model.CoordinateType}} Bias{{alignment.Axis}} => {{CoordinateLiteral(alignment.Bias)}};
+            public {{model.CoordinateType}} Mask{{alignment.Axis}} => {{CoordinateLiteral(alignment.Mask)}};
+        """;
+
+    private string CoordinateLiteral(int value) => model.CoordinateBits switch
+    {
+        8 => unchecked((byte)value).ToString(),
+        16 => unchecked((ushort)value).ToString(),
+        32 => unchecked((uint)value).ToString(),
+        _ => throw new NotSupportedException()
+    };
 
     private string ProposalMethod()
     {
@@ -142,14 +157,17 @@ public sealed partial class MovementSource
                     return proposedX;
                 }
 
+            {{AlignmentProperties(horizontal)}}
+            {{AlignmentProperties(vertical)}}
+
                 public Actor Turn(Actor actor)
                 {
                     var position = actor.Position;
                     if (NeedsAlignment(actor.Facing, actor.Request))
                     {
                         position = new Position(
-                            unchecked(({{model.CoordinateType}})((position.X + {{horizontal.Bias}}) & {{horizontal.Mask}})),
-                            unchecked(({{model.CoordinateType}})((position.Y + {{vertical.Bias}}) & {{vertical.Mask}})));
+                            unchecked(({{model.CoordinateType}})((position.X + BiasX) & MaskX)),
+                            unchecked(({{model.CoordinateType}})((position.Y + BiasY) & MaskY)));
                     }
                     return actor with { Position = position, Facing = actor.Request };
                 }

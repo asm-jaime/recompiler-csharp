@@ -5,6 +5,65 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void turn_alignment_should_share_bias_and_mask_per_axis_and_leave_reversals_untouched()
+    {
+        // Arrange
+        var cartridge = TwoAxisTurn();
+        var files = Trace(cartridge, 4);
+        var loop = TurningActors();
+        var guarded = Trace(loop, 4);
+        const string path = "Rules/Actor_0300_0310/Movement.cs";
+        files[path] = files[path].Replace("BiasX => 4", "BiasX => 5").Replace("MaskY => 248", "MaskY => 240");
+        guarded[path] = guarded[path].Replace("BiasY => 4", "BiasY => 0").Replace("x + delta", "x + delta * 3");
+        var program = CompileGameSources(files, """
+            using NesRecompiler.Runtime;
+            using Recovered.Actor_0300_0310;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var movement = new Movement();
+                    var actor = new Actor(0, Direction.Right, Direction.Up, new Position(19, 22));
+                    record(movement.Turn(actor).Position.ToString());
+                }
+            }
+            """, out var observe);
+        var values = new List<string>();
+        var console = DendyConsole.PowerOn(cartridge);
+        var second = DendyConsole.PowerOn(loop);
+        var secondProgram = CompileGameSources(guarded);
+        var calls = new List<string>();
+        console.Cpu.RuleCompleted += visit => calls.Add(visit.Rule.Split('.').Last());
+        console.FrameStarting += (frame, ram, pads) =>
+        {
+            if (frame == 3)
+            {
+                ram[0x340] = 1;
+                ram[0x300] = 19;
+                ram[0x310] = 22;
+            }
+        };
+
+        // Act
+        observe(console, values.Add);
+        console.RunFrame(program);
+        console.RunFrame(program);
+        var turn = (console.Peek(0x300), console.Peek(0x310));
+        console.RunFrame(program);
+        second.RunFrame(secondProgram);
+        second.RunFrame(secondProgram);
+
+        // Assert
+        Assert.That(turn, Is.EqualTo((25, 16)));
+        Assert.That(values.Single(), Is.EqualTo("Position { X = 24, Y = 16 }"));
+        Assert.That((console.Peek(0x300), console.Peek(0x310)), Is.EqualTo((18, 22)));
+        Assert.That(calls.Where(name => name.StartsWith("Bias") || name.StartsWith("Mask")),
+            Is.EqualTo(new[] { "BiasX", "MaskX", "BiasY", "MaskY" }));
+        Assert.That((second.Peek(0x300), second.Peek(0x310)), Is.EqualTo((22, 16)));
+    }
+
+    [Test]
     public void timed_movement_should_share_axis_arithmetic_and_keep_carry_and_interior_resume_exact()
     {
         // Arrange

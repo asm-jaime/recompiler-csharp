@@ -179,8 +179,8 @@ Working baseline
   For a guarded NROM actor loop with an indexed request, alignment,
   two delta tables, a per-slot veto and direct sprite copies, see
   Rules/<actor>/Movement.cs and Recompiled/<actor>/LiveActors.cs.
-  The generated game calls CanMove at the original branch. Rules/ alone
-  builds with .NET. See howto.readable-output.txt for scope and limits.
+  The game shares the alignment values, ProposeX, ProposeY and CanMove.
+  Rules/ alone builds with .NET. See howto.readable-output.txt for scope and limits.
 
   A supported perpendicular turn can produce Movement.Turn, Update and
   LiveActors for a separate turn routine and two ordered checks.

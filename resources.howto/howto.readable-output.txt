@@ -196,9 +196,14 @@ Live actors and independent rules
   Copy Rules/ into an empty .NET 10 class library to use Movement.Update
   with Actor and World values. Supply the slots with nonzero veto bytes
   in World.BlockedSlots. Use Movement.Draw for the direct drawing copy.
-  The original game executes the CanMove predicate in Movement.cs on the
-  original flags at the branch. The other steps still execute through
-  timed instructions. To change this predicate in the game, rebuild it.
+  The game calls CanMove on the live branch flags. Both this loop and
+  the separate turn routine share the bias and mask for each aligned
+  axis with Movement.cs. A bias rounds the coordinate before masking.
+  ProposeX and ProposeY add signed table steps to the live coordinates.
+  Both methods run on every proposal, even on the stationary axis. The
+  timed version keeps both table reads, the addition flags and separate
+  writes. An incoming carry resumes the original CPU addition. Rebuild
+  Game.csproj to use source edits. See Rules/README.txt for call sites.
   The separate Gameplay/Rule.cs v1 mod still controls only the X store.
 
   For two ordered range checks, see Rules/<actor>/StepChecks.cs and
@@ -229,3 +234,8 @@ Live actors and independent rules
   without that event, including for other slots. In that case Request is
   Unknown. Finished reports a veto or a completed pair of writes. A turn
   in a frame with no proposal can still change facing and alignment.
+
+  LiveActors.Attempted groups the turn when known, proposal, check bytes,
+  veto and final position for one slot. A missing check is null. Compare
+  BeforeTurn with Proposal.Actor to measure alignment. DeltaX and DeltaY
+  describe the signed movement after alignment, including byte wrap.

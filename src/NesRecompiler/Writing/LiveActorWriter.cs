@@ -8,7 +8,8 @@ internal sealed partial class GameplayWriter
 {
     private void WriteLiveActors(Dictionary<string, string> files, ActorStorage storage, string actor)
     {
-        if (new ActorLoopRecovery(map).Find(storage, actor) is not { } loop)
+        if (new ActorLoopRecovery(map).Find(storage, actor) is not { } loop ||
+            Operations.ContainsKey(storage.X.Load.Code) || Operations.ContainsKey(storage.Y.Load.Code))
         {
             return;
         }
@@ -25,8 +26,10 @@ internal sealed partial class GameplayWriter
             }
             """;
         Operations.Add(branch.Code, $"machine.BranchIfNotEqual(0x{branch.Code.Operand:X2}, !{member}.CanMove(blocked: !machine.Zero));");
+        BindProposals(storage, actor, member);
+        BindAlignment(loop.Align, loop.Model.Alignment.Axis, actor, member);
         Record(actor, "CanMove", branch);
-        summary.Add($"Rules/{actor}/Movement.cs runs independently. The timed game calls CanMove at the veto branch.");
+        summary.Add($"Rules/{actor}/Movement.cs runs independently. The timed game shares alignment and proposals and calls CanMove at the veto branch.");
         files[$"Recompiled/{actor}/LiveActors.cs"] = Observer(storage, loop, source);
         summary.Add($"See Recompiled/{actor}/LiveActors.cs for live selection, proposals, results and drawing copies.");
         summary.Add($"Rules/{actor}/Values.cs defines immutable snapshots. A slot may have another occupant next frame.");

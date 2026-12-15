@@ -107,6 +107,9 @@ internal sealed partial class GameplayWriter
                 else
                 {
                     guide.Add("    Movement.Update takes one actor and returns the result of a requested step.");
+                    guide.Add("    A turn adds the listed bias and applies the mask to align that axis.");
+                    guide.Add("    Edit ProposeX or ProposeY to change the signed step. Both run even for a zero delta.");
+                    guide.Add("    A resumed addition with carry set uses the original instruction.");
                     guide.Add($"  {live}/LiveActors.cs");
                     guide.Add("    LiveActors.Selected gives the slot and request. Compare Proposed with Finished.");
                     guide.Add("    A slot can be reused. A missing request does not establish why a slot stopped.");
@@ -114,8 +117,6 @@ internal sealed partial class GameplayWriter
             }
             if (files.ContainsKey($"{rules}/Attempt.cs"))
             {
-                guide.Add("    Edit ProposeX or ProposeY to change the signed step. Both run even for a zero delta.");
-                guide.Add("    A resumed addition with carry set uses the original instruction.");
                 guide.Add($"  {rules}/Attempt.cs");
                 guide.Add("    LiveActors.Attempted joins BeforeTurn, Proposal and Result for one attempt.");
                 guide.Add("    Turned compares headings. Aligned marks the alignment path. Missing turn evidence stays null.");

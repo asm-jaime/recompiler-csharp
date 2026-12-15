@@ -51,11 +51,9 @@ internal sealed partial class GameplayWriter
         bindings.Add((actor, "Movement.NeedsAlignment", branch));
         Operations.Add(turn.Compare.Code, $"machine.CompareForBranch({Read(turn.Compare.Code)});");
         Operations.Add(branch, $"machine.BranchOnComparison(0x{branch.Opcode:X2}, 0x{branch.Operand:X2}, (value, request) => {member}.SkipAlignment(machine, value, request));");
-        foreach (var (axis, addition) in new[] { ("X", storage.X.Load.Code), ("Y", storage.Y.Load.Code) })
-        {
-            Operations.Add(addition, $"machine.AddDisplacement({Read(addition)}, {member}.Movement.Propose{axis});");
-            bindings.Add((actor, $"Movement.Propose{axis}", addition));
-        }
+        BindProposals(storage, actor, $"{member}.Movement");
+        BindAlignment(turn.AlignX, Axis.X, actor, $"{member}.Movement");
+        BindAlignment(turn.AlignY, Axis.Y, actor, $"{member}.Movement");
         Record(actor, "BeforeTurn", turn.Facing);
         Record(actor, "Request", turn.Request);
         Record(actor, "Reverse", turn.Reverse);
@@ -68,6 +66,29 @@ internal sealed partial class GameplayWriter
         summary.Add("The game calls NeedsAlignment on turns and ProposeX and ProposeY with signed steps. Timing and eligibility for a step remain in Recompiled/.");
         summary.Add($"Recompiled/{actor}/LiveActors.cs exposes selection at the turn, proposals and paired store results.");
         summary.Add("A missing turn this frame leaves Request unknown. A turn alone does not imply a proposal.");
+    }
+
+    private void BindProposals(ActorStorage storage, string actor, string movement)
+    {
+        foreach (var (axis, addition) in new[] { ("X", storage.X.Load.Code), ("Y", storage.Y.Load.Code) })
+        {
+            Operations.Add(addition, $"machine.AddDisplacement({Read(addition)}, {movement}.Propose{axis});");
+            bindings.Add((actor, $"Movement.Propose{axis}", addition));
+        }
+    }
+
+    private void BindAlignment(TraceSite load, Axis axis, string actor, string movement)
+    {
+        var bias = load.Next!.Next!;
+        var mask = bias.Next!;
+        foreach (var (property, site) in new[] { ($"Bias{axis}", bias), ($"Mask{axis}", mask) })
+        {
+            var code = site.Code;
+            var operand = $"machine.Immediate(0x{code.Opcode:X2}, 0x{code.Operand:X2}, {movement}.{property})";
+            Operations.Add(code, $"machine.{code.Operation}({operand});");
+            bindings.Add((actor, $"Movement.{property}", code));
+            Record(actor, property, site);
+        }
     }
 
     private string TurnObserver(ActorStorage storage, Turn turn, RangeCheck first, RangeCheck second, MovementSource source)

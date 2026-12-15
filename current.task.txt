@@ -402,8 +402,15 @@ Levels 6 and 7 in parallel with live recovery
   17 to 18. Fresh named proposal-city passed 39 facts and both matches.
   Each axis ran 653 times on main and 629 on second, no fallbacks.
 
+
+  The alignment edit left the timed result at 17,24. Both turn
+  patterns now share bias and mask per aligned axis and both axis
+  proposals. Verified 25,16 with the edit and a skipped alignment
+  on reversal. Full suite caught an invalid signed mask emitted for
+  uint. Width-specific unsigned literals fixed it. All 396 passed.
+
   Next red test
-    turn_alignment_should_share_bias_and_mask_per_axis_and_leave_reversals_untouched
+    ordered_checks_should_share_early_exits_and_resume_on_live_flags_after_interrupt
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
