@@ -25,7 +25,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
         }
         foreach (var decision in new ReturnedRecovery().Find(map))
         {
-            Returned(decision);
+            Returned(files, decision);
         }
         WriteActors(files);
         WriteCellActors(files);
@@ -126,7 +126,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
         };
     }
 
-    private void Returned(ReturnedDecision decision)
+    private void Returned(Dictionary<string, string> files, ReturnedDecision decision)
     {
         var key = "ChooseAction_" + decision.Dispatch.Id;
         var name = Symbol(key, key);
@@ -150,6 +150,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
         var storedFields = "";
         if (storage != null)
         {
+            WriteLiveActions(files, name, decision, storage);
             Record(name, "Index", storage.Index);
             Record(name, "RestoreX", storage.RestoreX);
             Record(name, "RestoreY", storage.RestoreY);

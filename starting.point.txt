@@ -116,6 +116,11 @@ Working baseline
   timed calls and observers. A source edit needs a rebuild. --original
   still executes the compiled source. Keep an unedited build for comparison.
 
+  For a returned action with a shared selector and matching restores
+  and stores, follow LiveActions.Returned and Saved. The game calls
+  ActionRule.TestX and TestY when it reaches the corresponding comparisons.
+  Other conditions affect the choice and the final stored position.
+
   For a fixed NROM loop with separate indexed fields, the timed game
   uses Rules/<decision>/IndexedStep.cs for its branch and arithmetic.
   Two consecutive high-bit, zero and minimum checks on paired stores

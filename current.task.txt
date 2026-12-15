@@ -108,8 +108,18 @@ Level 3 progress
   The renamed fixture compiled and every veto link resolved to CanMove,
   including unvisited code. All 358 tests passed. Fresh cell-guide/
   passed all 34 facts and the five-file comparison.
+
+  A missing LiveActions observer now links a returned action to the stored
+  slot. Typed TestX and TestY run on timed CPY branches. Editing TestX
+  reversed the fixture result and exercised wrap. All 359 tests passed.
+  Fresh returned/ Lode Runner on Dendy passed 33 facts and matched five
+  files. returned-caller/ matched 552 choices and 552 saved coordinates
+  against baseline. Only 84 changed coordinates. 609 structured branches
+  and two flag fallbacks. The earlier approved guard DLL matched its
+  baseline on all five files. Bypass and undo matched unmodified play.
+  A typed override, other path conditions and drawing remain open.
   Next red test
-    returned_action_should_compare_live_entries_and_follow_the_selected_slot_to_save
+    shared_recovery_should_emit_the_same_typed_rule_for_6502_and_68000
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

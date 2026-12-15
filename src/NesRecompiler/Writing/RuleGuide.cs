@@ -33,6 +33,14 @@ internal sealed partial class GameplayWriter
             var live = $"Recompiled/{name}";
             guide.Add("");
             guide.Add($"Recovered.{name}");
+            if (files.ContainsKey($"{rules}/ActionRule.cs"))
+            {
+                guide.Add($"  {rules}/ActionRule.cs");
+                guide.Add("    TestX and TestY compare coordinates. Other branches can skip a comparison or change the action.");
+                guide.Add($"  {live}/LiveActions.cs");
+                guide.Add("    LiveActions.Returned reports the choice before dispatch. Saved gives the later stored position.");
+                guide.Add("    An action names a possible effect. The coordinates can remain unchanged.");
+            }
             if (files.ContainsKey($"{rules}/IndexedStep.cs"))
             {
                 guide.Add($"  {rules}/IndexedStep.cs");

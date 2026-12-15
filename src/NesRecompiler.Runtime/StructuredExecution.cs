@@ -12,6 +12,12 @@ public sealed partial class RecompiledMachine
         comparison = (Cycles, ProgramCounter, Accumulator, target);
     }
 
+    public void CompareYForBranch(byte target)
+    {
+        CompareY(target);
+        comparison = (Cycles, ProgramCounter, State.Y, target);
+    }
+
     public void BranchOnComparison(byte opcode, byte displacement, Func<byte, byte, bool> choose)
     {
         if (comparison is { } operands && operands.Cycle == Cycles && operands.Next == ProgramCounter)

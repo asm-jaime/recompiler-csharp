@@ -16,15 +16,7 @@ internal sealed partial class GameplayWriter
         }
 
         var branch = decision.Branch.Code;
-        var comparison = branch.Operation switch
-        {
-            Operation.BranchIfCarryClear => UnsignedRelation.Below,
-            Operation.BranchIfCarrySet => UnsignedRelation.AtLeast,
-            Operation.BranchIfEqual => UnsignedRelation.Equal,
-            Operation.BranchIfNotEqual => UnsignedRelation.Different,
-            _ => throw new InvalidOperationException()
-        };
-        var model = new IndexedStep(name, decision.Last, comparison, (byte)decision.Taken.Code.Operand,
+        var model = new IndexedStep(name, decision.Last, Relation(branch), (byte)decision.Taken.Code.Operand,
             (byte)decision.Other.Code.Operand);
         var member = $"Rule_{name}";
         files[$"Rules/{name}/IndexedStep.cs"] = new IndexedStepSource(model).Write();
@@ -48,6 +40,15 @@ internal sealed partial class GameplayWriter
         summary.Add("Run uses ordinary values. The timed loop calls Choose and Advance one instruction at a time.");
         summary.Add("Direct entry at a branch without its comparison uses live flags. An incoming carry uses the CPU addition.");
     }
+
+    private UnsignedRelation Relation(Instruction branch) => branch.Operation switch
+    {
+        Operation.BranchIfCarryClear => UnsignedRelation.Below,
+        Operation.BranchIfCarrySet => UnsignedRelation.AtLeast,
+        Operation.BranchIfEqual => UnsignedRelation.Equal,
+        Operation.BranchIfNotEqual => UnsignedRelation.Different,
+        _ => throw new InvalidOperationException()
+    };
 
     private string Read(Instruction code) =>
         $"machine.ReadOperand(machine.{code.Mode}(0x{code.Opcode:X2}, 0x{code.Operand:X4}))";
