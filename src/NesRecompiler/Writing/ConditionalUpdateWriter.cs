@@ -17,6 +17,7 @@ internal sealed partial class GameplayWriter
         var sites = map.Sites.GroupBy(site => (uint)site.Pc)
             .Where(group => group.Count() == 1).ToDictionary(group => group.Key, group => group.Single());
         var graph = new NesEffects().Lift(sites.Values.Select(site => site.Code));
+        WritePollingLoops(files, sites, graph);
         WriteChoices(files, sites, graph);
         foreach (var update in new ConditionalUpdateRecovery().Discover(graph))
         {
@@ -93,6 +94,35 @@ internal sealed partial class GameplayWriter
                 {{amounts.ProgramMembers()}}
                 }
                 """;
+        }
+    }
+
+    private void WritePollingLoops(Dictionary<string, string> files, Dictionary<uint, TraceSite> sites, EffectGraph graph)
+    {
+        foreach (var loop in new PollingRecovery().Discover(graph))
+        {
+            var read = sites[loop.Read.Address];
+            var branch = sites[loop.Branch.Address];
+            if (Operations.ContainsKey(branch.Code) || loop.Test != null && Operations.ContainsKey(sites[loop.Test.Address].Code))
+            {
+                continue;
+            }
+            var name = $"Poll_{read.Id}";
+            var member = $"Rule_{read.Id}";
+            files[$"Rules/{name}/Poll.cs"] = new PollingSource(loop).Write(name);
+            WriteUpdateAdapter(files, name, member);
+            Record(name, "Read", read);
+            if (loop.Test is { } check)
+            {
+                var test = sites[check.Address];
+                Operations.Add(test.Code, $"machine.And(machine.Immediate(0x29, 0x{test.Code.Operand:X2}, checked((byte)(1 << {member}.Bit))));");
+                bindings.Add((name, "Bit", test.Code));
+                Record(name, "Bit", test);
+            }
+            Operations.Add(branch.Code,
+                $"machine.{branch.Code.Operation}(0x{branch.Code.Operand:X2}, {member}.KeepWaiting(machine.Zero));");
+            bindings.Add((name, "KeepWaiting", branch.Code));
+            Record(name, "Branch", branch);
         }
     }
 

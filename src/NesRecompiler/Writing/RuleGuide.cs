@@ -18,6 +18,7 @@ internal sealed partial class GameplayWriter
             var type = member switch
             {
                 "UseZeroValue" or "WhenZero" or "WhenNonzero" => "Choice",
+                "Bit" or "KeepWaiting" => "Poll",
                 "Value" => "PairedValue",
                 "Update" => "RegisterUpdate",
                 "CanUpdateFromZeroFlag" or "Advance" => "Update",
@@ -92,6 +93,13 @@ internal sealed partial class GameplayWriter
                 }
                 guide.Add("    Pass a Button for one probe. Probes gives the frames. A tie or missing result leaves the association open.");
                 guide.Add("    Evidence belongs to the recording. It cannot identify a later occupant or establish ownership.");
+            }
+            if (files.ContainsKey($"{rules}/Poll.cs"))
+            {
+                guide.Add($"  {rules}/Poll.cs");
+                guide.Add("    ReadsUntilReady takes a read function, a limit and an optional comparison value. Null means the limit expired.");
+                guide.Add("    The game reads once per iteration. KeepWaiting uses the live zero flag. A changed Bit also changes the accumulator.");
+                guide.Add("    The limit applies only to standalone calls. The game can keep waiting indefinitely.");
             }
             if (files.ContainsKey($"{rules}/Choice.cs"))
             {

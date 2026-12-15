@@ -596,8 +596,16 @@ Levels 6 and 7 in parallel with live recovery
   stale register bits, unrelated registers and different back edges.
   All 418 tests passed. Host binding follows separately.
 
+  The Dendy test counted zero polling calls. Bound Bit to the checked
+  immediate and KeepWaiting to the live branch. The editable test
+  finished in one read instead of two. Both interior flag entries
+  worked. All 419 tests passed. wait-city called KeepWaiting 3719869
+  times on main and 3729109 on second. wait-bomber made 4352645
+  polling calls at eight sites. All facts and five recordings per
+  script matched the preserved game.
+
   Next red test
-    dendy_polling_should_run_the_recovered_bit_and_repeat_test_at_separate_boundaries
+    genesis_polling_should_test_the_recovered_bit_after_each_live_read_and_resume_with_live_flags
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

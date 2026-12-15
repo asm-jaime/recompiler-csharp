@@ -5,6 +5,58 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void dendy_polling_should_run_the_recovered_bit_and_repeat_test_at_separate_boundaries()
+    {
+        // Arrange
+        var cartridge = Cartridge("ad 02 20 29 80 f0 f9 4c 00 80");
+        var files = Trace(cartridge, 2);
+        var game = CompileGameSources(files);
+        var baseline = new SourceCompiler().Compile(new NesPipeline().Compile(cartridge).Source);
+        (CpuState[] Steps, BusAccess[] Accesses, RuleVisit[] Visits) Run(IRecompiledProgram program,
+            ushort entry = 0x8000, byte status = 0x24)
+        {
+            var bus = new FlatBus { ImageSha256 = cartridge.ImageSha256, Map = cartridge.ProgramOffset };
+            cartridge.ProgramRom.Span.CopyTo(bus.Memory.AsSpan(0x8000));
+            var machine = new RecompiledMachine(bus, new CpuState(entry, 0xFD, 0, 1, 2, status));
+            var steps = new List<CpuState>();
+            var accesses = new List<BusAccess>();
+            var visits = new List<RuleVisit>();
+            machine.BusAccessed += accesses.Add;
+            machine.RuleCompleted += visits.Add;
+            bus.Memory[0x2002] = 0x40;
+            do
+            {
+                program.Step(machine);
+                steps.Add(machine.State);
+                bus.Memory[0x2002] = 0x80;
+            }
+            while (machine.ProgramCounter != 0x8007 && steps.Count < 8);
+            return (steps.ToArray(), accesses.ToArray(), visits.ToArray());
+        }
+
+        // Act
+        var actual = Run(game);
+        var expected = Run(baseline);
+
+        // Assert
+        Assert.That(actual.Steps, Is.EqualTo(expected.Steps).And.Length.EqualTo(6));
+        Assert.That(actual.Accesses, Is.EqualTo(expected.Accesses));
+        Assert.That(actual.Visits.Select(item => item.Rule), Is.EqualTo(new[]
+        {
+            "Poll_00000_8000.Bit", "Poll_00000_8000.KeepWaiting",
+            "Poll_00000_8000.Bit", "Poll_00000_8000.KeepWaiting"
+        }));
+        Assert.That(Run(game, 0x8005).Steps.Length, Is.EqualTo(1));
+        Assert.That(Run(game, 0x8005, 0x26).Steps.Length, Is.EqualTo(4));
+        const string path = "Rules/Poll_00000_8000/Poll.cs";
+        Assert.That(files["Rules/README.txt"], Does.Contain(path).And.Contain("ReadsUntilReady"));
+        files[path] = files[path].Replace("Bit => 7", "Bit => 6");
+        var edited = Run(CompileGameSources(files));
+        Assert.That(edited.Steps.Length, Is.EqualTo(3));
+        Assert.That(edited.Steps.Last().Accumulator, Is.EqualTo(0x40));
+    }
+
+    [Test]
     public void nes_choice_should_execute_editable_arms_and_preserve_interior_entry_and_bus_order()
     {
         // Arrange

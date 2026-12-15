@@ -274,3 +274,15 @@ Live actors and independent rules
   range or video ports, including typed writes. A site can access other
   memory on other visits. Separate Z80 and DMA accesses are outside this
   count. Other instructions stay in the timed routines under Fallback.
+
+Polling loops
+  On Dendy, open Rules/Poll_*/Poll.cs. The load, comparison or device
+  read stays at its original instruction. For a masked read, Bit selects
+  the bit from zero through seven. KeepWaiting takes the live zero flag
+  at the branch. True sends execution back to the read.
+
+  In plain .NET, pass ReadsUntilReady a function that supplies successive
+  samples and a maximum number of reads. Supply expected for a comparison
+  against a saved value. The method returns the number of reads including
+  the final one, or null if the limit expires. A game has no such limit.
+  Changing the branch can leave the game waiting forever.
