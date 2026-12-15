@@ -176,6 +176,8 @@ Working baseline
   flags on direct entry or after an interrupt. Keep mapping and fetch
   checks and instruction order intact.
 
+  Start at map.txt for the live events and available edits. Follow
+  Rules/README.txt to each timed call and decisions.tsv to its origins.
   For a guarded NROM actor loop with an indexed request, alignment,
   two delta tables, a per-slot veto and direct sprite copies, see
   Rules/<actor>/Movement.cs and Recompiled/<actor>/LiveActors.cs.

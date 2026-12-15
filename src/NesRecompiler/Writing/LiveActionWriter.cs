@@ -15,6 +15,7 @@ internal sealed partial class GameplayWriter
             return;
         }
         var target = $"horizontal-action.ram-{storage.SaveX.Code.Operand:X}-{storage.SaveY.Code.Operand:X}/1";
+        modEdits[name] = $"Modifier.ChooseAction can replace a returned horizontal action before dispatch. Use {target}.";
         actionSites.Add($$"""
                     new("{{target}}", 0x{{decision.Dispatch.Code.ProgramOffset:X}}, 0x{{decision.Dispatch.Pc:X4}},
                         0x{{storage.Index.Code.Operand:X}}, 0x{{decision.X.Argument.Code.Operand:X}}, 0x{{decision.Y.Argument.Code.Operand:X}},

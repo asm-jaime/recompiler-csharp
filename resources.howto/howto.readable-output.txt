@@ -179,6 +179,10 @@ Paired position updates
   and rule in a private copy of names.json. Use the original keys on --names.
 
 Live actors and independent rules
+  Open map.txt in a generated game. The first section names the live
+  observers, original rules and supported edits. A user name comes from
+  --names. It does not confirm controller ownership or slot lifetime.
+
   Check Gameplay/README.txt for Rules/ links. For a supported indexed NROM
   loop, construct LiveActors with the running DendyConsole before RunFrame.
   Subscribe to Selected, Proposed, Finished and Drawn. Each callback receives

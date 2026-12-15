@@ -20,6 +20,7 @@ internal sealed partial class GameplayWriter
             var save = storage.SaveX;
             var target = $"horizontal.ram-{storage.X.Base:X}-{storage.Y.Base:X}/1";
             var actor = symbols[$"Actor_{storage.X.Base:X4}_{storage.Y.Base:X4}"];
+            modEdits[actor] = $"Modifier.CanCommitHorizontal can hold the X write after the original checks. Use {target}.";
             var commit = "";
             if (files.ContainsKey($"Recompiled/{actor}/TurnAdapter.cs"))
             {

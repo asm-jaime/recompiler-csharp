@@ -94,28 +94,6 @@ try
         }
     }
     var files = new ProjectSource().Write(compilation, cartridge, map, names, includeModTemplate: true);
-    if (files.ContainsKey("Gameplay/Rule.cs"))
-    {
-        var evidence = files.ContainsKey("movement.tsv") switch
-        {
-            true => "Follow slots in Views.cs, movement.tsv and drawing.tsv.",
-            false => "See choices.tsv for dispatch samples."
-        };
-        files["map.txt"] = $$"""
-            GAMEPLAY  See Gameplay/README.txt for observed choices, replay and undo.
-            Read Gameplay/Decisions.cs. {{evidence}}
-            Edit Rule.cs in a separate copy of Gameplay/.
-
-            """ + Environment.NewLine + files["map.txt"];
-    }
-    if (files.ContainsKey("Rules/README.txt"))
-    {
-        files["map.txt"] = """
-            Dendy | Read Rules/README.txt first for portable C#, live observers and timed calls.
-            Follow the listed source lines to see where an edit changes the running game.
-
-            """ + Environment.NewLine + files["map.txt"];
-    }
     Directory.CreateDirectory(output);
     File.WriteAllText(Path.Combine(output, ".gitignore"), "*\n");
     if (selected)

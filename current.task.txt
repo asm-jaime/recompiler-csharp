@@ -418,8 +418,16 @@ Levels 6 and 7 in parallel with live recovery
   and 43 second minimum vetoes. Main reached the first minimum 119
   times and second 107. Second check reached 526 and 514 times.
 
+
+  map.txt started at raw addresses. Standalone projects now lead with
+  named or automatic actors, live calls, available edits and DLL targets.
+  Rules/README.txt orders gameplay first. A full run caught changes to
+  the raw two-actor report. Kept that API intact. The new test covers
+  both standalone generation and the raw report. All 398 passed.
+  Inspected map-city. 39 facts and both five-file comparisons passed.
+
   Next red test
-    game_map_should_lead_from_named_actor_to_live_decision_timed_edit_and_mod_target
+    genesis_map_should_connect_profile_portable_rules_timed_calls_and_mod_targets
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

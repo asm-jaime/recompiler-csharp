@@ -9,9 +9,15 @@ internal sealed partial class GameplayWriter
     private void WriteRuleGuide(Dictionary<string, string> files)
     {
         var names = files.Keys.Where(path => path.StartsWith("Rules/") && path.EndsWith(".cs"))
-            .Select(path => path.Split('/')[1]).Distinct().Order(StringComparer.Ordinal).ToArray();
+            .Select(path => path.Split('/')[1]).Distinct()
+            .OrderBy(name => !IsGameplay(files, name)).ThenBy(name => name, StringComparer.Ordinal).ToArray();
         if (names.Length == 0)
         {
+            if (files.ContainsKey("Gameplay/Rule.cs") && files.ContainsKey("Contracts/README.txt"))
+            {
+                files["map.txt"] = "NES / Dendy | See Gameplay/README.txt for recorded choices, Rule.cs and undo." +
+                    Environment.NewLine + Environment.NewLine + files["map.txt"];
+            }
             return;
         }
         var guide = new List<string>
@@ -152,5 +158,9 @@ internal sealed partial class GameplayWriter
             }
         }
         files["Rules/README.txt"] = string.Join(Environment.NewLine, guide);
+        if (files.ContainsKey("Contracts/README.txt"))
+        {
+            WriteGameplayMap(files, names.Where(name => IsGameplay(files, name)));
+        }
     }
 }
