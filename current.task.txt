@@ -41,8 +41,24 @@ Level 3 progress
   bytes, changing 138 pixels at 416. Kept both private test builds. This
   changes the original vetoes and differs from the planned restriction DLL.
   Helper inputs, live selection, alignment and draw links remain open.
-  Next red test for the execution path shared with level 4
-    structured_step_should_execute_both_paths_and_preserve_each_cpu_boundary
+  The first level 4 loop test failed on missing IndexedStep.cs. The
+  compiled game now executes Choose and Advance at the original boundaries.
+  An equality edit changed the value and drawing copy from 3 to 5. Both
+  paths and wrap matched state and ordered bus activity at each step
+  against the old writer and reference CPU. All 351 tests passed.
+
+  Direct branch entry initially used the edited predicate when the carry
+  happened to match. Now both minimum tests consume only an immediately
+  preceding comparison on the same machine. Other entries use flags.
+  All 352 tests passed. Fresh automatic Battle City output in checks-auto/
+  passed 39 facts and both five-file comparisons. Ran check-dendy.sh and
+  NesHawk 2.11 on checks/ before the resume adjustment. All 900 RAM and
+  pixel frames matched in both runs. Matched 274553 and 274523 events,
+  including 225280 DMA writes one cycle later in each run. No independent
+  register or PCM comparison. Standalone context, mods, mod-release,
+  project and split passed. Repeat on the finished build.
+  Next red test
+    perpendicular_turn_should_align_before_veto_and_preserve_reversals
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

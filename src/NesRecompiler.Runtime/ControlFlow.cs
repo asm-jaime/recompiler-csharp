@@ -12,16 +12,6 @@ public sealed partial class RecompiledMachine
     public void BranchIfNotEqual(byte offset, bool taken) => Branch(0xD0, offset, taken);
     public void BranchIfEqual(byte offset) => Branch(0xF0, offset, Zero);
 
-    public void BranchIfCarryClear(byte offset, byte originalLimit, Func<byte, bool> belowMinimum)
-    {
-        var taken = (State.Status & Carry) == 0;
-        if (taken == (Accumulator < originalLimit))
-        {
-            taken = belowMinimum(Accumulator);
-        }
-        Branch(0x90, offset, taken);
-    }
-
     public void JumpIndirect(ushort pointer)
     {
         Absolute(0x6C, pointer);

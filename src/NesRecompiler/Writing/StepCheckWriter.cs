@@ -24,7 +24,9 @@ internal sealed partial class GameplayWriter
         foreach (var (label, check) in new[] { ("First", checks.First), ("Second", checks.Second) })
         {
             var branch = check.Low.Code;
-            Operations.Add(branch, $"machine.BranchIfCarryClear(0x{branch.Operand:X2}, 0x{check.Compare.Code.Operand:X2}, {member}.Below{label}Minimum);");
+            var compare = check.Compare.Code;
+            Operations.Add(compare, $"machine.CompareForBranch(machine.Immediate(0x{compare.Opcode:X2}, 0x{compare.Operand:X2}));");
+            Operations.Add(branch, $"machine.BranchOnComparison(0x{branch.Opcode:X2}, 0x{branch.Operand:X2}, (value, _) => {member}.Below{label}Minimum(value));");
             Record(actor, label + "Read", check.Read);
             Record(actor, label + "High", check.High);
             Record(actor, label + "Zero", check.Zero);

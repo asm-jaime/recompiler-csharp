@@ -205,6 +205,17 @@ Live actors and independent rules
   decisions.tsv. Check returns which test vetoes a paired store. It asks
   for the second byte only on the continuing path. Pass values from the
   same decision. An absent second read carries no value. The generated
-  game uses the minimum predicates at the original branches. A resumption
-  with inconsistent flags uses the live carry flag. Other checks, table
+  game uses the minimum predicates at the original branches. Direct entry
+  without a matching comparison uses the live carry flag. Other checks, table
   lookups, hardware effects and the code after rejection stay in the game.
+
+  When an indexed step loop uses separate fields in fixed work RAM,
+  Rules/<decision>/IndexedStep.cs provides Choose, Advance and Run.
+  Run takes an array of values and a target and returns step, new value
+  and copy index for each entry. It updates the array in descending order.
+  The game calls the same predicate and arithmetic in the timed loop.
+  CompareForBranch saves the compared operands for the next instruction
+  on this machine. Interrupts or other intervening instructions invalidate
+  them. BranchOnComparison resumes from flags in that case. Advance uses
+  the CPU addition if carry was set on entry. Inspect StructuredBranches
+  and ResumedBranches on RecompiledMachine for comparison counts.

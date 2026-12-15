@@ -112,6 +112,14 @@ Working baseline
   input effects and unseen checks limit inference. Private --names also covers
   actor types and fields. See howto.readable-output.txt.
 
+  For a fixed NROM loop with separate indexed fields, the timed game
+  uses Rules/<decision>/IndexedStep.cs for its branch and arithmetic.
+  Two consecutive high-bit, zero and minimum checks on paired stores
+  can produce Rules/<actor>/StepChecks.cs. CompareForBranch captures
+  operands on the machine for one boundary. BranchOnComparison uses
+  flags on direct entry or after an interrupt. Keep mapping and fetch
+  checks and instruction order intact.
+
   For a guarded NROM actor loop with an indexed request, alignment,
   two delta tables, a per-slot veto and direct sprite copies, see
   Rules/<actor>/Movement.cs and Recompiled/<actor>/LiveActors.cs.

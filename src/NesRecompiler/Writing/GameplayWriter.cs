@@ -21,7 +21,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
         }
         foreach (var decision in new IndexedRecovery().Find(map).DistinctBy(item => item.Store.Id))
         {
-            Indexed(decision);
+            Indexed(files, decision);
         }
         foreach (var decision in new ReturnedRecovery().Find(map))
         {
@@ -225,10 +225,11 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
         }
     }
 
-    private void Indexed(IndexedDecision decision)
+    private void Indexed(Dictionary<string, string> files, IndexedDecision decision)
     {
         var key = "ChooseStep_" + decision.Store.Id;
         var name = Symbol(key, key);
+        WriteIndexedStep(files, decision, name);
         string Field(string field) => Symbol(key + "." + field, field);
         var value = Field($"Value_{decision.Value:X4}");
         var target = Field($"Value_{decision.Target:X4}");
