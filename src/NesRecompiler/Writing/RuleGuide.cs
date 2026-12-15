@@ -102,6 +102,13 @@ internal sealed partial class GameplayWriter
                 guide.Add("    LiveActions.Returned reports the choice before dispatch. Saved gives the later stored position.");
                 guide.Add("    An action names a possible effect. The coordinates can remain unchanged.");
             }
+            if (files.ContainsKey($"{rules}/ActionMotion.cs"))
+            {
+                guide.Add($"  {rules}/ActionMotion.cs and {live}/LiveMotion.cs");
+                guide.Add("    LiveActions.Moved compares the returned action with the final saved fields.");
+                guide.Add("    Compare OffsetX and OffsetY even when CrossedCell is false. Missing axes are null.");
+                guide.Add("    Facing is inferred from opposite horizontal actions. An unrecognized value is Unknown.");
+            }
             if (files.ContainsKey($"{rules}/IndexedStep.cs"))
             {
                 guide.Add($"  {rules}/IndexedStep.cs");

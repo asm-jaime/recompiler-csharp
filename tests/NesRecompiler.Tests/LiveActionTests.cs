@@ -4,6 +4,69 @@ namespace NesRecompiler.Tests;
 
 public sealed partial class GameMapTests
 {
+    private Runtime.NromCartridge FineActions()
+    {
+        var bytes = ScheduledActions().ProgramRom.Span[..0x140].ToArray();
+        void Put(int offset, string hex)
+        {
+            Convert.FromHexString(hex.Replace(" ", "")).CopyTo(bytes, offset);
+        }
+        Put(0, "a9 32 85 10 a9 02 85 16 a9 64 8d 02 04 4c 5d 80");
+        Put(0x41, "4c a0 80");
+        Put(0x46, "4c c0 80");
+        Put(0x4b, "4c 00 81");
+        Put(0x7b, "bd 20 04 85 37 bd 30 04 85 35 60");
+        Put(0xa0, "a9 ff 85 35 c6 37 10 06 c6 30 a9 07 85 37 4c 4b 80");
+        Put(0xc0, "a9 01 85 35 e6 37 a5 37 c9 07 90 06 e6 30 a9 00 85 37 4c 4b 80");
+        Put(0x100, "a6 15 a5 30 9d 00 04 a5 31 9d 10 04 a5 37 9d 20 04 a5 35 9d 30 04 4c 5d 80");
+        return Cartridge(Convert.ToHexString(bytes));
+    }
+
+    [Test]
+    public void returned_actions_should_track_fine_offsets_facing_and_cell_crossings_through_the_final_save()
+    {
+        // Arrange
+        var cartridge = FineActions();
+        var files = Trace(cartridge, 1, [0x8041, 0x8046]);
+        var program = CompileGameSources(files, """
+            using NesRecompiler.Runtime;
+            using Recovered.ChooseAction_00017_8017;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var actions = new LiveActions(console);
+                    actions.Moved += move =>
+                    {
+                        var from = move.Before;
+                        var to = move.After;
+                        record($"{move.Decision.Slot} {from.Cell.X}+{from.OffsetX} {from.Facing} {to.Cell.X}+{to.OffsetX} {to.Facing} {move.CrossedCell} {to.OffsetY.HasValue}");
+                    };
+                }
+            }
+            """, out var observe);
+        var console = DendyConsole.PowerOn(cartridge);
+        var events = new List<string>();
+        observe(console, events.Add);
+        console.FrameStarting += (frame, ram, pads) => ram[0x421] = 5;
+
+        // Act
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(events.Take(4), Is.EqualTo(new[]
+        {
+            "1 0+5 Unknown 0+6 IncreaseX False False",
+            "2 100+0 Unknown 99+7 DecreaseX True False",
+            "1 0+6 IncreaseX 1+0 IncreaseX True False",
+            "2 99+7 DecreaseX 99+6 DecreaseX False False"
+        }));
+        Assert.That(files["Rules/README.txt"], Does.Contain("LiveActions.Moved"));
+        var simple = Trace(ScheduledActions(), 1, [0x8041, 0x8046]);
+        Assert.That(simple.Keys.Any(key => key.EndsWith("/ActionMotion.cs")), Is.False);
+    }
+
     [Test]
     public void completed_store_should_notify_observers_before_the_frame_ends_and_before_the_next_hook()
     {

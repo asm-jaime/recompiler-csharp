@@ -53,6 +53,7 @@ internal sealed partial class GameplayWriter
         WriteControllerEvidence(files, name, ProbeSubjects.SlotsAndOther, positions.Append(other));
         var rule = new ActionRuleSource(name, Relation(decision.X.Branch.Code), Relation(decision.Y.Branch.Code));
         files[$"Rules/{name}/ActionRule.cs"] = rule.Write(decision.Effects.Select(effect => effect.Name));
+        WriteActionMotion(files, name, storage, decision, rule);
         WriteActionRoster(files, name, storage, rule);
         if (files.ContainsKey($"Rules/{name}/ActionOrder.cs"))
         {
@@ -82,7 +83,7 @@ internal sealed partial class GameplayWriter
 
             namespace Recovered.{{name}};
 
-            public sealed class LiveActions
+            public sealed partial class LiveActions
             {
                 public event Action<Decision>? Returned;
                 public event Action<Decision, Position>? Saved;
@@ -90,9 +91,14 @@ internal sealed partial class GameplayWriter
                 private bool savingX;
                 private bool savingY;
 
+                partial void WatchMotion(DendyConsole console);
+                partial void BeginMotion(Decision choice, ReadOnlySpan<byte> ram);
+                partial void ResetMotion();
+
                 public LiveActions(DendyConsole console)
                 {
             {{string.Join("\n", hooks)}}
+                    WatchMotion(console);
                 }
 
                 private void Observe(int frame, int pc, int offset, Span<byte> ram, Span<byte> registers)
@@ -101,6 +107,7 @@ internal sealed partial class GameplayWriter
                     if (pc == 0x{{storage.Index.Pc:X4}})
                     {
                         pending = null;
+                        ResetMotion();
                     }
                     if (pc == 0x{{decision.Dispatch.Pc:X4}})
                     {
@@ -115,6 +122,7 @@ internal sealed partial class GameplayWriter
                         savingX = false;
                         savingY = false;
                         pending = choice;
+                        BeginMotion(choice, ram);
                         Returned?.Invoke(choice);
                         return;
                     }

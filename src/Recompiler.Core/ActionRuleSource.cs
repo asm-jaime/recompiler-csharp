@@ -2,6 +2,19 @@ namespace Recompiler.Core;
 
 public sealed class ActionRuleSource(string name, UnsignedRelation x, UnsignedRelation y)
 {
+    public string Motion() => $$"""
+        namespace Recovered.{{name}};
+
+        public enum HorizontalFacing { Unknown, DecreaseX, IncreaseX }
+
+        public readonly record struct ActionPosition(Position Cell, byte OffsetX, byte? OffsetY, HorizontalFacing Facing);
+
+        public readonly record struct ActionMotion(Decision Decision, ActionPosition Before, ActionPosition After)
+        {
+            public bool CrossedCell => Before.Cell != After.Cell;
+        }
+        """;
+
     public string Order() => $$"""
         namespace Recovered.{{name}};
 

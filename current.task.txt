@@ -475,8 +475,18 @@ Levels 6 and 7 in parallel with live recovery
   scalar case matched 2372. The private action-motion-probe found fine
   movement in 552 decisions, including 84 changes of cell.
 
+
+  The fine offset test failed compiling a caller of LiveActions.Moved.
+  Match the signed reverse and unsigned forward offset branches, literal
+  facing stores and corresponding restore and save pairs. Observe each
+  field save in sequence. All 405 tests passed. Fresh motion-lode passed
+  33 facts and matched all five files over 2400 Dendy frames. A private
+  caller matched all 552 recorded actions including cell, fine offsets
+  and inferred horizontal facing. Match on the decision frame. Matching
+  by the save frame initially differed for 14 actions spanning frames.
+
   Next red test
-    returned_actions_should_track_fine_offsets_facing_and_cell_crossings_through_the_final_save
+    action_steps_should_use_the_same_cell_crossing_tests_in_plain_csharp_and_at_the_timed_branches
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

@@ -91,7 +91,7 @@ internal sealed class ReturnedRecovery
         return null;
     }
 
-    private IEnumerable<TraceSite> Reachable(TraceSite start)
+    internal IEnumerable<TraceSite> Reachable(TraceSite start)
     {
         var pending = new Queue<TraceSite>();
         var visited = new HashSet<TraceSite>();

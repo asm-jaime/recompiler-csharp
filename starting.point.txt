@@ -207,6 +207,9 @@ Working baseline
   For a returned action with a one-based scheduler, ActionRoster.Read
   covers slots 1 through Count. Selected marks a scheduled restore.
   Follow LiveActions.Returned to Saved for decisions and actual writes.
+  When the action saves fine offsets, LiveActions.Moved compares the
+  position and inferred horizontal facing before dispatch and after the
+  save sequence. A decision can span frames. Check CrossedCell separately.
   The game can skip a decision or load a slot for another purpose.
   DrawingCopies.Drawn reports each linked sprite at the end of its
   coordinate store. DendyConsole.AfterInstruction uses the original
