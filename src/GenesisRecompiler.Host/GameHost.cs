@@ -202,6 +202,27 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
             $"Genesis\t{region}\t{profile.MasterClock}\t{GenesisConsole.MasterCyclesPerInstruction}\tRecompiled/Rules/Update_{pair.Key:X6}.cs\t{pair.Value}");
         File.WriteAllLines(Path.Combine(outputFolder, "rule-visits.tsv"),
             rows.Prepend("Console\tRegion\tMasterClockHz\tMasterCyclesPerInstruction\tSource\tVisits"));
+        if (console.Machine.Profile is { } instructions)
+        {
+            var timing = $"Genesis\t{region}\t{profile.MasterClock}\t{GenesisConsole.MasterCyclesPerInstruction}";
+            var sites = instructions.Visits.OrderBy(pair => pair.Key).Select(pair =>
+                $"{timing}\t{pair.Key:X6}\t{pair.Value}\t{Binding(instructions, pair.Key)}");
+            File.WriteAllLines(Path.Combine(outputFolder, "recovery.tsv"), sites.Prepend(
+                "Console\tRegion\tMasterClockHz\tMasterCyclesPerInstruction\tCPU\tVisits\tBinding\tDetail"));
+        }
+    }
+
+    private string Binding(InstructionProfile instructions, uint address)
+    {
+        if (instructions.Rules.TryGetValue(address, out var rule))
+        {
+            return $"Rule\tRecompiled/Rules/Update_{rule:X6}.cs";
+        }
+        if (instructions.Hardware.Contains(address))
+        {
+            return "Hardware\tDevice access";
+        }
+        return "Fallback\tNo recovered rule";
     }
 
     private int RunScript(string romPath, string scriptPath, string outputFolder, string? resourcesFolder)
@@ -219,6 +240,10 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
             factory = CreateWithMods;
         }
         var console = new GenesisConsole(rom, factory);
+        if (resourcesFolder is null)
+        {
+            console.Machine.Profile = new InstructionProfile();
+        }
         var mods = GameMods.Start(romSha1, disableMods || resourcesFolder is not null);
         mods.Attach(console);
         var videoAccesses = console.CountVideoAccesses();

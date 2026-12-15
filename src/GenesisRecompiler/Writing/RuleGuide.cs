@@ -37,7 +37,9 @@ internal sealed class RuleGuide
             profile.ToString(),
             "",
             "Start in Recompiled/RecompiledProgram.cs at Run for dispatch or Resume for a continuation.",
-            "The timed routines own registers, memory, interrupts and device operations."
+            "The timed routines own registers, memory, interrupts and device operations.",
+            "Open recovery.tsv after --script for visits by 68000 instruction.",
+            "Rule links to a portable method. Hardware marks observed device access. Fallback stays in timed code."
         };
         if (edits.Count > 0)
         {

@@ -168,6 +168,7 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
     {
         RequireAligned(address, size);
         address &= 0xFFFFFF;
+        executing.Profile?.Access(executing.ProgramCounter, address);
         Clock.MasterCycles = cycles;
         return size switch
         {
@@ -181,6 +182,7 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
     {
         RequireAligned(address, size);
         address &= 0xFFFFFF;
+        executing.Profile?.Access(executing.ProgramCounter, address);
         Clock.MasterCycles = cycles;
         switch (size)
         {
@@ -199,12 +201,14 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
 
     public void WriteFm(int port, byte value)
     {
+        machine.Profile?.Device(machine.ProgramCounter);
         Clock.MasterCycles = cycles;
         Bus.WriteMainFm(port, value);
     }
 
     public void WritePsg(byte value)
     {
+        machine.Profile?.Device(machine.ProgramCounter);
         Clock.MasterCycles = cycles;
         Bus.SoundWrites.Typed++;
         Bus.WritePsg(value, false);
@@ -241,6 +245,7 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
 
     private void ReportVideoWrite(uint port, ushort value)
     {
+        machine.Profile?.Device(machine.ProgramCounter);
         Clock.MasterCycles = cycles;
         Bus.PortWritten?.Invoke(new GenesisPortWrite("VDP", port, 2, value));
     }

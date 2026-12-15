@@ -93,12 +93,14 @@ public sealed class RecompiledMachine
     public uint UserStackPointer { get; set; }
 
     public uint ProgramCounter { get; private set; }
+    public InstructionProfile? Profile { get; set; }
 
     public void Instruction(uint address)
     {
         ProgramCounter = address;
         Devices?.Instruction(this, address);
         ProgramCounter = address;
+        Profile?.Visit(address);
     }
 
     public void Instruction(uint address, IRecompiledProgram program)
@@ -409,6 +411,7 @@ public sealed class RecompiledMachine
 
     public void RecordRule(uint address)
     {
+        Profile?.Call(ProgramCounter, address);
         ruleVisits[address] = ruleVisits.GetValueOrDefault(address) + 1;
     }
 

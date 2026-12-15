@@ -266,3 +266,11 @@ Live actors and independent rules
   banked mappings and split fetches. DeviceAccesses counts observed CPU
   accesses to ports and mapper writes outside DMA. Source links each row
   to the timed instruction. Unseen paths have no visit evidence.
+
+  On Genesis, --script writes recovery.tsv alongside the screenshots.
+  Visits counts entries after the 68000 instruction start events. Rule
+  points to the portable source. Sum by file to compare with rule-visits.tsv.
+  Hardware marks a site with observed 68000 access to the sound and I/O
+  range or video ports, including typed writes. A site can access other
+  memory on other visits. Separate Z80 and DMA accesses are outside this
+  count. Other instructions stay in the timed routines under Fallback.

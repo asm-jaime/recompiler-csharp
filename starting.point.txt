@@ -56,7 +56,8 @@ Genesis / Mega Drive
   outside that binding. RegisterUpdateRecovery can also lift a register
   load, quick change and store back to the same field. Edit Update in
   the generated rule. A --script run writes rule-visits.tsv beside the
-  shots with executed source paths, counts and clock settings.
+  shots with executed source paths, counts and clock settings. Open
+  recovery.tsv in the same folder for per-instruction coverage.
   Generated games require the verified image. The header selects NTSC
   or PAL. Instruction timing is approximate. See howto.genesis-reference.txt
   for dependencies, limitations, tests.e2e/genesis/ and packaging.

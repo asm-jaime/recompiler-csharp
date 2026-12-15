@@ -581,8 +581,16 @@ Levels 6 and 7 in parallel with live recovery
   every Dendy baseline. Most visits remain in timed code. Investigate
   the high-frequency wait and counter loops separately.
 
+  PAL script produced no recovery.tsv before instrumenting instruction
+  entry, rule dispatch and direct 68000 device access. Kept profiling
+  opt-in for scripts. No new files in extraction runs. All 417 tests
+  passed. Fresh genesis-profile matched all six NTSC games with and
+  without resources. All 45 executed source counts matched rule-visits
+  and every old capture matched. The most visited loop in Pong reads
+  a VDP port, tests a bit and branches on the result.
+
   Next red test
-    script_should_separate_executed_rules_device_accesses_and_timed_fallback_by_genesis_instruction
+    shared_polling_should_stop_on_a_changed_value_or_tested_bit_and_preserve_read_order
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
