@@ -13,7 +13,7 @@ def install(target, executable, runtime, version, source):
     if target.exists():
         raise SystemExit(f"Destination already exists: {target}")
     target.parent.mkdir(parents=True, exist_ok=True)
-    base = f"https://github.com/asm-jaime/recompiler-nes-csharp/releases/download/v{version}"
+    base = f"https://github.com/asm-jaime/recompiler-csharp/releases/download/v{version}"
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         def fetch(name):
             path = Path(temp, name)

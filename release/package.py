@@ -32,7 +32,7 @@ def package_cli(folder, runtime):
             for path in sorted(published.rglob("*")):
                 if path.is_file():
                     archive.write(path, path.relative_to(published))
-            archive.write(root / "README.md", "README.md")
+            archive.write(root / "NES.md", "README.md")
 
 
 def main():

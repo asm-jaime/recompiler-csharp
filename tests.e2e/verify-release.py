@@ -21,6 +21,12 @@ def cli_should_ship_both_no_mods_launchers(entries):
         assert launcher in entries, f"Missing {launcher}"
 
 
+def cli_should_include_instructions_for_the_extracted_archive(archive):
+    guide = archive.read("README.md").decode("utf-8")
+    assert "./nes-recompile " in guide
+    assert "nes-recompile.exe" in guide
+
+
 def release_should_ship_two_clis_and_a_portable_skill(release, work):
     names = {f"nes-recompiler-{suffix}.zip" for suffix in ("linux-x64", "win-x64", "skill")}
     assert {p.name for p in release.iterdir()} == names | {"checksums.txt"}
@@ -45,6 +51,7 @@ def release_should_ship_two_clis_and_a_portable_skill(release, work):
                     assert f"nes-recompiler/references/{reference}.md" in entries
             else:
                 cli_should_ship_both_no_mods_launchers(entries)
+                cli_should_include_instructions_for_the_extracted_archive(archive)
                 assert "Templates/Host/GameMods.cs" in entries and "Templates/Runtime/GameplayHooks.cs" in entries
                 assert {"LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT", "Roslyn-ThirdPartyNotices.rtf"} <= set(entries)
                 if name.endswith("win-x64.zip"):

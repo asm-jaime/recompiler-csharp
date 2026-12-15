@@ -1,5 +1,5 @@
-recompiler-nes-csharp
-=====================
+recompiler-csharp
+=================
 
 Goal
   Turn the program in a player's NES / Famicom / Dendy cartridge image into a standalone
@@ -80,7 +80,7 @@ Working baseline
   For a known self-contained MMC3 game inside an iNES multicart, pass
   --mmc3-banks first-prg count-prg first-chr count-chr before --trace.
   Only this option writes a private rom.nes with selected banks. Use one
-  project per base game and keep parameter changes as mods. See README.md.
+  project per base game and keep parameter changes as mods. See NES.md.
   ProjectSource emits partial classes in Recompiled/ for reset, interrupts,
   routines, data, dispatch and unresolved candidates. Keep fallbacks executable.
   The generated project has no Roslyn dependency. See howto.readable-output.txt.
@@ -145,12 +145,12 @@ Working baseline
   with D-pad and left-stick movement and saves battery-backed PRG RAM on normal exit.
   P1 uses arrows, Z for A, X for B, either Enter for Start and M or either Shift for Select.
   F10 toggles sound. Space pauses and Esc quits. Pulse, triangle and noise
-  channels are implemented. DMC playback stops explicitly. See README.md
+  channels are implemented. DMC playback stops explicitly. See NES.md
   for keys. Verify the window under Xvfb with tests.e2e/standalone/check-window.sh.
 
   Generated command.play.sh and command.play.ps1 expect a private rom.nes
   beside Game.csproj. command.release.sh supports show, release, push and
-  --full for Linux or Windows x64. See README.md for command.release.settings.
+  --full for Linux or Windows x64. See NES.md for command.release.settings.
   Deployments include the cartridge. Keep targets private and outside Git.
 
   Keep nes.gameplay/1 compatible across changes to the generated C# layout.
