@@ -1,5 +1,208 @@
-STATUS  No active implementation task.
+TASK  Complete typed gameplay and generate executable C# with composable DLL mods
+STATUS  Prepared 2026-12-16. Baseline 43ee4e9. Implementation has not started.
 
-Completed 2026-12-15. See resources.history/task.movement-recovery.txt
-for typed actor views, movement evidence, the private edit and replay results.
-The separate skill trial remains pending in resources.history/skill-improvement/.
+Goal
+  A C# developer can follow input through a live object, a decision, an update
+  and drawing, then change data or behavior by overriding typed members in a
+  separately compiled DLL. The generated game executes readable C# on supported
+  paths and preserves the cartridge's behavior with no mods. Two independent
+  mods can coexist, or the loader explains what the user must resolve.
+
+  Deliver levels 3 through 8 below. Complete typed gameplay as part of this
+  task. Carry a real movement rule through every level. Finish the remaining
+  acceptance checks too. A design, an intermediate representation, a generated
+  explanation or a working single-mod demonstration alone is insufficient.
+
+Start here
+  Read AGENTS.md, starting.point.txt, resources.history/task.movement-recovery.txt,
+  resources.history/task.structured-gameplay-recovery.txt and the guides in
+  resources.howto/ for taking a task, tests, readable output, gameplay mods,
+  comparator and release. Preserve a build of 43ee4e9 and its generated games
+  in fresh private directories. Record SDK and test baseline (162 last reported).
+  Review ActorRecoveryTests, GameMapTests, SourceCompiler, ExecutionMap,
+  TraceGraph, ActorTrace, MovementReplay, ProjectSource, ProgramWriter,
+  DendyConsole.RunFrame, GameplayHooks, GameMods, FactRun and ReplayDebug.
+
+  Current Gameplay/Decisions.cs explains samples. The game excludes Gameplay/
+  from its build. Current live views and the horizontal write hook cover one
+  paired-store pattern. Other patterns include indexed step selection and
+  returned action tables. Preserve all three, --names and nes.gameplay/1.
+  Keep the prior skill trial separate. No runtime source compilation, compiler
+  service, hot reload or in-game mod build. The modder builds the DLL. The
+  recompiler and tests may still use Roslyn. Keep reference/ test-only.
+
+First change
+  Start with this failing NUnit test in tests/NesRecompiler.Tests
+    typed_gameplay_should_follow_a_live_actor_through_turn_veto_commit_and_draw
+
+  Extend coverage with a fresh in-memory NROM fixture. Use two actors, an
+  inactive slot, a saved selector, a direction change with alignment, a
+  conditional veto, a successful step and reordered sprite uploads. Reuse
+  the inactive slot later. Compile the generated C# and consume the typed
+  API from a separate C# caller. Check what the caller sees at each phase
+  against independently expected values. Change input or RAM after generation
+  and require the live result to change. Include a path absent from the trace.
+  No string-only test and no replay of recorded choices as game logic.
+
+  Run dotnet test -- --filter Name=typed_gameplay_should_follow_a_live_actor_through_turn_veto_commit_and_draw
+  Verify the intended failure, implement the smallest general fix and run
+  dotnet test. Repeat one named failing test at a time. Keep passing tests
+  intact. Use fast fixtures for hypotheses and tests.e2e for long replays.
+
+3. Complete typed gameplay
+  Generate a navigable, live C# model for each benchmark below. Provide typed
+  access to active slots, selection and lifetime, controller association,
+  requested direction, facing, position, proposed and actual movement, veto
+  conditions and drawing copies. Include scalar and indexed storage, scratch
+  shared across calls, table-selected actions and in-place updates. Distinguish
+  a turn, alignment, idle, an attempted blocked move and a committed step.
+  Expose other actors and independent causes of a stop. Separate current state,
+  short-lived values at a decision and historical examples. Do not retain spans
+  beyond their lifetime or manufacture persistent IDs from reused slot numbers.
+
+  Use the six questions in task.movement-recovery.txt as an acceptance matrix
+  per game. Require direct typed answers for the demonstrated gameplay paths,
+  including the actual edit point. Follow map.txt to working C# without looking
+  up RAM, registers, offsets or numeric direction encodings. Show provenance
+  separately down to mapped bytes and executable source. Test live selection,
+  input ties, missing observations, conflicting paths, changing OAM order,
+  recycled slots and a single actor without paired stores. Preserve uncertainty.
+  Confirm roles with independent input variations. Test private renaming across
+  declarations and uses. Score automatic recovery and confirmed names separately.
+  Record missing answers as open work. Track coverage by pattern and by title.
+
+4. Structured executable C#
+  Build an intermediate representation from decoded instructions, mapped
+  locations and control flow. Track register, flag, stack, memory and index
+  definitions through joins and calls. Represent ordered side effects and
+  exit conditions explicitly. Recover expressions, local variables, branches,
+  loops, arguments and return values. Share evidence with level 3. Never parse
+  generated dispatcher text or infer unreachable paths from an incomplete trace.
+
+  First execution test
+    structured_step_should_execute_both_paths_and_preserve_each_cpu_boundary
+  Start with the indexed choice, wrapped update and drawing copy in TwoActors.
+  Compile the emitted method, exercise below, equal, above and wrap cases and
+  prove dispatch actually reaches it. Change its decision in a test build and
+  verify the predicted RAM and display effect. Compare unedited execution
+  against baseline and the test CPU after every instruction. Include ordered
+  reads and writes, dummy cycles, flags, stack, PC and cycle count.
+
+  Preserve the single-instruction Step contract. RunFrame currently checks
+  hooks and frame boundaries between instructions. Test interrupts, DMA, I/O,
+  page crossings, breakpoints, watches, checkpoint replay and hooks inside
+  recovered regions. Preserve digest, fetch and mapping checks, mirrored PCs,
+  MMC3 bank changes and split operands. Support entry and resume at interior
+  instructions. Fall back at the exact live boundary without repeating effects.
+  Keep a baseline execution path for differential tests. Report structured
+  methods actually executed, visits, fallback reasons and first divergence.
+
+5. Domain model
+  Turn proven relationships into ordinary C# methods, value types, properties
+  and typed collections. Separate gameplay from the CPU and hardware adapters.
+  Use meaningful names where established and neutral names elsewhere. Keep game
+  facts in private inputs. Reuse the model across decisions. Show a readable
+  executable update loop and a movement method that handles a turn, computes
+  a proposal, tests permission and commits the result. Verify the real call
+  chain from the standalone host. Keep one authoritative state and one execution
+  of each effect. Compare the generated result with the read-only playground
+  at af1e035 for readability. Use the cartridge for behavior.
+
+6. Stable overridable API
+  Separate generated implementation from the public mod contract. Target a
+  standalone host, runtime, generated core, shared modding assembly and mods/
+  folder. Keep Game.csproj, Game.dll, build, play, recording and release flows
+  working. Give modders a versioned reference assembly, examples and standalone
+  project templates. Independent DLLs must share contract type identity and
+  require no reference to private generated classes, source tree or compiler.
+
+  Support C# inheritance and override for data and behavior. Demonstrate a
+  real typed value change and a movement restriction. For example, a modder
+  could derive from a movement modifier and write a rule like this where the
+  recovered contract supports it. Exact API names are design choices.
+
+    public override bool CanMove(Actor actor, Position target)
+    {
+        if (actor.IsPlayerOne && actor.Facing == Direction.Right &&
+            actor.Position.X <= BoundaryX && target.X > BoundaryX)
+        {
+            return false;
+        }
+        return base.CanMove(actor, target);
+    }
+
+  Define what base means. Keep the original timed decision single-evaluated
+  even if an override calls base repeatedly or omits it. A restriction cannot
+  authorize a rejected step. Do not expose a late position store as a general
+  collision predicate. Use a more precise contract if only that store is proven.
+  Build the game once. Build, install, replace and remove each mod separately.
+  Restart to load changes. Verify the game binaries remain byte-identical.
+
+7. Composition and conflicts
+  Compose independent subclasses through a host-controlled chain or typed
+  operations. Inheritance alone cannot merge sibling overrides. Give each mod
+  a stable ID and declare targets, operation kinds, dependencies, ordering
+  and compatibility. Resolve a deterministic plan before applying changes.
+  Specify and test the following semantics.
+
+    Add and multiply   Combine contributions with documented phase order,
+                       units, overflow, bounds and rounding. Test 2, +1 and x2.
+    Restrict           Combine vetoes with the original permission.
+    Before and after   Execute once in documented order with stable tie breaks.
+    Replace            Require a declared winner or explicit user selection.
+    Incompatible       Report mod IDs, target, reason and remedy before play.
+
+  Test each mod alone, together, reversed file names, equal priority, missing
+  dependencies, cycles, duplicate IDs, exceptions and ambiguous replacements.
+  No silent last-writer wins. Report unresolved interactions with arbitrary
+  callbacks. Preserve v1 ordering and define mixed v1 and typed behavior.
+  Keep image validation, local hash approval before loading any DLL code,
+  settings, saves, --no-mods and --original. DLLs have full local privileges.
+  Check unapproved assemblies, wrong images and unsupported API versions.
+
+8. Regeneration compatibility
+  Use stable contract IDs and versioned capabilities independent of private
+  names, source file order and physical hook locations. Bind the contract to
+  the correct verified image through generated adapters. Compile a mod once,
+  regenerate the same game with changed names, trace coverage and code layout,
+  then run the identical DLL without rebuilding it. Verify equivalent behavior
+  on compatible targets and actionable diagnostics for missing or incompatible
+  targets. Reuse an existing v1 DLL unchanged. Test migration, bypass and undo.
+
+Real acceptance runs
+  Battle City is the primary comparison. Read ignored artifacts/movement-demo/
+  README.txt, main, second, probe400, probe720, probe406 and aliases.json when
+  available. Use the locally verified image, Dendy, --trace 900 --probe-frame
+  390 --input main. Preserve existing projects. Use fresh outputs with and
+  without aliases. Hold second out of recovery. Repeat the selected rightward
+  boundary edit, earlier obstacle, release, alignment, turn without displacement,
+  motion away and independent actor checks. Compare first changed choice, RAM
+  and pixels with the existing private edit. Explain any later divergence.
+  Demonstrate a second independently authored DLL and real conflict handling.
+
+  Lode Runner uses ../lode-runner-as-csharp/rom.nes and the changes in its
+  trace-input.txt, 2400 Dendy frames and probe 674. Preserve the earlier guard
+  edit and returned action. Port it to the typed API and compare both versions.
+  Bomberman is a required generality case. Use 900 Dendy frames, probe 450
+  and artifacts/movement-demo/bomberman-input if available. Establish the
+  actual coordinate storage and decision before adding a general regression.
+  Follow the actor through movement and sprite output. Account for the known
+  DMC limitation separately. No game-specific recognizers or hard-coded sites.
+
+Completion and handoff
+  Build standalone games, generated Facts and separate mod projects outside
+  the checkout. On matched runs compare ram.bin, frames.log, events.log,
+  pixels.bin and audio.pcm byte for byte for baseline, unchanged typed rule,
+  bypass and undo. Compare edited runs against their expected effects. Run
+  the independent Dendy comparator and report actual coverage and deviations.
+  Run Debug and Release tests, applicable standalone checks including context,
+  mods, mod-release, project and split, plus release packaging and verification.
+  Keep ROMs, game-specific data, generated games, aliases, captures, saves and
+  trust entries out of Git. Preserve the original projects and settings.
+
+  Deliver working code, end-to-end checks, generated editing and mod guides,
+  a private runnable example, before/after C# and a measured coverage table.
+  Record progress, decisions, failures and next failing test here after each
+  milestone. Do not stop at the first milestone. Keep unfinished levels open.
+  Update starting.point.txt for supported changes. Commit verified work and
+  archive this task under resources.history/ when the agreed checks pass.
