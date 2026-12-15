@@ -7,6 +7,49 @@ namespace GenesisRecompiler.Tests;
 public sealed class RegisterUpdateTests
 {
     [Test]
+    public void generated_updates_should_report_typed_live_values_once_before_the_later_store()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(4, 0x200)
+            .Words(0x200, 0x3638, 0x9000, 0x5043, 0x31C3, 0x9000, 0x4E75);
+        var compilation = new GenesisPipeline().Compile(rom.Bytes);
+        var source = new RoutineSourceWriter().Write(compilation, "RecompiledProgram") + """
+
+            public sealed class Observer
+            {
+                public void Run(RecompiledMachine machine, Action<ushort, ushort> observe, Func<uint, uint> adjust)
+                {
+                    var program = new RecompiledProgram(machine);
+                    var rule = program.Amounts.Update_000204;
+                    rule.ModifyAmount = adjust;
+                    rule.Calculated += change => observe(change.Before, change.After);
+                    program.Run(0x200, 0x100);
+                }
+            }
+            """;
+        var memory = new ProgramRuntimeMemory(rom.Bytes);
+        var machine = new RecompiledMachine(memory) { Status = 0x2700 };
+        machine.AddressRegisters[7] = 0xFFFE00;
+        machine.PushLong(0x100);
+        memory.Write(machine, 0xFF9000, RecompiledSize.Word, 65534);
+        var events = new List<(int Before, int After, int Stored)>();
+        Action<ushort, ushort> observe = (before, after) => events.Add((before, after, memory.PeekWord(0xFF9000)));
+        var calls = 0;
+        Func<uint, uint> adjust = amount => amount + (uint)++calls;
+
+        // Act
+        var observer = new InMemoryCompiler().Compile(source).GetType("Observer", true)!;
+        observer.GetMethod("Run")!.Invoke(Activator.CreateInstance(observer), [machine, observe, adjust]);
+        machine.RequireReturn(0x100);
+
+        // Assert
+        Assert.That(calls, Is.EqualTo(1));
+        Assert.That(events, Is.EqualTo(new[] { (65534, 7, 65534) }));
+        Assert.That(memory.PeekWord(0xFF9000), Is.EqualTo(7));
+    }
+
+    [Test]
     public void register_update_should_run_the_portable_method_and_preserve_high_register_bits()
     {
         // Arrange

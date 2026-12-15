@@ -27,6 +27,8 @@ Shared mod contracts
   there to try a separate typed mod for that image. Both hosts load
   approved retro.gameplay/1 modifiers for recovered register amounts
   and immediate values stored to two consecutive direct RAM destinations.
+  Register rules report typed Before and After via Calculated at the
+  arithmetic instruction. Check later stores independently.
   NES can also expose a returned horizontal action as a Replace target.
   NES paired writes with recovered headings can also expose a Restrict
   target in Gameplay/README.txt. It controls X at the store only.

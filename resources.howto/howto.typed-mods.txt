@@ -121,6 +121,22 @@ library. Load a plan with a verified profile ID and a dictionary mapping
 each AmountRules.Targets entry to Capability.Amount. Call rules.Bind(plan.Amount)
 on the instance. Invoke its Update methods with ordinary values.
 
+Observe a calculation
+---------------------
+
+For a register update, pick its property in AmountRules.cs. In a separate
+caller subscribe before running the game. For example, given a recovered
+Update_000204 property, use
+
+  var rule = program.Amounts.Update_000204;
+  rule.Calculated += change => Console.WriteLine($"{change.Before} -> {change.After}");
+
+The values have the width of the operation. This event reports arithmetic
+on the live register. A later store can be interrupted, bypassed or changed.
+Do not assume RAM was written. A direct entry may supply a different input.
+For isolated tests subscribe on the same rule and supply the input to Update.
+Do not read Amount inside the event. It would call the modifiers again.
+
 Horizontal restrictions
 -----------------------
 

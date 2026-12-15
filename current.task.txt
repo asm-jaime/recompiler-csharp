@@ -319,8 +319,17 @@ Levels 6 and 7 in parallel with live recovery
   input. Generated data installation now checks the cartridge digest
   before modifying data or installing any mod. All 386 tests passed.
 
+
+  A compiled Genesis caller failed with CS1061 for Calculated. Shared
+  register rules now report immutable Before and After at the arithmetic
+  boundary. A 16-bit wrap test verified the old word is still in RAM and
+  the modifier ran once. All 387 tests passed. Built Pong again with the
+  combined CLI. An external typed subscriber saw 159 changes from 0 to
+  159 in total, or from 0 to 636 with the existing two DLLs. Both visit
+  counts, shots and audio matched their separate unobserved runs.
+
   Next red test
-    generated_updates_should_report_typed_live_values_once_before_the_later_store
+    flow_should_merge_reaching_definitions_across_branches_and_match_helper_returns_on_both_cpus
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
