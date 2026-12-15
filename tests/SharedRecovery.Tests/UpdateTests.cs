@@ -13,6 +13,39 @@ namespace SharedRecovery.Tests;
 public sealed class UpdateTests
 {
     [Test]
+    public void flow_should_merge_reaching_definitions_across_branches_and_match_helper_returns_on_both_cpus()
+    {
+        // Arrange
+        var nes = Nes("20 10 80 f0 05 a9 04 4c 0c 80 a9 05 85 21 60 ea a5 20 60");
+        var genesis = Genesis("6114 6706 143c 0004 6004 143c 0005 11c2 9001 4e75 4e71 4a38 9000 4e75");
+        var loop = Nes("a5 20 f0 05 a9 04 4c 02 80 85 21 60");
+        var incomplete = Nes("a5 20 f0 03 a9 04 ea 85 21 60");
+
+        // Act
+        var first = new DefinitionFlow(nes, 0x8000);
+        var second = new DefinitionFlow(genesis, 0x200);
+        var repeated = new DefinitionFlow(loop, 0x8000);
+        var partial = new DefinitionFlow(incomplete, 0x8000);
+
+        // Assert
+        Assert.That(first.RegisterBefore(0x800C, "A", 8).Sources, Is.EquivalentTo(new[] { 0x8005, 0x800A }));
+        Assert.That(second.RegisterBefore(0x20E, "D2", 8).Sources, Is.EquivalentTo(new[] { 0x204, 0x20A }));
+        Assert.That(second.RegisterBefore(0x20E, "D2", 32).NeedsInput, Is.True);
+        Assert.That(first.ZeroBefore(0x8003).Sources, Is.EquivalentTo(new[] { 0x8010 }));
+        Assert.That(second.ZeroBefore(0x202).Sources, Is.EquivalentTo(new[] { 0x216 }));
+        Assert.That(first.Returns, Is.EquivalentTo(new[] { (0x8012u, 0x8003u) }));
+        Assert.That(second.Returns, Is.EquivalentTo(new[] { (0x21Au, 0x202u) }));
+        Assert.That(first.MemoryBefore(0x800E, nes.At(0x800C)!.Field!).Sources, Is.EquivalentTo(new[] { 0x800C }));
+        Assert.That(second.MemoryBefore(0x212, genesis.At(0x20E)!.Field!).Sources, Is.EquivalentTo(new[] { 0x20E }));
+        Assert.That(first.ZeroBefore(0x800E).Sources, Is.EquivalentTo(new[] { 0x8005, 0x800A }));
+        Assert.That(second.ZeroBefore(0x212).Sources, Is.EquivalentTo(new[] { 0x20E }));
+        Assert.That(repeated.RegisterBefore(0x8002, "A", 8).Sources, Is.EquivalentTo(new[] { 0x8000, 0x8004 }));
+        Assert.That(repeated.RegisterBefore(0x8002, "A", 8).NeedsInput, Is.False);
+        Assert.That(partial.RegisterBefore(0x8007, "A", 8).NeedsInput, Is.True);
+        Assert.That(partial.Complete, Is.False);
+    }
+
+    [Test]
     public void shared_recovery_should_emit_the_same_typed_rule_for_6502_and_68000()
     {
         // Arrange

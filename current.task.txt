@@ -328,8 +328,17 @@ Levels 6 and 7 in parallel with live recovery
   159 in total, or from 0 to 636 with the existing two DLLs. Both visit
   counts, shots and audio matched their separate unobserved runs.
 
+
+  Cross-target flow failed to compile without DefinitionFlow. Built a
+  control flow graph with matched call frames and explicit branch and
+  return edges. Checked reaching definitions of registers, zero and
+  direct RAM through a join, helper and loop. A partial register needs
+  incoming bits. Unsupported instructions and recursive calls mark the
+  region incomplete. This analysis assumes balanced returns and does
+  not prove arbitrary stack aliases or interrupt behavior. All 388 passed.
+
   Next red test
-    flow_should_merge_reaching_definitions_across_branches_and_match_helper_returns_on_both_cpus
+    shared_choices_should_select_between_two_definitions_that_reach_one_store
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

@@ -30,6 +30,7 @@ public sealed class NesEffects
         };
         return instruction.Operation switch
         {
+            Operation.JumpAbsolute => site with { Kind = EffectKind.Jump, Target = instruction.Operand },
             Operation.JumpToSubroutine => site with { Kind = EffectKind.Call, Target = instruction.Operand },
             Operation.ReturnFromSubroutine => site with { Kind = EffectKind.Return },
             Operation.BranchIfEqual => site with { Kind = EffectKind.BranchIfZero, Target = target },

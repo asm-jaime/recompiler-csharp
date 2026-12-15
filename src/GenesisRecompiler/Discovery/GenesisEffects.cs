@@ -50,6 +50,7 @@ public sealed class GenesisEffects
         }
         return instruction.Operation switch
         {
+            Operation.Branch when instruction.Condition == Condition.True => site with { Kind = EffectKind.Jump, Target = instruction.Target },
             Operation.BranchToSubroutine => site with { Kind = EffectKind.Call, Target = instruction.Target },
             Operation.Return => site with { Kind = EffectKind.Return },
             Operation.Branch when instruction.Condition == Condition.Equal =>
@@ -57,7 +58,7 @@ public sealed class GenesisEffects
             Operation.Branch when instruction.Condition == Condition.NotEqual =>
                 site with { Kind = EffectKind.BranchIfNotZero, Target = instruction.Target },
             Operation.Move when field != null && instruction.Source is { Mode: AddressingMode.DataRegister } source =>
-                site with { Kind = EffectKind.Store, Field = field, Register = $"D{source.Register}", RegisterBits = field.Bits },
+                site with { Kind = EffectKind.Store, StoreSetsZero = true, Field = field, Register = $"D{source.Register}", RegisterBits = field.Bits },
             Operation.Test when field != null => site with { Kind = EffectKind.TestZero, Field = field },
             Operation.AddQuick when field != null =>
                 site with { Kind = EffectKind.Add, Field = field, Delta = (int)instruction.Source!.Value },
