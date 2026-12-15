@@ -11,7 +11,7 @@ public sealed class GameHost(string? instructionMap = null)
         args = args.Where(arg => arg is not ("--original" or "--no-mods")).ToArray();
         if (args.Length == 0)
         {
-            Console.Error.WriteLine("Usage: Game image.nes [--play [frames] [--input-log FILE] | --record directory frames [--input FILE] [frame=buttons ...] [debug options]] [--no-mods | --original]");
+            Console.Error.WriteLine("Usage: Game image.nes [--play [frames] [--input-log FILE] | --record directory frames [--input FILE] [frame=buttons ...] [--coverage FILE] [debug options]] [--no-mods | --original]");
             return 2;
         }
         try
@@ -141,6 +141,10 @@ public sealed class GameHost(string? instructionMap = null)
             SetButtons(frame);
             console.RunFrame(program);
         }
+        if (replay.Coverage is { } coverage)
+        {
+            console.Cpu.RuleCompleted += coverage.Observe;
+        }
         Directory.CreateDirectory(directory);
         using var audio = File.Create(Path.Combine(directory, "audio.pcm"));
         using var memory = File.Create(Path.Combine(directory, "ram.bin"));
@@ -182,5 +186,6 @@ public sealed class GameHost(string? instructionMap = null)
             var cpu = console.Cpu.State;
             states.WriteLine($"{frame} {console.Cycles} {cpu.ProgramCounter:X4} {cpu.Accumulator:X2} {cpu.X:X2} {cpu.Y:X2} {cpu.StackPointer:X2} {console.PlayerOne:X2}");
         }
+        replay.Coverage?.Write();
     }
 }

@@ -18,6 +18,7 @@ internal sealed class ReplayDebug : IRecompiledProgram
     private int offset;
     private int frame;
 
+    public RuleCoverage? Coverage { get; }
     public Replay Input { get; }
     public int ResumeFrame { get; }
     public bool Stopped { get; private set; }
@@ -41,6 +42,9 @@ internal sealed class ReplayDebug : IRecompiledProgram
             }
             switch (options[index])
             {
+                case "--coverage":
+                    Coverage = new RuleCoverage(Next());
+                    break;
                 case "--frames":
                     (first, last) = Range(Next(), 10, 1, int.Parse(count));
                     break;

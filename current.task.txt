@@ -261,8 +261,24 @@ Levels 6 and 7 in parallel with live recovery
   check-guards.sh compared all five files with the original ShyGuards
   edit and the unchanged v1 DLL on the new game. Both matched. Bypass,
   --original and removal matched 43ee4e9. Game and contract unchanged.
+
+  NES rejected --coverage as an input change. Recordings can now count
+  completed rule bindings by PC, offset and member, with fallback reasons.
+  381 tests passed. Fresh coverage*/ projects matched all facts and the
+  five recording files. Counts from --original, Dendy 35464 cycles/frame.
+
+  Capture             Sites run / listed    Calls     Fallbacks
+  Battle City main         25 / 25           2241     0
+  Battle City second       25 / 25           2229     0
+  Bomberman                20 / 20           6912     0
+  Lode Runner              15 / 15           6072     2 live flags
+
+  These count only the listed bindings. Main called NeedsAlignment 5
+  times, the first minimum 119 and the second 43. Bomberman called CanMove
+  137 times. Lode Runner called TestY 550 times and TestX 59. Hardware,
+  unbound instructions and hook callbacks are outside these totals.
   Next red test
-    dendy_coverage_should_separate_portable_calls_from_live_carry_fallbacks
+    combined_cli_should_detect_images_honor_explicit_targets_and_explain_ambiguity
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

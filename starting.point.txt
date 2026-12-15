@@ -132,6 +132,8 @@ Working baseline
   input effects and unseen checks limit inference. Private --names also covers
   actor types and fields. See howto.readable-output.txt.
 
+  With --record, add --coverage FILE to count completed rule calls
+  and live fallback reasons after any checkpoint replay.
   Read Rules/README.txt when generated. It links the portable methods to
   timed calls and observers. A source edit needs a rebuild. --original
   still executes the compiled source. Keep an unedited build for comparison.

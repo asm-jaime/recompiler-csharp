@@ -31,6 +31,10 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
         WriteHorizontalSites(files);
         WriteCellActors(files);
         WriteConditionalUpdates(files);
+        foreach (var (name, member, code) in bindings)
+        {
+            Operations[code] += $" machine.CompleteRule(0x{code.Address:X4}, 0x{code.ProgramOffset:X5}, \"{name}.{member}\");";
+        }
         files["choices.tsv"] = string.Join(Environment.NewLine, samples);
         if (methods.Count == 0)
         {

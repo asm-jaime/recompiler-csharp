@@ -29,12 +29,13 @@ internal sealed partial class GameplayWriter
                 {
                     internal Movement Movement { get; } = new();
 
-                    public bool SkipAlignment(byte reversed, byte request)
+                    public bool SkipAlignment(NesRecompiler.Runtime.RecompiledMachine machine, byte reversed, byte request)
                     {
                         var facing = Decode(reversed ^ {{turn.Reverse.Code.Operand}});
                         var requested = Decode(request);
                         if (facing == Direction.Unknown || requested == Direction.Unknown || facing == requested)
                         {
+                            machine.UseFallback("Raw direction comparison");
                             return reversed == request;
                         }
                         return !Movement.NeedsAlignment(facing, requested);
@@ -47,7 +48,7 @@ internal sealed partial class GameplayWriter
         var branch = turn.Skip.Code;
         bindings.Add((actor, "Movement.NeedsAlignment", branch));
         Operations.Add(turn.Compare.Code, $"machine.CompareForBranch({Read(turn.Compare.Code)});");
-        Operations.Add(branch, $"machine.BranchOnComparison(0x{branch.Opcode:X2}, 0x{branch.Operand:X2}, {member}.SkipAlignment);");
+        Operations.Add(branch, $"machine.BranchOnComparison(0x{branch.Opcode:X2}, 0x{branch.Operand:X2}, (value, request) => {member}.SkipAlignment(machine, value, request));");
         Record(actor, "BeforeTurn", turn.Facing);
         Record(actor, "Request", turn.Request);
         Record(actor, "Reverse", turn.Reverse);

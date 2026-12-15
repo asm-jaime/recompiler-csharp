@@ -1,10 +1,26 @@
 namespace NesRecompiler.Runtime;
 
+public readonly record struct RuleVisit(ushort Pc, int Offset, string Rule, string Execution);
+
 public sealed partial class RecompiledMachine
 {
     private (long Cycle, ushort Next, byte Value, byte Target)? comparison;
     public long StructuredBranches { get; private set; }
     public long ResumedBranches { get; private set; }
+
+    public event Action<RuleVisit>? RuleCompleted;
+    private string? fallback;
+
+    public void CompleteRule(ushort pc, int offset, string rule)
+    {
+        RuleCompleted?.Invoke(new RuleVisit(pc, offset, rule, fallback ?? "Called"));
+        fallback = null;
+    }
+
+    public void UseFallback(string reason)
+    {
+        fallback = reason;
+    }
 
     public void CompareForBranch(byte target)
     {
@@ -29,6 +45,7 @@ public sealed partial class RecompiledMachine
         }
 
         ResumedBranches++;
+        UseFallback("Live flags");
         var taken = opcode switch
         {
             0x90 => (State.Status & Carry) == 0,
@@ -51,12 +68,20 @@ public sealed partial class RecompiledMachine
                 {
                     operand = unchecked((byte)(update(Accumulator) - Accumulator));
                 }
+                else
+                {
+                    UseFallback("Live carry");
+                }
                 AddWithCarry(operand);
                 break;
             case 0xE9:
                 if (carry)
                 {
                     operand = unchecked((byte)(Accumulator - update(Accumulator)));
+                }
+                else
+                {
+                    UseFallback("Live borrow");
                 }
                 SubtractWithCarry(operand);
                 break;
@@ -69,6 +94,7 @@ public sealed partial class RecompiledMachine
     {
         if ((State.Status & Carry) != 0)
         {
+            UseFallback("Live carry");
             AddWithCarry(step);
             return;
         }
