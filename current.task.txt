@@ -8,6 +8,8 @@ Goal
   separately compiled DLL. The generated game executes readable C# on supported
   paths and preserves the cartridge's behavior with no mods. Two independent
   mods can coexist, or the loader explains what the user must resolve.
+  A developer can also run the recovered game rules in an ordinary .NET
+  project with typed inputs and data, without a console runtime or ROM.
 
   Deliver levels 3 through 9 below. Complete typed gameplay as part of this
   task. Carry a real movement rule through every level. Finish the remaining
@@ -55,6 +57,36 @@ Shared design from the first change
   retains the original control flow, names, types, data layouts or intent.
   Report which transformations were proven, inferred, named by the user or
   left as executable fallback. Keep device interactions explicitly ordered.
+
+Hardware independence at levels 3 through 8
+  After the first live actor test below, add this failing NUnit test at
+  level 3 and extend it as each level adds executable behavior.
+    recovered_gameplay_should_run_in_plain_dotnet_without_console_or_rom
+
+  Build the generated gameplay files unchanged outside the checkout with
+  only .NET and their portable types and contracts. From a separate NUnit
+  project, construct actors, input and a small world using ordinary values.
+  Exercise idle, turning, alignment, a veto, a successful step and a second
+  actor. Vary obstacles and inputs beyond the recorded trace. Assert state
+  changes and any drawing or sound requests as values.
+
+  Check transitive dependencies. Require no recompiler, host, console runtime,
+  CPU, ROM, device assets or recorded answers. A RAM view, mock bus or CPU
+  dispatcher hidden behind a typed interface fails this check. Pass decoded
+  data and logical inputs explicitly. Keep decisions in the generated rules.
+  Let target adapters sample devices, supply time and apply effects in order.
+  The complete game still verifies its image and preserves hardware timing.
+
+  At levels 3 through 5, prove the running game calls these same methods.
+  Change one predicate in a test build and verify the predicted change in
+  both isolated and hosted execution. Preserve instruction boundaries and
+  resume behavior in the host. Where separation is unproven, record the
+  exact dependency and use the verified fallback. Report independent rules,
+  hardware operations and unresolved code separately for each title.
+
+  At levels 6 through 8, run the same typed mod DLLs against the isolated
+  rules and the game. Compare data overrides, vetoes, composition and
+  conflict diagnostics. Repeat after regeneration without rebuilding mods.
 
 First change
   Start with this failing NUnit test in tests/NesRecompiler.Tests
@@ -220,6 +252,9 @@ First change
   movement, such as a timer or score update. Change one shared transformation
   and verify that both targets use it. A launcher calling two independent
   generators or two sets of canned C# examples does not meet this check.
+  Run the same isolated .NET tests on both targets' generated movement and
+  nonmovement rules. Compare results for equivalent typed inputs. Repeat
+  the independence checks on the real games in the acceptance runs below.
 
   Carry widths, signedness, wrapping, byte order, alignment, partial register
   writes, condition codes, address spaces, memory effects, instruction origins,
