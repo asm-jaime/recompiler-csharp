@@ -1,0 +1,97 @@
+TASK  Check whether scenes can be edited on Genesis and Dendy
+STATUS  Feasibility check completed 2026-12-16. Implementation remains open.
+
+What can be edited today
+  Both targets can change artwork used in a scene. A scene in the task
+  means a game location or moment. Neither target automatically exports
+  a named list of all such locations and their assets. Both games can
+  reuse the same art in different scenes. Editing its one source changes
+  every matching use. A scene-specific change needs a verified selector
+  or a private copy of the asset and a reference to it from that scene.
+
+  Target           Editable today                    Still needed for the proposed workflow
+  Genesis host     Indexed upload and composed tiles  Source chains, palette sources, unvisited assets
+  Genesis port     Packed graphics, palettes, world   Shape and name recovery for compressed pieces
+  Dendy host       CHR ROM sheets and palette maps    Actor grouping, nametable and scene provenance
+
+  The Genesis port here means the separate Uncharted Waters project.
+  Its packer is specific to that game. The generic hosts replace drawn
+  pixels. The game keeps its original memory and cartridge data. Moving
+  actors, changing collision and editing a map layout are separate tasks.
+
+Genesis NTSC
+  Source at 2f30fdd. GenesisRecompiler.Runtime/Video/VideoScene.cs exposes
+  planes A and B, window, sprites, patterns, scrolling and palette memory.
+  VideoUploadRecorder.MarkDrawn samples usage. ResourceExtractor.Write
+  exports indexed PNGs, placement files and preview palettes. A RAM upload
+  can be identified by content while the original compressed source remains
+  unknown. A composed tile can come from several writes. One preview palette
+  cannot describe every fade or reuse. The per-frame tile marker also skips
+  repeated uses of a tile, so retain each use for a future scene manifest.
+
+  With .NET 10 and the supplied image, --target genesis analyze found
+  2720 routines and 258 unresolved jumps. The standalone project built.
+  Used --extract and repeated --script with and without --original. The
+  opening script waited 180, 270, 450 and 300 frames with a shot after
+  each wait. Over 1201 frames the host extracted 2 upload graphics, 260
+  composed tiles in 6 sheets and 8 preview palettes. Zero refusals. All
+  five saved PNGs, sound.wav and both coverage tables matched. This is
+  sampled picture evidence. The opening run did not reach a battle.
+
+  Verified the three routine leads from the brief with inspect-routine
+  and the decoded RoutineMap. These roles came from the port. The
+  recompiler has no automatic classifier for them yet.
+
+  Supplied role        Caller routines    Direct sites    Opening entry visits
+  Unpack into RAM                   28              32                     40
+  Unpack into VRAM                  36              44                      3
+  Upload RAM tiles                  26              37                      0
+
+  Repacked the separate port at 68a61ff with --pack-cartridge to a new
+  file. All 2097152 bytes matched its verified image. Of 1009 compressed
+  sheets, tested the eight referenced by the battle ship tables. Some
+  other sheets can encode maps or data. The 25 kinds share four families,
+  each with two animation variants. One file per kind would create
+  conflicting copies. Give each unique source one owner and list aliases.
+
+  Decoded each 512-byte piece into four 16 by 16 frames. Reversed the
+  column ordering and recompressed with the game's codec, preserving the
+  spare word. All eight streams matched. Checked all 12288 pixel indices
+  across six directions per piece through SceneRenderer with a distinct
+  test color per index. This proves the shape and flips for those records.
+  The live battle palette, edits in an unseen battle and the remaining
+  pieces still need verification.
+
+NES / Dendy
+  NesRecompiler/Discovery/ExecutionMap.cs already has Scene. It holds
+  sampled screen colors and tile IDs. GraphicsIndex exports them to
+  resources/index.html. A sample omits occluded layers and loses repeated
+  sprite identity. For scene export capture nametable and attribute writes,
+  scrolling, mapper state, OAM and palette changes before composition.
+  Preserve CHR bank identity. Track CHR RAM uploads separately. Group
+  sprites only when the game supplies evidence for their relationship.
+
+  Verified 13 tile finder samples against the 900-frame Battle City replay.
+  Two background tiles appeared at both 150 and 900. In a disposable copy,
+  changed one background palette row. Only pixels.bin changed, on 96 frames
+  from 75 to 170. RAM, events, frame logs, audio and cartridge hash held.
+  --original restored all five files. A different scene using that same
+  palette mapping could also change. No scene-name condition was used.
+
+Recommended first implementation
+  Start with a read-only manifest per observed scene. Keep a stable source
+  ID, its uses, layer, geometry, flips, palette history and confidence.
+  Collect every use before deduplication. Keep optional names in private
+  inputs. Mark unknown pieces and shared references explicitly. Prove
+  static references against a second run and test edits with a held-out
+  scene. Once proven, expose one reversible edit per source. Keep codecs,
+  pointer relocation and game terminology outside the common analysis.
+
+  First fixture for Genesis
+    scene_manifest_should_keep_two_uses_of_one_tile_with_different_palettes
+  First fixture for Dendy
+    scene_manifest_should_distinguish_banked_tiles_at_the_same_ppu_address
+
+  The existing Release suite passed 426 tests. Local evidence is under
+  artifacts/scene-check/README.txt. See howto.change-png-resource.txt
+  and howto.genesis-change-png-resource.txt in resources.howto/.
