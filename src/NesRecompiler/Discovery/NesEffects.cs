@@ -52,6 +52,21 @@ public sealed class NesEffects
             Operation.ReturnFromSubroutine => site with { Kind = EffectKind.Return },
             Operation.BranchIfEqual => site with { Kind = EffectKind.BranchIfZero, Target = target },
             Operation.BranchIfNotEqual => site with { Kind = EffectKind.BranchIfNotZero, Target = target },
+            Operation.IncrementX or Operation.DecrementX or Operation.IncrementY or Operation.DecrementY =>
+                site with
+                {
+                    Kind = EffectKind.ChangeRegister, RegisterBits = 8,
+                    Register = instruction.Operation switch
+                    {
+                        Operation.IncrementX or Operation.DecrementX => "X",
+                        _ => "Y"
+                    },
+                    Delta = instruction.Operation switch
+                    {
+                        Operation.IncrementX or Operation.IncrementY => 1,
+                        _ => -1
+                    }
+                },
             Operation.LoadXImmediate => site with
             {
                 Kind = EffectKind.Constant, Literal = instruction.Operand, Register = "X", RegisterBits = 8
@@ -91,12 +106,13 @@ public sealed class NesEffects
             ReadsFlags = effect.Kind switch
             {
                 EffectKind.BranchIfZero or EffectKind.BranchIfNotZero => ConditionFlag.Zero,
-                EffectKind.ChangeRegister => ConditionFlag.Carry,
+                EffectKind.ChangeRegister when effect.Carry.HasValue => ConditionFlag.Carry,
                 _ => ConditionFlag.None
             },
             WritesFlags = effect.Kind switch
             {
                 EffectKind.Constant or EffectKind.TestZero or EffectKind.Pop or EffectKind.Add => result,
+                EffectKind.ChangeRegister when !effect.Carry.HasValue => result,
                 EffectKind.ChangeRegister => result | ConditionFlag.Carry | ConditionFlag.Overflow,
                 EffectKind.PrepareCarry => ConditionFlag.Carry,
                 _ => ConditionFlag.None

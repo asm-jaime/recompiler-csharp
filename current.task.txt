@@ -623,8 +623,16 @@ Levels 6 and 7 in parallel with live recovery
   DLL hashes held. Isolated-edge used the same DLL on plain rules.
   Earlier motion, retreat and a blocked neighbor passed.
 
+  Missing CounterRecovery and CounterSource failed the next shared
+  test. Lift register increment and decrement with their actual flag
+  effects. A single unit change followed by a nonzero back edge now
+  emits a do loop. X, Y and a 68000 data byte generated identical
+  source. Zero took 256 or 65536 iterations according to width.
+  A carry-dependent change and an external exit stayed timed.
+  All 422 tests passed.
+
   Next red test
-    shared_counter_loops_should_run_until_zero_wrap_at_register_width_and_reject_carry_or_external_exits
+    dendy_counter_should_keep_page_crossing_reads_and_resume_on_the_live_flag_inside_the_loop
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

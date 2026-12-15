@@ -13,6 +13,47 @@ namespace SharedRecovery.Tests;
 public sealed class UpdateTests
 {
     [Test]
+    public void shared_counter_loops_should_run_until_zero_wrap_at_register_width_and_reject_carry_or_external_exits()
+    {
+        // Arrange
+        var decrement = Nes("ca d0 fd 60");
+        var other = Nes("88 d0 fd 60", 0xA0);
+        var increment = Nes("c8 d0 fd 60");
+        var genesis = Genesis("5302 66fc 4e75");
+        var wide = Genesis("5343 66fc 4e75");
+        var withCarry = Nes("e9 01 d0 fc 60");
+        var external = Nes("ca d0 01 60 60");
+        var recovery = new CounterRecovery();
+
+        // Act
+        var loops = new[] { decrement, other, genesis, increment, wide }
+            .Select(graph => recovery.Discover(graph).Single()).ToArray();
+        var sources = loops.Select(loop => new CounterSource(loop).Write("Counter")).ToArray();
+        Func<uint, uint> Iterations(string source, string type) => CompileCountdown(source + $$"""
+            namespace Recovered
+            {
+                public sealed class Countdown
+                {
+                    public uint Update({{type}} value) => new Counter().Iterations(value);
+                }
+            }
+            """, type);
+
+        // Assert
+        Assert.That(loops.Select(loop => loop.Change.Register), Is.EqualTo(new[] { "X", "Y", "D2", "Y", "D3" }));
+        Assert.That(sources.Take(3).Distinct().Count(), Is.EqualTo(1));
+        Assert.That(decrement.At(0x8000)!.WritesFlags, Is.EqualTo(ConditionFlag.Zero | ConditionFlag.Negative));
+        Assert.That(loops.All(loop => loop.Change.ReadsFlags == ConditionFlag.None), Is.True);
+        var run = Iterations(sources[0], "byte");
+        Assert.That(run(3), Is.EqualTo(3));
+        Assert.That(run(0), Is.EqualTo(256));
+        Assert.That(Iterations(sources[3], "byte")(254), Is.EqualTo(2));
+        Assert.That(Iterations(sources[4], "ushort")(0), Is.EqualTo(65536));
+        Assert.That(recovery.Discover(withCarry), Is.Empty);
+        Assert.That(recovery.Discover(external), Is.Empty);
+    }
+
+    [Test]
     public void shared_polling_should_stop_on_a_changed_value_or_tested_bit_and_preserve_read_order()
     {
         // Arrange
