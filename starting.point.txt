@@ -7,11 +7,21 @@ Goal
   the game code. A C# runtime supplies the console hardware. A reference emulator is a test tool.
   Target Dendy explicitly. Make the selected console timing visible in every comparison.
 
-  Planned second target is Sega Genesis / Mega Drive. Share recovery of
-  readable executable C#, typed gameplay and mod composition across targets.
-  Keep CPU semantics, device behavior, timing and verification specific to
-  each console. Keep the build independent of any sibling checkout. The
-  working baseline and commands below describe the NES implementation.
+  The root solution also builds Sega Genesis / Mega Drive. Run dotnet test
+  for both suites. Each target has its own CLI, runtime, host and reference
+  tests. Neither requires another checkout. Share recovery of readable C#,
+  typed gameplay and mod composition as the common pipeline develops. Keep
+  CPU semantics, devices, timing and verification specific to each console.
+
+Genesis / Mega Drive
+  dotnet run --project src/GenesisRecompiler.Cli -- GAME.bin OUT MyGame
+  dotnet run -c Release --project OUT -- GAME.bin
+  GenesisPipeline uses src/Recompiler.Core to run discovery passes over
+  decoded 68000 routines. The CLI embeds the Genesis runtime and host.
+  Generated games require the verified image. The header selects NTSC or
+  PAL. Instruction timing is approximate. See howto.genesis-reference.txt
+  for dependencies, limitations, tests.e2e/genesis/ and packaging.
+  The remaining design and working baseline below describe NES.
 
 Priorities
   1. Equal. Prove CPU state, memory operations, timing and observable output with tests.
@@ -177,6 +187,5 @@ Layout (including planned layers)
 
 Where to start
   Read AGENTS.md, current.task.txt and resources.howto/howto.roadmap.txt.
-  See howto.genesis-reference.txt for parallels with ../recompiler-genesis-to-csharp.
-  Keep this project independent. Treat the sibling as optional reading with no build dependency.
+  Use the Genesis sources here. The original sibling is a read-only reference.
   Read recommendation.nes-recompiler.txt in resources.howto/ for measurements and sources.

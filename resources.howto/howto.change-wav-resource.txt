@@ -1,6 +1,8 @@
 PLANNING REVERSIBLE NES AUDIO EDITS
 ===================================
 
+For Genesis / Mega Drive use howto.genesis-change-wav-resource.txt.
+
 Design guide for future implementation. No audio extractor or loader is assumed.
 
 Record timed APU writes and the audible result of a short deterministic input sequence.

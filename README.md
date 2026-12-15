@@ -4,6 +4,22 @@ Turn a supported NES, Famicom or Dendy image into a standalone, editable C# game
 The runtime targets Dendy timing. Support covers NROM and selected MMC3 cartridges.
 See [limits](#limits) before choosing a game. Supply your own cartridge image.
 
+## Sega Genesis / Mega Drive from source
+
+The same solution now builds both recompilers. With the .NET 10 SDK, run
+the Genesis CLI from the repository root and choose a fresh output folder.
+
+```sh
+dotnet run --project src/GenesisRecompiler.Cli -- analyze GAME.bin
+dotnet run --project src/GenesisRecompiler.Cli -- GAME.bin OUT MyGame
+dotnet run -c Release --project OUT -- GAME.bin
+```
+
+The generated game checks the original image at launch. Windowed play needs
+SDL2. See the [Genesis guide](resources.howto/howto.genesis-reference.txt)
+for scripted runs, tests, mods and packaging. The two CLIs have separate
+archives. The release instructions below cover NES.
+
 ## Release 1.0.1
 
 Release mods from their own projects with the skill's `templates/command.release.sh`.

@@ -1,6 +1,8 @@
 EDITING NES SPRITES, BACKGROUNDS AND PALETTES
 =============================================
 
+For Genesis / Mega Drive use howto.genesis-change-png-resource.txt.
+
 Open resources/index.html locally. The tile finder works offline. A replay
 shows original frames. Pick a pixel to find the mapped bank and tile and the
 palette in use there. Each tile square starts at column and row zero within

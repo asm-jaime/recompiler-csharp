@@ -1,6 +1,30 @@
 TASK  Share readable executable C#, typed gameplay and DLL mods across NES and Genesis
-STATUS  Prepared 2026-12-16. NES baseline 43ee4e9. Genesis reference 8c40b1a.
-        Implementation has not started. The user handles project and folder renaming.
+STATUS  In progress 2026-12-16. NES baseline 43ee4e9. Genesis baseline 8c40b1a.
+        Level 9a done first. Next is level 3. The user handles project and folder renaming.
+
+First step completed 2026-12-16
+  Imported Genesis source, Recompiler.Core, host, runtime, CLI, tests,
+  comparator, mod examples, guides and packaging into this solution.
+  See resources.howto/howto.genesis-reference.txt for provenance and commands.
+  The sibling remains independent. Both CLIs work separately. Shared recovery,
+  portable gameplay, typed mods and one distribution remain open.
+
+  SDK 10.0.301. Original Release suites passed 162 NES and 183 Genesis tests.
+  genesis_cli_should_embed_the_local_runtime_and_host_sources failed on the
+  old solution name. The helper now finds the local source tree. All 346
+  tests passed in Debug, Release and a clean renamed Release checkout.
+  The Genesis package passed Linux installation, generation, standalone
+  play and template checks. Windows archive inspected only. The original
+  decoder and comparator warnings CS9124, CS0649 and CS0414 remain.
+
+  All six Genesis homebrew examples selected NTSC. All 900 generated files
+  matched 8c40b1a byte for byte. Screenshots matched the saved hashes. With
+  extracted resources, screenshots and sound matched the original runs.
+  The controller mod and opponent checks passed. Each game matched the
+  reference interpreter for 1011 frames. The independent emulator still
+  differs in RAM, video and sound writes. All comparator reports and images
+  matched 8c40b1a byte for byte. Compare this baseline again at 9c.
+  Private baseline and packages are in artifacts/genesis-import-8c40b1a/.
 
 Goal
   A C# developer can follow input through a live object, a decision, an update
@@ -21,7 +45,7 @@ Start here
   resources.history/task.structured-gameplay-recovery.txt and the guides in
   resources.howto/ for taking a task, tests, readable output, gameplay mods,
   comparator and release. Preserve a build of 43ee4e9 and its generated games
-  in fresh private directories. Record SDK and test baseline (162 last reported).
+  in fresh private directories. Record SDK and test baseline (346 combined).
   Review ActorRecoveryTests, GameMapTests, SourceCompiler, ExecutionMap,
   TraceGraph, ActorTrace, MovementReplay, ProjectSource, ProgramWriter,
   DendyConsole.RunFrame, GameplayHooks, GameMods, FactRun and ReplayDebug.
@@ -36,9 +60,9 @@ Start here
 
 Shared design from the first change
   Target NES / Famicom / Dendy and Sega Genesis / Mega Drive. Read level 9
-  before designing level 3. Inspect ../recompiler-genesis-to-csharp read-only,
-  especially starting.point.txt, src/Recompiler.Core/{RecompilationPipeline,
-  FieldGrouping}.cs and src/GenesisRecompiler/Pipeline/GenesisPipeline.cs.
+  before designing level 3. Inspect the imported implementation here,
+  especially src/Recompiler.Core/{RecompilationPipeline,FieldGrouping}.cs
+  and src/GenesisRecompiler/Pipeline/GenesisPipeline.cs.
   Keep the sibling's working tree, tasks and release independent. Use paths
   relative to this checkout so the user's rename does not affect the build.
 
@@ -88,7 +112,7 @@ Hardware independence at levels 3 through 8
   rules and the game. Compare data overrides, vetoes, composition and
   conflict diagnostics. Repeat after regeneration without rebuilding mods.
 
-First change
+Next change
   Start with this failing NUnit test in tests/NesRecompiler.Tests
     typed_gameplay_should_follow_a_live_actor_through_turn_veto_commit_and_draw
 
@@ -233,15 +257,10 @@ First change
   the selected console, region and timing in every report. Keep target-specific
   CLI features, asset workflows, save handling and legacy mod contracts usable.
 
-  9a. Inventory the existing Genesis implementation and its tests, notices,
-  dependencies and supported inputs. Preserve a reproducible baseline from
-  the recorded revision. Reuse its decoder, RoutineMap, data passes, fallback
-  writer, runtime and host through a versioned component or a one-time source
-  migration into this project with provenance and tests. Choose the approach
-  that keeps one maintained implementation per concern. No edits in the sibling,
-  sibling ProjectReference, absolute paths or second checkout required to build,
-  test, publish or run. Retain applicable notices. Avoid rebuilding the 68000
-  backend or maintaining a second copy of levels 3 through 8.
+  9a. Source migration completed first. Use the imported 68000 decoder,
+  RoutineMap, data passes, writer, runtime and host. Preserve the recorded
+  baseline, tests and notices. Keep builds, tests, packaging and generated
+  games independent of sibling checkouts. Share levels 3 through 8.
 
   9b. Add a failing cross-target test
     shared_recovery_should_emit_the_same_typed_rule_for_6502_and_68000

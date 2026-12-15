@@ -41,6 +41,10 @@ saves/
 *.[uU][nN][iI][fF]
 *.[fF][dD][sS]
 *.[bB][iI][nN]
+!fixtures/m68000/samples.json.bin
+*.[gG][eE][nN]
+*.[mM][dD][xX]
+*.[sS][mM][dD]
 *.[sS][aA][vV]
 *.[sS][rR][aA][mM]
 *.state
@@ -49,3 +53,6 @@ saves/
 command.release.settings
 trusted-mods.txt
 mods/
+!tests.e2e/genesis/mods/
+__pycache__/
+*.py[cod]

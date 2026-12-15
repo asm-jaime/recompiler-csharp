@@ -1,14 +1,28 @@
 <Solution>
   <Folder Name="/reference/">
+    <Project Path="reference/GenesisRecompiler.Reference/GenesisRecompiler.Reference.csproj" />
     <Project Path="reference/NesRecompiler.Reference/NesRecompiler.Reference.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/GenesisRecompiler.Cli/GenesisRecompiler.Cli.csproj" />
+    <Project Path="src/GenesisRecompiler.Host/GenesisRecompiler.Host.csproj" />
+    <Project Path="src/GenesisRecompiler.Runtime/GenesisRecompiler.Runtime.csproj" />
+    <Project Path="src/GenesisRecompiler/GenesisRecompiler.csproj" />
+    <Project Path="src/Recompiler.Core/Recompiler.Core.csproj" />
     <Project Path="src/NesRecompiler.Cli/NesRecompiler.Cli.csproj" />
     <Project Path="src/NesRecompiler.Host/NesRecompiler.Host.csproj" />
     <Project Path="src/NesRecompiler.Runtime/NesRecompiler.Runtime.csproj" />
     <Project Path="src/NesRecompiler/NesRecompiler.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/GenesisRecompiler.Tests/GenesisRecompiler.Tests.csproj" />
     <Project Path="tests/NesRecompiler.Tests/NesRecompiler.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests.e2e/genesis/">
+    <Project Path="tests.e2e/genesis/comparator/GenesisRecompiler.Comparator.csproj" />
+    <Project Path="tests.e2e/genesis/mods/Follow/Follow.csproj" />
+    <Project Path="tests.e2e/genesis/mods/Hold/Hold.csproj" />
+    <Project Path="tests.e2e/genesis/mods/Replay/Replay.csproj" />
+    <Project Path="tests.e2e/genesis/mods/SpriteTint/SpriteTint.csproj" />
   </Folder>
 </Solution>

@@ -1,11 +1,55 @@
-GENESIS DESIGN REFERENCE
-========================
+GENESIS / MEGA DRIVE
+====================
 
-Read relative to ../recompiler-genesis-to-csharp. The v1.0.0 tag is a stable baseline.
-If the sibling is absent, browse https://github.com/asm-jaime/recompiler-genesis-to-csharp/tree/v1.0.0
+Source and dependencies
+  Imported from https://github.com/asm-jaime/recompiler-genesis-to-csharp
+  at 8c40b1ab0e1c4a90561768e765c1d2ab141c23d4. Maintain the source here.
+  The root solution builds both targets with .NET 10. The Genesis CLI uses
+  local projects only. SDL2 is needed for windowed play. Tests use NUnit,
+  Roslyn and FluentAssertions. Reference CPU and independent emulator code
+  stay outside production. See fixtures/m68000/provenance.txt and
+  licenses/SingleStepTests-m68000.txt for the sampled vectors.
 
-  starting.point.txt
-    Follow the path from input image through discovery and source generation to verification.
+Run from this checkout with a fresh output folder
+  dotnet test --project tests/GenesisRecompiler.Tests
+  dotnet run --project src/GenesisRecompiler.Cli -- analyze GAME.bin
+  dotnet run --project src/GenesisRecompiler.Cli -- GAME.bin OUT MyGame
+  dotnet build -c Release OUT
+  dotnet OUT/bin/Release/net10.0/MyGame.dll --script tests.e2e/genesis/script.examples.txt SHOTS GAME.bin --original
+
+  Keep the original image available. The generated project checks its SHA-1.
+  Region comes from the header. The current runtime budgets 56 master clocks
+  per instruction. Shared-runtime equality cannot prove hardware timing.
+  See howto.genesis-readable-output.txt, howto.genesis-gameplay-mods.txt and
+  howto.genesis-change-{png,wav,z80}-resource.txt for editing workflows.
+
+Local homebrew checks
+  Put .bin examples in ignored resources.roms.genesis/ or set GENESIS_ROMS
+  to their directory. Use fresh output paths. The following checks are
+  separate from the fast suite.
+
+    tests.e2e/genesis/compare-examples.sh OUT_COMPARE
+    tests.e2e/genesis/run-examples.sh OUT_PLAY --resources
+    python3 tests.e2e/genesis/mods/demo.py OUT_MODS
+
+  The mod demo needs an output path outside this checkout. Local validation
+  data lives in ignored resources.games.genesis/validation/. To restore the
+  original checks on another machine, copy tests.e2e/baseline/ and the four
+  files tests.e2e/mods/{pad2.json,pong.txt,opponent.txt,tank-battle.txt}
+  from the revision above into validation/baseline/ and validation/mods/.
+  Without the hashes, run-examples reports missing baselines. Only record
+  reviewed results with --record. The comparator needs no baseline files.
+
+Standalone Genesis archives
+  python3 release/package-genesis.py artifacts/genesis-release
+  python3 tests.e2e/genesis/verify-release.py artifacts/genesis-release
+
+  Use a new destination. These scripts build Linux and Windows x64 archives
+  and the Genesis skill separately from the NES release. Use --from-dir with
+  the packaged installer for local builds. Its online URL still targets the
+  original project's releases.
+
+Source map
 
   src/Recompiler.Core/RecompilationPipeline.cs
   src/GenesisRecompiler/Pipeline/GenesisPipeline.cs
@@ -23,7 +67,7 @@ If the sibling is absent, browse https://github.com/asm-jaime/recompiler-genesis
 
   tests/GenesisRecompiler.Tests/RecompiledVectorTests.cs
   tests/GenesisRecompiler.Tests/ProjectWriterTests.cs
-  tests.e2e/comparator/GameComparison.cs
+  tests.e2e/genesis/comparator/GameComparison.cs
     Study how tests compile emitted methods, check machine state, build standalone output
     and compare scripted runs. Select independent NES-specific inputs and reference results.
 

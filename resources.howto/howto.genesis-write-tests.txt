@@ -1,0 +1,27 @@
+HOW TO WRITE TESTS
+------------------
+
+- One project: tests/GenesisRecompiler.Tests. The whole suite runs in seconds; a slow test is a bug.
+- No ROM, savestate or other game data. Use vectors, hand-assembled programs (ProgramMemory takes words at an
+  origin) and, later, free homebrew ROMs with their licence in licenses/.
+- Name: feature_should_expected_behavior, [Test] only, // Arrange // Act // Assert, no reason text in asserts.
+- A test checks behaviour that matters (equal to the 68000, readable output, a refusal with its reason), not the
+  shape of internal code.
+- Equality with emulation is proven by running both: recompiled C# on RecompiledMachine and the same bytes on the
+  reference interpreter (reference/), comparing registers and memory.
+- Never weaken, delete, rename or skip a passing test without the user's approval.
+
+End to end (tests.e2e/genesis/, local, not part of dotnet test)
+- tests.e2e/genesis/run-examples.sh OUT [--record] [GAME...] recompiles the free example ROMs of
+  the GENESIS_ROMS directory, builds each project, runs tests.e2e/genesis/script.examples.txt windowless
+  and compares the PNG SHA-1s of the shots with resources.games.genesis/validation/baseline/GAME.sha1.
+- tests.e2e/genesis/compare-examples.sh OUT [GAME...] runs the same script on each example three ways with
+  tests.e2e/genesis/comparator (genesis-compare ROM SCRIPT OUT): the recompiled C#, the reference interpreter inside the
+  same GenesisConsole, and an independent emulator with real 68000 timing. Recompiled and interpreted must be equal
+  after every frame (RAM, VRAM, CRAM, VSRAM, VDP registers, picture, sound writes); the first difference fails the
+  game. Emulator differences are reported in OUT/GAME/report.txt with side-by-side pictures (recompiled, emulator,
+  red where they differ): they show where the runtime's timing (a flat 56 master cycles per instruction) or
+  hardware differs from real timing, not recompiler errors.
+- Only free homebrew games. A commercial game never appears in a test, a check, a baseline or a note.
+- Record a baseline (--record) only after looking at the shots; a changed baseline is a changed fact, say why in
+  the commit.

@@ -1,0 +1,44 @@
+HOW DISCOVERY FINDS THE CODE
+----------------------------
+
+A ROM is bytes; code, graphics, music and tables are mixed and nothing marks which is which. Discovery finds
+every routine entry and every instruction by itself, in C#. No Ghidra, IDA or other outside tool is needed or
+used; a Ghidra export may at most be read by hand as a cross-check.
+
+Run: new RoutineDiscovery().Discover(romBytes) -> RoutineMap.
+
+State on 2026-12-07 (task "routine discovery without Ghidra"):
+  src/GenesisRecompiler/Discovery/: RoutineDiscovery.Discover(rom bytes) -> RoutineMap (routines with
+    entry, source, instructions and calls; unresolved jumps with reason). Fully automatic, no outside tool.
+    Rules, in order:
+      vectors      reset and every exception vector, low 24 bits, only inside ROM after the 0x200 header
+      follow       branches, DBcc, BSR/JSR/JMP with static targets; a path stops at RTS/RTE/RTR, BRA, JMP, illegal
+      registers    LEA/MOVEA.L #imm into An is remembered along each path, so JSR (An) and JMP d(An) resolve
+      tables       JMP (d8,PC,Xn) or (d8,An,Xn) over BRA/JMP cases or over word offsets (move.w same table first);
+                   MOVEA.L table(PC,Xn) or table(An,Xn) then JMP/JSR (An) over long pointers, each probed as code;
+                   a word offset table takes its case count from CMP/CMPI #N then BHI (N+1) or BCC (N) on the index
+                   register or the register it was moved from, else its end is guessed from its smallest target;
+                   a table read once gives the same cases to every routine that reaches its jump (its bytes are
+                   claimed as data by the first read)
+      pointers     every even 32-bit value in the ROM that probes as code (below)
+      after code   right after claimed code (up to 16 bytes of 0000/4E71 padding): LINK or MOVEM.L to -(SP), probed
+      probe        a candidate is code when every path, its calls included, ends in a return or jump within 4096
+                   instructions, without illegal/line A/line F, odd or outside targets, bytes already claimed,
+                   jumps into the middle of its own instructions, or 8 printable ASCII bytes at the start
+    Tests: tests/GenesisRecompiler.Tests/RoutineDiscoveryTests.cs (7, hand-assembled). Suite: 17 tests, about 4 s.
+
+  Vector tables may hold 0x023F1388-style values outside the ROM; they are skipped.
+
+State on 2026-12-11 (task "the free example games play"):
+  The six free example games (the GENESIS_ROMS directory) all stopped at frame 16 on one SGDK
+  switch (cmp.b #$0A,d1; bhi; move.w table(pc,d0.w),d0; jmp table(pc,d0.w)) reached from two routines: the first
+  read the table and claimed its bytes as data, the second found them claimed and left the jump unresolved.
+  Fixed by remembering tables read; the compare bound was added as well. All six play tests.e2e/genesis/script.examples.txt
+  (1011 frames); 69 to 72 unresolved jumps per game remain, none of them stops the script.
+  Recompiled and reference interpreter runs of each game, same GenesisConsole, were equal in RAM and VRAM after
+  every frame of the script. Tank-battle clears and redraws its arena about every 3 frames and pong draws its top
+  wall while the beam is on it; the same shows with real 68000 cycle counts, so it is the games, not the recompiler.
+
+  Next discovery rules, when a later task needs them:
+    - the unresolved indirect jumps of the example games: read their shapes, add the common ones
+    - pointers stored as words or built from base + offset
