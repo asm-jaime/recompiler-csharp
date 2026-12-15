@@ -20,6 +20,8 @@ public sealed record InstructionEffect(uint Address, uint Next, IReadOnlyList<in
     public int RegisterBits { get; init; }
     public uint? Literal { get; init; }
     public bool? Carry { get; init; }
+    public SampleRead? Sample { get; init; }
+    public BitCheck? Check { get; init; }
     public ConditionFlag ReadsFlags { get; init; }
     public ConditionFlag WritesFlags { get; init; }
 
@@ -30,6 +32,7 @@ public sealed record InstructionEffect(uint Address, uint Next, IReadOnlyList<in
         EffectKind.Add => [MemoryEffect.Read, MemoryEffect.Write],
         EffectKind.Call or EffectKind.Push => [MemoryEffect.StackWrite],
         EffectKind.Return or EffectKind.Pop => [MemoryEffect.StackRead],
+        _ when Sample != null => [MemoryEffect.Read],
         _ => []
     };
 }

@@ -34,6 +34,21 @@ public sealed class GenesisEffects
     {
         var mapped = Enumerable.Range((int)instruction.Address, instruction.Length).ToArray();
         var site = new InstructionEffect(instruction.Address, instruction.Next, mapped, EffectKind.Opaque);
+        if (instruction is { Operation: Operation.Move or Operation.Compare,
+            Source: { Mode: AddressingMode.AbsoluteShort or AddressingMode.AbsoluteLong } sourceMemory,
+            Destination: { Mode: AddressingMode.DataRegister } sample })
+        {
+            site = site with
+            {
+                Sample = new SampleRead(sourceMemory.Value & 0xFFFFFF, Bits(instruction.Size),
+                    $"D{sample.Register}", instruction.Operation == Operation.Compare)
+            };
+        }
+        if (instruction is { Operation: Operation.BitTest, Source: { Mode: AddressingMode.Immediate } bit,
+            Destination: { Mode: AddressingMode.DataRegister } tested })
+        {
+            site = site with { Check = new BitCheck($"D{tested.Register}", (int)(bit.Value & 31)) };
+        }
         var field = Field(instruction.Destination, instruction.Size);
         if (instruction is { Operation: Operation.MoveAddress, Size: OperandSize.Long,
             Source: { Mode: AddressingMode.Immediate } address, Destination: { Mode: AddressingMode.AddressRegister } pointer })

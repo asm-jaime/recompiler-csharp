@@ -13,6 +13,65 @@ namespace SharedRecovery.Tests;
 public sealed class UpdateTests
 {
     [Test]
+    public void shared_polling_should_stop_on_a_changed_value_or_tested_bit_and_preserve_read_order()
+    {
+        // Arrange
+        var nes = Nes("ad 02 20 29 08 f0 f9 60");
+        var genesis = Genesis("1039 00c0 0004 0800 0003 67f4 4e75");
+        var changed = Nes("a5 12 c5 12 f0 fc 60");
+        var cleared = Nes("a5 12 d0 fc 60");
+        var wrongRegister = Genesis("1039 00c0 0004 0801 0003 67f4 4e75");
+        var staleBit = Genesis("3039 00c0 0004 0800 0010 67f4 4e75");
+        var wrongTarget = Nes("ad 02 20 29 08 f0 fc 60");
+        var recovery = new PollingRecovery();
+
+        // Act
+        var loops = new[] { nes, genesis, changed, cleared }.Select(graph => recovery.Discover(graph).Single()).ToArray();
+        var sources = loops.Select(loop => new PollingSource(loop).Write("Wait")).ToArray();
+        var runs = sources.Select(source => Compile(source + """
+            namespace Recovered
+            {
+                public sealed class Probe
+                {
+                    public byte Update(byte first, byte second)
+                    {
+                        byte reads = 0;
+                        byte Read()
+                        {
+                            reads++;
+                            return reads switch { 1 => first, 2 => second, _ => throw new System.Exception() };
+                        }
+                        var found = new Wait().ReadsUntilReady(Read, 2, 7);
+                        if (found.HasValue && found.Value != reads)
+                        {
+                            throw new System.Exception();
+                        }
+                        return checked((byte)(found ?? 0));
+                    }
+                }
+            }
+            """, "Probe")).ToArray();
+
+        // Assert
+        Assert.That(sources[0], Is.EqualTo(sources[1]));
+        Assert.That(loops.Select(loop => loop.Branch.Next), Is.EqualTo(new[] { 0x8007, 0x20C, 0x8006, 0x8004 }));
+        foreach (var run in runs.Take(2))
+        {
+            Assert.That(run(1, 9), Is.EqualTo(2));
+            Assert.That(run(8, 0), Is.EqualTo(1));
+            Assert.That(run(1, 16), Is.Zero);
+        }
+        Assert.That(runs[2](7, 8), Is.EqualTo(2));
+        Assert.That(runs[2](7, 7), Is.Zero);
+        Assert.That(runs[3](7, 0), Is.EqualTo(2));
+        Assert.That(runs[3](0, 7), Is.EqualTo(1));
+        foreach (var graph in new[] { wrongRegister, staleBit, wrongTarget })
+        {
+            Assert.That(recovery.Discover(graph), Is.Empty);
+        }
+    }
+
+    [Test]
     public void shared_choices_should_follow_the_saved_value_through_a_temporary_register_change()
     {
         // Arrange

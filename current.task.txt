@@ -589,8 +589,15 @@ Levels 6 and 7 in parallel with live recovery
   and every old capture matched. The most visited loop in Pong reads
   a VDP port, tests a bit and branches on the result.
 
+  PollingRecovery and PollingSource were missing. Decoded loads,
+  comparisons and single-bit tests now drive one shared bounded loop.
+  The same portable C# stopped after the first match on both targets,
+  read again on a mismatch and returned null on exhaustion. Rejected
+  stale register bits, unrelated registers and different back edges.
+  All 418 tests passed. Host binding follows separately.
+
   Next red test
-    shared_polling_should_stop_on_a_changed_value_or_tested_bit_and_preserve_read_order
+    dendy_polling_should_run_the_recovered_bit_and_repeat_test_at_separate_boundaries
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

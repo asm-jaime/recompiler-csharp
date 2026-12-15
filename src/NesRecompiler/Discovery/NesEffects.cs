@@ -19,6 +19,16 @@ public sealed class NesEffects
             mapped.Add(high);
         }
         var site = new InstructionEffect(instruction.Address, instruction.NextAddress, mapped, EffectKind.Opaque);
+        if (instruction.Mode is AddressMode.ZeroPage or AddressMode.Absolute &&
+            instruction.Operation is Operation.LoadAccumulator or Operation.LoadAccumulatorAbsolute or Operation.CompareAccumulator)
+        {
+            site = site with { Sample = new SampleRead(instruction.Operand, 8, "A", instruction.Operation == Operation.CompareAccumulator) };
+        }
+        if (instruction is { Operation: Operation.And, Mode: AddressMode.Immediate } &&
+            System.Numerics.BitOperations.IsPow2((uint)instruction.Operand))
+        {
+            site = site with { Check = new BitCheck("A", System.Numerics.BitOperations.Log2((uint)instruction.Operand)) };
+        }
         var target = unchecked((ushort)(instruction.NextAddress + (sbyte)instruction.Operand));
         var field = instruction.Mode switch
         {
