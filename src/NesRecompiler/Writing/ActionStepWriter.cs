@@ -5,7 +5,7 @@ namespace NesRecompiler.Writing;
 
 internal sealed partial class GameplayWriter
 {
-    private void WriteActionSteps(Dictionary<string, string> files, string name, OffsetStep[] steps)
+    private void WriteActionSteps(Dictionary<string, string> files, string name, OffsetStep[] steps, ActionAlignment? alignment)
     {
         var sites = steps.SelectMany(step => new[] { (step.Compare ?? step.Change).Code, step.Branch.Code }).ToArray();
         if (sites.Distinct().Count() != sites.Length || sites.Any(Operations.ContainsKey))
@@ -15,7 +15,22 @@ internal sealed partial class GameplayWriter
         var member = $"Step_{name}";
         var rules = steps.Select(step => new AxisStep(step.Name, step.Compare != null,
             step.Compare?.Code.Operand ?? 128, step.Reset.Code.Operand));
-        files[$"Rules/{name}/ActionStep.cs"] = new ActionStepSource(name).Write(rules);
+        var source = new ActionStepSource(name);
+        if (alignment != null && !Operations.ContainsKey(alignment.X.Code) && !Operations.ContainsKey(alignment.Y.Code))
+        {
+            foreach (var (axis, center) in new[] { ("CenterX", alignment.X), ("CenterY", alignment.Y) })
+            {
+                var code = center.Code;
+                Operations.Add(code, $"machine.CompareAccumulator(machine.Immediate(0x{code.Opcode:X2}, 0x{code.Operand:X2}, {member}.{axis}));");
+                bindings.Add((name, $"ActionStep.{axis}", code));
+                Record(name, axis, center);
+            }
+            files[$"Rules/{name}/ActionStep.cs"] = source.WriteAligned(rules, alignment.X.Code.Operand, alignment.Y.Code.Operand);
+        }
+        else
+        {
+            files[$"Rules/{name}/ActionStep.cs"] = source.Write(rules);
+        }
         files[$"Recompiled/{name}/ActionStepAdapter.cs"] = $$"""
             public sealed partial class RecompiledProgram
             {

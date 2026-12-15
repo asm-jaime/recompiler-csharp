@@ -23,6 +23,89 @@ public sealed partial class GameMapTests
         return Cartridge(Convert.ToHexString(bytes));
     }
 
+    private Runtime.NromCartridge AlignedActions()
+    {
+        var bytes = FineActions().ProgramRom.Span[..0x200].ToArray();
+        void Put(int offset, string hex)
+        {
+            Convert.FromHexString(hex.Replace(" ", "")).CopyTo(bytes, offset);
+        }
+        Put(0x04, "a9 03");
+        Put(0x0d, "4c 60 81");
+        Put(0x14, "20 20 81");
+        Put(0x29, "df 80");
+        Put(0x41, "4c 90 80");
+        Put(0x46, "4c 96 80");
+        Put(0x85, "bd 40 04 85 38 60");
+        Put(0x90, "20 a0 81 4c a0 80 20 a0 81 4c c0 80");
+        Put(0xe0, "20 80 81 e6 38 a5 38 c9 07 90 06 e6 31 a9 00 85 38 4c 4b 80");
+        Put(0x116, "a5 38 9d 40 04 4c 5d 80");
+        Put(0x120, "86 40 84 41 a4 41 c4 11 f0 03 a9 02 60 a4 40 c4 10 90 03 a9 00 60 a9 01 60");
+        Put(0x160, "a9 09 8d 13 04 4c 5d 80");
+        Put(0x180, "a5 37 c9 03 90 07 f0 0a c6 37 4c 92 81 e6 37 4c 92 81 60");
+        Put(0x1a0, "a5 38 c9 03 90 07 f0 0a c6 38 4c b2 81 e6 38 4c b2 81 60");
+        return Cartridge(Convert.ToHexString(bytes));
+    }
+
+    [Test]
+    public void accepted_actions_should_align_the_other_axis_before_stepping_and_preserve_facing_on_vertical_moves()
+    {
+        // Arrange
+        var cartridge = AlignedActions();
+        var files = Trace(cartridge, 1, [0x8041, 0x8046, 0x80e0]);
+        List<string> Run()
+        {
+            var program = CompileGameSources(files, """
+                using NesRecompiler.Runtime;
+                using Recovered.ChooseAction_00017_8017;
+
+                public sealed class Caller
+                {
+                    public void Watch(DendyConsole console, System.Action<string> record)
+                    {
+                        var step = new ActionStep();
+                        var live = new LiveActions(console);
+                        live.Moved += move =>
+                        {
+                            var expected = step.Update(move.Before, move.Decision.Action);
+                            var actual = move.After;
+                            record($"{move.Decision.Action} {expected == actual} {actual.Cell.X},{actual.Cell.Y} {actual.OffsetX},{actual.OffsetY} {actual.Facing}");
+                        };
+                    }
+                }
+                """, out var observe);
+            var console = DendyConsole.PowerOn(cartridge);
+            var events = new List<string>();
+            observe(console, events.Add);
+            console.FrameStarting += (frame, ram, pads) =>
+            {
+                ram[0x441] = 3;
+                ram[0x442] = 6;
+                ram[0x423] = 2;
+                ram[0x443] = 6;
+                ram[0x433] = 255;
+            };
+            console.RunFrame(program);
+            return events;
+        }
+
+        // Act
+        var original = Run();
+        const string path = "Rules/ChooseAction_00017_8017/ActionStep.cs";
+        files[path] = files[path].Replace("CenterY => 3", "CenterY => 4");
+        var edited = Run();
+
+        // Assert
+        Assert.That(original.Take(3), Is.EqualTo(new[]
+        {
+            "IncreaseX True 0,0 1,3 IncreaseX",
+            "DecreaseX True 99,0 7,5 DecreaseX",
+            "IncreaseY True 0,10 3,0 DecreaseX"
+        }));
+        Assert.That(edited.First(), Is.EqualTo("IncreaseX True 0,0 1,4 IncreaseX"));
+        Assert.That(edited.Skip(1).Take(2), Is.EqualTo(original.Skip(1).Take(2)));
+    }
+
     [Test]
     public void action_steps_should_use_the_same_cell_crossing_tests_in_plain_csharp_and_at_the_timed_branches()
     {

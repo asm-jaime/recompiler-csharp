@@ -494,8 +494,17 @@ Levels 6 and 7 in parallel with live recovery
   All 552 moving-axis results matched in a separate .NET project with
   ActionStep.cs alone. The external caller also matched all 552 saves.
 
+
+  Missing ActionStep.Update failed the three-action fixture. Added
+  alignment and a full accepted step where both helper bodies match.
+  Changing CenterY moved the fixture toward the new center in isolation
+  and in the game. All 407 tests passed. Fresh aligned-lode matched 33
+  facts, all five files and 552 full positions and facings, also in
+  plain .NET. CenterY ran 404 times and CenterX ran 221 times, 73 more
+  than the returned vertical action. A center edit affects shared callers.
+
   Next red test
-    accepted_actions_should_align_the_other_axis_before_stepping_and_preserve_facing_on_vertical_moves
+    action_checks_should_explain_boundaries_and_ordered_neighbor_vetoes_without_reading_skipped_fields
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

@@ -12,7 +12,7 @@ internal sealed partial class GameplayWriter
         {
             return;
         }
-        WriteActionSteps(files, name, motion.Steps);
+        WriteActionSteps(files, name, motion.Steps, new ActionAlignmentRecovery(map).Find(motion, decision));
         string Scratch(MotionField? field) => field switch
         {
             null => "null",

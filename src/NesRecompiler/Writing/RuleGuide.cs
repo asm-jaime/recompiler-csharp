@@ -114,7 +114,13 @@ internal sealed partial class GameplayWriter
                 guide.Add($"  {rules}/ActionStep.cs");
                 guide.Add("    Pass the current cell and offset on the moving axis for an accepted step.");
                 guide.Add("    StayOn methods test the offset after its change. Returning false crosses the cell.");
-                guide.Add("    The game keeps the original checks, alignment, cell writes and offset resets.");
+                if (bindings.Any(binding => binding.Name == name && binding.Member == "ActionStep.CenterX"))
+                {
+                    guide.Add("    Update takes both offsets and an accepted action. It aligns the other axis by one.");
+                    guide.Add("    CenterX and CenterY set the alignment targets in both Update and the game.");
+                    guide.Add("    Other users of the same alignment helpers also see a center edit.");
+                }
+                guide.Add("    The game keeps the original permission checks, cell writes and offset resets.");
             }
             if (files.ContainsKey($"{rules}/IndexedStep.cs"))
             {

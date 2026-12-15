@@ -213,6 +213,9 @@ Working baseline
   ActionStep takes a cell and offset for an accepted step. Its StayOn
   methods test the changed offset in the game. Direct branch entry
   resumes with live flags. Crossing can differ between directions.
+  If both alignment helpers match, ActionStep.Update returns the full
+  position for an accepted action. CenterX and CenterY also control
+  alignment for other callers of those helpers.
   The game can skip a decision or load a slot for another purpose.
   DrawingCopies.Drawn reports each linked sprite at the end of its
   coordinate store. DendyConsole.AfterInstruction uses the original
