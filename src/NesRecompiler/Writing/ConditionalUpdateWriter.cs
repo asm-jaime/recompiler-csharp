@@ -1,4 +1,5 @@
 using NesRecompiler.Decoding;
+using NesRecompiler.Discovery;
 using Recompiler.Core;
 
 namespace NesRecompiler.Writing;
@@ -16,6 +17,7 @@ internal sealed partial class GameplayWriter
         var sites = map.Sites.GroupBy(site => (uint)site.Pc)
             .Where(group => group.Count() == 1).ToDictionary(group => group.Key, group => group.Single());
         var graph = new NesEffects().Lift(sites.Values.Select(site => site.Code));
+        WriteChoices(files, sites, graph);
         foreach (var update in new ConditionalUpdateRecovery().Discover(graph))
         {
             var change = sites[update.Change.Address];
@@ -91,6 +93,39 @@ internal sealed partial class GameplayWriter
                 {{amounts.ProgramMembers()}}
                 }
                 """;
+        }
+    }
+
+    private void WriteChoices(Dictionary<string, string> files, Dictionary<uint, TraceSite> sites, EffectGraph graph)
+    {
+        foreach (var choice in new ChoiceRecovery().Discover(graph))
+        {
+            var branch = sites[choice.Branch.Address];
+            var zero = sites[choice.WhenZero.Address];
+            var nonzero = sites[choice.WhenNonzero.Address];
+            if (Operations.ContainsKey(branch.Code) || Operations.ContainsKey(zero.Code) || Operations.ContainsKey(nonzero.Code))
+            {
+                continue;
+            }
+            var name = $"Choice_{branch.Id}";
+            var member = $"Rule_{branch.Id}";
+            files[$"Rules/{name}/Choice.cs"] = new ChoiceSource(choice).Write(name);
+            WriteUpdateAdapter(files, name, member);
+            var condition = $"{member}.UseZeroValue(machine.Zero)";
+            if (choice.Branch.Kind == EffectKind.BranchIfNotZero)
+            {
+                condition = "!" + condition;
+            }
+            Operations.Add(branch.Code, $"machine.{branch.Code.Operation}(0x{branch.Code.Operand:X2}, {condition});");
+            bindings.Add((name, "UseZeroValue", branch.Code));
+            Record(name, "Branch", branch);
+            foreach (var (site, property) in new[] { (zero, "WhenZero"), (nonzero, "WhenNonzero") })
+            {
+                Operations.Add(site.Code, $"machine.LoadAccumulatorImmediate(0x{site.Code.Operand:X2}, {member}.{property});");
+                bindings.Add((name, property, site.Code));
+                Record(name, property, site);
+            }
+            Record(name, "Store", sites[choice.Store.Address]);
         }
     }
 

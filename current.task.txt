@@ -345,8 +345,17 @@ Levels 6 and 7 in parallel with live recovery
   All 389 tests passed. Regenerated Battle City also matched all previous
   numeric DLL runs and rejected unresolved replacements before play.
 
+
+  NES choice execution reported no visits initially. The original
+  branch and each immediate now call the rule. A direct store uses
+  the live accumulator. State, cycles and ordered bus checks passed.
+  All 390 tests passed. Rebuilt named Battle City in choice-city.
+  Both 900-frame Dendy runs executed 95 decisions, 42 zero and 53
+  nonzero arms. All 39 facts and five files per run matched 43ee4e9.
+  A private zero arm edit left all frame-end captures identical.
+
   Next red test
-    nes_choice_should_execute_editable_arms_and_preserve_interior_entry_and_bus_order
+    genesis_choice_should_execute_the_shared_predicate_and_only_the_selected_value
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

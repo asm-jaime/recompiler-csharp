@@ -33,6 +33,12 @@ internal sealed partial class GameplayWriter
             var live = $"Recompiled/{name}";
             guide.Add("");
             guide.Add($"Recovered.{name}");
+            if (files.ContainsKey($"{rules}/Choice.cs"))
+            {
+                guide.Add($"  {rules}/Choice.cs");
+                guide.Add("    Update selects WhenZero or WhenNonzero. Edit either value or the UseZeroValue decision.");
+                guide.Add("    The game tests the live zero flag and loads only the selected value. A direct store keeps the accumulator.");
+            }
             if (files.ContainsKey($"{rules}/AmountRules.cs"))
             {
                 guide.Add($"  {rules}/AmountRules.cs");

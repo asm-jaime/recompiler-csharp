@@ -5,6 +5,65 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void nes_choice_should_execute_editable_arms_and_preserve_interior_entry_and_bus_order()
+    {
+        // Arrange
+        var cartridge = Cartridge("a5 20 f0 05 a9 04 4c 0b 80 a9 05 85 21 e6 20 4c 00 80");
+        var files = Trace(cartridge, 1);
+        var baseline = new SourceCompiler().Compile(new NesPipeline().Compile(cartridge).Source);
+        var game = CompileGameSources(files);
+        (byte Stored, CpuState[] States, BusAccess[] Bus, RuleVisit[] Visits) Run(
+            IRecompiledProgram program, byte value, ushort entry = 0x8000)
+        {
+            var bus = new FlatBus { ImageSha256 = cartridge.ImageSha256, Map = cartridge.ProgramOffset };
+            cartridge.ProgramRom.Span.CopyTo(bus.Memory.AsSpan(0x8000));
+            bus.Memory[0x20] = value;
+            var machine = new RecompiledMachine(bus, new CpuState(entry, 0xFD, 77, 0, 0, 0x24));
+            var states = new List<CpuState>();
+            var accesses = new List<BusAccess>();
+            var visits = new List<RuleVisit>();
+            machine.BusAccessed += accesses.Add;
+            machine.RuleCompleted += visits.Add;
+            do
+            {
+                program.Step(machine);
+                states.Add(machine.State);
+            }
+            while (machine.ProgramCounter != 0x800D && states.Count < 6);
+            return (bus.Memory[0x21], states.ToArray(), accesses.ToArray(), visits.ToArray());
+        }
+
+        // Act
+        var zero = Run(game, 0);
+        var nonzero = Run(game, 1);
+        var resume = Run(game, 0, 0x800B);
+
+        // Assert
+        Assert.That(zero.Visits.Select(visit => visit.Rule), Is.EqualTo(new[]
+        {
+            "Choice_00002_8002.UseZeroValue", "Choice_00002_8002.WhenZero"
+        }));
+        Assert.That(nonzero.Visits.Last().Rule, Does.EndWith(".WhenNonzero"));
+        Assert.That(files["Rules/README.txt"], Does.Contain("Choice.cs").And.Contain("WhenZero"));
+        Assert.That((zero.Stored, nonzero.Stored, resume.Stored), Is.EqualTo((5, 4, 77)));
+        Assert.That(resume.Visits, Is.Empty);
+        foreach (var input in new byte[] { 0, 1, 255 })
+        {
+            var expected = Run(baseline, input);
+            var actual = Run(game, input);
+            Assert.That(actual.States, Is.EqualTo(expected.States));
+            Assert.That(actual.Bus, Is.EqualTo(expected.Bus));
+        }
+        const string path = "Rules/Choice_00002_8002/Choice.cs";
+        files[path] = files[path].Replace("WhenZero => 5", "WhenZero => 7");
+        var edited = CompileGameSources(files);
+        Assert.That(Run(edited, 0).Stored, Is.EqualTo(7));
+        Assert.That(Run(edited, 1).Stored, Is.EqualTo(4));
+        Assert.That(Run(edited, 1, 0x8009).Stored, Is.EqualTo(7));
+        Assert.That(Run(edited, 0, 0x800B).Stored, Is.EqualTo(77));
+    }
+
+    [Test]
     public void nes_register_update_should_execute_the_portable_arithmetic_and_keep_live_carry_on_resume()
     {
         // Arrange
