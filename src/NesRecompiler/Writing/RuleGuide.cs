@@ -127,7 +127,9 @@ internal sealed partial class GameplayWriter
             {
                 guide.Add($"  {rules}/StepChecks.cs");
                 guide.Add("    StepChecks.Check takes the first byte and reads the second only if needed.");
+                guide.Add("    RejectHigh vetoes either check. SkipMinimum lets that check pass. Each has its own minimum.");
                 guide.Add("    The game chooses when to try a step and fetches the check values.");
+                guide.Add("    Direct entry or an intervening interrupt resumes a branch on live flags.");
             }
             if (files.ContainsKey($"{live}/ActorRoster.cs"))
             {

@@ -5,6 +5,7 @@ public readonly record struct RuleVisit(ushort Pc, int Offset, string Rule, stri
 public sealed partial class RecompiledMachine
 {
     private (long Cycle, ushort Next, byte Value, byte Target)? comparison;
+    private (long Cycle, ushort Next, byte Value)? branchInput;
     public long StructuredBranches { get; private set; }
     public long ResumedBranches { get; private set; }
 
@@ -20,6 +21,38 @@ public sealed partial class RecompiledMachine
     public void UseFallback(string reason)
     {
         fallback = reason;
+    }
+
+    public void LoadForBranches(byte value)
+    {
+        LoadAccumulator(value);
+        branchInput = (Cycles, ProgramCounter, value);
+    }
+
+    public void BranchOnLoad(byte opcode, byte displacement, Func<byte, bool> choose)
+    {
+        if (branchInput is { } input && input.Cycle == Cycles && input.Next == ProgramCounter)
+        {
+            branchInput = null;
+            var taken = choose(input.Value);
+            StructuredBranches++;
+            Branch(opcode, displacement, taken);
+            if (!taken && opcode == 0x30)
+            {
+                branchInput = (Cycles, ProgramCounter, input.Value);
+            }
+            return;
+        }
+
+        ResumedBranches++;
+        UseFallback("Live flags");
+        var resume = opcode switch
+        {
+            0x30 => Negative,
+            0xF0 => Zero,
+            _ => throw new ArgumentOutOfRangeException(nameof(opcode))
+        };
+        Branch(opcode, displacement, resume);
     }
 
     public void CompareForBranch(byte target)

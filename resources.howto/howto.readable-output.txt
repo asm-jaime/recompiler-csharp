@@ -210,9 +210,10 @@ Live actors and independent rules
   decisions.tsv. Check returns which test vetoes a paired store. It asks
   for the second byte only on the continuing path. Pass values from the
   same decision. An absent second read carries no value. The generated
-  game uses the minimum predicates at the original branches. Direct entry
-  without a matching comparison uses the live carry flag. Other checks, table
-  lookups, hardware effects and the code after rejection stay in the game.
+  game calls RejectHigh first. SkipMinimum passes a zero byte. Each
+  remaining path has its own minimum. A direct branch entry or intervening
+  interrupt uses live flags. The game retains address calculations, table
+  reads, hardware effects and the code after rejection.
 
   When an indexed step loop uses separate fields in fixed work RAM,
   Rules/<decision>/IndexedStep.cs provides Choose, Advance and Run.

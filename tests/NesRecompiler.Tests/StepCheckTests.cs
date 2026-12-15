@@ -5,6 +5,77 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void ordered_checks_should_share_early_exits_and_resume_on_live_flags_after_interrupt()
+    {
+        // Arrange
+        var cartridge = CheckedActors();
+        var files = Trace(cartridge, 1);
+        const string path = "Rules/Actor_0300_0310/StepChecks.cs";
+        files[path] = files[path].Replace("RejectHigh(byte value) => value >= 128", "RejectHigh(byte value) => value >= 200")
+            .Replace("SkipMinimum(byte value) => value == 0", "SkipMinimum(byte value) => value <= 1");
+        var game = CompileGameSources(files, """
+            using NesRecompiler.Runtime;
+            using Recovered.Actor_0300_0310;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var checks = new StepChecks();
+                    record(checks.Check(128, () => 1).ToString());
+                    record(checks.Check(1, () => 128).ToString());
+                    record(checks.Check(200, () => throw new System.Exception()).ToString());
+                }
+            }
+            """, out var observe);
+        var values = new List<string>();
+        var baseline = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+        (CpuState State, BusAccess[] Bus, RuleVisit[] Visits) Interrupted(IRecompiledProgram program, int beforeIrq)
+        {
+            var bus = new FlatBus { ImageSha256 = cartridge.ImageSha256, Map = cartridge.ProgramOffset };
+            cartridge.ProgramRom.Span.CopyTo(bus.Memory.AsSpan(0x8000));
+            bus.Memory[0x41] = beforeIrq switch { 1 => 128, _ => 1 };
+            bus.Memory[0xFFFE] = 0;
+            bus.Memory[0xFFFF] = 0x81;
+            bus.Memory[0x8100] = 0x40;
+            var machine = new RecompiledMachine(bus, new CpuState(0x8039, 0xFD, 0, 1, 0, 0x20));
+            var visits = new List<RuleVisit>();
+            var accesses = new List<BusAccess>();
+            machine.RuleCompleted += visits.Add;
+            machine.BusAccessed += accesses.Add;
+            for (var step = 1; step <= beforeIrq; step++)
+            {
+                bus.IrqAsserted = step == beforeIrq;
+                program.Step(machine);
+            }
+            bus.IrqAsserted = false;
+            Assert.That(machine.TryEnterIrq(), Is.True);
+            machine.ReturnFromInterrupt();
+            program.Step(machine);
+            return (machine.State, accesses.ToArray(), visits.ToArray());
+        }
+
+        // Act
+        observe(DendyConsole.PowerOn(cartridge), values.Add);
+        var first = TryStep(game, cartridge, 128, 1);
+        var second = TryStep(game, cartridge, 1, 128);
+
+        // Assert
+        Assert.That(first, Is.EqualTo((1, 1, 1)));
+        Assert.That(second, Is.EqualTo((1, 1, 1)));
+        Assert.That(TryStep(game, cartridge, 200, 1), Is.EqualTo((0, 0, 0)));
+        Assert.That(values, Is.EqualTo(new[] { "None", "None", "First" }));
+        foreach (var beforeIrq in new[] { 1, 2 })
+        {
+            var expected = Interrupted(baseline, beforeIrq);
+            var actual = Interrupted(game, beforeIrq);
+            Assert.That(actual.State, Is.EqualTo(expected.State));
+            Assert.That(actual.Bus, Is.EqualTo(expected.Bus));
+            Assert.That(actual.Visits.Last().Execution, Is.EqualTo("Live flags"));
+        }
+    }
+
+    [Test]
     public void paired_steps_should_short_circuit_two_independent_range_checks()
     {
         // Arrange

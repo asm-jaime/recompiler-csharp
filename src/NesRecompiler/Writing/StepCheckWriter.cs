@@ -8,7 +8,8 @@ internal sealed partial class GameplayWriter
     private void WriteChecks(Dictionary<string, string> files, ActorStorage storage, string actor)
     {
         if (map.Cartridge.UsesMmc3 || new StepCheckRecovery().Find(storage) is not { } checks ||
-            Operations.ContainsKey(checks.First.Low.Code) || Operations.ContainsKey(checks.Second.Low.Code))
+            new[] { checks.First, checks.Second }.Any(check =>
+                new[] { check.Read, check.High, check.Zero, check.Compare, check.Low }.Any(site => Operations.ContainsKey(site.Code))))
         {
             return;
         }
@@ -23,6 +24,13 @@ internal sealed partial class GameplayWriter
             """;
         foreach (var (label, check) in new[] { ("First", checks.First), ("Second", checks.Second) })
         {
+            Operations.Add(check.Read.Code, $"machine.LoadForBranches({Read(check.Read.Code)});");
+            foreach (var (method, site) in new[] { ("RejectHigh", check.High), ("SkipMinimum", check.Zero) })
+            {
+                var code = site.Code;
+                Operations.Add(code, $"machine.BranchOnLoad(0x{code.Opcode:X2}, 0x{code.Operand:X2}, {member}.{method});");
+                bindings.Add((actor, $"StepChecks.{method}", code));
+            }
             var branch = check.Low.Code;
             bindings.Add((actor, $"StepChecks.Below{label}Minimum", branch));
             var compare = check.Compare.Code;
@@ -36,7 +44,7 @@ internal sealed partial class GameplayWriter
         }
         summary.Add($"Rules/{actor}/StepChecks.cs evaluates the two ordered vetoes for the paired stores.");
         summary.Add("Check takes the first byte and a function that supplies the second only if needed.");
-        summary.Add("The timed game reads the values and calls the two minimum tests on the nonzero, low-half paths.");
+        summary.Add("The game calls RejectHigh, SkipMinimum and the relevant minimum test in order until a branch is taken.");
         summary.Add("Address calculations, helper calls and effects after a veto remain in Recompiled/.");
         WriteTurn(files, storage, actor, checks.First, checks.Second);
     }

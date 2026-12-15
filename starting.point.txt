@@ -184,6 +184,7 @@ Working baseline
 
   A supported perpendicular turn can produce Movement.Turn, Update and
   LiveActors for a separate turn routine and two ordered checks.
+  StepChecks shares both early exits and both minimum tests with the game.
   Attempted reports the proposal, observed check bytes, veto and final
   displacement. Missing turns and skipped checks stay unknown. Edit
   ProposeX or ProposeY to change the signed step on that path. Use
