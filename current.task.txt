@@ -449,8 +449,17 @@ Levels 6 and 7 in parallel with live recovery
   selection restarted at 1 after a gap from 1081. Use live state,
   not the previous occupant or a predicted sequence across resets.
 
+
+  Action drawing caller failed on missing DrawingCopies. Matched
+  restores, scaled coordinates, selector and DMA buffer pairs. Shared
+  helper test excludes unrelated calls. All 402 passed. Action-draw
+  passed 33 facts and five files. Compared all 16244 event payloads
+  to writes from 43ee4e9. All values matched including 5638 screen Y
+  values of 248. Four events arrived one frame late because the next
+  instruction was in another frame. Fix completion timing next.
+
   Next red test
-    action_drawing_should_link_restored_entries_to_each_sprite_and_release_the_shared_helper_on_return
+    completed_store_should_notify_observers_before_the_frame_ends_and_before_the_next_hook
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

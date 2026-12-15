@@ -5,6 +5,64 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void action_drawing_should_link_restored_entries_to_each_sprite_and_release_the_shared_helper_on_return()
+    {
+        // Arrange
+        var bytes = ScheduledActions().ProgramRom.Span[..0x100].ToArray();
+        void Put(int offset, string hex)
+        {
+            Convert.FromHexString(hex.Replace(" ", "")).CopyTo(bytes, offset);
+        }
+        Put(0x57, "20 80 80");
+        Put(0x80, "20 6f 80 20 a0 80 a0 f0 20 c0 80 a9 02 8d 14 40 60");
+        Put(0xa0, "a5 30 0a 0a 0a 0a 85 18 a5 31 0a 0a 0a 0a 85 19 a5 15 0a 0a 0a a8 4c c0 80");
+        Put(0xc0, "a5 19 99 00 02 a5 18 99 03 02 a5 19 18 69 08 99 04 02 a5 18 99 07 02 60");
+        var cartridge = Cartridge(Convert.ToHexString(bytes));
+        var files = Trace(cartridge, 2, [0x8041, 0x8046]);
+        var program = CompileGameSources(files, """
+            using NesRecompiler.Runtime;
+            using Recovered.ChooseAction_00017_8017;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var copies = new DrawingCopies(console);
+                    copies.Drawn += copy =>
+                    {
+                        var entry = copy.Entry;
+                        record($"{entry.Slot} {entry.Position.X},{entry.Position.Y} sprite {copy.Sprite} {copy.ScreenX},{copy.ScreenY}");
+                    };
+                }
+            }
+            """, out var observe);
+        var console = DendyConsole.PowerOn(cartridge);
+        var events = new List<string>();
+        observe(console, events.Add);
+        console.FrameStarting += (frame, ram, pads) =>
+        {
+            ram[0x411] = 3;
+            ram[0x402] = 5;
+            ram[0x412] = 10;
+        };
+
+        // Act
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(events.Take(4), Is.EqualTo(new[]
+        {
+            "1 1,3 sprite 2 16,48", "1 1,3 sprite 3 16,56",
+            "2 4,10 sprite 4 64,160", "2 4,10 sprite 5 64,168"
+        }));
+        Assert.That(events.Any(item => item.Contains("sprite 60") || item.Contains("sprite 61")), Is.False);
+        Assert.That(console.Peek(0x2F0), Is.GreaterThan(0));
+        Assert.That(files["Rules/README.txt"], Does.Contain("DrawingCopies.Drawn"));
+        var noDrawing = Trace(ScheduledActions(), 1, [0x8041, 0x8046]);
+        Assert.That(noDrawing.Keys.Any(key => key.EndsWith("DrawingCopies.cs")), Is.False);
+    }
+
+    [Test]
     public void action_roster_should_follow_round_robin_selection_count_changes_and_slot_reuse_without_drawing_calls()
     {
         // Arrange

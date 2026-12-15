@@ -54,6 +54,10 @@ internal sealed partial class GameplayWriter
         var rule = new ActionRuleSource(name, Relation(decision.X.Branch.Code), Relation(decision.Y.Branch.Code));
         files[$"Rules/{name}/ActionRule.cs"] = rule.Write(decision.Effects.Select(effect => effect.Name));
         WriteActionRoster(files, name, storage, rule);
+        if (files.ContainsKey($"Rules/{name}/ActionOrder.cs"))
+        {
+            WriteActionDrawing(files, name, storage, decision);
+        }
         var member = $"Action_{name}";
         files[$"Recompiled/{name}/ActionAdapter.cs"] = $$"""
             public sealed partial class RecompiledProgram
