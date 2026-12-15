@@ -5,6 +5,38 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void completed_store_should_notify_observers_before_the_frame_ends_and_before_the_next_hook()
+    {
+        // Arrange
+        var cartridge = Cartridge("a9 01 ea 8d 00 02 4c 03 80");
+        var game = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+        var console = DendyConsole.PowerOn(cartridge);
+        var events = new List<string>();
+        var writes = 0;
+        console.Cpu.BusAccessed += access =>
+        {
+            if (access.Kind == Runtime.BusAccessKind.Write && access.Address == 0x200)
+            {
+                writes++;
+            }
+        };
+        console.BeforeInstruction(3, (frame, pc, offset, ram, registers) => registers[0] = 9);
+        console.AfterInstruction(3, (frame, pc, offset, ram, state) =>
+            events.Add($"{frame} {pc:X4} {state.ProgramCounter:X4} {ram[0x200]} {console.Cycles}"));
+        console.AfterInstruction(3, (frame, pc, offset, ram, state) => events.Add("second"));
+        console.BeforeInstruction(6, (frame, pc, offset, ram, registers) => ram[0x200] = 12);
+
+        // Act
+        console.RunFrame(game);
+
+        // Assert
+        Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x8006));
+        Assert.That(events.Count, Is.EqualTo(2 * writes));
+        Assert.That(events.TakeLast(2), Is.EqualTo(new[] { "1 8003 8006 9 27392", "second" }));
+        Assert.That(console.Peek(0x200), Is.EqualTo(9));
+    }
+
+    [Test]
     public void action_drawing_should_link_restored_entries_to_each_sprite_and_release_the_shared_helper_on_return()
     {
         // Arrange

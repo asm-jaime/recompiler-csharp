@@ -19,8 +19,7 @@ internal sealed partial class GameplayWriter
         }
         foreach (var copy in drawing.Copies)
         {
-            if (!cases.TryAdd(copy.Y, $"address = 0x{copy.Y.Code.Operand:X4} + registers[2];") ||
-                !cases.TryAdd(copy.Complete, $"Copy(ram, 0x{copy.Y.Code.Operand:X4} + registers[2]);"))
+            if (!cases.TryAdd(copy.Y, $"address = 0x{copy.Y.Code.Operand:X4} + registers[2];"))
             {
                 return;
             }
@@ -37,6 +36,8 @@ internal sealed partial class GameplayWriter
         }
         var hooks = cases.Keys.Select(site => site.Code.ProgramOffset).Distinct()
             .Select(offset => $"        console.BeforeInstruction(0x{offset:X5}, Observe);");
+        var stores = drawing.Copies.Select(copy =>
+            $"        console.AfterInstruction(0x{copy.X.Code.ProgramOffset:X5}, (frame, pc, offset, ram, state) => Copy(ram, 0x{copy.Y.Code.Operand:X4} + state.Y));");
         var branches = cases.Select(pair => $"            case 0x{pair.Key.Pc:X4}: {pair.Value} break;");
         files[$"Recompiled/{name}/DrawingCopies.cs"] = $$"""
             using System;
@@ -55,7 +56,7 @@ internal sealed partial class GameplayWriter
 
                 public DrawingCopies(DendyConsole console)
                 {
-            {{string.Join("\n", hooks)}}
+            {{string.Join("\n", hooks.Concat(stores))}}
                 }
 
                 private void Observe(int frame, int pc, int offset, Span<byte> ram, Span<byte> registers)

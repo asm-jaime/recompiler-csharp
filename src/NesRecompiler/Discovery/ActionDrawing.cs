@@ -3,7 +3,7 @@ using static NesRecompiler.Decoding.Operation;
 
 namespace NesRecompiler.Discovery;
 
-internal sealed record SpriteStores(TraceSite Y, TraceSite X, TraceSite Complete);
+internal sealed record SpriteStores(TraceSite Y, TraceSite X);
 internal sealed record ActionDrawing(TraceSite[] Calls, SpriteStores[] Copies);
 
 internal sealed class ActionDrawingRecovery(ExecutionMap map)
@@ -53,12 +53,12 @@ internal sealed class ActionDrawingRecovery(ExecutionMap map)
                 break;
             }
             if (site.Code is { Operation: StoreAccumulator, Mode: AddressMode.AbsoluteY } &&
-                site.Code.Operand == y.Code.Operand + 3 && site.Next is { Predecessors.Count: 1 } complete &&
+                site.Code.Operand == y.Code.Operand + 3 &&
                 site.Predecessors is [{ Code: { Operation: LoadAccumulator, Mode: AddressMode.ZeroPage } } read] &&
                 map.Sprites.Any(link => link.Component == "X" && link.Source == read.Code.Operand &&
                     link.Buffer / 256 == y.Code.Operand / 256))
             {
-                return new SpriteStores(y, site, complete);
+                return new SpriteStores(y, site);
             }
         }
         return null;

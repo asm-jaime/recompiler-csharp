@@ -187,11 +187,14 @@ public sealed partial class DendyConsole : IConsoleBus
         StartFrame();
         while (Frame == start)
         {
-            if (instructions.Count != 0)
+            if (instructions.Count == 0 && observers.Count == 0)
             {
-                RunInstructionHooks();
+                program.Step(Cpu);
             }
-            program.Step(Cpu);
+            else
+            {
+                RunWithHooks(program);
+            }
         }
     }
 }

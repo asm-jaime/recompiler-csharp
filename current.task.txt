@@ -458,8 +458,16 @@ Levels 6 and 7 in parallel with live recovery
   values of 248. Four events arrived one frame late because the next
   instruction was in another frame. Fix completion timing next.
 
+
+  Missing AfterInstruction. Added a read-only observer at the end of
+  the actual instruction. The named test ends on a store at cycle
+  27392 and checks two subscribers and the next pre-instruction hook.
+  All 403 passed. Completed-lode matched 33 facts and five files.
+  The separate observer now matches every baseline bus write for all
+  16244 linked sprite copies, including the four frame numbers.
+
   Next red test
-    completed_store_should_notify_observers_before_the_frame_ends_and_before_the_next_hook
+    drawing_events_should_capture_stored_bytes_before_a_following_hook_reuses_the_buffer
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

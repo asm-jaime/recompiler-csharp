@@ -208,6 +208,9 @@ Working baseline
   covers slots 1 through Count. Selected marks a scheduled restore.
   Follow LiveActions.Returned to Saved for decisions and actual writes.
   The game can skip a decision or load a slot for another purpose.
+  DrawingCopies.Drawn reports each linked sprite at the end of its
+  coordinate store. DendyConsole.AfterInstruction uses the original
+  mapped offset and start frame, read-only RAM and the final CPU state.
 
   Open resources/index.html for the tile finder. Edit CHR ROM sheets in
   resources/graphics/{sprites,backgrounds} and text in resources/palettes.
