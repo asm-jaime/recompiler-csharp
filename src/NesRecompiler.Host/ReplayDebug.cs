@@ -7,6 +7,8 @@ internal sealed class ReplayDebug : IRecompiledProgram
     private readonly DendyConsole console;
     private readonly IRecompiledProgram program;
     private readonly Dictionary<(int Offset, ushort Pc), (string Method, string Source)> routines = [];
+    private readonly Dictionary<(int Offset, ushort Pc), RuleLocation> rules = [];
+    private readonly string? breakRule;
     private readonly int first = 1;
     private readonly int last;
     private readonly int? watch;
@@ -54,6 +56,9 @@ internal sealed class ReplayDebug : IRecompiledProgram
                 case "--watch-write":
                     watch = Range(Next(), 16, 0, 0x1FFF).Start & 0x7FF;
                     break;
+                case "--break-rule":
+                    breakRule = Next();
+                    break;
                 case "--break":
                     breakpoint = Range(Next(), 16, 0, console.ProgramSize - 1).Start;
                     break;
@@ -93,9 +98,20 @@ internal sealed class ReplayDebug : IRecompiledProgram
         {
             throw new FormatException("Save after the loaded frame.");
         }
-        if (watch != null || breakpoint != null)
+        if (watch != null || breakpoint != null || breakRule != null)
         {
             ReadRoutines(mapPath);
+            if (program is IRuleMap map)
+            {
+                foreach (var location in map.RuleLocations)
+                {
+                    rules.Add((location.Offset, location.Pc), location);
+                }
+            }
+            if (breakRule != null && !rules.Values.Any(location => location.Rule == breakRule))
+            {
+                throw new FormatException($"Unknown rule {breakRule}. Copy the exact Rule from --coverage for this build.");
+            }
         }
         if (watch != null)
         {
@@ -144,6 +160,10 @@ internal sealed class ReplayDebug : IRecompiledProgram
             -1 => "prg=interrupt routine=InterruptEntry",
             _ => $"prg={offset:X5} routine={name}"
         };
+        if (rules.TryGetValue((offset, state.ProgramCounter), out var rule))
+        {
+            source += $" rule={rule.Rule} edit={rule.Source}";
+        }
         return $"frame={frame} pc={state.ProgramCounter:X4} {site} " +
             $"A={state.Accumulator:X2} X={state.X:X2} Y={state.Y:X2} SP={state.StackPointer:X2} P={state.Status:X2}{source}";
     }
@@ -167,7 +187,8 @@ internal sealed class ReplayDebug : IRecompiledProgram
             return;
         }
         offset = machine.ProgramOffset(0);
-        if (offset == breakpoint)
+        if (offset == breakpoint || breakRule != null &&
+            rules.TryGetValue((offset, state.ProgramCounter), out var rule) && rule.Rule == breakRule)
         {
             Console.WriteLine($"{Registers()} break");
             Dump();
@@ -181,7 +202,7 @@ internal sealed class ReplayDebug : IRecompiledProgram
 
     public void DumpAtBoundary()
     {
-        if (frame >= first && frame <= last && breakpoint == null)
+        if (frame >= first && frame <= last && breakpoint == null && breakRule == null)
         {
             Dump();
         }
@@ -203,7 +224,7 @@ internal sealed class ReplayDebug : IRecompiledProgram
         var inspect = frame >= first && frame <= last;
         try
         {
-            if (inspect && (watch != null || breakpoint != null))
+            if (inspect && (watch != null || breakpoint != null || breakRule != null))
             {
                 console.RunFrame(this);
             }

@@ -150,6 +150,9 @@ try
         Recovered decisions
           See Contracts/README.txt for typed DLLs and the independent Extra project when available.
           Open Rules/README.txt when present. Game.csproj builds the C# under Rules/.
+          Use --coverage FILE during recording to list executed rules. Pass --break-rule "NAME"
+          on another recording to stop before a rule. Use its exact Rule column, including spaces.
+          Breakpoints and write watches show edit= for instructions with a rule.
           Back up any rule before editing it. Rebuild after changes or after undo.
           For a separate DLL, see Gameplay/README.txt when available. Decisions.cs is explanatory.
           Copy Gameplay/ to a new sibling for your mod and edit Rule.cs there.

@@ -248,3 +248,11 @@ Live actors and independent rules
   Drawn reports the bytes at the final coordinate store. AfterInstruction
   runs before the frame ends or the next instruction's hooks can reuse
   the buffer. Keep the copied values. The RAM span expires on return.
+
+  For a traced Dendy project, record with --coverage visits.tsv. Find a
+  Rule on a Called row, then use --break-rule "RULE" with that exact
+  name on another recording. Use --frames FIRST-LAST to narrow the stop.
+  The break is before the bound instruction, including on a path that
+  could fall back to live flags. Read source= for the timed caller and
+  edit= for the portable rule. A watch lists a rule only when that
+  instruction performs the write. A later store can be separate.

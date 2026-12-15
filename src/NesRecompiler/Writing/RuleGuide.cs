@@ -6,8 +6,41 @@ internal sealed partial class GameplayWriter
 {
     private readonly List<(string Name, string Member, Instruction Code)> bindings = [];
 
+    private void WriteRuleMap(Dictionary<string, string> files)
+    {
+        if (bindings.Count == 0)
+        {
+            return;
+        }
+        var locations = new List<string>();
+        foreach (var (name, member, code) in bindings.OrderBy(item => item.Code.ProgramOffset))
+        {
+            var type = member switch
+            {
+                "UseZeroValue" or "WhenZero" or "WhenNonzero" => "Choice",
+                "Value" => "PairedValue",
+                "Update" => "RegisterUpdate",
+                "CanUpdateFromZeroFlag" or "Advance" => "Update",
+                _ => member.Split('.')[0]
+            };
+            locations.Add($"        new(0x{code.Address:X4}, 0x{code.ProgramOffset:X5}, \"{name}.{member}\", \"Rules/{name}/{type}.cs\"),");
+        }
+        files["Recompiled/RuleMap.cs"] = $$"""
+            using NesRecompiler.Runtime;
+
+            public sealed partial class RecompiledProgram : IRuleMap
+            {
+                public RuleLocation[] RuleLocations =>
+                [
+            {{string.Join("\n", locations)}}
+                ];
+            }
+            """;
+    }
+
     private void WriteRuleGuide(Dictionary<string, string> files)
     {
+        WriteRuleMap(files);
         var names = files.Keys.Where(path => path.StartsWith("Rules/") && path.EndsWith(".cs"))
             .Select(path => path.Split('/')[1]).Distinct()
             .OrderBy(name => !IsGameplay(files, name)).ThenBy(name => name, StringComparer.Ordinal).ToArray();
@@ -27,6 +60,7 @@ internal sealed partial class GameplayWriter
             "Game.csproj builds these rules. Each section lists the members the timed game calls.",
             "To try the rules alone, copy Rules/ into a new .NET 10 class library outside the game.",
             "For a game edit, change a listed member, rebuild Game.csproj and replay the same input.",
+            "To stop before a rule, pass --break-rule with its exact Rule from --coverage. Quote names with spaces.",
             "Keep a clean copy for comparison. --original still runs your compiled source edits.",
             "",
             "For live events, construct the observer with the game's DendyConsole before running frames.",

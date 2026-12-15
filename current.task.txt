@@ -561,8 +561,17 @@ Levels 6 and 7 in parallel with live recovery
   overwrites, wrong sources and mismatched saves. The emitted methods
   agreed on both inputs on both CPUs. All 414 tests passed.
 
+
+  Replay rejected --break-rule as an input change. Compiled a rule
+  map into generated games. Watch and break output includes the member
+  and edit file. A watched NMI update, two writes, DMA and pad reads
+  matched all five files and checkpoint suffixes. All 415 tests passed.
+  Fresh debug-city matched 39 facts and both 900-frame recordings.
+  Checked all 38 edit paths and broke on ProposeX and BelowFirstMinimum
+  at frame 415, with 15 at the veto comparison. Unknown names fail.
+
   Next red test
-    rule_breakpoints_and_watches_should_name_the_executing_edit_and_preserve_checkpoint_replay_across_dma
+    recovery_report_should_count_visits_per_mapped_fetch_and_keep_split_operands_in_timed_fallback
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

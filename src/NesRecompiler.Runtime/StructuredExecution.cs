@@ -1,5 +1,12 @@
 namespace NesRecompiler.Runtime;
 
+public readonly record struct RuleLocation(ushort Pc, int Offset, string Rule, string Source);
+
+public interface IRuleMap
+{
+    RuleLocation[] RuleLocations { get; }
+}
+
 public readonly record struct RuleVisit(ushort Pc, int Offset, string Rule, string Execution);
 
 public sealed partial class RecompiledMachine
