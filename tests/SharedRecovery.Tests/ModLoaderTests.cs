@@ -10,6 +10,45 @@ namespace SharedRecovery.Tests;
 public sealed class ModLoaderTests
 {
     [Test]
+    public void loader_should_identify_invalid_manifest_shapes_and_missing_files_before_play()
+    {
+        // Arrange
+        var root = Directory.CreateTempSubdirectory();
+        var folder = root.CreateSubdirectory("mods");
+        var path = Path.Combine(folder.FullName, "change.json");
+        var targets = new Dictionary<string, Capability> { ["speed/1"] = Capability.Amount };
+        var loader = new ModLoader();
+        string Failure(string json)
+        {
+            File.WriteAllText(path, json);
+            return Assert.Throws<InvalidDataException>(() => loader.Load(root.FullName, "image", targets))!.Message;
+        }
+        var profile = new { image = new { target = "speed/1" } };
+        var change = new { contract = ModLoader.Contract, id = "extra", operation = "Add", profiles = profile };
+
+        // Act
+        var array = Failure("[]");
+        var number = Failure("""{"contract": 4}""");
+        var truncated = Failure("""{"contract":"retro.gameplay/1" """);
+        var dependency = Failure(JsonSerializer.Serialize(new
+        {
+            change.contract, change.id, change.operation, change.profiles, requires = new string?[] { null }
+        }));
+        var missing = Failure(JsonSerializer.Serialize(change));
+        File.WriteAllText(path, """{"contract":"nes.gameplay/1"}""");
+        var legacy = loader.Load(root.FullName, "image", targets);
+        root.Delete(true);
+
+        // Assert
+        Assert.That(array, Does.Contain("change.json").And.Contain("object"));
+        Assert.That(number, Does.Contain("change.json").And.Contain("contract"));
+        Assert.That(truncated, Does.Contain("change.json").And.Contain("JSON"));
+        Assert.That(dependency, Does.Contain("extra").And.Contain("requires"));
+        Assert.That(missing, Does.Contain("extra").And.Contain("speed/1").And.Contain("change.dll"));
+        Assert.That(legacy.Amount("speed/1", 2, 255), Is.EqualTo(2));
+    }
+
+    [Test]
     public void loader_should_verify_every_declared_override_before_constructing_the_first_modifier()
     {
         // Arrange

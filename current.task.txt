@@ -434,8 +434,14 @@ Levels 6 and 7 in parallel with live recovery
   links to 178 rule files. Example inputs reached 45 rules. All six
   captures matched genesis-pair. Resource pictures and sound matched.
 
+
+  Array manifests leaked InvalidOperationException before play. Added
+  file-specific diagnostics for malformed JSON and contract shape,
+  invalid dependency names and unreadable DLLs. Existing v1 contracts
+  still pass through to their own loaders. All 400 tests passed.
+
   Next red test
-    loader_should_identify_invalid_manifest_shapes_and_missing_files_before_play
+    action_roster_should_follow_round_robin_selection_count_changes_and_slot_reuse_without_drawing_calls
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

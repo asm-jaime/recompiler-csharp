@@ -60,10 +60,34 @@ public sealed class ModLoader
     private Binding? Read(string path, string image, IReadOnlyDictionary<string, Capability> capabilities,
         HashSet<string> approved)
     {
+        try
+        {
+            return ReadManifest(path, image, capabilities, approved);
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException($"Check the JSON in {path}. {error.Message}", error);
+        }
+    }
+
+    private Binding? ReadManifest(string path, string image, IReadOnlyDictionary<string, Capability> capabilities,
+        HashSet<string> approved)
+    {
         using var document = JsonDocument.Parse(File.ReadAllBytes(path));
         var root = document.RootElement;
-        if (!root.TryGetProperty("contract", out var version) || version.GetString() is not { } contract ||
-            !contract.StartsWith("retro.gameplay/", StringComparison.Ordinal))
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidDataException($"Use a JSON object for the manifest in {path}.");
+        }
+        if (!root.TryGetProperty("contract", out var version))
+        {
+            return null;
+        }
+        if (version.ValueKind != JsonValueKind.String || version.GetString() is not { } contract)
+        {
+            throw new InvalidDataException($"Specify contract as a string in {path}.");
+        }
+        if (!contract.StartsWith("retro.gameplay/", StringComparison.Ordinal))
         {
             return null;
         }
@@ -91,7 +115,23 @@ public sealed class ModLoader
         {
             throw new InvalidDataException($"Mod {id} cannot use {manifest.Operation} on {target}. Choose an operation for {capability}.");
         }
-        var bytes = File.ReadAllBytes(Path.ChangeExtension(path, ".dll"));
+        foreach (var (field, ids) in new[] { ("requires", manifest.Requires), ("conflicts", manifest.Conflicts) })
+        {
+            if (ids?.Any(string.IsNullOrWhiteSpace) == true)
+            {
+                throw new InvalidDataException($"Mod {id} on {target} needs nonempty IDs in {field}. Check {path}.");
+            }
+        }
+        var assembly = Path.ChangeExtension(path, ".dll");
+        byte[] bytes;
+        try
+        {
+            bytes = File.ReadAllBytes(assembly);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidDataException($"Cannot read mod {id} on {target}. Check {assembly} or remove {path}.", error);
+        }
         if (!approved.Contains(Convert.ToHexString(SHA256.HashData(bytes))))
         {
             throw new InvalidDataException($"Mod {id} on {target} lacks SHA-256 approval. Review the DLL before updating trusted-mods.txt.");
