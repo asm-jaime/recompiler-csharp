@@ -282,4 +282,4 @@ more cartridges.
 
 See [starting.point.txt](starting.point.txt) for the architecture and
 [the research report](resources.howto/recommendation.nes-recompiler.txt) for timing,
-sources and estimates. Keep local cartridges under `resources.roms/`.
+sources and estimates. Keep local cartridges under `resources.games.nes/`.
