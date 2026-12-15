@@ -12,7 +12,7 @@ if (args is ["--version"])
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: nes-recompile image.nes output-directory [hex-entry ...] [--mmc3-banks first-prg count-prg first-chr count-chr] [--trace frames [--probe-frame N] [--input FILE] [frame=buttons ...] | --static]");
+    Console.Error.WriteLine("Usage: nes-recompile image.nes output-directory [hex-entry ...] [--mmc3-banks first-prg count-prg first-chr count-chr] [--names FILE] [--trace frames [--probe-frame N] [--input FILE] [frame=buttons ...] | --static]");
     return 2;
 }
 
@@ -39,6 +39,13 @@ try
         options = options[5..];
     }
     var cartridge = NromCartridge.FromINes(image);
+    Dictionary<string, string>? names = null;
+    if (options is ["--names", var pathToNames, ..])
+    {
+        names = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(pathToNames))
+            ?? throw new InvalidDataException("Expected a JSON object with decision and field names.");
+        options = options[2..];
+    }
     int? probeFrame = null;
     if (options is ["--trace", _, "--probe-frame", var start, ..])
     {
@@ -68,7 +75,15 @@ try
             Console.Error.WriteLine($"Input experiment incomplete: {failure}");
         }
     }
-    var files = new ProjectSource().Write(compilation, cartridge, map);
+    var files = new ProjectSource().Write(compilation, cartridge, map, names);
+    if (files.ContainsKey("Gameplay/Rule.cs"))
+    {
+        files["map.txt"] = """
+            GAMEPLAY  See Gameplay/README.txt for observed choices, replay and undo.
+            Read Gameplay/Decisions.cs and choices.tsv. Edit Rule.cs in a separate copy of Gameplay/.
+
+            """ + Environment.NewLine + files["map.txt"];
+    }
     Directory.CreateDirectory(output);
     File.WriteAllText(Path.Combine(output, ".gitignore"), "*\n");
     if (selected)
@@ -102,7 +117,7 @@ try
             <Nullable>enable</Nullable>
           </PropertyGroup>
           <ItemGroup>
-            <Compile Remove="Facts/**/*.cs" />
+            <Compile Remove="Facts/**/*.cs;Gameplay/**/*.cs" />
             <None Update="instructions.tsv" CopyToOutputDirectory="PreserveNewest" />
             <None Update="resources/graphics/**/*.png;resources/palettes/*.txt;resources/graphics.txt;resources/index.html;resources/graphics/*.tsv"
                   CopyToPublishDirectory="PreserveNewest" />
@@ -118,6 +133,16 @@ try
         Read map.txt first. It summarizes this Dendy trace. For static projects regenerate
         into an empty folder with --trace FRAMES and input changes to collect runtime evidence.
         Use hexadecimal addresses and PRG offsets. Counts and frame numbers are decimal.
+
+        Recovered decisions
+          When available, start in Gameplay/README.txt. Decisions.cs is explanatory.
+          Copy Gameplay/ to a new sibling for your mod and edit Rule.cs there.
+          The game excludes Gameplay/ from its build. See decisions.tsv for live hooks
+          and original sources. branches.tsv marks unobserved branch destinations.
+          To keep confirmed names, copy names.json outside the project, edit the values
+          using distinct PascalCase identifiers, and pass --names FILE before --trace
+          on regeneration with the same image. Keep the original keys. Review your
+          separate mod before porting its edits. Recovery covers selected patterns only.
 
         Find an edit
           1. Pick a button response in input.tsv or a coordinate in sprites.tsv.
@@ -186,7 +211,7 @@ try
     Console.WriteLine($"Image SHA-256 {cartridge.ImageSha256}");
     return 0;
 }
-catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException
+catch (Exception error) when (error is System.Text.Json.JsonException or IOException or InvalidDataException or NotSupportedException
     or FormatException or OverflowException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)
 {
     Console.Error.WriteLine(error.Message);

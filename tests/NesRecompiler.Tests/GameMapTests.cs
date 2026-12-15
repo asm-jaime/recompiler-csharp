@@ -6,6 +6,220 @@ namespace NesRecompiler.Tests;
 public sealed class GameMapTests
 {
     [Test]
+    public void recovery_should_keep_a_loop_intact_when_an_interrupt_returns_inside_it()
+    {
+        // Arrange
+        var cartridge = Cartridge("""
+            a9 80 8d 00 20 a9 10 85 10 a2 01
+            bd 00 03 c5 10 90 04 a9 ff d0 02 a9 01 9d 10 03 18 bd 00 03 7d 10 03
+            9d 00 03 8a 0a 0a a8 bd 00 03 99 03 02 ca 10 d9 4c 09 80 40
+            """, 0x35);
+
+        // Act
+        var files = Trace(cartridge, 12);
+
+        // Assert
+        Assert.That(files["Gameplay/Decisions.cs"], Does.Contain("entry.Value_0300 < state.Value_0010"));
+    }
+
+    [Test]
+    public void private_names_should_reject_collisions_with_generated_types_before_export()
+    {
+        // Arrange
+        var cartridge = TwoActors();
+        var compilation = new NesPipeline().CompileGame(cartridge);
+        var map = new ExecutionMap(cartridge, compilation.Instructions);
+        map.Run(new SourceCompiler().Compile(compilation.Source), 4, []);
+        var names = new Dictionary<string, string> { ["ChooseStep_00049_8049"] = "TraceExplanation" };
+
+        // Act
+        void Write() => new ProjectSource().Write(compilation, cartridge, map, names);
+
+        // Assert
+        Assert.Throws<InvalidDataException>(Write);
+    }
+
+    [Test]
+    public void returned_action_should_expose_the_shared_index_and_the_observed_result_for_each_comparison()
+    {
+        // Arrange
+        var cartridge = Cartridge("""
+            a9 01 85 10 a6 15 bd 00 04 85 30 bd 10 04 85 31
+            a6 30 a4 31 20 2a 80
+            0a a8 b9 26 80 48 b9 25 80 48 60 ea ea ea
+            40 80 45 80 ea
+            86 40 84 41 a4 41 c4 11 f0 01 ea a4 40 c4 10 90 03 a9 00 60 a9 01 60
+            c6 30 4c 4b 80 e6 30 4c 4b 80
+            a6 15 a5 30 9d 00 04 a5 31 9d 10 04 4c 04 80
+            """);
+
+        // Act
+        var files = Trace(cartridge, 1, [0x8041, 0x8046]);
+
+        // Assert
+        Assert.That(files["Gameplay/Views.cs"], Does.Contain("byte Index => ram[0x15]").And.Contain("StoredX => ram[0x0400 + Index]"));
+        Assert.That(files["Gameplay/Decisions.cs"], Does.Contain("OnlyObservedResult").And.Contain("if (TestY(state) && TestX(state))"));
+        Assert.That(files["choices.tsv"], Does.Contain("PossibleEffect\tIndex").And.Contain("IncreaseX\t0"));
+        Assert.That(files["decisions.tsv"], Does.Contain("RestoreX").And.Contain("SaveBackX"));
+        Assert.That(new SourceCompiler().CheckFacts(files, cartridge), Is.Empty);
+    }
+
+    [Test]
+    public void recovery_should_distinguish_mirror_pcs_on_the_same_physical_branch()
+    {
+        // Arrange
+        var cartridge = Cartridge("20 09 80 20 09 c0 4c 06 80 a9 00 f0 01 ea 60");
+
+        // Act
+        var files = Trace(cartridge, 1);
+
+        // Assert
+        Assert.That(files["branches.tsv"], Does.Contain("800B\t0000B\t800E\t0000E")
+            .And.Contain("C00B\t0000B\tC00E\t0000E"));
+    }
+
+    [Test]
+    public void generated_mod_should_change_only_the_selected_entry_and_matching_condition()
+    {
+        // Arrange
+        var files = Trace(TwoActors(), 4);
+        var rule = files["Gameplay/Rule.cs"].Replace("return result;", """
+            if (entry.Index == 1 && entry.Value_0300 < state.Value_0010)
+                    {
+                        return 0xFF;
+                    }
+                    return result;
+            """);
+
+        // Act
+        var apply = new SourceCompiler().CompileMod(files, rule);
+
+        // Assert
+        Assert.That(apply(0, 1, 2), Is.EqualTo(1));
+        Assert.That(apply(1, 1, 2), Is.EqualTo(255));
+        Assert.That(apply(1, 2, 2), Is.EqualTo(1));
+        Assert.That(files["Gameplay/ContextMod.json"], Does.Contain("00049").And.Contain(TwoActors().ImageSha256.ToLowerInvariant()));
+        Assert.That(files["Gameplay/README.txt"], Does.Contain("--no-mods").And.Contain("Rule.cs"));
+    }
+
+    [Test]
+    public void private_names_should_follow_a_decision_and_its_fields_across_generated_sources()
+    {
+        // Arrange
+        var cartridge = TwoActors();
+        var compilation = new NesPipeline().CompileGame(cartridge);
+        var map = new ExecutionMap(cartridge, compilation.Instructions);
+        map.Run(new SourceCompiler().Compile(compilation.Source), 4, []);
+        var names = new Dictionary<string, string>
+        {
+            ["ChooseStep_00049_8049"] = "ChoosePace",
+            ["ChooseStep_00049_8049.Value_0300"] = "Position"
+        };
+
+        // Act
+        var files = new ProjectSource().Write(compilation, cartridge, map, names);
+
+        // Assert
+        Assert.That(files["Gameplay/Views.cs"], Does.Contain("ChoosePaceEntry").And.Contain("ref byte Position"));
+        Assert.That(files["Gameplay/Decisions.cs"], Does.Contain("entry.Position < state.Value_0010"));
+        Assert.That(files["Gameplay/Adapter.cs"], Does.Contain("ChoosePace("));
+        Assert.That(files["Gameplay/Rule.cs"], Does.Contain("ChoosePace("));
+        Assert.That(files["Gameplay/ContextMod.json"], Does.Contain("00049"));
+        Assert.That(new SourceCompiler().CheckFacts(files, cartridge), Is.Empty);
+    }
+
+    [Test]
+    public void recovery_should_execute_unsigned_equality_wrap_and_relocated_fields()
+    {
+        // Arrange
+        var files = Trace(TwoActors(), 4);
+        var relocated = Trace(Cartridge("""
+            a9 02 85 21 a9 03 8d 41 04 a2 01
+            bd 40 04 c5 21 b0 04 a9 fe d0 02 a9 02 9d 50 04 18 bd 40 04 7d 50 04
+            9d 40 04 8a 0a 0a a8 bd 40 04 99 03 05 ca 10 d9 4c 32 80
+            """), 1);
+
+        // Act
+        var below = Explain(files, 0, 255);
+        var equal = Explain(files, 0, 0);
+        var above = Explain(files, 255, 1);
+
+        // Assert
+        Assert.That(below[0x300], Is.EqualTo(1));
+        Assert.That(equal[0x300], Is.EqualTo(255));
+        Assert.That(equal[0x203], Is.EqualTo(255));
+        Assert.That(above[0x300], Is.EqualTo(254));
+        Assert.That(relocated["Gameplay/Decisions.cs"], Does.Contain("entry.Value_0440 >= state.Value_0021")
+            .And.Contain("entry.Step_0450 = 0x02;").And.Contain("entry.Step_0450 = 0xFE;"));
+    }
+
+    private byte[] Explain(Dictionary<string, string> files, byte value, byte target)
+    {
+        var ram = new byte[2048];
+        ram[0x300] = value;
+        ram[0x10] = target;
+        new SourceCompiler().RunExplanation(files, ram);
+        return ram;
+    }
+
+    [Test]
+    public void recovery_should_mark_an_unobserved_alternative_without_inventing_a_result()
+    {
+        // Arrange
+        var cartridge = Cartridge("a5 10 c5 11 90 02 a9 05 85 20 4c 0a 80");
+
+        // Act
+        var files = Trace(cartridge, 1);
+
+        // Assert
+        Assert.That(files["branches.tsv"], Does.Contain("8004\t00004\t8008\tunobserved\t8006\t00006"));
+        Assert.That(files.ContainsKey("Gameplay/Decisions.cs"), Is.False);
+    }
+
+    [Test]
+    public void recovery_should_trace_returned_table_choices_to_comparisons_and_opposite_updates()
+    {
+        // Arrange
+        var cartridge = Cartridge("""
+            a9 01 85 10 a6 30 a4 31 20 1e 80
+            0a a8 b9 1a 80 48 b9 19 80 48 60 ea ea ea
+            34 80 39 80 ea
+            86 40 84 41 a4 41 c4 11 f0 01 ea a4 40 c4 10 90 03 a9 00 60 a9 01 60
+            c6 30 4c 04 80 e6 30 4c 04 80
+            """);
+
+        // Act
+        var files = Trace(cartridge, 1, [0x8035, 0x803A]);
+
+        // Assert
+        Assert.That(files["Gameplay/Decisions.cs"], Does.Contain("state.EntryY == state.OtherY")
+            .And.Contain("state.EntryX < state.OtherX").And.Contain("DecreaseX").And.Contain("IncreaseX"));
+        Assert.That(files["decisions.tsv"], Does.Contain("BeforeDispatch\t800B\t0000B")
+            .And.Contain("00035").And.Contain("0003A"));
+        Assert.That(new SourceCompiler().CheckFacts(files, cartridge), Is.Empty);
+    }
+
+    [Test]
+    public void recovery_should_explain_the_indexed_step_decision_and_its_consumers()
+    {
+        // Arrange
+        var cartridge = TwoActors();
+
+        // Act
+        var files = Trace(cartridge, 4);
+
+        // Assert
+        var view = files["Gameplay/Decisions.cs"];
+        Assert.That(view, Does.Contain("for (int index = 1; index >= 0; index--)"));
+        Assert.That(view, Does.Contain("if (entry.Value_0300 < state.Value_0010)"));
+        Assert.That(view, Does.Contain("entry.Step_0310 = 0x01;").And.Contain("entry.Step_0310 = 0xFF;"));
+        Assert.That(view, Does.Contain("entry.Value_0300 = unchecked((byte)(entry.Value_0300 + entry.Step_0310));"));
+        Assert.That(view, Does.Contain("state.Copy_0203(index * 4, entry.Value_0300);"));
+        var evidence = files["decisions.tsv"];
+        Assert.That(evidence, Does.Contain("00049").And.Contain("00053").And.Contain("0005D").And.Contain("Recompiled/Interrupts.cs:"));
+    }
+
+    [Test]
     public void trace_should_record_indexed_store_effective_addresses()
     {
         // Arrange
@@ -290,9 +504,9 @@ public sealed class GameMapTests
         }
     }
 
-    private Dictionary<string, string> Trace(NromCartridge cartridge, int frames)
+    private Dictionary<string, string> Trace(NromCartridge cartridge, int frames, ushort[]? entries = null)
     {
-        var compilation = new NesPipeline().CompileGame(cartridge);
+        var compilation = new NesPipeline().CompileGame(cartridge, entries ?? []);
         var map = new ExecutionMap(cartridge, compilation.Instructions);
         map.Run(new SourceCompiler().Compile(compilation.Source), frames, []);
         return new ProjectSource().Write(compilation, cartridge, map);

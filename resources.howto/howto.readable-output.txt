@@ -69,3 +69,47 @@ Generated project
   the CLI into an empty sibling directory with a longer --trace input script,
   then compare both outputs and carry over edits deliberately.
   Verify with tests.e2e/standalone/check-split.sh and howto.comparator.txt.
+
+Recovered decisions
+  Use a trace covering both alternatives and the downstream update. The CLI
+  adds a link at the top of map.txt when a typed mod is available. Read the
+  evidence in Gameplay/README.txt, then Gameplay/Decisions.cs. The game
+  excludes Gameplay/ from its build. Edits to Decisions.cs have no effect.
+
+  Copy Gameplay/ to a new sibling. Change Rule.cs and build ContextMod.csproj.
+  Adapter.cs checks the PC and physical hook and supplies live views. The
+  accumulator holds the proposed result. Return it unchanged for every case
+  outside the edit. Use a new name for the assembly and matching JSON file
+  if another mod already uses ContextMod. Follow howto.gameplay-mods.txt
+  for local approval. Replay with --input gameplay-input.txt, once with
+  --no-mods and once with only the approved pair. Move the pair out of
+  mods/ and check all five recording files after undo.
+
+  Indexed step recovery recognizes a descending X loop, an unsigned compare,
+  two immediate choices joining at a store, a wrapped addition and a copy at
+  four-byte intervals. The copy can feed drawing. Check sprites.tsv for DMA.
+  Returned choices use X and Y arguments saved in zero page, comparisons,
+  a shifted result and a return through a table of addresses. The live hook
+  precedes the shift. A bounded search of up to 192 sites per path origin
+  looks for reachable unit changes. Calls follow observed continuations.
+  An action can be blocked, and a reachable change need not occur every time.
+  A matching load and save pair can expose an index and stored values.
+  Separate the transient arguments from persistent entries and screen copies.
+
+  branches.tsv lists destinations of relative branches by live PC and PRG.
+  Unobserved means no such edge in the trace. Check transfers.tsv for observed
+  indirect jumps and unresolved.tsv for unvisited candidates. decisions.tsv
+  gives original sites, operand mappings, source lines and up to eight RAM
+  value examples per site with first frame and hex X/Y. Examples on different
+  lines need not be simultaneous. choices.tsv samples up to 1024 returns per
+  dispatch. OnlyObservedResult groups the sampled results by two tests on
+  state at the hook. A null result means missing or mixed evidence. This is
+  a trace summary. The original routine may test more conditions, visit the
+  comparisons in a different order or change the operands before returning.
+
+  To preserve names, copy names.json outside the output, change values to
+  distinct PascalCase identifiers and pass --names FILE immediately before
+  --trace. Keep the keys, image and relevant paths the same. Only recognized
+  symbols are emitted. Names are scoped by decision. References come from
+  the same symbols as declarations. External mod source is never rewritten.
+  Run tests.e2e/standalone/check-context.sh to exercise the standalone workflow.

@@ -165,7 +165,20 @@ including mirrored entries. Only executed candidates become observed code.
 An unsupported opcode on the live path still stops the trace. Keep the
 unresolved files so paths outside the recording can run.
 
-Read `map.txt` first. Find a button response in `input.tsv` or an indexed loop
+Read `map.txt` first. When a trace matches a supported decision, follow
+`Gameplay/README.txt` to the observed inputs, conditions and effects.
+`Gameplay/Decisions.cs` explains the trace. To make an edit, copy the entire
+`Gameplay/` folder to a fresh sibling and change `Rule.cs` there. Build
+`ContextMod.csproj` and use the generated image profile with the mod loader.
+The game still executes the timed instructions under `Recompiled/`.
+
+To carry confirmed names forward, copy `names.json` to a private location,
+change its values and pass `--names FILE` before `--trace` for the same image.
+The generator updates declarations and references together. Your separate
+mod remains yours to review and port. Use `gameplay-input.txt` with
+`--record` for a matched replay.
+
+For other paths, find a button response in `input.tsv` or an indexed loop
 in `objects.tsv`. Look up the effective RAM address in `fields.tsv`, follow
 the writer offset to `instructions.tsv` and open its Source file and line. After
 edits move those lines, match Method to File in

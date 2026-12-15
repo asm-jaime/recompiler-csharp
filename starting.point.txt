@@ -77,6 +77,16 @@ Working baseline
   --record supports --input, --frames, --watch-write, --break, --ram and
   --save-state/--load-state deterministic replay checkpoints. See editing.txt.
 
+  Traces also build a graph keyed by live PC and mapped instruction bytes.
+  branches.tsv records observed successors. For supported indexed steps
+  and returned action tables, follow map.txt to Gameplay/README.txt,
+  decisions.tsv and choices.tsv. Gameplay/Decisions.cs explains the trace.
+  Copy Gameplay/ to a new sibling, edit Rule.cs and build ContextMod.csproj
+  for nes.gameplay/1. The game excludes Gameplay/ from compilation.
+  Use --names FILE before --trace with a private copy of names.json for
+  confirmed decision and field names. See howto.readable-output.txt and
+  tests.e2e/standalone/check-context.sh.
+
   Open resources/index.html for the tile finder. Edit CHR ROM sheets in
   resources/graphics/{sprites,backgrounds} and text in resources/palettes.
   See howto.change-png-resource.txt. The original image remains unchanged.

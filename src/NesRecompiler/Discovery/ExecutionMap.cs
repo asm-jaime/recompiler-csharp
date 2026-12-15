@@ -257,6 +257,7 @@ public sealed partial class ExecutionMap
             map.registers = machine.State;
             if (machine.TryEnterInterrupt())
             {
+                map.site = null;
                 map.loaded = null;
                 entry = (machine.ProgramCounter == map.cartridge.NmiVector) switch
                 {
@@ -269,6 +270,7 @@ public sealed partial class ExecutionMap
             var instruction = map.At(pc) ?? throw new InvalidOperationException($"No trace candidate at CPU ${pc:X4} in frame {map.frame}.");
             map.FrameSites[^1].Add(instruction);
             map.Visit(instruction, pc);
+            map.Follow(instruction, pc);
             if (entry.Length != 0)
             {
                 map.MarkEntry(instruction, entry);

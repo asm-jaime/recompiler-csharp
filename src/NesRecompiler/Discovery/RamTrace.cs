@@ -115,6 +115,7 @@ public sealed partial class ExecutionMap
         else if (active != null)
         {
             ObserveIndex(active, address);
+            site?.Examples.TryAdd(access.Value, (frame, registers.X, registers.Y));
         }
         if (access.Kind == BusAccessKind.Write)
         {

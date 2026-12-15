@@ -13,7 +13,8 @@ public sealed class ProjectSource
         .GroupBy(field => (ushort)field.GetRawConstantValue()!)
         .ToDictionary(group => group.Key, group => group.First().Name);
 
-    public Dictionary<string, string> Write(Compilation compilation, NromCartridge cartridge, ExecutionMap map)
+    public Dictionary<string, string> Write(Compilation compilation, NromCartridge cartridge, ExecutionMap map,
+        IReadOnlyDictionary<string, string>? names = null)
     {
         var files = new Dictionary<string, string>();
         var banked = cartridge.UsesMmc3;
@@ -97,6 +98,7 @@ public sealed class ProjectSource
         }
 
         guide.Write(files, owners);
+        new GameplayWriter(map, locations, names).Write(files, cartridge.ImageSha256);
         var data = new DataWriter(guide);
         data.Write(files, cartridge, map, ram);
         files["instructions.tsv"] = Map(compilation.Instructions.Where(owners.ContainsKey), map, owners, locations);
