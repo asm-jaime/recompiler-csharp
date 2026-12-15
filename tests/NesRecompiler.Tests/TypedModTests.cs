@@ -1,4 +1,8 @@
+using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using NesRecompiler.Host;
 using NesRecompiler.Runtime;
 
@@ -6,6 +10,57 @@ namespace NesRecompiler.Tests;
 
 public sealed partial class GameMapTests
 {
+    [Test]
+    public void fact_replay_should_apply_legacy_hooks_and_typed_amounts_in_the_same_order_as_play()
+    {
+        // Arrange
+        var cartridge = Cartridge("a5 20 18 69 02 85 20 4c 07 80");
+        var files = Trace(cartridge, 1);
+        var root = Directory.CreateTempSubdirectory();
+        var image = cartridge.ImageSha256.ToLowerInvariant();
+        var profiles = new Dictionary<string, object> { [image] = new { target = "amount.ram-20.u8.add-2/1" } };
+        var manifest = new { contract = "retro.gameplay/1", id = "double", operation = "Multiply", profiles };
+        new TypedPackage().Install(root, JsonSerializer.Serialize(manifest), "public override long Multiply(uint original) => 2;");
+        var legacy = """
+            using System;
+            public sealed class GameplayV1(string settings)
+            {
+                public void BeforeInstruction(int frame, int pc, int offset, Span<byte> ram, Span<byte> registers)
+                {
+                    registers[0] = byte.Parse(settings);
+                }
+            }
+            """;
+        var references = new[] { typeof(object).Assembly, Assembly.Load("System.Runtime") }
+            .Select(assembly => MetadataReference.CreateFromFile(assembly.Location));
+        var compilation = CSharpCompilation.Create("Legacy", [CSharpSyntaxTree.ParseText(legacy)], references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new MemoryStream();
+        Assert.That(compilation.Emit(stream).Success, Is.True);
+        var path = Path.Combine(root.FullName, "mods", "ZLegacy");
+        File.WriteAllBytes(path + ".dll", stream.ToArray());
+        File.AppendAllText(Path.Combine(root.FullName, "trusted-mods.txt"),
+            Environment.NewLine + Convert.ToHexString(SHA256.HashData(stream.ToArray())));
+        profiles[image] = new { before = new[] { "00003" }, settings = "41" };
+        File.WriteAllText(path + ".json", JsonSerializer.Serialize(new { contract = "nes.gameplay/1", profiles }));
+        var program = CompileGameSources(files);
+        var console = DendyConsole.PowerOn(cartridge);
+        var replay = new FactRun(cartridge, CompileGameSources(files), root.FullName);
+        var clean = new FactRun(cartridge, CompileGameSources(files), null);
+
+        // Act
+        new GameMods().Install(root.FullName, console, program);
+        console.RunFrame(program);
+        replay.Play(1, []);
+        clean.Play(1, []);
+
+        // Assert
+        Assert.That(clean.Read(1, 0x20), Is.EqualTo(2));
+        Assert.That(console.Peek(0x20), Is.EqualTo(45));
+        Assert.That(replay.Read(1, 0x20), Is.EqualTo(console.Peek(0x20)));
+        root.Delete(true);
+    }
+
     [Test]
     public void nes_host_should_bind_an_approved_amount_modifier_to_the_timed_game()
     {

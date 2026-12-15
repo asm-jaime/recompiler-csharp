@@ -303,8 +303,19 @@ Levels 6 and 7 in parallel with live recovery
   its base definition before invoking any constructor. A hidden Multiply
   also fails with the ID, target and required override. All 384 tests passed.
 
+
+  Mixed NES replay initially produced 43 in Facts versus 45 in the
+  game. FactRun now installs typed bindings on the same generated program.
+  A v1 hook supplied 41 and a typed multiplier doubled the step of 2.
+  Without mods the same fixture gave 2. All 385 tests passed.
+  Replayed regenerated Genesis Pong with the previous binaries. Single,
+  combined, selected and restored video and sound matched the earlier
+  outputs. Reversed file names matched. An unresolved replacement pair
+  returned a failing exit code and listed both IDs and the affected target.
+  Both bypass flags and undo restored baseline. Game DLL hashes held.
+
   Next red test
-    fact_replay_should_apply_legacy_hooks_and_typed_amounts_in_the_same_order_as_play
+    fact_replay_should_reject_a_different_image_before_reading_mod_manifests
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

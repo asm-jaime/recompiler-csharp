@@ -24,7 +24,7 @@ public sealed class FactRun : IRecompiledProgram
         }
         if (mods != null)
         {
-            new GameMods().Install(mods, console);
+            new GameMods().Install(mods, console, program);
         }
         console.Cpu.DataRead += _ => dataRead = true;
         console.Cpu.BusAccessed += Observe;
