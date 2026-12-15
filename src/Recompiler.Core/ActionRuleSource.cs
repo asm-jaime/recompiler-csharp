@@ -2,6 +2,27 @@ namespace Recompiler.Core;
 
 public sealed class ActionRuleSource(string name, UnsignedRelation x, UnsignedRelation y)
 {
+    public string Order() => $$"""
+        namespace Recovered.{{name}};
+
+        public readonly record struct Entry(int Slot, Position Position);
+
+        public sealed class ActionOrder
+        {
+            public byte Next(byte previous, byte count)
+            {
+                var slot = unchecked((byte)(previous + 1));
+                if (InRange(count, slot))
+                {
+                    return slot;
+                }
+                return 1;
+            }
+
+            public bool InRange(byte count, byte slot) => slot <= count;
+        }
+        """;
+
     public string Write(IEnumerable<string> actions)
     {
         var comparison = new UnsignedComparison();

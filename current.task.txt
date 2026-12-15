@@ -440,8 +440,17 @@ Levels 6 and 7 in parallel with live recovery
   invalid dependency names and unreadable DLLs. Existing v1 contracts
   still pass through to their own loaders. All 400 tests passed.
 
+
+  Missing ActionOrder and ActionRoster. A one-based round-robin
+  selector now shares its count test with portable Next. All 401
+  passed. Fresh schedule-lode matched 33 facts and five files. Compared
+  all 2400 counts and 5898 slot positions to baseline RAM. 626 timed
+  calls and selections, 552 matching returns and saves. At frame 1800
+  selection restarted at 1 after a gap from 1081. Use live state,
+  not the previous occupant or a predicted sequence across resets.
+
   Next red test
-    action_roster_should_follow_round_robin_selection_count_changes_and_slot_reuse_without_drawing_calls
+    action_drawing_should_link_restored_entries_to_each_sprite_and_release_the_shared_helper_on_return
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

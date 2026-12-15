@@ -55,6 +55,10 @@ internal sealed partial class GameplayWriter
                 lines.Add($"  Compare LiveActor.Requested with Finished in {live}/LiveActor.cs.");
                 lines.Add("  Edit Movement.CanMove to change the result of a neighbor check.");
             }
+            if (files.ContainsKey($"{live}/ActionRoster.cs"))
+            {
+                lines.Add($"  Watch ActionRoster.Selected in {live}/ActionRoster.cs. Read slots 1 through Count.");
+            }
             if (files.ContainsKey($"{live}/LiveActions.cs"))
             {
                 lines.Add($"  Follow LiveActions.Returned to Saved in {live}/LiveActions.cs.");

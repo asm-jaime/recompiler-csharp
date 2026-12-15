@@ -204,6 +204,11 @@ Working baseline
   A matched drawing routine adds LiveActor.Drawn with the full position,
   sprite number and screen bytes before upload.
 
+  For a returned action with a one-based scheduler, ActionRoster.Read
+  covers slots 1 through Count. Selected marks a scheduled restore.
+  Follow LiveActions.Returned to Saved for decisions and actual writes.
+  The game can skip a decision or load a slot for another purpose.
+
   Open resources/index.html for the tile finder. Edit CHR ROM sheets in
   resources/graphics/{sprites,backgrounds} and text in resources/palettes.
   See howto.change-png-resource.txt. The original image remains unchanged.

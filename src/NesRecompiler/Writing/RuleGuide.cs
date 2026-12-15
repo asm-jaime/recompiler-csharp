@@ -86,6 +86,14 @@ internal sealed partial class GameplayWriter
                 guide.Add("    Update applies a conditional change. Edit Amount or the zero test in CanUpdate.");
                 guide.Add("    The branch passes only zero or nonzero. Exact values are unavailable at that point.");
             }
+            if (files.ContainsKey($"{rules}/ActionOrder.cs"))
+            {
+                guide.Add($"  {rules}/ActionOrder.cs");
+                guide.Add("    Next advances an existing one-based slot. InRange decides when to wrap.");
+                guide.Add($"  {live}/ActionRoster.cs");
+                guide.Add("    Read slots 1 through Count. ActionRoster.Selected fires at the scheduled restore.");
+                guide.Add("    Selection can skip the action decision. Count and occupants may change between calls.");
+            }
             if (files.ContainsKey($"{rules}/ActionRule.cs"))
             {
                 guide.Add($"  {rules}/ActionRule.cs");

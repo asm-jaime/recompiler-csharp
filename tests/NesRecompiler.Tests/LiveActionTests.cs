@@ -5,6 +5,89 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void action_roster_should_follow_round_robin_selection_count_changes_and_slot_reuse_without_drawing_calls()
+    {
+        // Arrange
+        var cartridge = ScheduledActions();
+        var files = Trace(cartridge, 1, [0x8041, 0x8046]);
+        var program = CompileGameSources(files, """
+            using NesRecompiler.Runtime;
+            using Recovered.ChooseAction_00017_8017;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var roster = new ActionRoster(console);
+                    var order = new ActionOrder();
+                    record($"next {order.Next(2, 2)} {order.Next(2, 3)}");
+                    var remaining = 0;
+                    console.FrameStarting += (frame, ram, pads) => remaining = 3;
+                    roster.Selected += entry =>
+                    {
+                        if (remaining-- > 0)
+                        {
+                            var saved = roster.Read(entry.Slot);
+                            record($"{roster.Count} {entry.Slot} {entry.Position.X},{entry.Position.Y} {entry == saved}");
+                        }
+                    };
+                }
+            }
+            """, out var observe);
+        var console = DendyConsole.PowerOn(cartridge);
+        var events = new List<string>();
+        observe(console, events.Add);
+        console.FrameStarting += (frame, ram, pads) =>
+        {
+            ram[0x15] = 0;
+            ram[0x401] = 0;
+            ram[0x402] = 5;
+            if (frame == 2)
+            {
+                ram[0x16] = 1;
+                ram[0x401] = 12;
+            }
+            if (frame == 3)
+            {
+                ram[0x16] = 3;
+                ram[0x402] = 29;
+                ram[0x412] = 33;
+                ram[0x403] = 42;
+            }
+        };
+        var visits = new List<RuleVisit>();
+        console.Cpu.RuleCompleted += visits.Add;
+
+        // Act
+        console.RunFrame(program);
+        console.RunFrame(program);
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(events, Is.EqualTo(new[]
+        {
+            "next 1 3",
+            "2 1 0,0 True", "2 2 5,0 True", "2 1 1,0 True",
+            "1 1 12,0 True", "1 1 11,0 True", "1 1 10,0 True",
+            "3 1 0,0 True", "3 2 29,33 True", "3 3 42,0 True"
+        }));
+        Assert.That(visits.Any(visit => visit.Rule.EndsWith("ActionOrder.InRange")), Is.True);
+        Assert.That(files["Rules/README.txt"], Does.Contain("ActionRoster.Selected"));
+    }
+
+    private Runtime.NromCartridge ScheduledActions() => Cartridge("""
+        a9 01 85 10 a9 02 85 16 4c 5d 80 ea ea ea ea ea
+        a6 30 a4 31 20 2a 80
+        0a a8 b9 26 80 48 b9 25 80 48 60 ea ea ea
+        40 80 45 80 ea
+        86 40 84 41 a4 41 c4 11 f0 01 ea a4 40 c4 10 90 03 a9 00 60 a9 01 60
+        c6 30 4c 4b 80 e6 30 4c 4b 80
+        a6 15 a5 30 9d 00 04 a5 31 9d 10 04 20 6f 80 4c 5d 80
+        e6 15 a6 16 e4 15 b0 04 a2 01 86 15 20 6f 80 4c 10 80
+        a6 15 bd 00 04 85 30 bd 10 04 85 31 60
+        """);
+
+    [Test]
     public void controller_evidence_should_distinguish_a_single_actor_from_table_entries_and_the_other_position()
     {
         // Arrange

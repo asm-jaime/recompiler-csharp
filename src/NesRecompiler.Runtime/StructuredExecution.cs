@@ -61,6 +61,12 @@ public sealed partial class RecompiledMachine
         comparison = (Cycles, ProgramCounter, Accumulator, target);
     }
 
+    public void CompareXForBranch(byte target)
+    {
+        CompareX(target);
+        comparison = (Cycles, ProgramCounter, State.X, target);
+    }
+
     public void CompareYForBranch(byte target)
     {
         CompareY(target);
