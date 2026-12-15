@@ -28,6 +28,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
             Returned(files, decision);
         }
         WriteActors(files);
+        WriteHorizontalSites(files);
         WriteCellActors(files);
         WriteConditionalUpdates(files);
         files["choices.tsv"] = string.Join(Environment.NewLine, samples);

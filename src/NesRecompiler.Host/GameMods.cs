@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NesRecompiler.Runtime;
+using Retro.Modding;
 
 namespace NesRecompiler.Host;
 
@@ -12,10 +13,16 @@ public sealed class GameMods
 
     public void Install(string directory, DendyConsole console, IRecompiledProgram? program = null)
     {
+        var sites = program?.HorizontalSites ?? [];
+        ModPlan? plan = null;
         if (program is not null)
         {
-            var capabilities = program.AmountTargets.ToDictionary(target => target, _ => Retro.Modding.Capability.Amount);
-            var plan = new Retro.Modding.ModLoader().Load(directory, console.ImageSha256, capabilities);
+            var capabilities = program.AmountTargets.ToDictionary(target => target, _ => Capability.Amount);
+            foreach (var site in sites)
+            {
+                capabilities[site.Target] = Capability.HorizontalCommit;
+            }
+            plan = new ModLoader().Load(directory, console.ImageSha256, capabilities);
             program.BindAmounts(plan.Amount);
         }
         var folder = Path.Combine(directory, "mods");
@@ -42,6 +49,39 @@ public sealed class GameMods
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"Cannot read gameplay mods. {error.Message}");
+        }
+        foreach (var site in sites)
+        {
+            if (plan is not null && plan.Restricts(site.Target))
+            {
+                console.BeforeInstruction(site.Offset, new HorizontalRestriction(site, plan).Apply);
+            }
+        }
+    }
+
+    private sealed class HorizontalRestriction(HorizontalSite site, ModPlan plan)
+    {
+        public void Apply(int frame, int pc, int offset, Span<byte> ram, Span<byte> registers)
+        {
+            var slot = registers[1];
+            if (pc != site.Pc || slot != ram[site.Selector] || !site.Slots.Contains(slot))
+            {
+                return;
+            }
+            var facing = site.Decode(ram[site.Heading + slot]) switch
+            {
+                MovementHeading.Up => Direction.Up,
+                MovementHeading.Down => Direction.Down,
+                MovementHeading.Left => Direction.Left,
+                MovementHeading.Right => Direction.Right,
+                MovementHeading.None => Direction.None,
+                _ => Direction.Unknown
+            };
+            var current = new Position(ram[site.Column + slot], ram[site.Row + slot]);
+            var proposal = new Position(registers[0], ram[site.ProposedRow]);
+            var actor = new Actor(slot, facing, current);
+            var allowed = plan.CanCommitHorizontal(site.Target, actor, proposal, originalAllowed: true);
+            registers[0] = site.Commit((byte)current.X, registers[0], allowed);
         }
     }
 

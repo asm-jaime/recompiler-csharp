@@ -93,3 +93,36 @@ To use the same DLL in isolation, compile the Rules tree in a .NET 10
 library. Load a plan with a verified profile ID and a dictionary mapping
 each AmountRules.Targets entry to Capability.Amount. Call rules.Bind(plan.Amount)
 on the instance. Invoke its Update methods with ordinary values.
+
+Horizontal restrictions
+-----------------------
+
+For supported NES pairs, find the Restrict target in Gameplay/README.txt.
+Read Recompiled/HorizontalSites.cs for observed slots, mappings and facing.
+The site requires a matching saved selector and a known slot. A slot may
+be reused. An unmapped direction is Unknown. Test the slot association
+under different inputs before using it as a player condition.
+
+  public override bool CanCommitHorizontal(Actor actor, Position target)
+  {
+      if (actor.Slot == selectedSlot && actor.Facing == Direction.Right &&
+          actor.Position.X <= boundary && target.X > boundary)
+      {
+          return false;
+      }
+      return base.CanCommitHorizontal(actor, target);
+  }
+
+Supply selectedSlot and boundary in the mod. In the hosted game the original
+checks have already run. Legacy NES hooks run in filename order first. The
+typed restriction sees their resulting values. It can hold the horizontal
+coordinate at the live column. Vertical updates and subsequent effects still
+run. Other hooks can change unrelated state. The loader cannot detect those
+interactions.
+
+In a recovered turning rule, assign Movement.CanCommitHorizontal a callback
+that maps the portable actor and target to Retro.Modding values and calls
+plan.CanCommitHorizontal. Pass true at this point. Movement.Update already
+ran both checks and returns early on a veto. The committed outcome describes
+the store path, even when the column was held. CommitHorizontal chooses the
+horizontal byte in both a restricted game and the isolated model.

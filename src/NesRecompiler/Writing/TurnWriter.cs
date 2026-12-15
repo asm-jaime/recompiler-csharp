@@ -27,7 +27,7 @@ internal sealed partial class GameplayWriter
             {
                 internal sealed class TurnAdapter
                 {
-                    private readonly Movement movement = new();
+                    internal Movement Movement { get; } = new();
 
                     public bool SkipAlignment(byte reversed, byte request)
                     {
@@ -37,7 +37,7 @@ internal sealed partial class GameplayWriter
                         {
                             return reversed == request;
                         }
-                        return !movement.NeedsAlignment(facing, requested);
+                        return !Movement.NeedsAlignment(facing, requested);
                     }
 
             {{source.Decode().Replace("\n", "\n    ").Insert(0, "    ")}}

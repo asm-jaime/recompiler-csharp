@@ -21,6 +21,8 @@ Shared mod contracts
   src/Retro.Modding builds the .NET 10 contract assembly independently.
   Generated games include Contracts/Retro.Modding.dll. Both hosts load
   approved retro.gameplay/1 modifiers for recovered register amounts.
+  NES paired writes with recovered headings can also expose a Restrict
+  target in Gameplay/README.txt. It controls X at the store only.
   See resources.howto/howto.typed-mods.txt for the plan and loading rules.
 
 Genesis / Mega Drive

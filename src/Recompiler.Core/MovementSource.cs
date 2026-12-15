@@ -74,6 +74,7 @@ public sealed partial class MovementSource
             public sealed class Movement
             {
                 private readonly StepChecks checks = new();
+                public System.Func<Actor, Position, bool> CanCommitHorizontal { get; set; } = (actor, target) => true;
 
                 public Result Update(Actor actor, byte first, System.Func<byte> readSecond)
                 {
@@ -88,7 +89,19 @@ public sealed partial class MovementSource
                     {
                         return new Result(actor, Outcome.Blocked);
                     }
-                    return new Result(actor with { Position = target }, Outcome.Committed);
+                    var allowed = CanCommitHorizontal(actor, target);
+                    var column = CommitHorizontal(actor.Position.X, target.X, allowed);
+                    var stored = target with { X = column };
+                    return new Result(actor with { Position = stored }, Outcome.Committed);
+                }
+
+                public {{model.CoordinateType}} CommitHorizontal({{model.CoordinateType}} currentX, {{model.CoordinateType}} proposedX, bool allowed)
+                {
+                    if (!allowed)
+                    {
+                        return currentX;
+                    }
+                    return proposedX;
                 }
 
                 public Actor Turn(Actor actor)

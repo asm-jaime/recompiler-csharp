@@ -211,8 +211,38 @@ Levels 6 and 7 in parallel with live recovery
   and counts in genesis-amounts/. The project test then caught two files
   in the per-rule folder. Moved the amount list to Rules/Amounts/ and
   made its MSBuild exclusion recursive. All 375 tests passed.
+
+  A missing horizontal target rejected a separately built restriction.
+  The NES adapter now supplies the selected slot, facing and positions
+  immediately before the horizontal write, after v1 callbacks. All 376
+  tests passed. A plain caller then failed on missing CanCommitHorizontal.
+  TurningMovement now calls it after both checks and shares CommitHorizontal
+  with the installed hook. An edit changed both outcomes from 16 to 18.
+  All 377 tests passed.
+
+  Private artifacts/typed-demo/ contains independent projects and scripts.
+  Boundary.dll matched the earlier v1 edit on all five files for Battle
+  City main and second, with and without aliases. Named runs also matched
+  probe400, probe406 and probe720. First RAM changes at 752 and 767, only
+  the column and two drawing copies. Both screen changes were 87 pixels a
+  frame later. Earlier stop and release unchanged. Slot 5 reached 178 on
+  main at 752. First later difference in other slots was slot 4 at 783
+  and 781. Both runs reached 111 at 835. Bypass and undo restored both
+  baselines. Executable and contract hashes unchanged.
+
+  First shorter trace attempt rejected input beyond the end. Limited
+  generation input to frame 820 in regen/ and repeated the 900-frame
+  checks with unchanged mods. All passed. Isolated-city used the Rules
+  tree and contract only. Same DLLs passed veto, retreat, crossing,
+  other slot and combined amount 34.
+
+  Extra and DoubleStep ran unchanged on Battle City and Genesis NTSC
+  Pong. Played separately and together, reversed filenames, bypass and
+  undo. Both games rejected Fast and Slow together before play. Selecting
+  Slow worked. The pair matched separate source edits to 34 and 4 on all
+  recorded outputs. Rebuilt Pong with the recursive MSBuild exclusion.
   Next red test
-    typed_horizontal_restriction_should_follow_live_facing_and_survive_private_renaming
+    typed_action_should_replace_only_a_known_dispatch_result_using_both_live_positions
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

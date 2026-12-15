@@ -63,6 +63,8 @@ public sealed class ModPlan(IEnumerable<Binding> bindings, IReadOnlyDictionary<s
         return bounded;
     }
 
+    public bool Restricts(string target) => operations.Contains((target, Operation.Restrict));
+
     public bool CanCommitHorizontal(string target, Actor actor, Position proposal, bool originalAllowed)
     {
         if (!originalAllowed)
