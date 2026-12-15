@@ -1,5 +1,6 @@
 using GenesisRecompiler.Decoding;
 using GenesisRecompiler.Discovery;
+using Recompiler.Core;
 
 namespace GenesisRecompiler.Writing;
 
@@ -27,7 +28,7 @@ public sealed class RecompilerGap(Instruction instruction, string reason)
 }
 
 public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operand, string>? locations = null,
-    IReadOnlyDictionary<uint, string>? updates = null, string prefix = "")
+    IReadOnlyDictionary<uint, string>? updates = null, string prefix = "", IReadOnlyDictionary<uint, Choice>? choices = null)
 {
     private const uint DataPort = 0xC00000;
     private readonly VideoPortNames videoPorts = new();
@@ -57,7 +58,18 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
                 statements.AddRange(transfer.Jump(instruction.Target));
                 return statements;
             case Operation.Branch:
-                if (updates?.GetValueOrDefault(instruction.Address) is { } rule)
+                if (choices?.GetValueOrDefault(instruction.Address) is { } choice)
+                {
+                    var member = $"{prefix}Rule_{choice.Branch.Address:X6}";
+                    var test = $"{member}.UseZeroValue({machine}.Condition(RecompiledCondition.Equal))";
+                    if (choice.Branch.Kind == EffectKind.BranchIfNotZero)
+                    {
+                        test = "!" + test;
+                    }
+                    statements.Add($"{machine}.RecordRule(0x{choice.Branch.Address:X});");
+                    statements.Add($"if ({test})");
+                }
+                else if (updates?.GetValueOrDefault(instruction.Address) is { } rule)
                 {
                     statements.Add($"{machine}.RecordRule(0x{instruction.Next:X});");
                     statements.Add($"if (!{prefix}{rule}.CanUpdateFromZeroFlag({machine}.Condition(RecompiledCondition.Equal)))");
@@ -144,6 +156,20 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
         var size = instruction.Size;
         var source = instruction.Source;
         var destination = instruction.Destination;
+        if (instruction.Operation == Operation.Move && choices?.GetValueOrDefault(instruction.Address) is { } choice)
+        {
+            var property = (instruction.Address == choice.WhenZero.Address) switch
+            {
+                true => "WhenZero",
+                false => "WhenNonzero"
+            };
+            var value = $"{prefix}Rule_{choice.Branch.Address:X6}.{property}";
+            return
+            [
+                $"{machine}.RecordRule(0x{choice.Branch.Address:X});",
+                $"{machine}.Move({Size(size)}, {machine}.Immediate({value}), {Location(destination!, size)});"
+            ];
+        }
         return instruction.Operation switch
         {
             Operation.NoOperation => [],

@@ -7,6 +7,44 @@ namespace GenesisRecompiler.Tests;
 public sealed class RegisterUpdateTests
 {
     [Test]
+    public void genesis_choice_should_execute_the_shared_predicate_and_only_the_selected_value()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(4, 0x200)
+            .Words(0x200, 0x4A38, 0x9000, 0x6606, 0x143C, 0x0004, 0x6004, 0x143C, 0x0005, 0x11C2, 0x9001, 0x4E75);
+        var compilation = new GenesisPipeline().Compile(rom.Bytes);
+        var source = new RoutineSourceWriter().Write(compilation, "RecompiledProgram");
+        var reference = new ProgramComparison().Run(rom.Bytes);
+        (int Stored, uint Register, long Calls) Run(string code, byte input)
+        {
+            var memory = new ProgramRuntimeMemory(rom.Bytes);
+            var machine = new RecompiledMachine(memory) { Status = 0x2700 };
+            machine.AddressRegisters[7] = 0xFFFE00;
+            machine.DataRegisters[2] = 0x11223344;
+            machine.PushLong(0x100);
+            memory.Write(machine, 0xFF9000, RecompiledSize.Byte, input);
+            var program = new InMemoryCompiler().Compile(code).GetType("RecompiledProgram", true)!;
+            program.GetMethod("Run")!.Invoke(Activator.CreateInstance(program, machine), [0x200u, 0x100u]);
+            machine.RequireReturn(0x100);
+            return (memory.PeekWord(0xFF9000), machine.DataRegisters[2], machine.RuleVisits.GetValueOrDefault(0x204u));
+        }
+
+        // Act
+        var zero = Run(source, 0);
+        var nonzero = Run(source, 1);
+        var changed = Run(source.Replace("WhenNonzero => 5", "WhenNonzero => 7"), 1);
+        var reversed = Run(source.Replace("bool zero) => zero;", "bool zero) => !zero;"), 0);
+
+        // Assert
+        Assert.That(reference.Difference, Is.Null);
+        Assert.That(zero, Is.EqualTo((4, 0x11223304u, 2L)));
+        Assert.That(nonzero, Is.EqualTo((0x105, 0x11223305u, 2L)));
+        Assert.That(changed, Is.EqualTo((0x107, 0x11223307u, 2L)));
+        Assert.That(reversed, Is.EqualTo((5, 0x11223305u, 2L)));
+    }
+
+    [Test]
     public void generated_updates_should_report_typed_live_values_once_before_the_later_store()
     {
         // Arrange

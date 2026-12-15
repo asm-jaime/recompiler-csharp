@@ -18,7 +18,11 @@ Goal
   CPU semantics, devices, timing and verification specific to each console.
   Tests in tests/SharedRecovery.Tests feed the two decoders into EffectGraph
   and ConditionalUpdateRecovery. The pass works on decoded instructions and
-  field references. Unsupported operations remain opaque.
+  field references. DefinitionFlow traces definitions and balanced helper
+  returns in supported regions. ChoiceRecovery turns a zero branch with
+  two constants and a common store into WhenZero and WhenNonzero. The
+  adapters evaluate the decision and load the selected value at separate
+  instruction boundaries. Unsupported operations remain opaque.
 
 Shared mod contracts
   src/Retro.Modding builds the .NET 10 contract assembly independently.

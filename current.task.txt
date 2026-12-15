@@ -354,8 +354,16 @@ Levels 6 and 7 in parallel with live recovery
   nonzero arms. All 39 facts and five files per run matched 43ee4e9.
   A private zero arm edit left all frame-end captures identical.
 
+
+  The Genesis choice produced the correct RAM but no rule calls.
+  Generated branch and immediate loads now use the same portable rule.
+  Two calls per decision, edited arm and edited predicate verified.
+  The high data register bytes and reference result held. All 391 passed.
+  A Dendy write watch on choice-city-edit found exactly 42 changed
+  scratch writes starting on frame 271. No frame-end state changed.
+
   Next red test
-    genesis_choice_should_execute_the_shared_predicate_and_only_the_selected_value
+    controller_evidence_should_link_live_slots_to_tied_later_or_missing_probe_results
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
