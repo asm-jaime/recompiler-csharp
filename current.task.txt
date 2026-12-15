@@ -612,8 +612,19 @@ Levels 6 and 7 in parallel with live recovery
   Pong called 11 rules at 15 sites, 7963082 calls including polling.
   The VDP read and its timing stay in the hardware adapter.
 
+  The separate DLL failed to compile on missing CanEnterCell. Added
+  CellEntry for a scalar actor. Only a successful neighbor check calls
+  the modifier. Existing tests caught a link that went through a helper
+  before reaching CanMove. Restored the direct call. All 421 passed.
+  Fresh automatic and renamed Bomberman matched 34 facts and the five
+  original files. Edge.dll kept X at 30 on 468. The offset and four
+  sprite copies changed. Pixels changed on 469. Same edited files on
+  regeneration. Both bypasses and undo restored all five files and the
+  DLL hashes held. Isolated-edge used the same DLL on plain rules.
+  Earlier motion, retreat and a blocked neighbor passed.
+
   Next red test
-    typed_cell_restriction_should_veto_only_checked_steps_for_the_selected_direction_and_position
+    shared_counter_loops_should_run_until_zero_wrap_at_register_width_and_reject_carry_or_external_exits
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

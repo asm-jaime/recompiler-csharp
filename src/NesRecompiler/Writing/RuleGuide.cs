@@ -199,6 +199,8 @@ internal sealed partial class GameplayWriter
                 {
                     guide.Add("    Movement.Update takes a position, a direction and a function that checks the next cell.");
                     guide.Add("    Moving toward the center skips the check. The game supplies the neighbor lookup.");
+                    guide.Add($"    Restrict DLL target. {modEdits[name]}");
+                    guide.Add("    CanEnterCell receives the current pixel position and request. A veto skips alignment and movement.");
                     guide.Add($"  {live}/LiveActor.cs");
                     guide.Add("    LiveActor.Requested gives the position and direction. Finished reports the actual result.");
                 }

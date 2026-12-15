@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Retro.Modding;
 
-public enum Capability { Amount, HorizontalCommit, ReturnedAction }
+public enum Capability { Amount, HorizontalCommit, ReturnedAction, CellEntry }
 
 public sealed class ModLoader
 {
@@ -52,7 +52,7 @@ public sealed class ModLoader
     private bool Supports(Capability capability, Operation operation) => capability switch
     {
         Capability.Amount => operation is Operation.Replace or Operation.Before or Operation.After or Operation.Add or Operation.Multiply,
-        Capability.HorizontalCommit => operation == Operation.Restrict,
+        Capability.HorizontalCommit or Capability.CellEntry => operation == Operation.Restrict,
         Capability.ReturnedAction => operation == Operation.Replace,
         _ => false
     };
@@ -155,6 +155,7 @@ public sealed class ModLoader
             var method = capability switch
             {
                 Capability.HorizontalCommit => nameof(Modifier.CanCommitHorizontal),
+                Capability.CellEntry => nameof(Modifier.CanEnterCell),
                 Capability.ReturnedAction => nameof(Modifier.ChooseAction),
                 _ => binding.Operation.ToString()
             };

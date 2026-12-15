@@ -1,11 +1,14 @@
 namespace NesRecompiler.Runtime;
 
+public sealed record CellSite(string Target, Action<Func<int, int, MovementHeading, bool>> Bind);
+
 public interface IRecompiledProgram
 {
     void Step(RecompiledMachine machine);
 
     HorizontalSite[] HorizontalSites => [];
     ActionSite[] ActionSites => [];
+    CellSite[] CellSites => [];
     string[] AmountTargets => [];
     void BindAmounts(Func<string, uint, uint, uint> amount) { }
 }

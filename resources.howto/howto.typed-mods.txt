@@ -81,7 +81,8 @@ apply all integer factors. Each contribution sees the original input.
 Use exact integer arithmetic, no rounding, and clamp once to zero through
 the maximum before After sees the result. Base methods are neutral.
 
-Restrict applies to a horizontal commit. CanCommitHorizontal can keep X
+Restrict can veto a neighbor check or a horizontal commit, depending on
+the target. CanCommitHorizontal can keep X
 at its original value on an otherwise allowed write. The vertical write
 still runs. The caller supplies the original permission once. A rejected
 step skips callbacks. The first false vetoes the change. The base method
@@ -136,6 +137,33 @@ on the live register. A later store can be interrupted, bypassed or changed.
 Do not assume RAM was written. A direct entry may supply a different input.
 For isolated tests subscribe on the same rule and supply the input to Update.
 Do not read Amount inside the event. It would call the modifiers again.
+
+Neighbor checks
+---------------
+
+For a scalar actor, look for CanEnterCell in Rules/README.txt. Copy the
+target into the image profile and use operation Restrict. Each target
+names one actor's coordinate storage and cell size. No slot is needed.
+
+  public override bool CanEnterCell(Position current, Direction request)
+  {
+      if (request == Direction.Right && current.X == boundary)
+      {
+          return false;
+      }
+      return base.CanEnterCell(current, request);
+  }
+
+Supply boundary in pixels. This tests a request at the current position.
+The original neighbor check must allow the step first. Returning false
+skips alignment and movement for this check. Steps that move toward the
+center without consulting a neighbor skip the callback entirely. A
+successful check can still leave the actor inside the same cell.
+
+For an isolated run set Movement.Permit to a function that passes the
+pixel coordinates and direction to ModPlan.CanEnterCell. Use the CellEntry
+capability. Movement.Update calls Permit only after its own permission
+check. Supply the obstacle result once via the blocked function.
 
 Horizontal restrictions
 -----------------------

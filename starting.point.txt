@@ -45,6 +45,9 @@ Shared mod contracts
   NES can also expose a returned horizontal action as a Replace target.
   NES paired writes with recovered headings can also expose a Restrict
   target in Gameplay/README.txt. It controls X at the store only.
+  A scalar actor can expose CanEnterCell in Rules/README.txt. Restrict
+  applies only when movement checks the neighboring cell and that check
+  succeeds. The DLL receives the current pixel position and request.
   See resources.howto/howto.typed-mods.txt for the plan and loading rules.
 
 Genesis / Mega Drive

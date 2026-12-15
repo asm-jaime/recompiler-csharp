@@ -23,6 +23,7 @@ public sealed class CellMovementSource(string name, int size, int center)
         public sealed partial class Movement
         {
             private const int Center = {{center}};
+            public System.Func<Position, Direction, bool>? Permit { private get; set; }
 
             public Step Update(Position before, Direction request, System.Func<bool> blocked)
             {
@@ -31,7 +32,7 @@ public sealed class CellMovementSource(string name, int size, int center)
                     return new Step(before, request, Outcome.Idle, before);
                 }
                 var check = NeedsCheck(before, request);
-                if (check && !CanMove(blocked()))
+                if (check && !CanMove(before, request, blocked()))
                 {
                     return new Step(before, request, Outcome.Blocked, before);
                 }
@@ -39,6 +40,11 @@ public sealed class CellMovementSource(string name, int size, int center)
             }
 
             public bool CanMove(bool blocked) => !blocked;
+
+            public bool CanMove(Position current, Direction request, bool blocked)
+            {
+                return CanMove(blocked) && (Permit?.Invoke(current, request) ?? true);
+            }
 
             public bool NeedsCheck(Position position, Direction request) => request switch
             {

@@ -86,13 +86,23 @@ public sealed class ModPlan(IEnumerable<Binding> bindings, IReadOnlyDictionary<s
 
     public bool CanCommitHorizontal(string target, Actor actor, Position proposal, bool originalAllowed)
     {
+        return Allows(target, originalAllowed, modifier => modifier.CanCommitHorizontal(actor, proposal));
+    }
+
+    public bool CanEnterCell(string target, Position current, Direction request, bool originalAllowed)
+    {
+        return Allows(target, originalAllowed, modifier => modifier.CanEnterCell(current, request));
+    }
+
+    private bool Allows(string target, bool originalAllowed, Func<Modifier, bool> approve)
+    {
         if (!originalAllowed)
         {
             return false;
         }
         foreach (var binding in operations[(target, Operation.Restrict)])
         {
-            if (!Invoke(binding, modifier => modifier.CanCommitHorizontal(actor, proposal), true))
+            if (!Invoke(binding, approve, true))
             {
                 return false;
             }

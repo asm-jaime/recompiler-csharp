@@ -16,6 +16,7 @@ public abstract class Modifier
     public virtual long Multiply(uint original) => 1;
     public virtual HorizontalAction ChooseAction(ActionChoice choice) => choice.Original;
     public virtual bool CanCommitHorizontal(Actor actor, Position target) => true;
+    public virtual bool CanEnterCell(Position current, Direction request) => true;
 }
 
 public enum Operation { Before, Replace, Add, Multiply, After, Restrict }

@@ -15,6 +15,7 @@ public sealed class GameMods
     {
         var sites = program?.HorizontalSites ?? [];
         var actions = program?.ActionSites ?? [];
+        var cells = program?.CellSites ?? [];
         ModPlan? plan = null;
         if (program is not null)
         {
@@ -27,8 +28,23 @@ public sealed class GameMods
             {
                 capabilities[action.Target] = Capability.ReturnedAction;
             }
+            foreach (var cell in cells)
+            {
+                capabilities[cell.Target] = Capability.CellEntry;
+            }
             plan = new ModLoader().Load(directory, console.ImageSha256, capabilities);
             program.BindAmounts(plan.Amount);
+            foreach (var cell in cells)
+            {
+                cell.Bind((x, y, request) => plan.CanEnterCell(cell.Target, new Position(x, y), request switch
+                {
+                    MovementHeading.Up => Direction.Up,
+                    MovementHeading.Down => Direction.Down,
+                    MovementHeading.Left => Direction.Left,
+                    MovementHeading.Right => Direction.Right,
+                    _ => Direction.Unknown
+                }, originalAllowed: true));
+            }
         }
         var folder = Path.Combine(directory, "mods");
         var trust = Path.Combine(directory, "trusted-mods.txt");

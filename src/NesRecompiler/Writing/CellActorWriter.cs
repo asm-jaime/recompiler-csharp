@@ -10,6 +10,7 @@ internal sealed partial class GameplayWriter
 
     private void WriteCellActors(Dictionary<string, string> files)
     {
+        var cells = new List<string>();
         foreach (var actor in new CellActorRecovery(map).Find())
         {
             if (actor.Steps.Any(step => Operations.ContainsKey(step.Veto)) ||
@@ -20,6 +21,23 @@ internal sealed partial class GameplayWriter
             var key = $"CellActor_{actor.X.Cell.Code.Operand:X4}_{actor.Y.Cell.Code.Operand:X4}";
             var name = Symbol(key, key);
             var member = $"Movement_{name}";
+            var column = actor.X.Cell.Code.Operand;
+            var offsetX = actor.X.Offset.Code.Operand;
+            var row = actor.Y.Cell.Code.Operand;
+            var offsetY = actor.Y.Offset.Code.Operand;
+            var target = $"cell.ram-{column:X}-{offsetX:X}-{row:X}-{offsetY:X}.size-{actor.X.Size}/1";
+            modEdits[name] = $"Modifier.CanEnterCell can veto a successful neighbor check. Use {target}.";
+            cells.Add($$"""
+                        new("{{target}}", allow => {{member}}.Permit = (position, request) =>
+                            allow(position.X, position.Y, request switch
+                            {
+                                Recovered.{{name}}.Direction.Up => MovementHeading.Up,
+                                Recovered.{{name}}.Direction.Down => MovementHeading.Down,
+                                Recovered.{{name}}.Direction.Left => MovementHeading.Left,
+                                Recovered.{{name}}.Direction.Right => MovementHeading.Right,
+                                _ => MovementHeading.Unknown
+                            })),
+                """);
             var rules = new CellMovementSource(name, actor.X.Size, actor.Steps[0].Center);
             files[$"Rules/{name}/Movement.cs"] = rules.Write();
             files[$"Recompiled/{name}/LiveActor.cs"] = CellObserver(name, actor);
@@ -32,16 +50,26 @@ internal sealed partial class GameplayWriter
                     [actor.Y.Cell.Code.Operand, actor.Y.Offset.Code.Operand])
             ]);
             files[$"Recompiled/{name}/MovementAdapter.cs"] = $$"""
+                using NesRecompiler.Runtime;
+
                 public sealed partial class RecompiledProgram
                 {
                     private readonly Recovered.{{name}}.Movement {{member}} = new();
+
+                    private Recovered.{{name}}.Position Read_{{name}}(RecompiledMachine machine)
+                    {
+                        return new Recovered.{{name}}.Position(
+                            machine.PeekZeroPage(0x{{column:X2}}), machine.PeekZeroPage(0x{{offsetX:X2}}),
+                            machine.PeekZeroPage(0x{{row:X2}}), machine.PeekZeroPage(0x{{offsetY:X2}}));
+                    }
                 }
                 """;
             foreach (var step in actor.Steps)
             {
                 var veto = step.Veto;
                 bindings.Add((name, $"Movement.CanMove ({step.Direction})", veto));
-                Operations.Add(veto, $"machine.BranchIfNotEqual(0x{veto.Operand:X2}, !{member}.CanMove(blocked: !machine.Zero));");
+                Operations.Add(veto, $"machine.BranchIfNotEqual(0x{veto.Operand:X2}, " +
+                    $"!{member}.CanMove(Read_{name}(machine), Recovered.{name}.Direction.{step.Direction}, blocked: !machine.Zero));");
                 Record(name, step.Direction + "Call", step.Call);
                 RecordCellSite(name, step.Direction + "Check", step.Gate);
                 RecordCellSite(name, step.Direction + "Veto", veto);
@@ -54,6 +82,20 @@ internal sealed partial class GameplayWriter
             Record(name, "OffsetY", actor.Y.Offset);
             Record(name, "SpriteX", actor.CopyX);
             Record(name, "SpriteY", actor.CopyY);
+        }
+        if (cells.Count > 0)
+        {
+            files["Recompiled/CellSites.cs"] = $$"""
+                using NesRecompiler.Runtime;
+
+                public sealed partial class RecompiledProgram
+                {
+                    public CellSite[] CellSites =>
+                    [
+                {{string.Join("\n", cells)}}
+                    ];
+                }
+                """;
         }
     }
 
