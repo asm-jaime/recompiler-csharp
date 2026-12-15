@@ -15,7 +15,7 @@ Use templates/Decision for a rule or enemy AI. Decision.dll changes A only when 
 }
 ```
 
-BeforeInstruction receives frame, CPU pc, physical offset, work RAM and registers in A, X, Y order. The instruction still executes. For guards, identify a direction selection before it reaches the movement code. Use confirmed coordinate and direction values. Change only an approaching guard on the relevant row and within the desired distance. Let the original movement and collision rules run. Test far away, near, blocked and already retreating. Avoid changing a shared routine for every actor accidentally.
+BeforeInstruction receives frame, CPU pc, physical offset, work RAM and registers in A, X, Y order. The instruction still executes. Avoid changing a shared routine for every actor accidentally.
 
 ## Follow
 

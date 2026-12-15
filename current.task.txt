@@ -1,6 +1,13 @@
 TASK  Teach local Qwen4 to build and verify a meaningful NES gameplay mod
 STATUS  Prepared 2026-12-15. Implementation has not started.
 
+Progress
+  2026-12-15  issues-to-digger-ai.answers.txt answers N, Q and S, reviews skill 1.0.1 (section 18)
+              and ranks the next changes (section 16). Measured on an invented image only.
+              The guard paragraph was removed from references/mods.md because it restated
+              the acceptance request. Run the Qwen4 baseline on 1.0.1 without that paragraph.
+              Keep the skill independent of this repository (answers section 18.9).
+
 Goal
   Give local Qwen4 the portable nes-recompiler skill, a generated game and a
   request in ordinary language. It should discover the relevant game logic, build

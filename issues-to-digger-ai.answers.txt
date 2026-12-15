@@ -1,0 +1,1173 @@
+NES and SNES recompiler modding skills | Answers to the independent research questions
+======================================================================================
+
+Answers to issues-to-digger-ai.txt, written 2026-12-15 against revision 78a6d48 (skill 1.0.1).
+No game image was read for these answers. Every measurement uses an invented 24 KiB NROM image
+built in memory (appendix A). No title-specific solution appears below.
+
+Labels
+  [M]  Measured in this session. Commands and the fixture are in the appendices, so it repeats.
+  [S]  Sourced fact with a URL or a repository path and line.
+  [D]  Derived by reasoning. Not run.
+  [P]  Proposal.
+  [U]  Unknown or not verified in this session.
+
+Inputs read for these answers
+  current.task.txt, issues-to-digger-ai.txt, resources.history/modding-session-review.txt,
+  skills/nes-recompiler (SKILL.md, references/*.md, scripts/inspect_game.py, templates/Decision),
+  src/NesRecompiler.Host/GameMods.cs, src/NesRecompiler.Runtime/GameplayHooks.cs,
+  src/NesRecompiler/Writing/ProjectSource.cs, tests.e2e/standalone/check-mods.sh,
+  the Genesis skill's references/investigate.md and task.gameplay-mods.txt (One opponent choice),
+  and the Qwen4 worker records of the sibling uncharted-waters-nh2-as-csharp project:
+  resources.howto/howto.qwen4-doing-important.txt, howto.review-qwen4-drafts.txt,
+  howto.qwen4.brief.v1.txt, resources.history/task.qwen4-worker.txt, task.qwen4-batch-review.txt
+  and resources.tools/qwen4/trial/agent2.py.
+
+
+0. Summary
+----------
+
+The single most important finding [M]
+  The existing nes.gameplay/1 loader already supports an observer-only "probe mod" that finds
+  indexed and indirect writers. BeforeInstruction accepts any list of physical PRG offsets
+  (GameMods.cs:52-61) and runs before the instruction with A, X, Y and work RAM
+  (GameplayHooks.cs:35-50). A probe that hooks every store and read-modify-write site listed in
+  instructions.tsv, computes the effective address from the mode, operand and registers, and logs
+  only the target addresses, found the indexed writer that `inspect_game.py ram` misses.
+  The probe run was byte-identical to a plain run and to --no-mods in all recorded files.
+  No runtime or recompiler change is needed for the first version.
+
+On the synthetic fixture (appendix A) [M]
+  - `inspect_game.py ram game 0310` returned [] although $0310/$0311 change every frame.
+  - `inspect_game.py ram game 0300` returned only the reset initialisation at PRG 00007, not the
+    per-frame movement store STA $0300,X at PRG 00053.
+  - `inspect_game.py diff still right 40` returned only the player and pad bytes. Both actors were
+    still identical on frame 40. A single-frame diff picked at the wrong moment misses the actors.
+  - The probe logged 398 hits each at PRG 00049 (STA $0310,X), 00053 (STA $0300,X) and
+    0005D (STA $0203,Y). Filtering Old != Written for $0310/$0311 left 5 rows (section 2).
+  - A decision hook before PRG 00049 changed the first frame of frames.log and ram.bin at frame 59,
+    the same frame as its first logged hit. The distant actor stayed identical until it entered
+    the radius. Moving the pair to mods-disabled/ restored all files byte for byte.
+  - A hook one instruction later (PRG 0004C, after the store) had 148 hits and no effect at all:
+    the replay was byte-identical to the baseline. "Loaded" and "hits" both prove nothing.
+
+The packaged skill itself (section 18)
+  It is a list of caveats, not a procedure, and mods.md contains the acceptance request almost
+  verbatim ("an approaching guard on the relevant row ... far away, near, blocked and already
+  retreating"). Remove that paragraph before any Qwen4 baseline run. The skill must also stand
+  alone: no repository paths, logs, history or test fixtures a user does not have (section 18.9).
+
+Three highest-value changes, in order (details in section 16)
+  1. Helper: `inspect_game.py writers` builds and runs the observer probe in a disposable copy of
+     the game's output folder and prints a short grouped table. Belongs in a helper plus a test.
+  2. Helper: `inspect_game.py scan` narrows RAM over a frame range across two recordings and
+     classifies timers, copies, small state sets and actor tables. Helper plus a test.
+  3. Runtime: report every ignored manifest and print per-mod hook hit and change counts at exit
+     (`--mod-report`). Today a missing profile is silent (GameMods.cs:47-51). Runtime plus a test.
+  The skill text then teaches one worked example that uses exactly these three outputs.
+
+What the Qwen4 records predict for this trial [S, from the sibling project]
+  - Qwen4 35B-A3B drafts well when the material is narrow and the gates are mechanical. It was right
+    8 of 8 on reconciliation and found real values by probing (task.qwen4-worker.txt).
+  - About one draft in five claimed a state it did not build. "A TESTABLE claim is a lead, not a
+    result; about half became tests." Expect the same with mods: a hook that loads, or even hits,
+    is a lead (task.qwen4-batch-review.txt, Lessons).
+  - Long greps through generated code filled the context or used the whole hour. The NES skill must
+    never require reading Recompiled/ broadly. Helpers must return short, grouped output.
+  - Official sampling mattered: temperature 1.0, top_p 0.95, top_k 20, thinking on. Temperature 0.2
+    looped. 256k context fits two 3090 cards with flash attention and q8_0 KV cache. Briefs above
+    about 40k characters made answers worse (howto.qwen4-doing-important.txt sections 1, 3, 6).
+  - The tool-using agent (agent2.py) beat the curated prompt and beat opencode (v3: slower, one
+    wrong verdict, no language server). Use an agent2-style runner for the NES trial.
+
+
+1. N1  Narrow candidate state across frames
+-------------------------------------------
+
+Recommendation [P]
+  Compare two recordings over a frame range, never one frame. For each byte report the first
+  differing frame, how many frames differ, how often it changes in each run and a coarse kind:
+  counter, equal to another byte, small value set, or range. Then confirm with the write probe
+  (N2), which supplies order, writer and source of each value.
+
+Tiny example, measured on the synthetic fixture [M]
+  Fixture: a timer at $0000, player X at $0010 (moved by Right), pad bits at $0011, two actors with
+  X at $0300,X and direction at $0310,X, and a drawing copy of each X at $0203 + 4*X. Recording
+  "still" has no input. Recording "right" holds Right from frame 1. 200 frames each.
+
+  python3 scan.py still right 1 200            (prototype, appendix C; stack bytes omitted)
+  Address FirstDiff DiffFrames ChangesA ChangesB KindA | KindB
+  0000         -          0      199      199 counter +1/frame | counter +1/frame
+  0010         2        199        0      199 small set 70 | counter +1/frame
+  0011         2        199        0        1 small set 00 | small set 00,01
+  0203        82        119      199      199 equals 0300 on 199/200 | equals 0300 on 199/200
+  0207        58        143      199      199 equals 0301 on 199/200 | equals 0301 on 199/200
+  0300        82        119      199      199 equals 0203 on 199/200 | equals 0203 on 199/200
+  0301        58        143      199      199 equals 0207 on 199/200 | equals 0207 on 199/200
+  0310        82         60      120        2 small set 00,01,FF | small set 00,01,FF
+  0311        58        100       87        3 small set 00,01,FF | small set 00,01,FF
+
+How to read it
+  - $0000 counts +1 per frame in both runs and never differs. It is a timer, not actor state.
+  - $0010 is constant without input and +1 per frame with Right. The "counter" label alone would
+    confuse it with a timer. The second situation separates them. Always compare two situations.
+  - $0203/$0300 and $0207/$0301 are equal pairs. "Equals" is symmetric, so RAM alone cannot say
+    which is the source. The probe resolves it: STA $0300,X (00053) runs before LDA $0300,X /
+    STA $0203,Y (0005D) in the same actor iteration. The $02xx byte is the drawing copy.
+    On a real game check events.log for a write of 02 to $4014 (OAM DMA from page 2).
+  - $0310 and $0311 take only {01, FF}: a direction-like field. They differ first at frames 58 and
+    82, which are the moments each actor meets the player in one run but not the other.
+  - Two rows that share a first-difference frame and stride (0300/0301, 0310/0311) are one table
+    indexed by actor. The actor index is the offset from the table base.
+
+Verify ownership, units and the moment of change [P]
+  - Ownership: run the probe on $0310,$0311. Each hit row carries X. Row "X=01, Address=0311"
+    proves which iteration wrote it. The base is the operand (0310), the index is the register.
+  - Units: correlate the field with its effect one step later. Here x(t+1) = x(t) + dir(t) with dir
+    in {+1, -1} as a signed byte. Check the arithmetic on at least five frames from the probe rows.
+    For positions, compare with the sprite X in pixels.bin or the OAM copy to learn pixels vs tiles.
+  - Moment: the first probe row where Old != Written for that address is the change. Then predict
+    the next write value from the readers before intervening (N3).
+
+Likely failure
+  A model picks the first differing byte (the pad or the player) and hooks it. Or it picks the
+  drawing copy because it changes every frame.
+
+Experiment and how to disprove [P]
+  Record a third situation where the player stays still but an actor starts elsewhere (or a second
+  encounter). A real actor field must follow the actor in all three. The drawing copy must equal
+  the actor field on every frame where drawing runs. If the "direction" field changes on frames
+  where the position step does not change sign, the unit or ownership guess is wrong.
+
+
+2. N2  Locate an indexed or indirect writer and its upstream decision
+---------------------------------------------------------------------
+
+Recommendation [P]
+  Ship the observer probe as a skill template plus a helper command. Do not ask the model to grep
+  generated C# for indexed accesses.
+
+Smallest optional trace [M]
+  One row per executed store or read-modify-write whose effective address is in the target set:
+    Frame PC PRG Operation Mode Address Old Written A X Y
+  Sites: every row of instructions.tsv whose Operation starts with Store, or is Increment,
+  Decrement, ShiftLeft, ShiftRight, RotateLeft or RotateRight in a non-Accumulator mode.
+  Effective address by mode:
+    Absolute, ZeroPage      operand
+    AbsoluteX, AbsoluteY    (operand + X or Y) & FFFF
+    ZeroPageX, ZeroPageY    (operand + X or Y) & FF        (zero page wrap)
+    IndexedIndirect         pointer at (operand + X) & FF, high byte at (operand + X + 1) & FF
+    IndirectIndexed         (pointer at operand, high byte at (operand + 1) & FF) + Y
+  Mirrors: any address below $2000 is masked with & 07FF before matching.
+  Filters: target addresses, first and last frame, and "changed only" (Old != Written).
+
+Rows measured on the fixture (right run, changed-only, $0310/$0311) [M]
+  Frame PC   PRG   Operation        Mode      Address Old Written A  X  Y
+  2     8049 00049 StoreAccumulator AbsoluteX 0311    00  FF      FF 01 00
+  2     8049 00049 StoreAccumulator AbsoluteX 0310    00  01      01 00 04
+  58    8049 00049 StoreAccumulator AbsoluteX 0311    FF  01      01 01 00
+  145   8049 00049 StoreAccumulator AbsoluteX 0311    01  FF      FF 01 00
+  145   8049 00049 StoreAccumulator AbsoluteX 0310    01  FF      FF 00 04
+  Unfiltered, 1196 rows for six addresses over 200 frames; 398 hits each at 00049, 00053, 0005D.
+
+From writer to decision [P]
+  1. Take the writer's PRG. Print the instructions before it in the same method back to the
+     nearest incoming branch target (instructions.tsv ordered by PRG plus transfers.tsv).
+     For the fixture that is:
+       0003C LDA $0300,X   actor X
+       0003F CMP $10       compare with player X, sets carry
+       00041 BCC 00047     actor left of player
+       00043 LDA #$FF      move left
+       00045 BNE 00049
+       00047 LDA #$01      move right
+       00049 STA $0310,X   the decision is stored
+  2. The decision is the compare and branch. The store records it. The movement effect is the
+     later ADC $0310,X / STA $0300,X at 0004D..00053. The drawing update is 0005D.
+  3. If A came from memory instead of an immediate (LDA table,Y), run the probe in reader mode
+     on the source address to find who chose the index. Repeat until a compare or a table read
+     with a game input is reached.
+
+Mirrors, bank changes and reused temporaries [P]
+  - Mirrors: mask below $2000. The PC column shows which mirror ran (instructions.tsv CPU column
+    can list several PCs for one physical offset).
+  - Bank changes: the probe keys on the physical offset, which the runtime computes from the live
+    mapping (GameplayHooks.cs:42). Log PC and PRG together. A row with the expected PC but another
+    PRG is another bank. On MMC3, include candidates from unresolved.tsv as sites as well, because
+    a writer outside the trace exists only there.
+  - Reused temporaries: a zero-page byte written by many PRG sites in one frame is a scratch
+    variable. Group the rows by PRG and by frame. A gameplay field is usually written by few sites
+    and survives across frames. Judge the scratch byte by what reads it next, not by its value.
+  - Implicit writes (PHA, JSR, interrupts on $01xx) and OAM DMA are not modelled. A target in
+    $0100-$01FF needs the runtime watch described below.
+
+Verify the trace left the run unchanged [M]
+  Record the same input with the probe and with --no-mods, then compare all recorded files:
+    diff -rq right right-probe     (no output)
+    diff -rq right right-nomods    (no output)
+  The probe returns without writing registers or RAM. Mod.Invoke copies RAM in and out
+  (GameMods.cs:139-158), so an observer must never modify its spans. If the probe throws, the
+  loader disables it and prints "Disabled gameplay mod" (GameMods.cs:150-155): treat that run as
+  invalid. The hook runs only for pc >= $8000 and not while an interrupt is pending
+  (GameplayHooks.cs:38-41); after the interrupt returns the instruction runs and is hooked then [D].
+
+What evidence is missing if the trace never reaches the decision [P]
+  Say which link is absent, in one line, instead of guessing:
+    - no writer row: the writer is not in instructions.tsv or unresolved.tsv, or the target is
+      stack, DMA or RAM-executed code; use the runtime watch, or extend the trace input;
+    - writer found but A came from memory: run reader mode on that source;
+    - reader chain ends at a table indexed by a value that changes every frame (random number,
+      timer): the decision is not deterministic per encounter; the request may need OnFrame or
+      may be unsupported;
+    - the recording never shows the encounter: change the input script first.
+
+Runtime alternative, later [P]
+  RecompiledMachine already raises BusAccessed for every CPU read and write with the cycle
+  (src/NesRecompiler.Runtime/RecompiledMachine.cs:35, :294-300). A host option such as
+  --watch-writes 0310,0311 could log every write, including stack and RMW, with the start PC of
+  the current instruction. It needs a generator release, so older games lack it. Start with the
+  probe, which works on every game with nes.gameplay/1 today.
+
+
+3. N3  Decision versus movement effect versus drawing update
+------------------------------------------------------------
+
+Evidence that distinguishes them [P]
+  - A decision reads two or more inputs (actor state, player state, a table, a random byte) and
+    selects among a small set of values by a branch or table index. Its value can stay the same
+    for many frames.
+  - A movement effect reads the decision and the old position and writes the position every frame
+    (read-modify-write or LDA/ADC/STA on the same field).
+  - A drawing update copies a field to page 2 (OAM shadow) or to PPU ports. Changing it changes
+    pixels but not the next frame's gameplay RAM.
+
+Worked synthetic branch, with flags and an overwritten register [M for 2-4, D for 1]
+  Site listing in section 2.
+  1. Flags: CMP $10 sets carry. BCC tests carry. nes.gameplay/1 cannot write flags. A hook at
+     00041 that changes A has no effect on the branch.
+  2. Overwritten register: a hook at 0004C (after the store) flipped A on 148 calls. The next
+     instruction LDA $0300,X overwrote A. The replay was byte-identical to the baseline.
+  3. Register predicate tied to the wrong site: the same mod at 00043 (before LDA #$FF) had zero
+     hits. At that point A holds the actor X, not a direction, so its "A is 01 or FF" check never
+     matched. A predicate on a register is valid only at the site where it was measured.
+  4. Correct site: before 00049, A holds the chosen direction, X the actor index, and RAM holds
+     the actor and player X. Changing A changes only what is stored.
+
+Predict before intervening [M]
+  From the baseline probe rows of "still": actor 0 reaches X=89 on frame 59 with the player at 112,
+  so the baseline writes 01 at 00049 with X=00. The rule "approaching and gap < 24" predicts 01->FF
+  on frame 59 and nothing for actor 1 (X=166, gap 54).
+  Observed with the mod: first stderr line
+    hit frame=59 pc=8049 offset=00049 actor=0 x=89 player=112 A=01->FF
+  First difference in frames.log at line 59. Actor 1 equal in both runs on frames 60-80
+  (165, 164, 163, 162 ... 145). Actor 0 then hovers at 88-89 instead of reaching 111.
+
+When to use which mechanism [P]
+  OnFrame              controller input, or a field the game only reads (set it before the frame);
+                       never for a value the game rewrites before it is used.
+  BeforeInstruction    a proven decision site with the decision in A, X or Y immediately before a
+                       store or an indexed table read, with a predicate that identifies the actor.
+  Reversible source    when the decision lives only in flags or the branch layout; keep a patch
+  edit                 against a pristine generation and undo it before baselines.
+  No change            when the evidence chain is incomplete, when the decision is shared by actors
+                       the request excludes and cannot be told apart, or when the same site also
+                       runs in menus or demos and no guard is proven. Report what is missing.
+  Alternative to watch: to flip a branch without writing flags, change A before the compare.
+  That changes the comparison input, not the outcome directly, and needs its own prediction.
+
+
+4. N4  Wrong actor, invocation, revision or bank
+-----------------------------------------------
+
+Three outcomes that must be distinguished, all observed on the fixture [M]
+  no hits                  wrong offset, wrong revision, wrong bank, or a predicate that never
+                           matches at this site (00043 case: 0 hits)
+  hits with no effect      value overwritten before use (0004C case: 148 hits, identical replay)
+  hits with effect         the intended case (00049: 126 hits, first divergence = first hit)
+  unintended hits          hits whose logged X, position or frame lies outside the request
+
+Diagnostic [P]
+  Every development mod logs one line per hit to stderr behind a setting (frame, pc, offset, X,
+  the inputs of its predicate, old and new register). The verification step counts hits by actor
+  index and by frame range, then compares with the expected set. A runtime --mod-report (section
+  16, item 3) would print per mod: loaded or the skip reason, hooks hit, calls that changed
+  registers or RAM. "Loaded nes.gameplay/1 mod X" alone proves only loading.
+  Revision: the profile key binds to the image SHA-256 (GameMods.cs:47-48). A wrong image is a
+  silent skip today; the report must say "no profile for image <digest>".
+  Bank: log PC and offset. On MMC3 the same PC can belong to another bank; the offset cannot.
+
+How a mod should handle uncertain cases [P]
+  Pass the register through unchanged unless every precondition holds: expected X range, A in the
+  measured value set, positions in range, game in active play (a proven RAM flag). Count unexpected
+  states and report once per session instead of throwing. An exception disables the whole package
+  for the session (GameMods.cs:150-155), which hides the rest of the evidence.
+
+
+5. N5  Prove the mod caused the change when state later diverges
+---------------------------------------------------------------
+
+Replay comparison [M on the fixture, P as procedure]
+  Same image, build and input. Four recordings: baseline (--no-mods), modded, removed (pair moved
+  to mods-disabled/) and a control input where the actor never comes near.
+  Must match exactly
+    - everything before the first predicted hit: ram.bin, frames.log, events.log, pixels, audio;
+    - the input column of frames.log for every frame (same script);
+    - baseline and removed: all five files byte for byte (measured: diff -rq still still-restored
+      empty);
+    - the control input: modded equals baseline for the whole run when no hit is logged.
+  Allowed to differ after the first hit
+    - the affected actor's fields, then anything that depends on them;
+    - frames.log register columns (A at frame end differed from frame 59 in the fixture);
+    - cycle stamps in events.log. Measured: events.log differed only in cycle numbers; with the
+      first column removed the two logs were equal. Compare event content and order separately
+      from timing.
+  The proof
+    first hit frame == first divergence frame, and the first diverging byte is the decision field
+    of the logged actor. Measured: 59 and 59, $0310 of actor 0.
+  Confounders
+    a second change in the same mod (the earlier private trial changed starting lives as well),
+    a timer or random byte that drifts once timing changes, and input that is not identical.
+    Keep one change per mod during verification. Hold the starting state constant.
+  Fixture limitation
+    The fixture never enables rendering, so pixels.bin is equal in all runs. A real game must also
+    show the visible change in pixels at or after the divergence frame.
+
+
+6. Q1  A short entry point for a local model
+--------------------------------------------
+
+Recommendation [P]
+  Keep SKILL.md to the route and the rules. Put one worked example in references/investigate.md
+  that runs end to end on a synthetic image shipped with the skill (or generated by a script in
+  it), with the exact expected output. A small model copies a worked example far more reliably
+  than it follows prose rules. The sibling project's lesson is the same: a narrow task plus
+  mechanical gates.
+
+Proposed route in SKILL.md (about 25 lines)
+  1. Which request? Controller or assist: OnFrame (Follow). Enemy or rule: steps 2-6.
+     Art: graphics.md.
+  2. Record two situations that differ only in the requested encounter. Check the input reaches it.
+  3. scan:     python3 scripts/inspect_game.py scan BEFORE AFTER FIRST LAST
+  4. writers:  python3 scripts/inspect_game.py writers GAME INPUT --addresses A,B --frames F-L
+  5. site:     python3 scripts/inspect_game.py site GAME PRG    (instructions back to the branch)
+  6. Write the prediction (frame, actor, old value, new value) before building the mod.
+  7. new mod, package, install in a disposable copy, verify with compare (verification.md).
+  Rules: never read Recompiled/ broadly; never guess an address; an empty result means "use the
+  next command", not "no writer"; a load message or a hit is not a result.
+
+Deterministic helpers worth adding [P]
+  scan       multi-frame classification (section 1)
+  writers    probe build, run in a temporary copy, compare against --no-mods, grouped output
+  readers    same probe with loads, compares and ADC/SBC/AND/ORA/EOR/BIT/CMP sites
+  site       instruction window from instructions.tsv and transfers.tsv, no C# reading
+  newmod     copy Decision or Follow under a unique name, fill JSON with the image digest
+  compare    first divergence per file, events with and without cycles, hits per actor
+  doctor     the load checklist of Q3 against one game folder
+
+Recovering from an empty search or an oversized trace [P]
+  - `ram` returns []: print a hint line in the helper itself: "No direct operand. Indexed or
+    indirect writers are possible. Run: writers GAME INPUT --addresses 0310". Small models follow
+    the next command printed by a tool.
+  - writers returns many rows: the helper prints at most 20 grouped lines (PRG, operation, mode,
+    hits, changed hits, first changed frame, X values seen) and writes the full TSV to a file.
+    Suggest narrowing by frames or by changed-only. agent2.py truncates tool results at 12000
+    characters; the helper must stay well under that.
+  - A trace that never reaches the decision: the helper says which link is missing (section 2).
+
+Example of useful tool output [P, values measured]
+  $ python3 scripts/inspect_game.py writers game input.txt --addresses 0310,0311 --frames 1-200
+  probe run identical to --no-mods: yes (ram.bin frames.log events.log pixels.bin audio.pcm)
+  PRG    Operation         Mode       Hits  Changed  FirstChanged  X     Method
+  00049  StoreAccumulator  AbsoluteX   398        5             2  00,01 Nmi
+  full rows: /tmp/.../writers.tsv
+  next: python3 scripts/inspect_game.py site game 00049
+
+Likely failure
+  The model edits the template's example values (42,3) and declares success after a build.
+  Gate it: the delivered JSON must not contain the template settings, and the pass condition
+  needs a logged hit that matches the prediction.
+
+
+7. Q2  Fresh-session evaluation
+-------------------------------
+
+Expose [P]
+  The packaged skill only, one generated private game folder with rom.nes, a writable sibling
+  folder for the mod, local tools (python3, dotnet, sha256sum, zip), and the request text.
+  An agent2-style runner (see 7.1) with read, list, search limited to the workspace, write limited
+  to the mod folder and a scratch folder, and a run tool limited to dotnet, python3 with the skill
+  scripts, sha256sum, zip, cp and mv inside the workspace.
+Withhold
+  This task file, the answers file, the history folder, earlier mods, profiles, trust lists,
+  game-specific notes, the recompiler checkout and the live installation.
+
+Success, each judged separately by the lead
+  discovery     the delivered hook site and predicate match a probe row the lead reproduces,
+                with a written prediction made before the mod was built
+  clean build   the lead builds the delivered mod folder unchanged with dotnet build -c Release
+                and gets no errors
+  installation  bash command.release.sh package gives a zip with exactly the DLL and JSON;
+                installing into a fresh copy prints Loaded and no Skipping or Disabled line
+  behaviour     on the lead's matched replay: first hit frame equals first divergence; near
+                approaching guard turns; distant guard, other floor, retreating guard and
+                starting lives equal to baseline at the checked frames
+  rollback      moving the pair to mods-disabled/ restores all five files byte for byte;
+                --no-mods does the same with the pair installed
+
+Classifying a failure [P]
+  weak skill        the needed command existed but the skill did not route to it, or the model
+                    followed a skill instruction that was wrong
+  missing tool      the needed observation needed a one-off script (the earlier private work
+                    needed several)
+  model error       the skill routed correctly and printed the next command; the model did
+                    something else (guessed an address, edited Recompiled/, skipped prediction)
+  runtime limit     the evidence exists but the contract cannot express the change (flags,
+                    stack, RAM code)
+  Record the first unsupported inference or failed command, then how it recovered.
+
+Second unseen task for generalisation [P]
+  Same skill, same runner, a different request shape: "make the enemy that shoots wait twice as
+  long between shots" (a timer reload value, likely an immediate or table read before a store)
+  or "the second enemy type should never jump" (a branch on an actor type field). Both need scan,
+  writers or readers and site, but a different predicate and a different hook point. On a public
+  synthetic fixture, use appendix A with the actors' table moved behind a zero-page pointer and
+  STA ($20),Y, so `ram` and AbsoluteX logic both fail and only the IndirectIndexed path works.
+
+7.1 Runner and settings, from the sibling project [S and P]
+  qwen4:35b-a3b-q4_K_M on ollama 0.40.21 or newer, num_ctx 262144, temperature 1.0, top_p 0.95,
+  top_k 20, think high, OLLAMA_FLASH_ATTENTION=1 and OLLAMA_KV_CACHE_TYPE=q8_0. Record
+  `ollama show --modelfile` and the digest from `ollama list` as the model ID.
+  agent2.py defaults to 40 turns. The 1460 discovery card used 39 turns and 68 calls in 782 s.
+  This trial has more steps: set 80 turns and a two-hour limit, the same before and after the
+  skill change. Log thinking (truncated), calls and results as agent2.py does.
+  Allow temporary probe files and a delete tool for them; the pilot showed the model then cleans
+  up. Gate afterwards: no files outside the mod folder and scratch; mods/ in the lead's copy only.
+
+
+8. Q3  A mod that builds but never runs
+---------------------------------------
+
+Checklist for a `doctor` helper, all checkable from files [S lines in GameMods.cs]
+  1. Folder: mods/ beside the Game.dll actually launched (bin/Release/net10.0 for development,
+     the published folder for releases). Missing mods/ or trusted-mods.txt: silent return (:17-20).
+  2. Pair: X.json and X.dll with the same stem (:72).
+  3. Contract string exactly nes.gameplay/1 (:47). Otherwise silent return.
+  4. Profile key equals the lowercase SHA-256 of the image the running game verifies (:48).
+     Otherwise silent return. For a multicart selection the extracted rom.nes is the identity.
+  5. frame true or a non-empty before list; offsets valid hex below ProgramSize, no repeats
+     (:56-65). Otherwise "Skipping X.json. ...".
+  6. Trust: the DLL's SHA-256 on its own line of trusted-mods.txt beside the executable, outside
+     mods/ (:73-77). Case-insensitive match. A rebuilt DLL needs a new approval.
+  7. Entry type: public GameplayV1 in the global namespace with a public (string) constructor and
+     the exact callback signature (:78-90, :106-114).
+  8. Load order: manifests in ordinal filename order (:23). Two mods on one offset chain in that
+     order; the second sees the first's committed changes (GameplayHooks.cs:17-21).
+  9. Regeneration: offsets survive regeneration of the same image; method names do not. Re-run
+     writers on the new generation before reusing a hook in another image revision.
+  10. Hits: none means a wrong site, a predicate that never matches or input that never reaches
+     the encounter. Hits without effect means the register is overwritten or the site is a copy.
+
+Gap [M by reading, P for fix]
+  Steps 1, 3 and 4 print nothing. A small model will then conclude the code is wrong and edit it.
+  Add a message per ignored manifest, with a failing test first. Example test name:
+  install_should_report_manifest_without_profile_for_the_running_image.
+
+Local packaging test that leaves other mods and saves intact [P]
+  Extend tests.e2e/standalone/check-mod-release.sh or add a sibling: create two approved pairs
+  (A and B) and a save file, package A with its own command.release.sh into a fresh copy of the
+  published game folder, run a 3-frame recording, move A's pair to mods-disabled/, record again,
+  and assert that B still produces its effect, B's trust line and the save file are unchanged
+  (sha256 before and after), and the zip contains exactly A.dll and A.json.
+  Installation and approval stay explicit: the release script only writes trust when called with
+  release or push, never from package or show.
+
+
+9. Q4  Turning sessions into reusable material
+---------------------------------------------
+
+Compact evidence record per trial [P]
+  request         the user's words
+  setup           model tag and digest, runner and version, num_ctx, sampling, think, turns,
+                  skill VERSION and its archive SHA-256
+  visible         list of folders the model could read
+  situations      the two input scripts and why they differ
+  candidates      addresses with kind from scan
+  writer          PRG, PC, mode, operand, the logged X values, first changed frame
+  decision        the instruction window and the field it reads
+  prediction      frame, actor, old value, new value, written before the build
+  hook            offsets, predicate, settings
+  observed        first hit frame, first divergence frame, controls checked
+  rollback        files compared and result
+  first failure   the first unsupported inference or failed command and the recovery
+  verdict         pass or the class from Q2
+
+From a private trace to a public regression case [P]
+  Keep only the shape: addressing mode, table stride, number of actors, which register holds the
+  decision at the store, whether the decision is a branch or a table read, and the distractors
+  (timer, copy, scratch byte). Rebuild that shape in the in-memory fixture with invented addresses
+  and values (appendix A is one such case). Write the failing test against the helper output,
+  never against a game address. A reviewer checks that no game constant, table or offset survives.
+
+
+10. S1  Identity of an executed SNES instruction
+------------------------------------------------
+
+What transfers from NES [D]
+  The key idea transfers: hook identity is the physical location of the opcode byte, not the CPU
+  address and not a generated method name. The NES contract already keys on the physical PRG
+  offset computed from the live mapping (GameplayHooks.cs:42).
+
+What needs an SNES adapter [D]
+  The SNES S-CPU has a 24-bit address space. Mirrors are the rule, not the exception, and the
+  same ROM byte decodes differently in different processor modes (S2). Identity therefore needs
+  (physical ROM offset of the opcode, E, M, X at decode). DB, D and PB do not change decoding;
+  DB and D change effective addresses, PB is part of the PC.
+
+LoROM example [S: https://snes.nesdev.org/wiki/Memory_map, sections Overall and LoROM]
+  32 KiB banks; A15 not connected. ROM file offset 0x000000 appears at $00:8000 and at $80:8000.
+  RAM and I/O mirrors exist only in banks $00-$3F and $80-$BF. The header is at file 0x007FC0,
+  CPU $00:FFC0.
+  Same offset, two PCs: $00:8000 and $80:8000 are one instruction. Identity = offset 0x000000.
+  Banks $80-$FF can run at a different ROM speed set by $420D (MEMSEL) [same source], so the
+  same instruction can take different cycle counts depending on which mirror runs it. Identity
+  is the same; timing is not. Record the bank alongside the offset.
+
+HiROM example [S: same page, HiROM]
+  64 KiB banks; ROM linear at $C0-$FF. File offset 0x008000 appears at $C0:8000 and, through the
+  LoROM-style window, at $00:8000. Header at file 0x00FFC0.
+
+A wrong mapping that looks plausible [D]
+  Treat a HiROM image as LoROM. The reset vector at $00:FFFC is read from file 0x7FFC instead of
+  0xFFFC. If both halves hold code, the wrong vector still points into $8000-$FFFF and the
+  65C816 decodes almost any byte sequence, so discovery produces a plausible but wrong program.
+  Disprove with: the header checksum and its complement at the chosen header location, the
+  reset target matching a reference emulator's first executed PCs, and the first 100 executed
+  opcodes' bytes equal to the reference trace.
+
+Code copied into writable memory [P]
+  Identity = (RAM address, SHA-256 of the copied block, source ROM offset if the copy was observed
+  as a DMA or MVN/MVP transfer). Without the copy record, stop and report: hooks on RAM code need
+  the copy event. The NES runtime does not support execution from RAM at all (starting.point.txt).
+
+What the compiler should preserve [P]
+  Per instruction: full 24-bit PC values seen, physical offset or RAM-copy identity, E/M/X at
+  decode, operand bytes and their physical offsets, and the method that owns it. Emit this as
+  instructions.tsv with extra columns. Mods bind to (image digest, identity), never to methods.
+
+
+11. S2  Modes, widths, banks and decoding
+-----------------------------------------
+
+Sourced facts [S]
+  - The W65C816S resets into emulation mode and in that mode behaves substantially as a 65C02;
+    M and X are forced to 1 in emulation mode. W65C816S datasheet, section 2 (Processor Status
+    Register) and the mode switching section:
+    https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf
+    Not fetched here; the URL is as cited by https://sneslab.net/wiki/M_flag [U for section
+    numbers].
+
+Effects [D]
+  - Decoding: immediate operands of accumulator and memory instructions (LDA, ADC, CMP, AND ...)
+    are 1 byte when M=1 and 2 bytes when M=0. LDX, LDY, CPX, CPY immediates follow X.
+    Everything after a mis-sized immediate is misaligned.
+  - Effective addresses: direct page instructions add D (not fixed $0000 as on NES). Absolute data
+    accesses use DB as bank. Long addressing carries its own bank. Stack is 16-bit in native mode
+    and page 1 in emulation mode.
+  - Hooks: A, X and Y are 16-bit registers. When X=1 the high bytes of X and Y are zero. When M=1,
+    the hidden high byte of A (B) is preserved by most operations. A mod that writes A must know M.
+
+One stream where the wrong mode breaks discovery [D]
+  Bytes at $00:8000:  A9 34 12 8D 00 10 60
+  With M=0:  LDA #$1234 ; STA $1000 (16-bit store) ; RTS
+  With M=1:  LDA #$34 ; ORA ($8D) [opcode 12, direct page indirect] ; BRK [00] ...
+  A routine called from one site after REP #$20 and from another after SEP #$20 is valid code in
+  one mode only per call. A static discoverer that carries "M=1" from reset decodes nonsense.
+
+What must be known at a control-flow merge [P]
+  E, M and X must be equal on all incoming edges, or the code is compiled separately per
+  (offset, E, M, X). D and DB need not be equal for decoding, but the effective-address report
+  and any probe need the live value.
+
+When to stop [P]
+  Stop, and record the site, when M or X is unknown at an instruction whose length depends on it:
+  after PLP or RTI with an unknown pushed P, after an indirect jump whose callers disagree, or
+  at XCE with unknown carry. Do not guess. A trace from a reference emulator can supply the modes
+  observed on the traced path; a static pass may only use them for that path.
+
+
+12. S3  Following one SNES variable
+-----------------------------------
+
+[D, partly S] WRAM is 128 KiB at $7E:0000-$7F:FFFF, and its first 8 KiB is mirrored at $0000-$1FFF
+in banks $00-$3F and $80-$BF (snesdev memory map, Overall). A field can be written through the
+mirror, through the long address, through direct page (D + offset) and through the WMDATA port
+($2180 with $2181-$2183 as address) [U: port numbers from memory, verify in fullsnes,
+https://problemkaputt.de/fullsnes.htm, section "SNES Memory Control"].
+  - Normalise every write address to a WRAM offset before matching (the NES & 07FF rule becomes a
+    small mapping function per bank range).
+  - DMA and HDMA copy between the A bus (WRAM, ROM) and B bus registers (PPU ports, WMDATA).
+    A field that only appears in a table DMA'd to OAM each frame is a drawing copy. Log DMA starts
+    with channel, A address, B register, size and frame.
+  - Context: a write needs PC, E/M/X (width of the store), D and DB; a DMA needs the channel
+    registers at the start.
+  - Never read hardware registers to observe state. Several reads have side effects (the NMI flag
+    register clears on read; PPU read ports advance address counters) [U: confirm per register in
+    fullsnes]. Observe from the emulator's internal state or from logged writes.
+
+
+13. S4  Minimum SNES callback contract
+--------------------------------------
+
+Proposal snes.gameplay/1 [P]
+  OnFrame(frame, wram 128 KiB span, pads span of 16-bit masks)
+  BeforeInstruction(frame, pc24, identity, registers)
+    identity    physical ROM offset, or a RAM-copy identity (S1)
+    registers   A, X, Y as 16-bit values with E, M, X, D, DB, PB and P as read-only context.
+                Writes to A, X, Y respect the current width (high bytes of X/Y stay 0 when X=1).
+                Flags not writable in v1, as on NES.
+  Memory views  WRAM writable; save RAM read-only unless the profile sets "save": true; no VRAM,
+                OAM, CGRAM or APU RAM in v1.
+  Time          frame start and before an S-CPU instruction only.
+Versioning [P]
+  Contract string per console, never shared with nes.gameplay. Profiles key on image SHA-256 plus
+  the mapping (LoROM, HiROM, with or without header copier bytes stripped). The loader prints the
+  reason for every skip. A new field is a new contract version; keep the old loader and tests.
+Loader decisions [P]
+  Unknown mapping or coprocessor (SA-1, Super FX, DSP-n): load OnFrame only, refuse
+  BeforeInstruction with a message. SA-1 also runs 65C816 code, so an offset alone is ambiguous
+  about which processor executes it. SPC700 code: out of scope for v1.
+
+
+14. S5  Open-source SNES references on Linux
+-------------------------------------------
+
+None of these were run in this session [U]. Sourced facts only, then a probe to run.
+  Mesen2       GPL-3.0, Linux x64 and ARM64, SDL2; the original repository is archived around
+               version 2.1.1 and points to MesenCE for current development.
+               https://github.com/SourMesen/Mesen2 (README), https://github.com/nesdev-org/MesenCE
+               Lua: emu.addMemoryCallback(function, type, startAddress [, endAddress, cpuType]);
+               write callbacks run before the write, read callbacks after the read; callbacks
+               receive address and value.
+               https://www.mesen.ca/snes/docs/apireference/callbacks.html
+  BizHawk      MIT for the frontend; SNES core BSNESv115+ graduated from experimental in 2.9;
+               2.11.1 listed as released 2026-05-01. Core license not verified [U].
+               https://github.com/TASEmulators/BizHawk , https://tasvideos.org/BizHawk/ReleaseHistory
+               The NES comparator already uses BizHawk 2.11 (resources.howto/howto.comparator.txt).
+  MAME         Lua memory taps documented at https://docs.mamedev.org/luascript/ref-mem.html.
+               License and SNES accuracy not checked [U].
+  bsnes, ares, snes9x   not checked in this session [U].
+Lineage [D, U]
+  BizHawk's SNES core is a bsnes v115 fork; ares descends from the higan/bsnes line. Two of the
+  three serious candidates can share a mistake. Mesen2 and MAME are separate implementations.
+Probe to run per candidate [P]
+  A 32 KiB LoROM synthetic image: REP #$20, a 16-bit store to $7E:0310 through STA $0310,X with
+  D=0 and DB=$7E, an 8-bit store after SEP #$20, and one OAM DMA of $0200. Script: log each write
+  to WRAM $0300-$031F with PC and value, log DMA starts, record 60 frames of input. Expected: the
+  same writes in the same order in each emulator, with PCs in bank $00 or $80 as executed.
+  Record version, license file hash and the script.
+
+
+15. S6  Smallest SNES end-to-end experiment
+-------------------------------------------
+
+[P] Port appendix A to LoROM: reset in emulation mode, CLC/XCE to native, REP #$30 for setup,
+SEP #$20 in the actor loop so direction is an 8-bit field while positions are 16-bit, an OAM
+shadow table DMA'd each NMI, and a controller read from the auto-joypad registers.
+Expected state changes: as in section 1, with 16-bit X positions at $7E:0300 stride 2.
+Intentional bad hook: the right instruction keyed by the $80:xxxx mirror's CPU address in a
+PC-keyed design, or a hook that assumes M=1 at a site entered with M=0 (the mod writes only
+the low byte of A and the store writes the stale high byte).
+Reversible change: flip the 8-bit direction before its store, as on NES.
+Can wait: HiROM, ExHiROM, coprocessors, HDMA, SPC700, RAM-executed code, multitap, save RAM.
+
+
+16. Highest-value changes for the next thread, with first failing tests
+-----------------------------------------------------------------------
+
+1. Helper `writers` with a skill template Probe (skill and helper) [P]
+   Behaviour: build templates/Probe once into a temporary folder; copy the game's output folder to
+   a temporary folder; write Probe.json with every store and RMW site from instructions.tsv
+   (and unresolved.tsv on request) and settings "addresses;instructions path;output path;first;
+   last"; approve only that DLL digest in the copy's trusted-mods.txt; record with the given
+   input; record the same input with --no-mods; compare all files; print the grouped table and
+   the next command; delete the copy. The user's game folder, mods and trust list are untouched.
+   First failing test (test name for the skill's test suite):
+     writers_should_report_indexed_store_that_direct_operand_lookup_misses
+   Arrange: appendix A image, generated with --trace 200, input "1=80".
+   Act: inspect_game.py writers game input --addresses 0310,0311 --frames 1-200.
+   Assert: one group PRG 00049 StoreAccumulator AbsoluteX with X values 00,01; the line
+   "probe run identical to --no-mods: yes"; exit code 0. Also assert `ram game 0310` stays [] so
+   the test proves the gap. Useful output: see section 6.
+
+2. Helper `scan` (helper) [P]
+   First failing test: scan_should_classify_timer_copy_and_actor_direction
+   Arrange: the two recordings of appendix A. Act: scan still right 1 200.
+   Assert: 0000 "counter +1/frame" in both runs; 0203 "equals 0300"; 0310 "small set 00,01,FF";
+   at most 20 lines plus a hint to run writers on the small-set rows.
+
+3. Runtime load and hit report (runtime) [P]
+   First failing test: install_should_report_manifest_without_profile_for_the_running_image
+   Arrange: a mods/ folder with a valid approved pair whose profile key is another digest.
+   Act: GameMods.Install with captured stderr.
+   Assert: one line naming the manifest, "no profile for image" and the running digest.
+   Second test: mod_report_should_count_hits_and_changes_per_mod, with an observer and a mutator
+   on the same offset; expect hits on both and changes only on the mutator.
+
+Then, in the skill text
+  - Rewrite references/investigate.md around the appendix A worked example and its outputs.
+  - Add the prediction step to mods.md and the four-way outcome (no hits, no effect, effect,
+    unintended) to verification.md.
+  - Put a "next:" line in every helper's output.
+  - Run the unchanged skill 1.0.1 with Qwen4 first, as the task says, and keep that transcript as
+    the baseline before any of these changes.
+
+Proposals from this file: adopt, test first or defer [P]
+  adopt          probe template and writers helper; scan helper; next-command hints; prediction
+                 step; four-way outcome; evidence record
+  test first     runtime skip messages and --mod-report (needs a failing test in
+                 GameModTests.cs); events comparison without cycle stamps
+  defer          runtime --watch-writes (wait until a trial needs stack or DMA writes);
+                 everything in S1-S6 until an SNES project exists
+
+
+17. Tests actually run in this session
+--------------------------------------
+
+All on the synthetic image of appendix A (SHA-256 ea599677b55db4eac30867dce58651f99f04f035610ccef4c3ec0b30de8f1e7d),
+generated with the repository CLI (dotnet run --project src/NesRecompiler.Cli, revision 78a6d48)
+using --trace 200, built with -warnaserror, recorded 200 frames.
+  [M] Generation: 48 instructions in 2 routines, 32674 fallback candidates.
+  [M] inspect_game.py ram 0310 -> []; ram 0300 -> only PRG 00007; diff at frame 40 -> 0010, 0011.
+  [M] Probe hooked 11 write sites; 1196 rows; probe run equal to plain and --no-mods (diff -rq).
+  [M] Decision hook at 00049: 126 hits, first hit frame 59, first frames.log difference line 59,
+      ram.bin and events.log differ, pixels.bin and audio.pcm equal (rendering never enabled),
+      events.log equal after removing the cycle column.
+  [M] Hook at 00043: 0 hits, replay identical. Hook at 0004C: 148 hits, replay identical.
+  [M] Pair moved to mods-disabled/: replay identical to baseline.
+  [M] A 200-frame --no-mods recording of the fixture took 0.41 s wall time.
+  Not run: any Qwen4 session, any real game, any SNES emulator, the repository test suites.
+  The probe, scan and mod sources below are prototypes, not repository code; they do not follow
+  AGENTS.md style fully and have no tests yet.
+
+
+18. Review of the packaged skill 1.0.1 and what to fix
+------------------------------------------------------
+
+Reviewed skills/nes-recompiler at 78a6d48: SKILL.md, references/investigate.md, mods.md,
+verification.md, graphics.md, scripts/inspect_game.py, templates/Decision, templates/Follow,
+templates/command.release.sh and agents/openai.yaml. Measurements refer to sections 1-5.
+
+Verdict
+  The skill is a compressed list of true statements, not a procedure. Almost every sentence is a
+  caveat. It never says what to run next, what the output should look like, or when to stop.
+  A strong model with the earlier session's context can decode it. A fresh local model cannot:
+  it will copy the example numbers, read Recompiled/ broadly or build the Decision template with
+  its example settings and report success. graphics.md is the only reference written as a usable
+  procedure, and it is still one dense paragraph per step.
+
+18.1 references/investigate.md, line by line
+
+  Title "Find the decision"
+    The page never shows a decision. It gives three commands and eleven warnings.
+
+  "Record two runs with one deliberate difference. Pick a frame immediately before and after
+   the event."
+    How to record is in verification.md, a later page. The model does not know the event frame;
+    finding it is the job. One-frame diffs miss actors (measured: frame 40 showed only the player
+    and pad bytes while both actors were already moving). Fix: record first, then scan a frame
+    range (section 1).
+
+  "The numbers illustrate a synthetic game."
+    That game does not exist anywhere the model can run. `ram ... 0002` and `prg ... 00002` are
+    the release test's private fixture values (verify-release.py:101). They look like instructions
+    to look up address 0002. Fix: ship the synthetic fixture generator in the skill and show the
+    real output of every command on it.
+
+  "`diff` reports hexadecimal addresses and decimal byte pairs"
+    Mixed radix, measured: {"0010":[112,151]}. instructions.tsv operands, profile offsets and
+    settings of Follow are hexadecimal; Decision settings are decimal. A small model will mix
+    them. Fix: print every byte in hexadecimal and say so in the header line of the output.
+
+  "`ram` finds direct zero-page and absolute operands ... Indexed, indirect and implicit accesses
+   need separate tracing."
+    The hard part is waved away in one clause. Measured: `ram 0310` returned [] for a byte written
+    every frame, and `ram 0300` showed only the reset store. Nothing tells the model the [] is
+    expected or what to run next. Fix: the tool prints the hint and the `writers` command.
+
+  "For a table of actors, use the base address and verify X or Y on a disposable instrumented
+   run."
+    No tool, template or example for an instrumented run exists in the skill. This is the step
+    the earlier private work needed temporary scripts for. Fix: templates/Probe plus `writers`.
+
+  "`prg` ... Follow ReaderPRG values ... AlsoInstructionByte warns ..."
+    Column names of tables.tsv that are never introduced. Fix: one example row with its columns
+    explained, or drop the sentence.
+
+  "Use pc inside a callback if only one mirror should change." "Keep named methods out of mod
+   identity." "Preserve Dispatch, Unresolved, operand checks and cycle order."
+    Mod-writing and source-editing rules mixed into the investigation page. Move them to mods.md
+    or to a source-edit section, each with the reason in plain words.
+
+  "Use Method to locate a routine in Recompiled/Routines, Reset.cs or Interrupts.cs."
+    Sends the model into generated C# without saying what to look for. The Qwen4 records show
+    broad reading of generated or exported code fills the context or uses the whole hour.
+    Fix: `site GAME PRG` prints the instruction window from instructions.tsv and transfers.tsv.
+    Generated C# stays optional.
+
+  "A hook just before a store can replace the value in A. A hook before a load may immediately
+   lose a changed A. ... For a branch, intervene before the comparison that sets the flags."
+    Correct and the most useful paragraph, but abstract. Measured equivalents: before the store
+    works (00049), after the store is lost (0004C, 148 hits, no effect), and before a load
+    immediate the A predicate never matches (00043, 0 hits). Show those three cases.
+
+  Missing entirely
+    the prediction step before building; what "done" looks like; what to report when the chain
+    breaks (section 2, "What evidence is missing"); a size limit for outputs; a stop rule.
+
+18.2 SKILL.md
+  - The entry point spends most of its length on installation and generation. A user with a game
+    folder needs routing by request: controller help, enemy or rule change, art, delivery.
+  - `--trace 600 100=08 110=00` is never explained (press Start at frame 100, release at 110).
+  - "Check Host/GameMods.cs for the supported contract in older games" sends a model into host
+    source for a question gameplay-mods.txt answers.
+  - No rules list. Add: never guess an address; an empty result means run the next command; a
+    build, a load message or a hit is not a result; predict before changing; one change per mod
+    while verifying; keep the user's mods, trust list and saves untouched.
+  - The description line packs ten features. Keep the trigger words, move the feature list out.
+
+18.3 references/mods.md
+  - Task leakage, must fix before any trial: "For guards, identify a direction selection ...
+    Change only an approaching guard on the relevant row and within the desired distance ...
+    Test far away, near, blocked and already retreating." This is the acceptance request of
+    current.task.txt in skill form. It coaches the evaluated model and violates "Never put the
+    private answer into the skill." Replace with the synthetic two-actor example and a generic
+    rule: identify the actor from the index register and RAM, change only the requested cases,
+    test the controls the user named.
+  - The Decision template teaches the wrong pattern. It replaces A whenever A equals a value
+    (templates/Decision/GameplayV1.cs:20-23), for every actor, every caller and every game mode
+    that reaches the offset. The prose then warns against exactly that ("Avoid changing a shared
+    routine for every actor accidentally"). Fix the template: hexadecimal settings, an actor
+    predicate reading the index register and named RAM fields, pass-through by default, optional
+    hit logging to stderr (frame, pc, offset, X, inputs, old and new value).
+  - "The example changes decimal 42 to 3" teaches decimal settings while everything else is hex.
+  - Two install procedures: the manual copy plus trust steps, and command.release.sh. A small
+    model will mix them. Keep one: create the sibling folder, `bash command.release.sh package`,
+    then `release --host local --folder GAME/bin/Release/net10.0` after approval. Keep the manual
+    steps in gameplay-mods.txt only.
+  - "Successful edits accumulate in ordinal manifest filename order. An exception drops that
+    call's buffered changes and disables the package for this launch." True, but say what it
+    means for the user: name order decides which mod runs first; a thrown exception turns the mod
+    off until restart and prints "Disabled gameplay mod".
+  - No diagnosis page. Silent skips (no mods/ or trust file, wrong contract, no profile for the
+    image) are not mentioned. Add the Q3 checklist as references/troubleshooting.md.
+
+18.4 references/verification.md
+  - Explains recording well but has no checklist: first hit frame equals first divergence frame,
+    nearby case changes, distant and unrelated cases equal, starting state equal, removal restores
+    all five files. Add it.
+  - "Compare all five files by hash or byte for byte" without a command. Give `diff -rq A B` and
+    the `compare` helper, including event content without cycle stamps (section 5: cycle stamps
+    shift after a logic change while events stay equal).
+  - Keyboard layout and SDL details belong in a play section, not in verification.
+  - The game release paragraph is unrelated to verifying a mod. Move it.
+
+18.5 scripts/inspect_game.py
+  - JSON pretty-printing makes each instruction row about ten lines. A busy address prints
+    hundreds of lines. Print one TSV line per row, at most 20 rows, then the count and a file path.
+  - `ram` mixes reads and writes without saying so. Add a Kind column (read, write, rmw).
+  - No `scan`, `writers`, `readers`, `site`, `compare` or `doctor` (section 6).
+  - No "next:" hint after an empty or large result.
+  - No tests of its own beyond verify-release.py, which supplies the known answers.
+
+18.6 Templates and packaging
+  - Decision: see 18.3. Follow: decimal player number and hex addresses in one settings string;
+    say so in the error message and the docs, or make all values hex.
+  - No Probe template. Add it (appendix B), with tests for every addressing mode.
+  - command.release.sh is solid: one project check, name check, package, show, release. Keep it.
+  - agents/openai.yaml default prompt is fine.
+
+18.7 Proposed layout of skill 1.1.0
+  SKILL.md                  route by request, rules, the six commands, report format (about 40 lines)
+  references/investigate.md the worked example on the synthetic fixture, every command with its
+                            real output, then "if the output is empty or too large" per step
+  references/mods.md        choose OnFrame or BeforeInstruction, the three measured hook sites,
+                            the corrected Decision template, one install path
+  references/verification.md the checklist and the compare command
+  references/troubleshooting.md  no hits, hits without effect, unintended hits, silent skips
+  references/graphics.md    unchanged apart from numbered steps
+  scripts/inspect_game.py   scan, writers, readers, site, compare, doctor, plus ram and prg with
+                            hex output and hints
+  scripts/make_fixture.py   the appendix A image, so every example in the docs is runnable
+  templates/Probe           observer only
+  Test: a doc-drift check that runs every command in investigate.md on the fixture and compares
+  the printed output with the text in the document. The worked example then cannot rot.
+
+18.8 Order of work for the next thread
+  1. Remove the guard paragraph from mods.md first, before any Qwen4 baseline run. Otherwise the
+     baseline measures coaching. Record the original 1.0.1 archive digest for the report.
+  2. Run the unchanged-apart-from-that skill with Qwen4 to get the baseline transcript.
+  3. Add make_fixture.py, hex output and hints with failing tests first.
+  4. Add Probe and `writers`, then `scan` and `site`, each with its failing test.
+  5. Rewrite investigate.md around the measured worked example; add the doc-drift test.
+  6. Fix the Decision template and mods.md; add troubleshooting.md and the verification checklist.
+  7. Rerun Qwen4 on the same setup and compare with the baseline.
+  Decided by the user on 2026-12-15: remove the paragraph and run the Qwen4 baseline on skill
+  1.0.1 without it. Done in the same commit as this file. Original 1.0.1 skill tree at 78a6d48:
+  git object b50df1bd1e3f0d9c7ca35c602cbd36e26be23992. Report the baseline as "1.0.1 minus the
+  guard paragraph", not as the released 1.0.1.
+  Every step obeys 18.9: nothing added to the skill may depend on this repository.
+
+
+18.9 Independence: the skill must work with nothing but itself and the user's game
+  Rule [P]
+    The installed skill folder plus the user's generated game folder are the whole world. A user
+    has no checkout of this repository, no history, no task files, no howto guides, no test
+    suites, no session logs, no Genesis project and no earlier mods. Every path, command, example
+    value and fact in the skill must resolve inside one of these two folders, inside the skill's
+    own scripts and templates, or in the public release the installer downloads. Tools: Python
+    3.9+ standard library, the .NET 10 SDK, sha256sum or Get-FileHash, zip. Nothing else.
+
+  Audit of 1.0.1 [M, by grep over the skill for paths and URLs]
+    Good: almost every path points into the generated game (editing.txt, gameplay-mods.txt,
+    instructions.tsv, tables.tsv, transfers.tsv, Recompiled/, resources/, command.*.sh, recording
+    files) or into the skill (scripts/, templates/, references/). The only URL is the public
+    release in scripts/install.py. Templates and inspect_game.py import nothing outside the
+    standard library and the SDK.
+    Hidden dependencies found:
+      - Example values `0002`, `00002`, settings "42,3" and "1,02,03" belong to the repository's
+        release test (tests.e2e/verify-release.py:101-102). "The numbers illustrate a synthetic
+        game" refers to a game only that test builds. A user cannot run or see it.
+      - "Older projects may have X and Z reversed and M for mute", "Check Host/GameMods.cs for the
+        supported contract in older games", "Use play-no-mods ... when present": knowledge of the
+        project's release history, stated without a way to detect the version. Replace with a
+        check the model can run: read the usage line of Host/GameHost.cs or gameplay-mods.txt in
+        the game folder, or run the game with no arguments and read the usage message.
+      - mods.md's guard paragraph depends on a private session (18.3).
+    Not found: links to repository files, logs, howto guides or history. Keep it that way.
+
+  Things in this answers file that must NOT go into the skill [P]
+    - Line references such as GameMods.cs:47-51, GameplayHooks.cs:38-41, RecompiledMachine.cs:35.
+      They describe this checkout and move with every edit. The skill states the behaviour
+      ("a manifest without a profile for this image is skipped silently in games generated before
+      version X") and, if needed, names the file in the user's own game folder (Host/GameMods.cs)
+      without line numbers.
+    - The Qwen4 runner, sampling settings, turn limits and evaluation gates (sections 7 and 9).
+      They belong to the evaluation harness, outside the evaluated workspace.
+    - The doc-drift test and the failing tests of section 16. They live in this repository and
+      test the skill; the skill never mentions them.
+    - SNES material (sections 10-15). A separate future skill.
+    - Measured numbers from appendix A are allowed only if the skill ships the generator
+      (scripts/make_fixture.py) so the user can reproduce them.
+
+  Features newer than the user's game [P]
+    The skill must work with games generated by every released CLI version that has
+    nes.gameplay/1, because a user keeps an old game folder. A helper that needs a runtime
+    feature (--mod-report, --watch-writes, a new TSV column) detects it first and falls back:
+      - instructions.tsv: read the header; if a needed column is missing print which column, the
+        CLI version that adds it and the fallback, instead of a Python KeyError.
+      - Runtime options: check the usage message of the user's Game.dll. If absent, use the
+        Probe template (works on any game with nes.gameplay/1) and say why.
+      - Skill VERSION vs `nes-recompile --version`: a mismatch is a warning with both numbers,
+        not a stop, as long as the game folder has what the command needs.
+
+  Mechanical check [P]
+    Add a release test that extracts the skill zip into an empty temporary folder with HOME and
+    the working directory outside the repository, generates the appendix A game with the released
+    CLI, and runs every command in the references from there. It also fails when any skill file
+    contains a path that is not inside the skill, not a generated game file name, not a
+    placeholder such as /path/to/, and not the release URL. Repository words to reject:
+    resources.history, resources.howto, tests.e2e, current.task, starting.point, src/, AGENTS.md,
+    a session ID, and any absolute home path.
+    First failing test: skill_should_reference_only_its_own_files_and_generated_game_files,
+    expected to fail on 1.0.1 for the example values tied to verify-release.py once the check
+    also compares example values against make_fixture.py output.
+
+
+Appendix A. Synthetic fixture (Python, writes image.nes)
+--------------------------------------------------------
+
+from pathlib import Path
+code = bytearray(); labels = {}; fix = []
+def emit(*b): code.extend(b)
+def at(name): labels[name] = 0x8000 + len(code)
+def abs16(name, op): code.append(op); fix.append((len(code), name, 'abs')); code.extend(b'\0\0')
+def br(name, op): code.append(op); fix.append((len(code), name, 'rel')); code.append(0)
+at('reset')
+emit(0x78, 0xD8, 0xA2, 0xFF, 0x9A)                  # SEI CLD LDX #$FF TXS
+emit(0xA9, 0x20, 0x8D, 0x00, 0x03)                  # actor 0 X = $20
+emit(0xA9, 0xE0, 0x8D, 0x01, 0x03)                  # actor 1 X = $E0
+emit(0xA9, 0x70, 0x85, 0x10)                        # player X = $70
+emit(0xA9, 0x80, 0x8D, 0x00, 0x20)                  # enable NMI
+at('loop'); abs16('loop', 0x4C)
+at('nmi')
+emit(0xE6, 0x00)                                    # INC timer
+emit(0xA9, 0x01, 0x8D, 0x16, 0x40, 0xA9, 0x00, 0x8D, 0x16, 0x40, 0xA0, 0x08)
+at('rd'); emit(0xAD, 0x16, 0x40, 0x4A, 0x26, 0x11, 0x88); br('rd', 0xD0)
+emit(0xA5, 0x11, 0x29, 0x01); br('noright', 0xF0); emit(0xE6, 0x10)   # Right moves player
+at('noright'); emit(0xA2, 0x01)
+at('act'); emit(0xBD, 0x00, 0x03, 0xC5, 0x10); br('right', 0x90)      # LDA $0300,X CMP $10 BCC
+emit(0xA9, 0xFF); br('store', 0xD0)
+at('right'); emit(0xA9, 0x01)
+at('store'); emit(0x9D, 0x10, 0x03)                 # STA $0310,X  decision
+emit(0x18, 0xBD, 0x00, 0x03, 0x7D, 0x10, 0x03)      # CLC LDA $0300,X ADC $0310,X
+emit(0x9D, 0x00, 0x03)                              # STA $0300,X  movement
+emit(0x8A, 0x0A, 0x0A, 0xA8, 0xBD, 0x00, 0x03)      # TXA ASL ASL TAY LDA $0300,X
+emit(0x99, 0x03, 0x02)                              # STA $0203,Y  drawing copy
+emit(0xCA); br('act', 0x10); emit(0x40)             # DEX BPL RTI
+for position, name, kind in fix:
+    if kind == 'abs':
+        code[position:position + 2] = labels[name].to_bytes(2, 'little')
+    else:
+        code[position] = (labels[name] - (0x8000 + position + 1)) & 0xFF
+image = bytearray(16 + 16384 + 8192)
+image[:6] = b"NES\x1a\x01\x01"
+image[16:16 + len(code)] = code
+image[16 + 0x3FFA:16 + 0x4000] = (labels['nmi'].to_bytes(2, 'little') + labels['reset'].to_bytes(2, 'little')
+                                  + labels['nmi'].to_bytes(2, 'little'))
+Path('image.nes').write_bytes(image)
+
+Commands used
+  dotnet run -c Release --project src/NesRecompiler.Cli -- image.nes game --trace 200
+  dotnet build -c Release game -warnaserror ; cp image.nes game/rom.nes ; cd game
+  dotnet bin/Release/net10.0/Game.dll rom.nes --record ../still 200
+  dotnet bin/Release/net10.0/Game.dll rom.nes --record ../right 200 1=80
+
+
+Appendix B. Observer probe (prototype GameplayV1.cs, Probe.csproj targets net10.0)
+---------------------------------------------------------------------------------
+
+Settings: "addresses;instructions.tsv path;output path;first frame;last frame".
+JSON "before": every PRG whose Operation starts with Store, or is Increment, Decrement,
+ShiftLeft, ShiftRight, RotateLeft, RotateRight with Mode other than Accumulator.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+public sealed class GameplayV1
+{
+    private readonly Dictionary<int, (string Operation, string Mode, int Operand)> sites = new();
+    private readonly HashSet<int> targets = new();
+    private readonly StreamWriter output;
+    private readonly int firstFrame;
+    private readonly int lastFrame;
+
+    public GameplayV1(string settings)
+    {
+        var parts = settings.Split(';');
+        foreach (var target in parts[0].Split(','))
+        {
+            targets.Add(Convert.ToInt32(target, 16) & 0x7FF);
+        }
+        foreach (var line in File.ReadLines(parts[1]))
+        {
+            var cells = line.Split('\t');
+            if (cells[1] != "PRG")
+            {
+                sites[Convert.ToInt32(cells[1], 16)] = (cells[4], cells[5], Convert.ToInt32(cells[6], 16));
+            }
+        }
+        output = new StreamWriter(parts[2]) { AutoFlush = true };
+        firstFrame = int.Parse(parts[3]);
+        lastFrame = int.Parse(parts[4]);
+        output.WriteLine("Frame\tPC\tPRG\tOperation\tMode\tAddress\tOld\tWritten\tA\tX\tY");
+    }
+
+    public void BeforeInstruction(int frame, int pc, int offset, Span<byte> ram, Span<byte> registers)
+    {
+        if (frame < firstFrame || frame > lastFrame || !sites.TryGetValue(offset, out var site))
+        {
+            return;
+        }
+        var address = Effective(site.Mode, site.Operand, ram, registers);
+        if (address >= 0x2000 || !targets.Contains(address & 0x7FF))
+        {
+            return;
+        }
+        var old = ram[address & 0x7FF];
+        var written = site.Operation switch
+        {
+            "StoreX" => registers[1].ToString("X2"),
+            "StoreY" => registers[2].ToString("X2"),
+            var name when name.StartsWith("StoreAccumulator") => registers[0].ToString("X2"),
+            _ => "rmw",
+        };
+        output.WriteLine($"{frame}\t{pc:X4}\t{offset:X5}\t{site.Operation}\t{site.Mode}\t{address & 0x7FF:X4}\t{old:X2}\t{written}\t{registers[0]:X2}\t{registers[1]:X2}\t{registers[2]:X2}");
+    }
+
+    private int Effective(string mode, int operand, Span<byte> ram, Span<byte> registers)
+    {
+        return mode switch
+        {
+            "Absolute" or "ZeroPage" => operand,
+            "AbsoluteX" => (operand + registers[1]) & 0xFFFF,
+            "AbsoluteY" => (operand + registers[2]) & 0xFFFF,
+            "ZeroPageX" => (operand + registers[1]) & 0xFF,
+            "ZeroPageY" => (operand + registers[2]) & 0xFF,
+            "IndexedIndirect" => Pointer(ram, (operand + registers[1]) & 0xFF),
+            "IndirectIndexed" => (Pointer(ram, operand) + registers[2]) & 0xFFFF,
+            _ => 0x10000,
+        };
+    }
+
+    private int Pointer(Span<byte> ram, int zeroPage)
+    {
+        return ram[zeroPage] | (ram[(zeroPage + 1) & 0xFF] << 8);
+    }
+}
+
+Known gaps: the IndirectIndexed and IndexedIndirect branches were not exercised by the fixture.
+Write a fixture with STA ($20),Y before relying on them. RMW rows do not show the new value.
+
+
+Appendix C. Narrowing scan (prototype, python3 scan.py A B FIRST LAST)
+---------------------------------------------------------------------
+
+import sys
+def frames(path, first, last):
+    data = open(path + '/ram.bin', 'rb').read()
+    return [data[(f - 1) * 2048:f * 2048] for f in range(first, last + 1)]
+def series(run, address):
+    return [frame[address] for frame in run]
+def kind(values, run, address):
+    steps = {(b - a) & 0xFF for a, b in zip(values, values[1:])}
+    if steps == {1}:
+        return 'counter +1/frame'
+    for other in range(2048):
+        if other != address and len(set(values)) > 2:
+            same = sum(x == y for x, y in zip(series(run, other), values))
+            if same >= 0.95 * len(values):
+                return f'equals {other:04X} on {same}/{len(values)}'
+    if len(set(values)) <= 3:
+        return 'small set ' + ','.join(f'{v:02X}' for v in sorted(set(values)))
+    return 'range %02X..%02X' % (min(values), max(values))
+a_path, b_path, first, last = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+a, b = frames(a_path, first, last), frames(b_path, first, last)
+print('Address FirstDiff DiffFrames ChangesA ChangesB KindA | KindB')
+for address in range(2048):
+    va, vb = series(a, address), series(b, address)
+    diff = [first + i for i, (x, y) in enumerate(zip(va, vb)) if x != y]
+    ca = sum(x != y for x, y in zip(va, va[1:])); cb = sum(x != y for x, y in zip(vb, vb[1:]))
+    if diff or ca or cb:
+        print(f'{address:04X} {diff[0] if diff else "-":>9} {len(diff):>10} {ca:>8} {cb:>8} '
+              f'{kind(va, a, address)} | {kind(vb, b, address)}')
+
+Known gaps: "equals" is symmetric and quadratic in addresses; a real helper should limit output,
+group strided tables and print the next command.
+
+
+Appendix D. Decision mod used for N3-N5 (prototype, settings "24")
+-----------------------------------------------------------------
+
+public void BeforeInstruction(int frame, int pc, int offset, Span<byte> ram, Span<byte> registers)
+{
+    var actor = ram[0x300 + registers[1]];
+    var player = ram[0x10];
+    var gap = Math.Abs(player - actor);
+    var approaching = (registers[0] == 0x01 && actor < player) || (registers[0] == 0xFF && actor > player);
+    if (approaching && gap < distance)
+    {
+        Console.Error.WriteLine($"hit frame={frame} pc={pc:X4} offset={offset:X5} actor={registers[1]} ...");
+        registers[0] = (byte)-registers[0];
+    }
+}
+Profiles used: "before": ["00049"] (works), ["00043"] (no hits), ["0004C"] (hits, no effect).
