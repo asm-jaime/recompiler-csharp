@@ -5,6 +5,31 @@ Retro.Modding 1.0 runs on .NET 10. The reference is Retro.Modding.dll.
 The shared library can run in a plain .NET project. Check the generated
 game for target support before installing a DLL.
 
+Build a first mod
+-----------------
+
+Copy Contracts/ to a separate folder. When the generator finds an amount,
+Extra/ contains a sample that adds one. Open Extra/Extra.json. The target
+is the first ID in ordinal order. Look it up in AmountRules.cs and follow
+the assignment to its rule. Check which calls run during your replay.
+Choose a different listed target if needed. Without an amount, use the
+other supported operations below or regenerate with wider trace coverage.
+
+From the copied folder run
+
+  dotnet build Extra/Extra.csproj -c Release -o package
+
+Review the code before approving it. Copy only package/Extra.dll and
+package/Extra.json into mods/ beside the built game. Obtain the DLL hash
+with sha256sum package/Extra.dll or Get-FileHash package/Extra.dll.
+Append the reviewed digest to trusted-mods.txt beside the executable.
+Restart and compare the same recording with and without --no-mods.
+Remove both files and the approval to undo. Keep the copied folder for
+future edits. Regeneration never rebuilds or installs your DLL.
+
+Package format
+--------------
+
 A package has one DLL and one matching JSON file in mods/. The example
 uses a fictional speed target. Use the exact target offered by your game.
 

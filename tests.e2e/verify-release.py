@@ -112,9 +112,16 @@ def packaged_cli_should_build_a_standalone_genesis_project(work, cli):
     assert "Genesis PAL" in output and "53203424" in output
     run(cli, "--target", "genesis", rom, game, success=False)
     analysis = json.loads(run(cli, "--target", "genesis", "analyze", rom))
-    assert "53203424" in str(analysis)
+    assert analysis["profile"]["masterClockHz"] == 53203424
     assert (game / "Recompiled/Rules/Amounts/AmountRules.cs").exists()
     run("dotnet", "build", game / "Sample.csproj", "-c", "Release", "-warnaserror")
+    kit = work / "separate kit"
+    shutil.copytree(game / "Contracts", kit)
+    package = work / "package"
+    run("dotnet", "build", kit / "Extra/Extra.csproj", "-c", "Release", "-o", package, "-warnaserror")
+    assert {item.name for item in package.glob("*.dll")} == {"Extra.dll"}
+    manifest = json.loads((package / "Extra.json").read_text())
+    assert manifest["profiles"][hashlib.sha1(image).hexdigest()]["target"] == "amount.ram-FF9000.u8.subtract-1/1"
     assert image == rom.read_bytes()
 
 

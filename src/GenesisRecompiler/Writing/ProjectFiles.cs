@@ -11,18 +11,20 @@ internal sealed class ProjectFiles
     private const int TitleLength = 48;
 
     public WrittenProject Write(byte[] rom, string outputFolder, string? name, IReadOnlyDictionary<string, string> supportFiles,
-        IReadOnlyDictionary<string, string> sources, int routineCount)
+        IReadOnlyDictionary<string, string> sources, int routineCount, IEnumerable<string> targets)
     {
         var title = Title(rom);
+        var image = Convert.ToHexStringLower(SHA1.HashData(rom));
         var projectName = name ?? ProjectName(title);
         var files = new Dictionary<string, string>
         {
             [$"{projectName}.csproj"] = ProjectFile(sources.Keys),
-            ["Program.cs"] = ProgramFile(title, Convert.ToHexStringLower(SHA1.HashData(rom))),
+            ["Program.cs"] = ProgramFile(title, image),
             ["Usings.cs"] = UsingsFile(),
             ["Directory.Build.props"] = "<Project>\n</Project>\n",
             [".gitignore"] = "bin/\nobj/\nartifacts/\n*.bin\n*.sram\ncrash.txt\ninput.settings\ncommand.release.settings\nresources/\n",
         };
+        new Recompiler.Core.ModTemplate().AddTo(files, image, targets);
         foreach (var (path, content) in sources)
         {
             files[$"Recompiled/{path}"] = content;
@@ -118,7 +120,7 @@ internal sealed class ProjectFiles
 
               <ItemGroup>
                 <Reference Include="Retro.Modding" HintPath="Contracts/Retro.Modding.dll" />
-                <Compile Remove="Recompiled/Data/*.cs;Recompiled/Behaviour/*.cs;Recompiled/Rules/**/*.cs" />
+                <Compile Remove="Contracts/**/*.cs;Recompiled/Data/*.cs;Recompiled/Behaviour/*.cs;Recompiled/Rules/**/*.cs" />
                 {{string.Join("\n    ", generated)}}
               </ItemGroup>
 

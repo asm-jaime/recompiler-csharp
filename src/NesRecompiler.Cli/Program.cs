@@ -93,7 +93,7 @@ try
             Console.Error.WriteLine($"Input experiment incomplete: {failure}");
         }
     }
-    var files = new ProjectSource().Write(compilation, cartridge, map, names);
+    var files = new ProjectSource().Write(compilation, cartridge, map, names, includeModTemplate: true);
     if (files.ContainsKey("Gameplay/Rule.cs"))
     {
         var evidence = files.ContainsKey("movement.tsv") switch
@@ -151,7 +151,7 @@ try
             <Nullable>enable</Nullable>
           </PropertyGroup>
           <ItemGroup>
-            <Compile Remove="Facts/**/*.cs;Gameplay/**/*.cs" />
+            <Compile Remove="Facts/**/*.cs;Gameplay/**/*.cs;Contracts/**/*.cs" />
             <Reference Include="Retro.Modding" HintPath="Contracts/Retro.Modding.dll" />
             <None Update="instructions.tsv" CopyToOutputDirectory="PreserveNewest" />
             <None Update="resources/graphics/**/*.png;resources/palettes/*.txt;resources/graphics.txt;resources/index.html;resources/graphics/*.tsv"
@@ -170,6 +170,7 @@ try
         Use hexadecimal addresses and PRG offsets. Counts and frame numbers are decimal.
 
         Recovered decisions
+          See Contracts/README.txt for typed DLLs and the independent Extra project when available.
           Open Rules/README.txt when present. Game.csproj builds the C# under Rules/.
           Back up any rule before editing it. Rebuild after changes or after undo.
           For a separate DLL, see Gameplay/README.txt when available. Decisions.cs is explanatory.

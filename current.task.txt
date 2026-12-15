@@ -285,8 +285,20 @@ Levels 6 and 7 in parallel with live recovery
   built both games there. Genesis PAL analysis and NES replay, legacy
   mods, lookups and undo passed. Windows execution remains unverified.
 
+
+  The isolated mod build failed with MSB1009 on missing Extra.csproj.
+  Both generators now include a guide and, where amounts exist, a ready
+  project for the first ID. Deleted each synthetic game and ROM before
+  building. Both approved modifiers changed 2 to 3. All 383 tests passed.
+  Packaged Linux verification also built the separate Genesis mod.
+  Standalone real rule projects in isolated-pong and isolated-lode depend
+  only on .NET and Retro.Modding. Reused the earlier DLLs. Pong changed
+  a step of 1 to 4 with wrap. Lode Runner returned 9 for initial supply
+  and reversed a nearby approach only. Tested the action with direct
+  typed inputs, without emulating its complete decision tree.
+
   Next red test
-    both_generators_should_ship_an_independent_buildable_modifier_template_with_contract_and_profile
+    loader_should_verify_every_declared_override_before_constructing_the_first_modifier
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

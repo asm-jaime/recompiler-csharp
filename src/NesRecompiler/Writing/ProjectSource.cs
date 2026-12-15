@@ -14,7 +14,7 @@ public sealed class ProjectSource
         .ToDictionary(group => group.Key, group => group.First().Name);
 
     public Dictionary<string, string> Write(Compilation compilation, NromCartridge cartridge, ExecutionMap map,
-        IReadOnlyDictionary<string, string>? names = null)
+        IReadOnlyDictionary<string, string>? names = null, bool includeModTemplate = false)
     {
         var files = new Dictionary<string, string>();
         var banked = cartridge.UsesMmc3;
@@ -25,6 +25,10 @@ public sealed class ProjectSource
         var locations = new Dictionary<Instruction, string>();
         var gameplay = new GameplayWriter(map, locations, names);
         gameplay.Write(files, cartridge.ImageSha256);
+        if (includeModTemplate)
+        {
+            new Recompiler.Core.ModTemplate().AddTo(files, cartridge.ImageSha256, gameplay.Amounts.Targets);
+        }
         var methods = new Dictionary<string, List<string>>();
         var ram = new SortedSet<ushort>();
         var guide = new GameGuide(map);

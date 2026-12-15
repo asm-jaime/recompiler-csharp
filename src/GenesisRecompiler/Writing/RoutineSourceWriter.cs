@@ -15,19 +15,20 @@ public sealed class RoutineSourceWriter
 
     public string Write(Compilation<RoutineMap, DataMap> compilation, string className)
     {
-        return Imports + string.Join("\n", Sources(compilation.Program, className, compilation.Analysis).Values);
+        return Imports + string.Join("\n", Sources(compilation.Program, className, compilation.Analysis, new AmountBindings()).Values);
     }
 
-    public IReadOnlyDictionary<string, string> WriteFiles(Compilation<RoutineMap, DataMap> compilation, string className)
+    public IReadOnlyDictionary<string, string> WriteFiles(Compilation<RoutineMap, DataMap> compilation, string className,
+        AmountBindings? amounts = null)
     {
-        return Sources(compilation.Program, className, compilation.Analysis).ToDictionary(file => file.Key, file => file.Key.StartsWith("Rules/") switch
+        return Sources(compilation.Program, className, compilation.Analysis, amounts ?? new AmountBindings()).ToDictionary(file => file.Key, file => file.Key.StartsWith("Rules/") switch
         {
             true => file.Value,
             false => Imports + file.Value
         });
     }
 
-    private Dictionary<string, string> Sources(RoutineMap map, string className, DataMap dataMap)
+    private Dictionary<string, string> Sources(RoutineMap map, string className, DataMap dataMap, AmountBindings amounts)
     {
         var data = new DataWriter(dataMap);
         var files = data.Views.ToDictionary(view => $"Data/{view.Key}.cs", view => view.Value);
@@ -49,7 +50,6 @@ public sealed class RoutineSourceWriter
             updates.Add(update.Change.Address, member);
             updates.Add(update.Branch.Address, member);
         }
-        var amounts = new AmountBindings();
         foreach (var update in new RegisterUpdateRecovery().Discover(effects))
         {
             var address = update.Change.Address;

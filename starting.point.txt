@@ -22,7 +22,9 @@ Goal
 
 Shared mod contracts
   src/Retro.Modding builds the .NET 10 contract assembly independently.
-  Generated games include Contracts/Retro.Modding.dll. Both hosts load
+  Generated games include Contracts/Retro.Modding.dll and README.txt.
+  When an amount is recovered, copy Contracts and build Extra/Extra.csproj
+  there to try a separate typed mod for that image. Both hosts load
   approved retro.gameplay/1 modifiers for recovered register amounts
   and immediate values stored to two consecutive direct RAM destinations.
   NES can also expose a returned horizontal action as a Replace target.

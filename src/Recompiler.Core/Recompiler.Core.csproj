@@ -1,2 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <EmbeddedResource Include="../../resources.howto/howto.typed-mods.txt" LogicalName="typed-mods.txt" />
+  </ItemGroup>
 </Project>

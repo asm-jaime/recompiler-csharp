@@ -5,6 +5,8 @@ namespace NesRecompiler.Writing;
 
 internal sealed partial class GameplayWriter
 {
+    public AmountBindings Amounts { get; } = new();
+
     private void WriteConditionalUpdates(Dictionary<string, string> files)
     {
         if (map.Cartridge.UsesMmc3)
@@ -45,7 +47,7 @@ internal sealed partial class GameplayWriter
             Record(name, "Branch", branch);
             Record(name, "Change", change);
         }
-        var amounts = new AmountBindings();
+        var amounts = Amounts;
         foreach (var update in new RegisterUpdateRecovery().Discover(graph))
         {
             var change = sites[update.Change.Address];
