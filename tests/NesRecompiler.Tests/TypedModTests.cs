@@ -11,6 +11,24 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void fact_replay_should_reject_a_different_image_before_reading_mod_manifests()
+    {
+        // Arrange
+        var expected = Cartridge("a5 20 18 69 02 85 20 4c 07 80");
+        var different = Cartridge("a5 20 18 69 03 85 20 4c 07 80");
+        var program = CompileGameSources(Trace(expected, 1));
+        var root = Directory.CreateTempSubdirectory();
+        File.WriteAllText(Path.Combine(root.CreateSubdirectory("mods").FullName, "mod.json"), "{");
+
+        // Act
+        var error = Assert.Throws<InvalidDataException>(() => new FactRun(different, program, root.FullName));
+
+        // Assert
+        Assert.That(error!.Message, Does.Contain(expected.ImageSha256).And.Contain(different.ImageSha256));
+        root.Delete(true);
+    }
+
+    [Test]
     public void fact_replay_should_apply_legacy_hooks_and_typed_amounts_in_the_same_order_as_play()
     {
         // Arrange

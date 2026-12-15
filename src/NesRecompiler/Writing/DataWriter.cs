@@ -130,6 +130,7 @@ internal sealed class DataWriter(GameGuide guide)
             {
                 public void Install(DendyConsole console)
                 {
+                    console.Cpu.RequireImage("{{cartridge.ImageSha256}}");
             {{string.Join(Environment.NewLine, install)}}
                 }
             }

@@ -314,8 +314,13 @@ Levels 6 and 7 in parallel with live recovery
   returned a failing exit code and listed both IDs and the affected target.
   Both bypass flags and undo restored baseline. Game DLL hashes held.
 
+
+  Wrong-image Facts reported an invalid manifest before checking the
+  input. Generated data installation now checks the cartridge digest
+  before modifying data or installing any mod. All 386 tests passed.
+
   Next red test
-    fact_replay_should_reject_a_different_image_before_reading_mod_manifests
+    generated_updates_should_report_typed_live_values_once_before_the_later_store
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
