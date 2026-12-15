@@ -57,6 +57,12 @@ public sealed class GenesisEffects
                 site with { Kind = EffectKind.BranchIfZero, Target = instruction.Target },
             Operation.Branch when instruction.Condition == Condition.NotEqual =>
                 site with { Kind = EffectKind.BranchIfNotZero, Target = instruction.Target },
+            Operation.Move when instruction.Source is { Mode: AddressingMode.DataRegister } saved &&
+                instruction.Destination is { Mode: AddressingMode.PreDecrement, Register: 7 } =>
+                site with { Kind = EffectKind.Push, Register = $"D{saved.Register}", RegisterBits = Bits(instruction.Size), StoreSetsZero = true },
+            Operation.Move when instruction.Source is { Mode: AddressingMode.PostIncrement, Register: 7 } &&
+                instruction.Destination is { Mode: AddressingMode.DataRegister } restored =>
+                site with { Kind = EffectKind.Pop, Register = $"D{restored.Register}", RegisterBits = Bits(instruction.Size) },
             Operation.Move when field != null && instruction.Source is { Mode: AddressingMode.DataRegister } source =>
                 site with { Kind = EffectKind.Store, StoreSetsZero = true, Field = field, Register = $"D{source.Register}", RegisterBits = field.Bits },
             Operation.Test when field != null => site with { Kind = EffectKind.TestZero, Field = field },

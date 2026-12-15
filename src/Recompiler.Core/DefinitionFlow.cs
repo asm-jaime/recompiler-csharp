@@ -4,8 +4,9 @@ public sealed record Definitions(IReadOnlySet<uint> Sources, bool NeedsInput);
 
 public sealed class DefinitionFlow
 {
-    private sealed record Frame(uint ReturnAddress, Frame? Parent);
-    private sealed record Point(uint Address, Frame? Caller);
+    private sealed record Saved(uint Address, int Bits, Saved? Previous);
+    private sealed record Frame(uint ReturnAddress, Saved? Values, Frame? Parent);
+    private sealed record Point(uint Address, Frame? Caller, Saved? Values = null);
     private enum Write { None, Full, Partial, Unknown }
 
     private readonly EffectGraph graph;
@@ -48,8 +49,34 @@ public sealed class DefinitionFlow
     private IEnumerable<Point> Successors(Point current, InstructionEffect site)
     {
         var caller = current.Caller;
+        var values = current.Values;
+        if ((caller != null || values != null) && site.Kind is EffectKind.Store or EffectKind.Add &&
+            site.Field is not { MayAliasStack: false })
+        {
+            Complete = false;
+            yield break;
+        }
         switch (site.Kind)
         {
+            case EffectKind.Push:
+                for (var saved = values; saved != null; saved = saved.Previous)
+                {
+                    if (saved.Address == site.Address)
+                    {
+                        Complete = false;
+                        yield break;
+                    }
+                }
+                values = new Saved(site.Address, site.RegisterBits, values);
+                break;
+            case EffectKind.Pop:
+                if (values == null || values.Bits != site.RegisterBits)
+                {
+                    Complete = false;
+                    yield break;
+                }
+                values = values.Previous;
+                break;
             case EffectKind.Call:
                 for (var frame = caller; frame is not null; frame = frame.Parent)
                 {
@@ -59,35 +86,47 @@ public sealed class DefinitionFlow
                         yield break;
                     }
                 }
-                yield return new Point(site.Target!.Value, new Frame(site.Next, caller));
+                yield return new Point(site.Target!.Value, new Frame(site.Next, values, caller));
                 yield break;
             case EffectKind.Return:
+                if (values != null)
+                {
+                    Complete = false;
+                    yield break;
+                }
                 if (caller is not null)
                 {
                     returns.Add((site.Address, caller.ReturnAddress));
-                    yield return new Point(caller.ReturnAddress, caller.Parent);
+                    yield return new Point(caller.ReturnAddress, caller.Parent, caller.Values);
                 }
                 yield break;
             case EffectKind.Jump:
-                yield return new Point(site.Target!.Value, caller);
+                yield return new Point(site.Target!.Value, caller, values);
                 yield break;
             case EffectKind.BranchIfZero or EffectKind.BranchIfNotZero:
-                yield return new Point(site.Target!.Value, caller);
+                yield return new Point(site.Target!.Value, caller, values);
                 break;
         }
-        yield return new Point(site.Next, caller);
+        yield return new Point(site.Next, caller, values);
+    }
+
+    public Definitions StackBefore(uint address)
+    {
+        var tops = incoming.Keys.Where(point => point.Address == address).Select(point => point.Values).ToArray();
+        var sources = tops.OfType<Saved>().Select(value => value.Address).ToHashSet();
+        return new Definitions(sources, !Complete || tops.Length == 0 || tops.Contains(null));
     }
 
     public Definitions ZeroBefore(uint address) => Before(address, site => site.Kind switch
     {
-        EffectKind.TestZero or EffectKind.Constant or EffectKind.ChangeRegister or EffectKind.Add => Write.Full,
-        EffectKind.Store when site.StoreSetsZero => Write.Full,
+        EffectKind.TestZero or EffectKind.Constant or EffectKind.ChangeRegister or EffectKind.Add or EffectKind.Pop => Write.Full,
+        EffectKind.Store or EffectKind.Push when site.StoreSetsZero => Write.Full,
         _ => Write.None
     });
 
     public Definitions RegisterBefore(uint address, string register, int bits) => Before(address, site =>
     {
-        if (site.Register != register || site.Kind == EffectKind.Store)
+        if (site.Register != register || site.Kind is EffectKind.Store or EffectKind.Push)
         {
             return Write.None;
         }
@@ -100,6 +139,14 @@ public sealed class DefinitionFlow
 
     public Definitions MemoryBefore(uint address, MemoryField field) => Before(address, site =>
     {
+        if (site.Kind is EffectKind.Call or EffectKind.Push && field.MayAliasStack)
+        {
+            return Write.Unknown;
+        }
+        if (site.Kind == EffectKind.Push)
+        {
+            return Write.None;
+        }
         if (site.Kind is not (EffectKind.Store or EffectKind.Add))
         {
             if (site.Register != null && (site.Register == field.Index || site.Register == field.BaseRegister))

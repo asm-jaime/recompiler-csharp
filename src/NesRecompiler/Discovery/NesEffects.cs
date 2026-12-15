@@ -28,8 +28,15 @@ public sealed class NesEffects
                 new MemoryField(null, instruction.Operand, "X", 8, 8, ByteOrder.LittleEndian, 1),
             _ => null
         };
+        if (field != null)
+        {
+            var last = field.Offset + (field.Index switch { null => 0, _ => byte.MaxValue });
+            field = field with { MayAliasStack = field.Offset < 0x200 && last >= 0x100 };
+        }
         return instruction.Operation switch
         {
+            Operation.PushAccumulator => site with { Kind = EffectKind.Push, Register = "A", RegisterBits = 8 },
+            Operation.PullAccumulator => site with { Kind = EffectKind.Pop, Register = "A", RegisterBits = 8 },
             Operation.JumpAbsolute => site with { Kind = EffectKind.Jump, Target = instruction.Operand },
             Operation.JumpToSubroutine => site with { Kind = EffectKind.Call, Target = instruction.Operand },
             Operation.ReturnFromSubroutine => site with { Kind = EffectKind.Return },

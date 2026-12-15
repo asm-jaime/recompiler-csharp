@@ -1,11 +1,14 @@
 namespace Recompiler.Core;
 
-public enum EffectKind { Opaque, Jump, Call, Return, TestZero, BranchIfZero, BranchIfNotZero, Add, PrepareCarry, ChangeRegister, Store, Constant }
+public enum EffectKind { Opaque, Jump, Call, Return, TestZero, BranchIfZero, BranchIfNotZero, Add, PrepareCarry, ChangeRegister, Store, Constant, Push, Pop }
 public enum ByteOrder { LittleEndian, BigEndian }
 public enum MemoryEffect { Read, Write, StackRead, StackWrite }
 
 public sealed record MemoryField(string? BaseRegister, int Offset, string? Index, int IndexBits, int Bits,
-    ByteOrder Order, int Alignment);
+    ByteOrder Order, int Alignment)
+{
+    public bool MayAliasStack { get; init; } = true;
+}
 
 public sealed record InstructionEffect(uint Address, uint Next, IReadOnlyList<int> MappedBytes,
     EffectKind Kind, uint? Target = null, MemoryField? Field = null, int Delta = 0)
@@ -21,8 +24,8 @@ public sealed record InstructionEffect(uint Address, uint Next, IReadOnlyList<in
         EffectKind.TestZero => [MemoryEffect.Read],
         EffectKind.Store => [MemoryEffect.Write],
         EffectKind.Add => [MemoryEffect.Read, MemoryEffect.Write],
-        EffectKind.Call => [MemoryEffect.StackWrite],
-        EffectKind.Return => [MemoryEffect.StackRead],
+        EffectKind.Call or EffectKind.Push => [MemoryEffect.StackWrite],
+        EffectKind.Return or EffectKind.Pop => [MemoryEffect.StackRead],
         _ => []
     };
 }

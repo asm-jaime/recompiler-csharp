@@ -540,8 +540,15 @@ Levels 6 and 7 in parallel with live recovery
   five times. One of 53 blocks changed facing, at frame 633. The names
   describe inferred animation direction. No independent sprite art labels.
 
+
+  Missing StackBefore failed the cross-target test. DefinitionFlow tracks
+  saved registers separately for each call and matches sizes on restore.
+  Reject unbalanced returns, possible overwrites and repeated unconsumed
+  pushes. NES marks possible stack-page aliases. Genesis conservatively
+  treats RAM stores as possible stack aliases. All 412 tests passed.
+
   Next red test
-    definition_flow_should_match_stack_saves_across_balanced_calls_and_reject_mismatched_returns
+    shared_flow_should_separate_index_base_and_condition_flags_across_loads_arithmetic_and_stores
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

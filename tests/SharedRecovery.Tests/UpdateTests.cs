@@ -13,6 +13,43 @@ namespace SharedRecovery.Tests;
 public sealed class UpdateTests
 {
     [Test]
+    public void definition_flow_should_match_stack_saves_across_balanced_calls_and_reject_mismatched_returns()
+    {
+        // Arrange
+        var nes = Nes("a9 05 48 20 08 80 68 60 48 a9 09 68 60");
+        var genesis = Genesis("343c 0005 3f02 6104 341f 4e75 3f02 343c 0009 341f 4e75");
+        var corrupt = Nes("20 04 80 60 48 60");
+        var stolen = Nes("48 20 06 80 68 60 68 60");
+        var width = Genesis("3f02 241f 4e75");
+        var overlap = Nes("48 8d 80 01 68 60");
+
+        // Act
+        var first = new DefinitionFlow(nes, 0x8000);
+        var second = new DefinitionFlow(genesis, 0x200);
+
+        // Assert
+        Assert.That(first.Complete, Is.True);
+        Assert.That(second.Complete, Is.True);
+        Assert.That(first.StackBefore(0x8006).Sources, Is.EquivalentTo(new[] { 0x8002 }));
+        Assert.That(first.StackBefore(0x800B).Sources, Is.EquivalentTo(new[] { 0x8008 }));
+        Assert.That(second.StackBefore(0x208).Sources, Is.EquivalentTo(new[] { 0x204 }));
+        Assert.That(second.StackBefore(0x212).Sources, Is.EquivalentTo(new[] { 0x20C }));
+        Assert.That(first.StackBefore(0x8008).NeedsInput, Is.True);
+        Assert.That(second.StackBefore(0x208).NeedsInput, Is.False);
+        Assert.That(first.ZeroBefore(0x8003).Sources, Is.EquivalentTo(new[] { 0x8000 }));
+        Assert.That(second.ZeroBefore(0x206).Sources, Is.EquivalentTo(new[] { 0x204 }));
+        Assert.That(first.RegisterBefore(0x8003, "A", 8).Sources, Is.EquivalentTo(new[] { 0x8000 }));
+        Assert.That(second.RegisterBefore(0x20A, "D2", 16).Sources, Is.EquivalentTo(new[] { 0x208 }));
+        Assert.That(second.RegisterBefore(0x20A, "D2", 32).NeedsInput, Is.True);
+        Assert.That(nes.At(0x8002)!.Accesses, Is.EqualTo(new[] { MemoryEffect.StackWrite }));
+        Assert.That(genesis.At(0x208)!.Accesses, Is.EqualTo(new[] { MemoryEffect.StackRead }));
+        Assert.That(new DefinitionFlow(corrupt, 0x8000).Complete, Is.False);
+        Assert.That(new DefinitionFlow(stolen, 0x8000).Complete, Is.False);
+        Assert.That(new DefinitionFlow(width, 0x200).Complete, Is.False);
+        Assert.That(new DefinitionFlow(overlap, 0x8000).Complete, Is.False);
+    }
+
+    [Test]
     public void shared_choices_should_select_between_two_definitions_that_reach_one_store()
     {
         // Arrange
