@@ -189,7 +189,7 @@ internal sealed class CellActorRecovery(ExecutionMap map)
 
     private ushort Taken(Instruction branch) => unchecked((ushort)(branch.NextAddress + (sbyte)branch.Operand));
 
-    private Instruction[] Sequence(ushort address, int length)
+    internal Instruction[] Sequence(ushort address, int length)
     {
         var result = new Instruction[length];
         for (var index = 0; index < length; index++)

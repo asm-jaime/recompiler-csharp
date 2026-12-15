@@ -5,7 +5,7 @@ public sealed class CellMovementSource(string name, int size, int center)
     public string Write() => $$"""
         namespace Recovered.{{name}};
 
-        public enum Direction { None, Up, Down, Left, Right }
+        public enum Direction { None, Up, Down, Left, Right, Unknown }
         public enum Outcome { Idle, Blocked, Committed }
 
         public readonly record struct Position(byte Column, byte OffsetX, byte Row, byte OffsetY)

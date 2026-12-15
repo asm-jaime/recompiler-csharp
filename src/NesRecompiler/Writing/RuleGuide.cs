@@ -135,6 +135,12 @@ internal sealed partial class GameplayWriter
                 guide.Add("    IndexedStep.Run updates entries in reverse order and returns their drawing indices.");
                 guide.Add("    Direct branch entry uses CPU flags. Addition with carry uses the CPU operation.");
             }
+            if (files.ContainsKey($"{rules}/Pose.cs"))
+            {
+                guide.Add($"  {rules}/Pose.cs and {live}/LivePose.cs");
+                guide.Add("    LiveActor.Pose infers facing from the saved drawing frame and horizontal variant.");
+                guide.Add("    Compare at Requested, Finished and Drawn. Facing can lag the request or change on a veto.");
+            }
             if (files.ContainsKey($"{rules}/Requests.cs"))
             {
                 guide.Add($"  {rules}/Requests.cs and {live}/LiveInput.cs");

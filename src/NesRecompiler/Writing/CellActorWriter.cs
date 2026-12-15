@@ -24,6 +24,7 @@ internal sealed partial class GameplayWriter
             files[$"Rules/{name}/Movement.cs"] = rules.Write();
             files[$"Recompiled/{name}/LiveActor.cs"] = CellObserver(name, actor);
             WriteCellInput(files, name, actor);
+            WriteCellPose(files, name, actor);
             WriteCellDrawing(files, name, actor);
             WriteControllerEvidence(files, name, ProbeSubjects.Single,
             [
@@ -139,9 +140,11 @@ internal sealed partial class GameplayWriter
             {{string.Join("\n", subscriptions)}}
                     InstallDrawing(console);
                     InstallInput(console);
+                    InstallPose(console);
                 }
 
                 partial void InstallInput(DendyConsole console);
+                partial void InstallPose(DendyConsole console);
                 partial void InstallDrawing(DendyConsole console);
 
                 private Position Read(ReadOnlySpan<byte> ram) => new(

@@ -530,8 +530,18 @@ Levels 6 and 7 in parallel with live recovery
   Fresh selected-bomber matched 34 facts, five Dendy files, 445 selections
   with positions and all 211 requested calls including blocked attempts.
 
+
+  The first pose fixture routed a veto around animation. Corrected it to
+  use the same continuation as the direct step. The caller then failed
+  compiling LiveActor.Pose. Follow the range and horizontal variant to
+  the saved frame used in drawing. All 411 tests passed. Fresh pose-bomber
+  matched 34 facts and all five files. Compared 445 selections and 211
+  outcomes to the old frame and variant. Facing differed from the request
+  five times. One of 53 blocks changed facing, at frame 633. The names
+  describe inferred animation direction. No independent sprite art labels.
+
   Next red test
-    scalar_facing_should_follow_saved_animation_ranges_and_horizontal_variants_even_when_a_request_is_blocked
+    definition_flow_should_match_stack_saves_across_balanced_calls_and_reject_mismatched_returns
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

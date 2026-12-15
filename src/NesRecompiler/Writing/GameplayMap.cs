@@ -49,6 +49,10 @@ internal sealed partial class GameplayWriter
                 }
                 lines.Add("  Edit Movement.ProposeX or ProposeY to change a signed step.");
             }
+            if (files.ContainsKey($"{live}/LivePose.cs"))
+            {
+                lines.Add($"  Compare LiveActor.Pose.Facing in {live}/LivePose.cs with the requested direction.");
+            }
             if (files.ContainsKey($"{live}/LiveInput.cs"))
             {
                 lines.Add($"  Follow LiveActor.Selected to Movement.Run in Rules/{actor}/Requests.cs for idle and combined input.");

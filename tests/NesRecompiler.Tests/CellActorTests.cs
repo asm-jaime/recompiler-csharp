@@ -4,6 +4,91 @@ namespace NesRecompiler.Tests;
 
 public sealed partial class GameMapTests
 {
+    private NromCartridge CellPoses()
+    {
+        var bytes = CellActor().ProgramRom.Span[..0x380].ToArray();
+        void Extend(int call, int start, int end, int destination, string tail)
+        {
+            var body = bytes[start..end];
+            var jump = Array.IndexOf(body, (byte)0x4c);
+            var extra = Convert.FromHexString(tail.Replace(" ", ""));
+            body[jump + 1] = (byte)(destination + body.Length);
+            body[jump + 2] = 0x82;
+            body.CopyTo(bytes, 0x200 + destination);
+            extra.CopyTo(bytes, 0x200 + destination + body.Length);
+            bytes[0x200 + destination + body.Length + extra.Length] = 0x60;
+            bytes[call + 1] = (byte)destination;
+            bytes[call + 2] = 0x82;
+        }
+        Extend(0x19, 0x9e, 0xbf, 0, "a9 03 a0 05 4c 00 83");
+        Extend(0x21, 0x62, 0x7f, 0x40, "a9 00 85 45 a9 00 a0 02 4c 00 83");
+        Extend(0x29, 0x40, 0x61, 0x80, "a9 20 85 45 a9 00 a0 02 4c 00 83");
+        Extend(0x31, 0x80, 0x9d, 0xc0, "a9 06 a0 08 4c 00 83");
+        Convert.FromHexString("E644C5449003854460C444900160854460").CopyTo(bytes, 0x300);
+        Convert.FromHexString("A644BD4083A00420F88060").CopyTo(bytes, 0x120);
+        Convert.FromHexString("4C2081").CopyTo(bytes, 0xf2);
+        return Cartridge(Convert.ToHexString(bytes), 0x12);
+    }
+
+    [Test]
+    public void scalar_facing_should_follow_saved_animation_ranges_and_horizontal_variants_even_when_a_request_is_blocked()
+    {
+        // Arrange
+        var cartridge = CellPoses();
+        var files = Trace(cartridge, 4);
+        var program = CompileGameSources(files, """
+            using NesRecompiler.Runtime;
+            using Recovered.CellActor_0040_0042;
+
+            public sealed class Caller
+            {
+                public void Watch(DendyConsole console, System.Action<string> record)
+                {
+                    var actor = new LiveActor(console);
+                    actor.Finished += step => record($"{step.Request} {step.Outcome} {actor.Pose.Facing}");
+                    actor.Drawn += copy => record($"draw {actor.Pose.Facing}");
+                }
+            }
+            """, out var observe);
+        var console = DendyConsole.PowerOn(cartridge);
+        var events = new List<string>();
+        observe(console, events.Add);
+        console.FrameStarting += (frame, ram, pads) =>
+        {
+            ram[0x10] = frame switch { 2 => 2, 3 or 6 => 1, 4 => 4, 5 => 8, _ => 0 };
+            if (frame == 3)
+            {
+                ram[0x41] = 4;
+                ram[0x11] = 1;
+            }
+            if (frame == 4)
+            {
+                ram[0x11] = 0;
+            }
+            if (frame == 7)
+            {
+                ram[0x44] = 12;
+            }
+        };
+
+        // Act
+        for (var frame = 1; frame <= 7; frame++)
+        {
+            console.RunFrame(program);
+        }
+
+        // Assert
+        Assert.That(events, Is.EqualTo(new[]
+        {
+            "Right Committed Right", "draw Right", "Left Blocked Left", "draw Left",
+            "Down Committed Down", "draw Down", "Up Committed Up", "draw Up",
+            "Left Committed Left", "draw Left", "draw Unknown"
+        }));
+        Assert.That(files["Rules/README.txt"], Does.Contain("LiveActor.Pose"));
+        var basic = Trace(CellActor(), 4);
+        Assert.That(basic.Keys.Any(path => path.EndsWith("/Pose.cs")), Is.False);
+    }
+
     [Test]
     public void scalar_input_should_expose_idle_and_run_all_requested_directions_in_dispatch_order()
     {
