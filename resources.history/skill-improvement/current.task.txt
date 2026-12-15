@@ -1,0 +1,88 @@
+TASK  Teach local Qwen4 to build and verify a meaningful NES gameplay mod
+STATUS  Prepared 2026-12-15. Implementation has not started.
+
+Progress
+  2026-12-15  issues-to-digger-ai.answers.txt answers N and Q, reviews skill 1.0.1 (section 12)
+              and ranks the next changes (section 10). Measured on an invented image only.
+              The guard paragraph was removed from references/mods.md because it restated
+              the acceptance request. Run the Qwen4 baseline on 1.0.1 without that paragraph.
+              Keep the skill independent of this repository (answers section 12.9).
+
+Goal
+  Give local Qwen4 the portable nes-recompiler skill, a generated game and a
+  request in ordinary language. It should discover the relevant game logic, build
+  a separate mod, demonstrate the change in play and show how to undo it. Assume
+  no recompiler checkout, earlier conversation, known RAM addresses or sample solution.
+
+Start the next session here
+  1. Read resources.history/modding-session-review.txt. Review the linked work
+     before designing helpers. The optional local notes contain spoilers.
+  2. Read issues-to-digger-ai.txt and, when present, issues-to-digger-ai.answers.txt.
+     Match answers by ID. Check claims against the implementation and small tests.
+     Record adopt, test first or defer with a reason and a check for each proposal.
+     This trial targets NES only. SNES notes moved to the Genesis project's
+     current.task.txt. Missing answers do not prevent recording a baseline.
+  3. Document the old discovery steps that needed one-off scripts or prior knowledge.
+     Run the unchanged packaged skill first. Compare Qwen4's actual difficulties
+     with those steps. Improve what fails and repeat on the same setup.
+
+Acceptance prompt
+  "Use the NES recompiler skill to make nearby guards turn away when they
+   approach me on the same floor. Keep distant guards, other floors and starting
+   lives unchanged. Package the mod separately, test it here and show me how
+   to disable it."
+
+How to run the exercise
+  Use local Ollama with qwen4:35b-a3b-q4_K_M by default. qwen4-256k:latest is
+  also installed. Record the actual tag, model ID, agent runner, context settings
+  and skill version. Use the same setup before and after improving the skill.
+  Keep inference local. Start each run with an empty conversation.
+
+  Give Qwen4 a disposable private game project, the packaged skill, local tools
+  and room for a sibling mod folder. Keep this task, prior solutions, profiles,
+  game-specific hints and the live installation outside its workspace. Give it
+  no hook addresses, coaching, manual fixes or help from another model.
+  Save the transcript privately. Record successes as well as failures.
+  Use synthetic fixtures for public tests. Keep the real encounter private.
+
+Why this matters
+  tests.e2e/verify-release.py supplies the hook offset and settings. It proves the
+  templates run. It skips discovery. In skills/nes-recompiler/scripts/inspect_game.py,
+  diff compares one frame and ram finds direct operands. A moving actor may use
+  indexed or indirect access. An empty lookup does not rule out a write.
+
+Work
+  1. Review skills/nes-recompiler/SKILL.md, references/investigate.md, mods.md and
+     verification.md. Compare the Genesis skill's reader and writer workflow.
+     Keep the entry point short. Route users to the next useful command.
+  2. Teach a worked investigation. Record two controlled situations, narrow the
+     changed RAM over time, distinguish actor state from a timer or display copy
+     and trace the writer to the decision. Show how to verify indexed access,
+     CPU PC, mapped PRG offset and the actor affected on the observed frame.
+     Explain what evidence is missing if the trace never reaches the decision.
+  3. Choose OnFrame for controller input or BeforeInstruction for a proven logic
+     change. Check when the game overwrites registers and consumes flags. Preserve
+     nes.gameplay/1. Use a focused helper when a repeated manual step causes errors.
+     Write and observe a named failing test before changing helper behavior.
+  4. Walk through creating a sibling mod project, matching the image SHA-256,
+     building, packaging and installing locally using the mod's own command.release.sh.
+     Explain where the running game loads mods, how trust works and how to diagnose
+     a DLL that loads but never affects play. Keep the game release separate.
+
+Pass condition
+  Qwen4 completes the request unassisted in a fresh run. Independently build, load
+  and replay its delivered mod unchanged. No build, loading or gameplay errors.
+  A compiling template, a changed life count or a claim of success is insufficient.
+  If verification fails, record the first failure, improve the reusable skill and
+  repeat from scratch. Never put the private answer into the skill.
+
+Verification
+  - Show the first changed decision and its visible result on a matched replay.
+    Check a second encounter, a distant guard, another floor and a guard already
+    retreating. Confirm starting lives and unrelated actors stay unchanged.
+  - Verify the mod archive contains only its DLL and JSON. Load two approved mods,
+    move one pair out of mods/ and prove the other still works. Verify --no-mods
+    restores baseline RAM, frames, pixels, events and audio. Preserve user edits.
+  - Run the fast suite, applicable standalone checks and packaged skill verification.
+    Keep ROMs, game-specific findings, captures and trust files private. Record
+    results and limitations before archiving this task. Publishing is separate.
