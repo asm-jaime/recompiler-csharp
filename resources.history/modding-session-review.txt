@@ -1,0 +1,56 @@
+MODDING SESSION REVIEW   2026-12-15
+===================================
+
+For the skill maintainer. Keep this review out of the evaluation workspace.
+Sources include local user requests, visible session updates, command results
+and the records below. The optional, ignored resources.games.local/modding-sessions.txt
+indexes the local sessions, replay and private example. No fresh trial ran here.
+
+What we did
+  A developer built one private guard mod before packaging the skill. The investigation
+  compared movement with standing still across a range of frames, searched generated
+  routines for uses of candidate fields, followed callers and checked a direction
+  table. Several steps used temporary scripts. The packaged lookup tool handles
+  single-frame RAM differences and direct operands. It does not reproduce that whole
+  investigation. No independent Qwen4 discovery run was found in the reviewed material.
+
+  The first demonstration changed both guard behavior and starting lives. Survival
+  alone could not show which change helped. A second run held starting lives constant,
+  found a changed guard position and checked the later outcome. Learn from that
+  control. Ask for a prediction before editing, then verify the decision, movement
+  and outcome separately. A successful load message proves only loading.
+
+Read in this order, relative to the repository root
+  1. resources.history/task.graphics-and-routines.txt and
+     resources.history/task.nrom-trace-and-left-stick.txt (54455ea, 23b586c)
+     How the trace maps, split code, data and earlier direct edits were produced.
+     Check which fields were actually observed and which were inferred.
+
+  2. resources.history/task.gameplay-mods.txt (671cdaa)
+     resources.howto/howto.gameplay-mods.txt and tests/NesRecompiler.Tests/GameModTests.cs
+     Follow the two callbacks, profile checks, rollback and regeneration evidence.
+     Compare the earlier investigation with skills/nes-recompiler/scripts/inspect_game.py.
+
+  3. resources.history/task.skill-release.txt and task.release-1.0.1.txt in that folder
+     tests.e2e/verify-release.py (dc3caa6, 35283ef)
+     Check which answers the verifier supplies when exercising Decision and Follow.
+     Those tests should keep passing alongside a separate unaided discovery trial.
+
+  4. resources.history/task.separate-mod-releases.txt (25806ea)
+     tests.e2e/standalone/check-mod-release.sh
+     The user rejected maintaining mod projects inside the game. Each sibling mod
+     owns its release. Check both launchers, preserving other mods and removing a pair.
+
+Genesis parallels, read-only
+  ../recompiler-genesis-to-csharp/resources.history/task.gameplay-mods.txt
+    See One opponent choice. A predicted decision was checked before intervention.
+    The experiment needed a probe. Do not assume the shipped loader exposes it.
+  ../recompiler-genesis-to-csharp/resources.history/task.mod-loader.txt
+  ../recompiler-genesis-to-csharp/skills/genesis-recompiler/references/investigate.md
+    Compare the shipped controller and visual hooks with the experimental logic change.
+    Look at how readers and writers lead back to a routine.
+
+For each future trial, record the request, model and skill version, what the agent
+could see, the first unsupported inference or failed command, how it recovered,
+and what the independent replay proved. Turn reusable steps into synthetic examples.
+Keep game-specific answers, private scripts and recordings outside the skill.

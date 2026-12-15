@@ -1,0 +1,128 @@
+NES and SNES recompiler modding skills | Independent research questions
+======================================================================
+
+Please return one plain text report named issues-to-digger-ai.answers.txt.
+This brief is self-contained. No private games, transcripts or source checkout
+are required. Use invented fixtures or redistributable public examples.
+
+Problem
+  A player asks a local coding model to change one enemy decision in a game
+  recompiled to C#. Can a portable skill teach the model to discover the right
+  code, change the behavior and demonstrate the result without human debugging?
+  We will test with local Qwen4. We need practical methods a smaller model can
+  execute with limited context. Please challenge the assumptions in this brief.
+
+  NES is the working implementation. SNES is a design question. Address both
+  explicitly. Identify what transfers, what needs a console adapter and what
+  would fail on SNES. Do not assume that the NES contract exists on SNES.
+
+Our starting point
+  The game runs generated C# with a console runtime. Reference emulators are
+  test tools. The generated .NET 10 project builds without the compiler checkout.
+  The player owns the original image. A generated game can contain both executed
+  code and unverified candidates. Generated method names may change on regeneration.
+
+  NES recordings include 2 KiB of work RAM per frame, frame logs, pixels, selected
+  I/O events and PCM. Instruction maps relate CPU addresses to physical program
+  offsets. Other maps record observed transfers and data readers. The skill can
+  compare one RAM frame, look up direct operands and inspect a physical offset.
+  It cannot infer which actor owns a byte from these observations alone.
+
+  nes.gameplay/1 binds a mod profile to an image digest. OnFrame sees work RAM
+  and controller masks. BeforeInstruction sees the CPU PC, physical opcode offset,
+  work RAM and A, X, Y before selected instructions. Changing a register leaves
+  flags alone. A separate mod project releases a DLL and JSON. Approved pairs load
+  from mods/ at startup. Mods run with full process privileges. Players can disable
+  one pair, bypass DLLs, or start without external overrides.
+
+  Earlier gameplay work used one-off investigation scripts. Existing template
+  tests supply known addresses. The new trial must start with a behavior request
+  and no solution. The player wants a nearby approaching enemy to retreat while
+  unrelated actors and initial difficulty remain unchanged. Please teach a method
+  using a different synthetic example. Do not supply a title-specific solution.
+
+Answer format
+  Keep the IDs below. Prioritize N1, N2, N3, Q1, S1 and S2 if time is limited.
+  For each give a recommendation, a likely failure, a small experiment with
+  expected observations and a way to disprove it. Label measurements, sourced
+  facts, proposals and unknowns. Cite hardware and tool claims with primary URLs,
+  versions and sections. State which tests you actually ran.
+
+  Finish with the three highest-value changes in order. For each, say whether
+  it belongs in the skill, a helper, the recompiler, the runtime or a test.
+  Include a minimal first failing test and an example of useful tool output.
+
+N. Find and change a decision
+  N1. Starting from two controlled replays, how should a model narrow candidate
+      state across frames? Show a tiny example with a timer, a drawing copy and
+      two actors. How do we verify ownership, units and the moment of change?
+
+  N2. A RAM byte changes but the direct operand search has no relevant writer.
+      How can we locate an indexed or indirect write and its upstream decision?
+      Specify the smallest optional trace, filters and example rows. Account for
+      mirrors, bank changes and reused temporary fields. How do we verify tracing
+      itself left the emulated reads, timing and outcome unchanged?
+
+  N3. What evidence distinguishes a decision from a movement effect or a drawing
+      update? Walk through a synthetic branch, including flags and an overwritten
+      register. Predict the next write before intervention. Show when to use
+      OnFrame, BeforeInstruction, a reversible source edit or no change at all.
+
+  N4. How should we detect a hook attached to the wrong actor, routine invocation,
+      image revision or bank? What diagnostic would distinguish no hits, hits
+      with no effect and unintended hits? How should a mod handle uncertain cases?
+
+  N5. How do we prove a logic mod caused the visible change when later game state
+      diverges? Give a replay comparison with a nearby case, an unaffected case,
+      a confounding change and removal. Which outputs should still match exactly?
+
+Q. Make the workflow usable by a local model
+  Q1. Design a short skill entry point and a worked example with commands and
+      expected output. Which repetitive steps deserve deterministic helpers?
+      Show how the model should recover from an empty search or an oversized trace
+      without reading thousands of generated files or guessing an address.
+
+  Q2. What should a fresh-session evaluation expose and withhold? Define success
+      for discovery, clean build, installation, actual behavior and rollback.
+      How do we distinguish a weak skill from a missing tool, a model error or
+      a runtime limitation? Propose a second unseen task to test generalization.
+
+  Q3. How can we diagnose a mod that builds but never runs? Cover project layout,
+      manifest, selected image, trust, load order, conflicting writes and game
+      regeneration. Show a local packaging test that leaves unrelated mods and
+      saves intact. Keep installation and code approval explicit.
+
+  Q4. Which parts of a successful or failed session should become reusable skill
+      material? Give a compact evidence record and a way to turn a private trace
+      into a public synthetic regression case without preserving the game answer.
+
+S. SNES-specific recompiler and skill design
+  S1. What identifies an executed SNES instruction across CPU addresses, cartridge
+      mappings, mirrors and code copied into writable memory? Work through a
+      LoROM and a HiROM example. Include a wrong mapping that looks plausible.
+      What should the compiler preserve so a mod survives new method boundaries?
+
+  S2. How do 65C816 emulation/native mode, M/X widths, program and data banks,
+      direct page and stack state affect decoding, effective addresses and hooks?
+      Show one instruction stream where assuming the wrong mode breaks discovery.
+      What must be known at a control-flow merge? When should the tool stop?
+
+  S3. How do we follow one game variable through WRAM, mirrors, indexed actor
+      tables and DMA or HDMA transfers? Which accesses need CPU or device context?
+      How do we distinguish gameplay state from OAM, tile or palette updates
+      without introducing side effects by reading hardware registers?
+
+  S4. Propose the minimum SNES callback contract and versioning strategy. Which
+      registers, flags, memory views and time boundaries should be observable or
+      writable? How should the loader handle incompatible profiles, save RAM,
+      custom cartridge hardware and unsupported execution on another processor?
+
+  S5. Which open-source SNES references actually expose the needed observations
+      on Linux? Compare scripted input, RAM, CPU instruction traces, DMA, video
+      and audio. Give a reproducible probe, version and license for each serious
+      candidate. Identify blind spots and shared emulator lineage.
+
+  S6. Choose the smallest SNES experiment that tests the proposed skill end to
+      end. Give a synthetic program outline, expected state changes, an intentional
+      bad hook and a reversible behavior change. Which complexity can wait until
+      a real test demonstrates a need for it?

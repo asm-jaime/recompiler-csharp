@@ -7,6 +7,18 @@ Goal
   a separate mod, demonstrate the change in play and show how to undo it. Assume
   no recompiler checkout, earlier conversation, known RAM addresses or sample solution.
 
+Start the next session here
+  1. Read resources.history/modding-session-review.txt. Review the linked work
+     before designing helpers. The optional local notes contain spoilers.
+  2. Read issues-to-digger-ai.txt and, when present, issues-to-digger-ai.answers.txt.
+     Match answers by ID. Check claims against the implementation and small tests.
+     Record adopt, test first or defer with a reason and a check for each proposal.
+     Keep SNES-specific designs separate. This trial targets NES. Missing answers
+     do not prevent recording a baseline.
+  3. Document the old discovery steps that needed one-off scripts or prior knowledge.
+     Run the unchanged packaged skill first. Compare Qwen4's actual difficulties
+     with those steps. Improve what fails and repeat on the same setup.
+
 Acceptance prompt
   "Use the NES recompiler skill to make nearby guards turn away when they
    approach me on the same floor. Keep distant guards, other floors and starting
@@ -23,7 +35,7 @@ How to run the exercise
   and room for a sibling mod folder. Keep this task, prior solutions, profiles,
   game-specific hints and the live installation outside its workspace. Give it
   no hook addresses, coaching, manual fixes or help from another model.
-  Save the transcript privately. First record where the current skill fails.
+  Save the transcript privately. Record successes as well as failures.
   Use synthetic fixtures for public tests. Keep the real encounter private.
 
 Why this matters
