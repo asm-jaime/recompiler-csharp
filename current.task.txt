@@ -2,6 +2,10 @@ TASK  Teach local Qwen4 to build and verify a standalone NES mod, then release v
 STATUS  Prepared 2026-12-16 for user review. No Qwen4 trial has run.
   Next session starts with the baseline. No skill edits before that run.
   Final deliverable is a published and verified v2.0.0 release.
+  Review of 2026-12-16 found setup gaps: runner, repeated runs,
+  question and approval policy, stop rule and release gate, stage
+  scoring, transfer test and worked example choice. Settle each
+  before the baseline. See "Settle before the baseline" below.
 
 Let Qwen4's reactions guide each revision
   Treat the design below as a set of hypotheses. Decide what to change
@@ -14,6 +18,56 @@ Let Qwen4's reactions guide each revision
   without coaching. Check whether the behavior improved and independently
   verify the resulting mod. Use that evidence to keep, revise or drop
   the change before choosing the next one.
+
+Settle before the baseline
+  1. Build the runner. resources.tools/qwen4/trial/agent2.py in the
+     sibling UWNH project is not usable as is. Its tools are rg search,
+     that repository's navigate script and its unit tests. It has no
+     general command execution, cannot build an arbitrary mod folder and
+     cannot launch the game. Write a generic runner outside this repository
+     with list, read, search, write limited to the mod and scratch folders,
+     and command execution limited to dotnet, python3, sha256sum, zip, cp,
+     mv and bash inside the workspace. Keep agent2.py's bounded tool output.
+     Set sampling explicitly in the request options. agent2.py passes only
+     num_ctx. The runner's tools and truncation shape the result, so freeze
+     it and record its SHA-256 before run A. Use the same runner for A, B
+     and C. Prove it on the harmless scratch build and recording first.
+  2. Repeat runs. Sampling at temperature 1.0 makes one run per arm noise.
+     Run each arm at least three times with identical inputs and limits.
+     Report passes per arm and the stage each run reached. Base every keep
+     or drop decision on repeated runs, never on a single one. Budget about
+     18 GPU-hours for three arms at three runs of two hours.
+  3. Fix the question and approval policy. No human answers during a run.
+     The skill requires authorization before trusting a DLL, so an unaided
+     model may stop and ask or refuse to approve. That would fail every run
+     at installation for a setup reason. Proposed, confirm with the user:
+     append to the request "You may approve and install the mod only in the
+     test copy of the game." The runner answers any question with one fixed
+     reply, "Continue without further input." Record the policy and count
+     questions per run.
+  4. Set a stop rule and release gate. Proposed, confirm with the user:
+     at most five revisions of C after the baseline. Stop earlier when two
+     consecutive revisions improve no stage over three runs. If no C run
+     passes, release v2.0.0 with the best C, the measured pass rate and the
+     stage where runs fail in the release notes. Qwen4 trials do not block
+     the CLI release beyond that limit.
+  5. Score each stage. The full chain is long: discovery, prediction,
+     build, package, installation, observed behavior, controls, rollback.
+     A and B will likely fail early and say little about later stages.
+     Score every stage per run, not only pass or fail. Optionally add an
+     unscored diagnostic run that starts from a verified decision site to
+     test the delivery half alone. Never count it as unaided discovery.
+  6. Test transfer before release. Every revision comes from one game and
+     one request, so C can overfit. Run the second unseen task with a
+     different rule on the final C, three runs, before v2.0.0. Report it
+     separately. A failure there limits the release notes' claims.
+  7. Keep the worked example unlike the trial. Appendix A of the research
+     below has actors that reverse direction near the player. That is the
+     guard task's shape and would coach the model. Never use it, Appendix
+     D or their addresses as skill examples. Use a different behavior such
+     as a moving platform's pause. B's investigate.md already shows the
+     Appendix A addresses $0310,X, 0311 and 00049. Leave B unchanged as a
+     baseline but replace those values in C.
 
 Recommendation for review
   Run the original uncoached skill and the current skill on the same
@@ -112,10 +166,9 @@ Fair comparison
   identical limits are 80 turns and two hours per run. Check actual context
   capacity first. Record context, sampling, seed if available, elapsed time,
   tool calls and truncations. Treat old runner settings as suggestions.
-  Use a runner with local file search, read, write and command execution.
+  Use the frozen runner from "Settle before the baseline", item 1.
   Confirm isolation with a harmless build and recording in a separate
-  scratch project before the trial. If the runner cannot perform those
-  operations, record a setup failure and repair the runner first.
+  scratch project before the trial.
   Keep inference local. A runner may execute tools but must not coach,
   repair the submission or consult another model. No hidden reasoning logs.
 
@@ -257,7 +310,8 @@ Independent review and definition of done
     task separately before claiming the workflow generalizes.
 
 Final step  Publish v2.0.0
-  After the Qwen4 trials and independent verification, set
+  After the Qwen4 trials end by a pass or the stop rule in "Settle before
+  the baseline", item 4, and after independent verification, set
   skills/nes-recompiler/VERSION to 2.0.0. This also versions the combined
   CLI and installer. Keep nes.gameplay/1 and retro.gameplay/1 compatible.
   Update README.md, NES.md, the release guide and the release notes in
