@@ -58,6 +58,14 @@ public sealed class RoutineSourceWriter
             amounts.Add(update, name);
             updates.Add(address, $"Amounts.{name}");
         }
+        foreach (var pair in new PairedValueRecovery().Discover(effects))
+        {
+            var address = pair.Load.Address;
+            var name = $"Update_{address:X6}";
+            files.Add($"Rules/{name}.cs", new PairedValueSource(pair).Write(name));
+            amounts.Add(pair, name);
+            updates.Add(address, $"Amounts.{name}");
+        }
         if (amounts.Targets.Any())
         {
             files.Add("Rules/Amounts/AmountRules.cs", amounts.Write());

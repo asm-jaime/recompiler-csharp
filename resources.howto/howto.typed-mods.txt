@@ -126,3 +126,20 @@ plan.CanCommitHorizontal. Pass true at this point. Movement.Update already
 ran both checks and returns early on a veto. The committed outcome describes
 the store path, even when the column was held. CommitHorizontal chooses the
 horizontal byte in both a restricted game and the isolated model.
+
+Other targets
+-------------
+
+An amount ID starting with pair. represents one immediate value written
+to two distinct fields. Changing it affects the load, its flags and later
+uses of that register. Entry directly at a store still uses the live value.
+Use Replace(uint original) to supply a value or apply numeric contributions.
+
+A returned NES action can expose a horizontal-action target. Check
+Gameplay/README.txt. Use Replace and override ChooseAction(ActionChoice choice).
+The choice supplies the slot, Entry and Other positions, and Original.
+Return HorizontalAction.DecreaseX or HorizontalAction.IncreaseX to select
+a recovered action, or base.ChooseAction(choice) for the original. Other
+results bypass the modifier. The game may still prevent displacement.
+The typed hook runs after legacy callbacks and before dispatch. The same
+DLL can run against ModPlan.ChooseAction with a plain ActionChoice.

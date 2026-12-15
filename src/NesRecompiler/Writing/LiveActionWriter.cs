@@ -5,6 +5,35 @@ namespace NesRecompiler.Writing;
 
 internal sealed partial class GameplayWriter
 {
+    private readonly List<string> actionSites = [];
+
+    private void WriteActionSite(Dictionary<string, string> files, string name, ReturnedDecision decision, EntryStorage storage)
+    {
+        if (decision.Effects.Where(effect => effect.Name == "DecreaseX").ToArray() is not [var left] ||
+            decision.Effects.Where(effect => effect.Name == "IncreaseX").ToArray() is not [var right])
+        {
+            return;
+        }
+        var target = $"horizontal-action.ram-{storage.SaveX.Code.Operand:X}-{storage.SaveY.Code.Operand:X}/1";
+        actionSites.Add($$"""
+                    new("{{target}}", 0x{{decision.Dispatch.Code.ProgramOffset:X}}, 0x{{decision.Dispatch.Pc:X4}},
+                        0x{{storage.Index.Code.Operand:X}}, 0x{{decision.X.Argument.Code.Operand:X}}, 0x{{decision.Y.Argument.Code.Operand:X}},
+                        0x{{decision.X.Compare.Code.Operand:X}}, 0x{{decision.Y.Compare.Code.Operand:X}}, {{left.Result}}, {{right.Result}}),
+            """);
+        summary.Add($"Typed Replace target {target} can change {name} between DecreaseX and IncreaseX.");
+        files["Recompiled/ActionSites.cs"] = $$"""
+            using NesRecompiler.Runtime;
+
+            public sealed partial class RecompiledProgram
+            {
+                public ActionSite[] ActionSites =>
+                [
+            {{string.Join("\n", actionSites)}}
+                ];
+            }
+            """;
+    }
+
     private void WriteLiveActions(Dictionary<string, string> files, string name, ReturnedDecision decision, EntryStorage storage)
     {
         var comparisons = new[] { (Axis: "X", Site: decision.X), (Axis: "Y", Site: decision.Y) };
@@ -15,6 +44,7 @@ internal sealed partial class GameplayWriter
         {
             return;
         }
+        WriteActionSite(files, name, decision, storage);
         var rule = new ActionRuleSource(name, Relation(decision.X.Branch.Code), Relation(decision.Y.Branch.Code));
         files[$"Rules/{name}/ActionRule.cs"] = rule.Write(decision.Effects.Select(effect => effect.Name));
         var member = $"Action_{name}";

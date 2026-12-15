@@ -9,13 +9,7 @@ public sealed class AmountBindings
     {
         var field = update.Load.Field!;
         var operation = update.Change.Delta switch { > 0 => "add", _ => "subtract" };
-        var maximum = field.Bits switch
-        {
-            8 => "byte.MaxValue",
-            16 => "ushort.MaxValue",
-            32 => "uint.MaxValue",
-            _ => throw new NotSupportedException()
-        };
+        var maximum = Maximum(field.Bits);
         var location = $"{field.BaseRegister ?? "ram"}-{field.Offset:X}";
         if (field.Index is { } index)
         {
@@ -24,6 +18,19 @@ public sealed class AmountBindings
         var target = $"amount.{location}.u{field.Bits}.{operation}-{Math.Abs(update.Change.Delta)}/1";
         rules.Add((target, name, maximum));
     }
+
+    public void Add(PairedValue pair, string name)
+    {
+        rules.Add((pair.Target, name, Maximum(pair.Load.RegisterBits)));
+    }
+
+    private string Maximum(int bits) => bits switch
+    {
+        8 => "byte.MaxValue",
+        16 => "ushort.MaxValue",
+        32 => "uint.MaxValue",
+        _ => throw new NotSupportedException()
+    };
 
     public string ProgramMembers() => """
             public Recovered.AmountRules Amounts { get; } = new();

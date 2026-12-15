@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Retro.Modding;
 
-public enum Capability { Amount, HorizontalCommit }
+public enum Capability { Amount, HorizontalCommit, ReturnedAction }
 
 public sealed class ModLoader
 {
@@ -48,6 +48,14 @@ public sealed class ModLoader
         }
     }
 
+    private bool Supports(Capability capability, Operation operation) => capability switch
+    {
+        Capability.Amount => operation is Operation.Replace or Operation.Before or Operation.After or Operation.Add or Operation.Multiply,
+        Capability.HorizontalCommit => operation == Operation.Restrict,
+        Capability.ReturnedAction => operation == Operation.Replace,
+        _ => false
+    };
+
     private Binding? Read(string path, string image, IReadOnlyDictionary<string, Capability> capabilities,
         HashSet<string> approved)
     {
@@ -78,7 +86,7 @@ public sealed class ModLoader
             throw new InvalidDataException($"Mod {id} requires missing target {target} on {image}. Check the generated capabilities.");
         }
         if (!Enum.TryParse<Operation>(manifest.Operation, out var operation) || operation.ToString() != manifest.Operation ||
-            !Enum.IsDefined(operation) || (operation == Operation.Restrict) != (capability == Capability.HorizontalCommit))
+            !Supports(capability, operation))
         {
             throw new InvalidDataException($"Mod {id} cannot use {manifest.Operation} on {target}. Choose an operation for {capability}.");
         }

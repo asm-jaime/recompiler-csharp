@@ -39,6 +39,11 @@ internal sealed partial class GameplayWriter
                 guide.Add("    AmountRules.Bind applies a modifier to each listed amount when the game uses it.");
                 guide.Add("    Each target covers all listed updates for the same field, width and arithmetic.");
             }
+            if (files.ContainsKey($"{rules}/PairedValue.cs"))
+            {
+                guide.Add($"  {rules}/PairedValue.cs");
+                guide.Add("    The game loads Value once before both writes. Later uses of the same register see it too.");
+            }
             if (files.ContainsKey($"{rules}/RegisterUpdate.cs"))
             {
                 guide.Add($"  {rules}/RegisterUpdate.cs");

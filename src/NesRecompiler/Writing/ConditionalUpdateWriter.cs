@@ -64,6 +64,22 @@ internal sealed partial class GameplayWriter
             Record(name, "Change", change);
             Record(name, "Store", sites[update.Store.Address]);
         }
+        foreach (var pair in new PairedValueRecovery().Discover(graph))
+        {
+            var load = sites[pair.Load.Address];
+            if (Operations.ContainsKey(load.Code))
+            {
+                continue;
+            }
+            var name = $"Pair_{load.Id}";
+            files[$"Rules/{name}/PairedValue.cs"] = new PairedValueSource(pair).Write(name);
+            amounts.Add(pair, name);
+            Operations.Add(load.Code, $"machine.LoadAccumulatorImmediate(0x{load.Code.Operand:X2}, Amounts.{name}.Value);");
+            bindings.Add((name, "Value", load.Code));
+            Record(name, "Value", load);
+            Record(name, "First", sites[pair.First.Address]);
+            Record(name, "Second", sites[pair.Second.Address]);
+        }
         if (amounts.Targets.Any())
         {
             files["Rules/Amounts/AmountRules.cs"] = amounts.Write();

@@ -63,6 +63,25 @@ public sealed class ModPlan(IEnumerable<Binding> bindings, IReadOnlyDictionary<s
         return bounded;
     }
 
+    public bool Replaces(string target) => operations.Contains((target, Operation.Replace));
+
+    public HorizontalAction ChooseAction(string target, ActionChoice choice)
+    {
+        if (operations[(target, Operation.Replace)].SingleOrDefault() is not { } binding)
+        {
+            return choice.Original;
+        }
+        return Invoke(binding, modifier =>
+        {
+            var selected = modifier.ChooseAction(choice);
+            if (!Enum.IsDefined(selected))
+            {
+                throw new InvalidOperationException("Unknown horizontal action.");
+            }
+            return selected;
+        }, choice.Original);
+    }
+
     public bool Restricts(string target) => operations.Contains((target, Operation.Restrict));
 
     public bool CanCommitHorizontal(string target, Actor actor, Position proposal, bool originalAllowed)

@@ -241,8 +241,28 @@ Levels 6 and 7 in parallel with live recovery
   undo. Both games rejected Fast and Slow together before play. Selecting
   Slow worked. The pair matched separate source edits to 34 and 4 on all
   recorded outputs. Rebuilt Pong with the recursive MSBuild exclusion.
+
+  The separate returned-action DLL failed to compile without ActionChoice.
+  Horizontal choices now reach ChooseAction with both current positions.
+  Other slots and rows retained their actions. 378 tests passed. A paired
+  value profile failed because no such target existed. The common pass
+  lifts one constant feeding two consecutive direct RAM writes. The NES
+  adapter changes the original load once, preserves the fetched bytes
+  and leaves direct store entry alone. 379 tests passed.
+  The Genesis caller observed zero replacements. MOVE immediate into a
+  data register now uses the pass too. The byte test retains the upper
+  bits and changes both destinations. 380 tests passed. All six Genesis
+  NTSC examples in genesis-pair/ matched previous shots, sound and
+  counts. They showed no additional paired value sites.
+
+  Fresh typed-lode/ passed 33 facts and all five 2400-frame comparisons.
+  Private artifacts/typed-demo/guards/ has two independent DLLs, Supply
+  for nine lives and Retreat for the same-row distance-four change.
+  check-guards.sh compared all five files with the original ShyGuards
+  edit and the unchanged v1 DLL on the new game. Both matched. Bypass,
+  --original and removal matched 43ee4e9. Game and contract unchanged.
   Next red test
-    typed_action_should_replace_only_a_known_dispatch_result_using_both_live_positions
+    dendy_coverage_should_separate_portable_calls_from_live_carry_fallbacks
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

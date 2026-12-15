@@ -147,6 +147,11 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
         return instruction.Operation switch
         {
             Operation.NoOperation => [],
+            Operation.Move when updates?.GetValueOrDefault(instruction.Address) is { } rule =>
+            [
+                $"{machine}.RecordRule(0x{instruction.Address:X});",
+                $"{machine}.Move({Size(size)}, {machine}.Immediate({prefix}{rule}.Value), {Location(destination!, size)});"
+            ],
             Operation.Move when SoundWrite(instruction, registers) is { } sound => [sound],
             Operation.Move when VideoCommand(instruction, registers) is { } command => [command],
             Operation.Move when VideoData(instruction, registers) is { } write => [write],

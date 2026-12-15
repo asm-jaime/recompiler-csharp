@@ -5,6 +5,7 @@ public interface IRecompiledProgram
     void Step(RecompiledMachine machine);
 
     HorizontalSite[] HorizontalSites => [];
+    ActionSite[] ActionSites => [];
     string[] AmountTargets => [];
     void BindAmounts(Func<string, uint, uint, uint> amount) { }
 }

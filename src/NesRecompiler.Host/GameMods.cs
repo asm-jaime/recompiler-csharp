@@ -14,6 +14,7 @@ public sealed class GameMods
     public void Install(string directory, DendyConsole console, IRecompiledProgram? program = null)
     {
         var sites = program?.HorizontalSites ?? [];
+        var actions = program?.ActionSites ?? [];
         ModPlan? plan = null;
         if (program is not null)
         {
@@ -21,6 +22,10 @@ public sealed class GameMods
             foreach (var site in sites)
             {
                 capabilities[site.Target] = Capability.HorizontalCommit;
+            }
+            foreach (var action in actions)
+            {
+                capabilities[action.Target] = Capability.ReturnedAction;
             }
             plan = new ModLoader().Load(directory, console.ImageSha256, capabilities);
             program.BindAmounts(plan.Amount);
@@ -56,6 +61,39 @@ public sealed class GameMods
             {
                 console.BeforeInstruction(site.Offset, new HorizontalRestriction(site, plan).Apply);
             }
+        }
+        foreach (var action in actions)
+        {
+            if (plan is not null && plan.Replaces(action.Target))
+            {
+                console.BeforeInstruction(action.Offset, new ActionReplacement(action, plan).Apply);
+            }
+        }
+    }
+
+    private sealed class ActionReplacement(ActionSite site, ModPlan plan)
+    {
+        public void Apply(int frame, int pc, int offset, Span<byte> ram, Span<byte> registers)
+        {
+            var result = registers[0];
+            if (pc != site.Pc || result != site.DecreaseX && result != site.IncreaseX)
+            {
+                return;
+            }
+            var original = result switch
+            {
+                var value when value == site.DecreaseX => HorizontalAction.DecreaseX,
+                _ => HorizontalAction.IncreaseX
+            };
+            var entry = new Position(ram[site.EntryX], ram[site.EntryY]);
+            var other = new Position(ram[site.OtherX], ram[site.OtherY]);
+            var choice = new ActionChoice(ram[site.Selector], entry, other, original);
+            registers[0] = plan.ChooseAction(site.Target, choice) switch
+            {
+                HorizontalAction.DecreaseX => site.DecreaseX,
+                HorizontalAction.IncreaseX => site.IncreaseX,
+                _ => result
+            };
         }
     }
 

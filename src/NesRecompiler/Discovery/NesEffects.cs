@@ -34,6 +34,10 @@ public sealed class NesEffects
             Operation.ReturnFromSubroutine => site with { Kind = EffectKind.Return },
             Operation.BranchIfEqual => site with { Kind = EffectKind.BranchIfZero, Target = target },
             Operation.BranchIfNotEqual => site with { Kind = EffectKind.BranchIfNotZero, Target = target },
+            Operation.LoadAccumulatorImmediate => site with
+            {
+                Kind = EffectKind.Constant, Literal = instruction.Operand, Register = "A", RegisterBits = 8
+            },
             Operation.LoadAccumulator or Operation.LoadAccumulatorAbsolute when field != null =>
                 site with { Kind = EffectKind.TestZero, Field = field, Register = "A", RegisterBits = 8 },
             Operation.StoreAccumulator or Operation.StoreAccumulatorZeroPage or Operation.StoreAccumulatorAbsolute when field != null =>

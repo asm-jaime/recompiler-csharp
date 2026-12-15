@@ -14,6 +14,21 @@ public sealed class GenesisEffects
         var mapped = Enumerable.Range((int)instruction.Address, instruction.Length).ToArray();
         var site = new InstructionEffect(instruction.Address, instruction.Next, mapped, EffectKind.Opaque);
         var field = Field(instruction.Destination, instruction.Size);
+        if (instruction is { Operation: Operation.Move, Source: { Mode: AddressingMode.Immediate } immediate,
+            Destination: { Mode: AddressingMode.DataRegister } target })
+        {
+            var literal = instruction.Size switch
+            {
+                OperandSize.Byte => immediate.Value & 0xFF,
+                OperandSize.Word => immediate.Value & 0xFFFF,
+                _ => immediate.Value
+            };
+            return site with
+            {
+                Kind = EffectKind.Constant, Literal = literal, Register = $"D{target.Register}",
+                RegisterBits = Bits(instruction.Size)
+            };
+        }
         if (instruction.Operation == Operation.Move &&
             instruction.Destination is { Mode: AddressingMode.DataRegister } register &&
             Field(instruction.Source, instruction.Size) is { } loaded)
