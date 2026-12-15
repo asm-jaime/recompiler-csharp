@@ -40,6 +40,10 @@ internal sealed partial class GameplayWriter
         Operations.Add(decision.Other.Code, $"machine.LoadAccumulatorImmediate(0x{model.WhenFalse:X2}, {member}.WhenFalse);");
         Operations.Add(add.Code, $"machine.Advance({Read(add.Code)}, {member}.Advance);");
         Record(name, "Advance", add);
+        bindings.Add((name, "IndexedStep.Choose", branch));
+        bindings.Add((name, "IndexedStep.WhenTrue", decision.Taken.Code));
+        bindings.Add((name, "IndexedStep.WhenFalse", decision.Other.Code));
+        bindings.Add((name, "IndexedStep.Advance", add.Code));
         summary.Add($"Rules/{name}/IndexedStep.cs contains the executable choice and wrapped update.");
         summary.Add("Run uses ordinary values. The timed loop calls Choose and Advance one instruction at a time.");
         summary.Add("Direct entry at a branch without its comparison uses live flags. An incoming carry uses the CPU addition.");

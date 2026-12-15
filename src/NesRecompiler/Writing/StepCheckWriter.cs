@@ -24,6 +24,7 @@ internal sealed partial class GameplayWriter
         foreach (var (label, check) in new[] { ("First", checks.First), ("Second", checks.Second) })
         {
             var branch = check.Low.Code;
+            bindings.Add((actor, $"StepChecks.Below{label}Minimum", branch));
             var compare = check.Compare.Code;
             Operations.Add(compare, $"machine.CompareForBranch(machine.Immediate(0x{compare.Opcode:X2}, 0x{compare.Operand:X2}));");
             Operations.Add(branch, $"machine.BranchOnComparison(0x{branch.Opcode:X2}, 0x{branch.Operand:X2}, (value, _) => {member}.Below{label}Minimum(value));");

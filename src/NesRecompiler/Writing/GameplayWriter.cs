@@ -32,6 +32,10 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
         files["choices.tsv"] = string.Join(Environment.NewLine, samples);
         if (methods.Count == 0)
         {
+            if (symbols.Count != 0)
+            {
+                WriteNames(files);
+            }
             return;
         }
         WriteMod(files, image);
@@ -53,6 +57,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
             return;
         }
         files["branches.tsv"] = Branches();
+        WriteRuleGuide(files);
         foreach (var (name, role, site) in sites)
         {
             var code = site.Code;

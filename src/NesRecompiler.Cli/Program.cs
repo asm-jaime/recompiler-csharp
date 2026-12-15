@@ -90,6 +90,14 @@ try
 
             """ + Environment.NewLine + files["map.txt"];
     }
+    if (files.ContainsKey("Rules/README.txt"))
+    {
+        files["map.txt"] = """
+            Dendy | Read Rules/README.txt first for portable C#, live observers and timed calls.
+            Follow the listed source lines to see where an edit changes the running game.
+
+            """ + Environment.NewLine + files["map.txt"];
+    }
     Directory.CreateDirectory(output);
     File.WriteAllText(Path.Combine(output, ".gitignore"), "*\n");
     if (selected)
@@ -141,7 +149,9 @@ try
         Use hexadecimal addresses and PRG offsets. Counts and frame numbers are decimal.
 
         Recovered decisions
-          When available, start in Gameplay/README.txt. Decisions.cs is explanatory.
+          Open Rules/README.txt when present. Game.csproj builds the C# under Rules/.
+          Back up any rule before editing it. Rebuild after changes or after undo.
+          For a separate DLL, see Gameplay/README.txt when available. Decisions.cs is explanatory.
           Copy Gameplay/ to a new sibling for your mod and edit Rule.cs there.
           If movement.tsv exists, compare proposals and stores for one slot, then find
           its later uploads in drawing.tsv. A slot can be reused. Read Views.cs at

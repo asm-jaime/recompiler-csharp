@@ -102,8 +102,14 @@ Level 3 progress
   invocation is excluded. All 357 tests passed. Fresh cell-draw/ verified
   34 facts and all five files. cell-draw-caller/ matched 2372 sprite
   positions, destinations and source positions against baseline RAM.
+
+  Rules/README.txt was missing. The CLI now links it from map.txt.
+  The guide separates portable methods, live observers and timed calls.
+  The renamed fixture compiled and every veto link resolved to CanMove,
+  including unvisited code. All 358 tests passed. Fresh cell-guide/
+  passed all 34 facts and the five-file comparison.
   Next red test
-    rule_guide_should_link_live_calls_portable_code_and_the_timed_edit_point
+    returned_action_should_compare_live_entries_and_follow_the_selected_slot_to_save
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

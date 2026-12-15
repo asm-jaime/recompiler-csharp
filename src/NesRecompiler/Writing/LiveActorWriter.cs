@@ -16,6 +16,7 @@ internal sealed partial class GameplayWriter
         files[$"Rules/{actor}/Values.cs"] = source.Values();
         files[$"Rules/{actor}/Movement.cs"] = source.Movement();
         var branch = loop.Gate.Next!;
+        bindings.Add((actor, "Movement.CanMove", branch.Code));
         var member = $"Movement_{actor}";
         files[$"Recompiled/{actor}/MovementAdapter.cs"] = $$"""
             public sealed partial class RecompiledProgram

@@ -1,0 +1,88 @@
+using NesRecompiler.Decoding;
+
+namespace NesRecompiler.Writing;
+
+internal sealed partial class GameplayWriter
+{
+    private readonly List<(string Name, string Member, Instruction Code)> bindings = [];
+
+    private void WriteRuleGuide(Dictionary<string, string> files)
+    {
+        var names = files.Keys.Where(path => path.StartsWith("Rules/") && path.EndsWith(".cs"))
+            .Select(path => path.Split('/')[1]).Distinct().Order(StringComparer.Ordinal).ToArray();
+        if (names.Length == 0)
+        {
+            return;
+        }
+        var guide = new List<string>
+        {
+            "Dendy | Recovered C#",
+            "",
+            "Game.csproj builds these rules. Each section lists the members the timed game calls.",
+            "To try the rules alone, copy Rules/ into a new .NET 10 class library outside the game.",
+            "For a game edit, change a listed member, rebuild Game.csproj and replay the same input.",
+            "Keep a clean copy for comparison. --original still runs your compiled source edits.",
+            "",
+            "For live events, construct the observer with the game's DendyConsole before running frames.",
+            "The paths below start at the project root. See decisions.tsv for the original instructions.",
+            "Unresolved/ contains unvisited code. These bindings describe possible calls on that path."
+        };
+        foreach (var name in names)
+        {
+            var rules = $"Rules/{name}";
+            var live = $"Recompiled/{name}";
+            guide.Add("");
+            guide.Add($"Recovered.{name}");
+            if (files.ContainsKey($"{rules}/IndexedStep.cs"))
+            {
+                guide.Add($"  {rules}/IndexedStep.cs");
+                guide.Add("    IndexedStep.Run updates entries in reverse order and returns their drawing indices.");
+                guide.Add("    Direct branch entry uses CPU flags. Addition with carry uses the CPU operation.");
+            }
+            if (files.ContainsKey($"{rules}/Movement.cs"))
+            {
+                guide.Add($"  {rules}/Movement.cs");
+                if (files.ContainsKey($"{live}/LiveActor.cs"))
+                {
+                    guide.Add("    Movement.Update takes a position, a direction and a function that checks the next cell.");
+                    guide.Add("    Moving toward the center skips the check. The game supplies the neighbor lookup.");
+                    guide.Add($"  {live}/LiveActor.cs");
+                    guide.Add("    LiveActor.Requested gives the position and direction. Finished reports the actual result.");
+                }
+                else
+                {
+                    guide.Add("    Movement.Update takes one actor and returns the result of a requested step.");
+                    guide.Add($"  {live}/LiveActors.cs");
+                    guide.Add("    LiveActors.Selected gives the slot and request. Compare Proposed with Finished.");
+                    guide.Add("    A slot can be reused. A missing request does not establish why a slot stopped.");
+                }
+            }
+            if (files.ContainsKey($"{rules}/StepChecks.cs"))
+            {
+                guide.Add($"  {rules}/StepChecks.cs");
+                guide.Add("    StepChecks.Check takes the first byte and reads the second only if needed.");
+                guide.Add("    The game chooses when to try a step and fetches the check values.");
+            }
+            if (files.ContainsKey($"{live}/ActorRoster.cs"))
+            {
+                guide.Add($"  {live}/ActorRoster.cs");
+                guide.Add("    ActorRoster.Read gives current state. Updating lists selected handlers that can do work.");
+            }
+            if (files.ContainsKey($"{live}/DrawingCopies.cs"))
+            {
+                var observer = files.ContainsKey($"{live}/LiveActor.cs") switch
+                {
+                    true => "LiveActor",
+                    false => "DrawingCopies"
+                };
+                guide.Add($"  {live}/DrawingCopies.cs");
+                guide.Add($"    {observer}.Drawn links the live position to each sprite buffer copy before upload.");
+            }
+            foreach (var binding in bindings.Where(binding => binding.Name == name))
+            {
+                guide.Add($"  Game calls {binding.Member} at {locations[binding.Code]}");
+            }
+        }
+        files["Rules/README.txt"] = string.Join(Environment.NewLine, guide);
+    }
+}

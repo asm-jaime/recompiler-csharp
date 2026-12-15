@@ -54,9 +54,14 @@ internal sealed partial class GameplayWriter
             """);
     }
 
-    private void WriteMod(Dictionary<string, string> files, string image)
+    private void WriteNames(Dictionary<string, string> files)
     {
         files["names.json"] = JsonSerializer.Serialize(symbols, new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    private void WriteMod(Dictionary<string, string> files, string image)
+    {
+        WriteNames(files);
         files["Gameplay/Rule.cs"] = $$"""
             public sealed partial class GameplayV1
             {

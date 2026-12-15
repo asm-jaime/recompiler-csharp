@@ -33,6 +33,7 @@ internal sealed partial class GameplayWriter
             foreach (var step in actor.Steps)
             {
                 var veto = step.Veto;
+                bindings.Add((name, $"Movement.CanMove ({step.Direction})", veto));
                 Operations.Add(veto, $"machine.BranchIfNotEqual(0x{veto.Operand:X2}, !{member}.CanMove(blocked: !machine.Zero));");
                 Record(name, step.Direction + "Call", step.Call);
                 RecordCellSite(name, step.Direction + "Check", step.Gate);
@@ -46,17 +47,6 @@ internal sealed partial class GameplayWriter
             Record(name, "OffsetY", actor.Y.Offset);
             Record(name, "SpriteX", actor.CopyX);
             Record(name, "SpriteY", actor.CopyY);
-            files[$"Rules/{name}/README.txt"] = $"""
-                Dendy | {name}
-                Movement.Update takes a position, one requested direction and a function
-                that checks the next cell. Offset changes toward the center skip this check.
-                Crossing the center checks the neighbor and can align the other axis.
-                The timed game calls CanMove at the four veto branches. The helper,
-                scheduling, carry and drawing still execute in Recompiled/.
-                Subscribe to Recompiled/{name}/LiveActor.cs for actual calls and results.
-                A missing call does not identify a reason for standing still.
-                See decisions.tsv for mapped code. Unresolved/ marks unvisited paths.
-                """;
         }
     }
 

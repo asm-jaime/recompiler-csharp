@@ -45,6 +45,7 @@ internal sealed partial class GameplayWriter
             }
             """;
         var branch = turn.Skip.Code;
+        bindings.Add((actor, "Movement.NeedsAlignment", branch));
         Operations.Add(turn.Compare.Code, $"machine.CompareForBranch({Read(turn.Compare.Code)});");
         Operations.Add(branch, $"machine.BranchOnComparison(0x{branch.Opcode:X2}, 0x{branch.Operand:X2}, {member}.SkipAlignment);");
         Record(actor, "BeforeTurn", turn.Facing);
