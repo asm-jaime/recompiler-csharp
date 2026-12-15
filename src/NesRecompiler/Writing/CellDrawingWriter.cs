@@ -13,7 +13,7 @@ internal sealed partial class GameplayWriter
             return;
         }
         var page = actor.CopyY.Code.Operand;
-        var copies = new List<(TraceSite Store, TraceSite Complete)>();
+        var copies = new List<TraceSite>();
         var next = page;
         foreach (var site in actor.CopyY.Block().Take(48))
         {
@@ -34,13 +34,12 @@ internal sealed partial class GameplayWriter
                 next += 3;
                 continue;
             }
-            if (site.Next is not { } complete || complete.Predecessors.Count != 1 ||
-                site.Predecessors is not [{ Code: { Operation: Operation.LoadAccumulator, Mode: AddressMode.ZeroPage } } read] ||
+            if (site.Predecessors is not [{ Code: { Operation: Operation.LoadAccumulator, Mode: AddressMode.ZeroPage } } read] ||
                 read.Code.Operand != actor.X.Screen.Code.Operand)
             {
                 break;
             }
-            copies.Add((site, complete));
+            copies.Add(site);
             next++;
         }
         if (copies.Count == 0)
@@ -49,14 +48,12 @@ internal sealed partial class GameplayWriter
         }
         Record(name, "StartDrawing", start);
         Record(name, "ReturnFromDrawing", end);
-        foreach (var pair in copies)
+        foreach (var store in copies)
         {
-            Record(name, "Drawn", pair.Complete);
+            Record(name, "Drawn", store);
         }
-        var hooks = copies.Select(pair => pair.Complete).Append(start).Append(end).Distinct()
-            .Select(site => $"        console.BeforeInstruction(0x{site.Code.ProgramOffset:X5}, ObserveDrawing);");
-        var cases = copies.Select(pair =>
-            $"            case 0x{pair.Complete.Pc:X4}: Copy(ram, registers[2] + {pair.Store.Code.Operand - page - 3}); break;");
+        var hooks = copies.Select(store =>
+            $"        console.AfterInstruction(0x{store.Code.ProgramOffset:X5}, (frame, pc, offset, ram, state) => Copy(ram, state.Y + {store.Code.Operand - page - 3}));");
         files[$"Recompiled/{name}/DrawingCopies.cs"] = $$"""
             using System;
             using NesRecompiler.Runtime;
@@ -72,6 +69,8 @@ internal sealed partial class GameplayWriter
 
                 partial void InstallDrawing(DendyConsole console)
                 {
+                    console.BeforeInstruction(0x{{start.Code.ProgramOffset:X5}}, ObserveDrawing);
+                    console.BeforeInstruction(0x{{end.Code.ProgramOffset:X5}}, ObserveDrawing);
             {{string.Join("\n", hooks)}}
                 }
 
@@ -81,7 +80,6 @@ internal sealed partial class GameplayWriter
                     {
                         case 0x{{start.Pc:X4}}: drawing = Read(ram); break;
                         case 0x{{end.Pc:X4}}: drawing = null; break;
-            {{string.Join("\n", cases)}}
                     }
                 }
 

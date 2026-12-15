@@ -6,7 +6,7 @@ namespace NesRecompiler.Discovery;
 
 internal sealed record ActorLoop(TraceSite Active, TraceSite Request, DirectionTable Heading,
     TraceSite Align, TraceSite Bias, TraceSite Mask, TraceSite Gate, TraceSite Finish,
-    TraceSite Draw, TraceSite Drawn, int Buffer, MovementModel Model);
+    TraceSite Draw, TraceSite StoreY, int Buffer, MovementModel Model);
 
 internal sealed class ActorLoopRecovery(ExecutionMap map)
 {
@@ -64,7 +64,7 @@ internal sealed class ActorLoopRecovery(ExecutionMap map)
             false => Axis.Y
         };
         var alignment = new TurnAlignment(axis, bias.Code.Operand, mask.Code.Operand);
-        return new ActorLoop(active, request, heading, align, bias, mask, gate, finish, draw, drawn,
+        return new ActorLoop(active, request, heading, align, bias, mask, gate, finish, draw, copyY,
             copyY.Code.Operand, new MovementModel(name, 8, steps, alignment));
     }
 

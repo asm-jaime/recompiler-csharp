@@ -4,7 +4,7 @@ using static NesRecompiler.Decoding.Operation;
 namespace NesRecompiler.Discovery;
 
 internal sealed record DrawingHelper(TraceSite Load, TraceSite Call, TraceSite Return, TraceSite StoreY,
-    TraceSite StoreX, TraceSite Complete);
+    TraceSite StoreX);
 
 internal sealed class DrawingHelperRecovery
 {
@@ -18,7 +18,7 @@ internal sealed class DrawingHelperRecovery
                 load.Code.Operation != LoadAccumulator || load.Next?.Code.Operation != TransferAccumulatorToX ||
                 load.Block().Last() is not { Code.Operation: JumpToSubroutine } call ||
                 call.Continuations.ToArray() is not [var continuation] ||
-                draw.X.Copy is not { Code.Mode: AddressMode.AbsoluteX, Next: { } complete } storeX ||
+                draw.X.Copy is not { Code.Mode: AddressMode.AbsoluteX } storeX ||
                 draw.Y.Copy is not { Code.Mode: AddressMode.AbsoluteX } storeY ||
                 storeY.Code.Operand % 256 != 0 || storeY.Code.Operand >= 2048 ||
                 storeX.Code.Operand != storeY.Code.Operand + 3 ||
@@ -26,7 +26,7 @@ internal sealed class DrawingHelperRecovery
             {
                 continue;
             }
-            yield return new DrawingHelper(load, call, continuation, storeY, storeX, complete);
+            yield return new DrawingHelper(load, call, continuation, storeY, storeX);
         }
     }
 }

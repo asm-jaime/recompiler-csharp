@@ -19,8 +19,7 @@ internal sealed partial class GameplayWriter
         {
             (Site: helper.Load, Role: "Select"),
             (Site: helper.Return, Role: "Return"),
-            (Site: helper.StoreY, Role: "StartCopy"),
-            (Site: helper.Complete, Role: "Complete")
+            (Site: helper.StoreY, Role: "StartCopy")
         }).Distinct().ToArray();
         if (links.Select(item => item.Site).Distinct().Count() != links.Length)
         {
@@ -28,6 +27,8 @@ internal sealed partial class GameplayWriter
         }
         var hooks = links.Select(item => item.Site.Code.ProgramOffset).Distinct().Order()
             .Select(offset => $"        console.BeforeInstruction(0x{offset:X5}, Observe);");
+        var completed = helpers.Select(helper => helper.StoreX).Distinct()
+            .Select(store => $"        console.AfterInstruction(0x{store.Code.ProgramOffset:X5}, (frame, pc, offset, ram, state) => Complete(ram, state.X));");
         var cases = new List<string>();
         foreach (var (site, role) in links)
         {
@@ -38,7 +39,7 @@ internal sealed partial class GameplayWriter
                 "Select" => $"Select(registers[1], ram, 0x{paths[0].Return.Pc:X4});",
                 "Return" => "if (pc == returnAddress) { slot = -1; }",
                 "StartCopy" => $"address = 0x{site.Code.Operand:X4} + registers[1];",
-                _ => "Complete(ram, registers[1]);"
+                _ => throw new InvalidOperationException()
             };
             cases.Add($"            case 0x{site.Pc:X4}: {code} break;");
         }
@@ -66,7 +67,7 @@ internal sealed partial class GameplayWriter
 
                 public DrawingCopies(DendyConsole console)
                 {
-            {{string.Join("\n", hooks)}}
+            {{string.Join("\n", hooks.Concat(completed))}}
                 }
 
                 private void Select(int index, ReadOnlySpan<byte> ram, int continuation)

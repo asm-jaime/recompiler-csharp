@@ -244,3 +244,7 @@ Live actors and independent rules
   veto and final position for one slot. A missing check is null. Compare
   BeforeTurn with Proposal.Actor to measure alignment. DeltaX and DeltaY
   describe the signed movement after alignment, including byte wrap.
+
+  Drawn reports the bytes at the final coordinate store. AfterInstruction
+  runs before the frame ends or the next instruction's hooks can reuse
+  the buffer. Keep the copied values. The RAM span expires on return.

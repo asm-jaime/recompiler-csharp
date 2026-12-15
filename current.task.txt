@@ -466,8 +466,17 @@ Levels 6 and 7 in parallel with live recovery
   The separate observer now matches every baseline bus write for all
   16244 linked sprite copies, including the four frame numbers.
 
+
+  All three remaining drawing observers failed when a hook on the next
+  instruction changed X to 222. Sampling at the final store restored 54,
+  40 and 4. All 404 tests passed. Fresh completed-city and completed-bomber
+  passed 39 and 34 facts and matched all five Dendy recording files.
+  Both 900-frame city inputs matched 3590 drawing events each and the
+  scalar case matched 2372. The private action-motion-probe found fine
+  movement in 552 decisions, including 84 changes of cell.
+
   Next red test
-    drawing_events_should_capture_stored_bytes_before_a_following_hook_reuses_the_buffer
+    returned_actions_should_track_fine_offsets_facing_and_cell_crossings_through_the_final_save
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

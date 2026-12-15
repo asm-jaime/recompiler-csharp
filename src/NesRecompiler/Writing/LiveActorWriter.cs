@@ -39,6 +39,7 @@ internal sealed partial class GameplayWriter
         Record(actor, "Gate", loop.Gate);
         Record(actor, "Finish", loop.Finish);
         Record(actor, "DrawingIndex", loop.Draw);
+        Record(actor, "DrawingStoreY", loop.StoreY);
     }
 
     private string ReadIndexed(TraceSite field)
@@ -56,7 +57,7 @@ internal sealed partial class GameplayWriter
         var hooks = new[]
         {
             (loop.Request, "Select"), (loop.Gate, "Propose"), (storage.Selector, "Commit"),
-            (loop.Finish, "Finish"), (loop.Drawn, "Draw")
+            (loop.Finish, "Finish")
         };
         var subscriptions = hooks.Select(pair =>
             $"        console.BeforeInstruction(0x{pair.Item1.Code.ProgramOffset:X5}, {pair.Item2});");
@@ -80,6 +81,7 @@ internal sealed partial class GameplayWriter
                 public LiveActors(DendyConsole console)
                 {
             {{string.Join("\n", subscriptions)}}
+                    console.AfterInstruction(0x{{loop.StoreY.Code.ProgramOffset:X5}}, Draw);
                 }
 
             {{source.Decode()}}
@@ -140,13 +142,13 @@ internal sealed partial class GameplayWriter
                     selected = -1;
                 }
 
-                private void Draw(int frame, int pc, int offset, Span<byte> ram, Span<byte> registers)
+                private void Draw(int frame, int pc, int offset, ReadOnlySpan<byte> ram, CpuState state)
                 {
-                    if (pc != 0x{{loop.Drawn.Pc:X4}} || drawing != registers[1])
+                    if (pc != 0x{{loop.StoreY.Pc:X4}} || drawing != state.X)
                     {
                         return;
                     }
-                    int index = registers[2];
+                    int index = state.Y;
                     if (index % 4 == 0)
                     {
                         var screen = new Position(ram[0x{{buffer + 3:X4}} + index], ram[0x{{buffer:X4}} + index]);
