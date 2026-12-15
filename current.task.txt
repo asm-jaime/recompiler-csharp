@@ -28,8 +28,21 @@ Level 3 progress
   Wider movement failed with an unrecognized non-unit step. Shared code now
   handles signed axis deltas with explicit 8, 16 and 32 bit wrap. Checked
   compilation and all 349 tests passed. This is a width test, not a decoded
-  Genesis example. Next red test
-    paired_steps_should_short_circuit_two_independent_range_checks
+  Genesis example.
+
+  The ordered veto test failed on missing StepChecks. It now verifies
+  independent thresholds, skipped reads, new inputs and a changed predicate.
+  All 350 tests passed. Fresh named Battle City in checks/ beside the
+  43ee4e9 baseline built with 39 facts and matched all five files on main
+  and second. The checks agreed with 483 commits and 170 returns. Changing
+  just the first minimum from 32 to 15 failed to move at 415. A breakpoint
+  proved the second byte was also 15. First RAM change at 624, pixels at
+  626. Changing both minima moved X from 96 to 97 at 415 plus four drawing
+  bytes, changing 138 pixels at 416. Kept both private test builds. This
+  changes the original vetoes and differs from the planned restriction DLL.
+  Helper inputs, live selection, alignment and draw links remain open.
+  Next red test for the execution path shared with level 4
+    structured_step_should_execute_both_paths_and_preserve_each_cpu_boundary
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second

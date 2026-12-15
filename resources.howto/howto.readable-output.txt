@@ -200,3 +200,11 @@ Live actors and independent rules
   original flags at the branch. The other steps still execute through
   timed instructions. To change this predicate in the game, rebuild it.
   The separate Gameplay/Rule.cs v1 mod still controls only the X store.
+
+  For two ordered range checks, see Rules/<actor>/StepChecks.cs and
+  decisions.tsv. Check returns which test vetoes a paired store. It asks
+  for the second byte only on the continuing path. Pass values from the
+  same decision. An absent second read carries no value. The generated
+  game uses the minimum predicates at the original branches. A resumption
+  with inconsistent flags uses the live carry flag. Other checks, table
+  lookups, hardware effects and the code after rejection stay in the game.
