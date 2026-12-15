@@ -10,6 +10,45 @@ namespace SharedRecovery.Tests;
 public sealed class ModLoaderTests
 {
     [Test]
+    public void loader_should_verify_every_declared_override_before_constructing_the_first_modifier()
+    {
+        // Arrange
+        var root = Directory.CreateTempSubdirectory();
+        var folder = root.CreateSubdirectory("mods").FullName;
+        var marker = Path.Combine(root.FullName, "calls");
+        string Install(string id, string target, string operation, string method)
+        {
+            var path = Path.Combine(folder, id);
+            var profiles = new { image = new { target, settings = marker } };
+            var manifest = new { contract = ModLoader.Contract, id, operation, profiles };
+            File.WriteAllText(path + ".json", JsonSerializer.Serialize(manifest));
+            return Compile(path, method);
+        }
+        var extra = Install("a", "speed/1", "Add", "public override long Add(uint original) => 1;");
+        var wrong = Install("b", "choice/1", "Replace", "public override uint Replace(uint original) => 2;");
+        var approvals = Path.Combine(root.FullName, "trusted-mods.txt");
+        File.WriteAllLines(approvals, [extra, wrong]);
+        var targets = new Dictionary<string, Capability>
+        {
+            ["speed/1"] = Capability.Amount,
+            ["choice/1"] = Capability.ReturnedAction
+        };
+        void Load() => new ModLoader().Load(root.FullName, "image", targets);
+
+        // Act
+        var missing = Assert.Throws<InvalidDataException>(Load);
+        var hidden = Install("b", "speed/1", "Multiply", "public new long Multiply(uint original) => 2;");
+        File.WriteAllLines(approvals, [extra, hidden]);
+        var shadowed = Assert.Throws<InvalidDataException>(Load);
+
+        // Assert
+        Assert.That(missing!.Message, Does.Contain("b").And.Contain("choice/1").And.Contain("ChooseAction"));
+        Assert.That(shadowed!.Message, Does.Contain("speed/1").And.Contain("override").And.Contain("Multiply"));
+        Assert.That(File.Exists(marker), Is.False);
+        root.Delete(true);
+    }
+
+    [Test]
     public void loader_should_bind_approved_dlls_to_verified_capabilities_before_running_any_mod_code()
     {
         // Arrange

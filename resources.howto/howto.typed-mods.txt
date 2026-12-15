@@ -54,6 +54,8 @@ uses a fictional speed target. Use the exact target offered by your game.
 
 Compile the library separately. Use one public Gameplay class with a
 string constructor in the global namespace. Keep its dependencies to
+Override the method for the declared operation and target. The loader
+checks every selected override before constructing the first modifier.
 .NET and the shared contract assembly. Restart to reload.
 
 DLLs have full local privileges. Review the code and settings first.

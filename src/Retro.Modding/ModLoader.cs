@@ -40,7 +40,8 @@ public sealed class ModLoader
                 }
             }
             var selected = new BindingOrder().Resolve(bindings, winners).ToArray();
-            return new ModPlan(selected.Select(Activate));
+            var factories = selected.Select(binding => Prepare(binding, capabilities[binding.Target])).ToArray();
+            return new ModPlan(factories.Select(create => create()));
         }
         catch (JsonException error)
         {
@@ -99,7 +100,7 @@ public sealed class ModLoader
             manifest.Priority, manifest.Requires, manifest.Conflicts);
     }
 
-    private Binding Activate(Binding binding)
+    private Func<Binding> Prepare(Binding binding, Capability capability)
     {
         try
         {
@@ -111,11 +112,35 @@ public sealed class ModLoader
             {
                 throw new InvalidDataException("Expected a public Gameplay(string settings) derived from Retro.Modding.Modifier.");
             }
-            return binding with { Modifier = (Modifier)constructor.Invoke([package.Settings]) };
+            var method = capability switch
+            {
+                Capability.HorizontalCommit => nameof(Modifier.CanCommitHorizontal),
+                Capability.ReturnedAction => nameof(Modifier.ChooseAction),
+                _ => binding.Operation.ToString()
+            };
+            var expected = typeof(Modifier).GetMethod(method)!;
+            if (!type.GetMethods().Any(candidate => candidate.DeclaringType != typeof(Modifier) &&
+                candidate.GetBaseDefinition() == expected))
+            {
+                throw new InvalidDataException($"Use an override of {expected} for {binding.Operation}.");
+            }
+            return () => Activate(binding, constructor, package.Settings);
         }
         catch (Exception error)
         {
             throw new InvalidDataException($"Cannot load {binding.Id} on {binding.Target}. {error.GetBaseException().Message}", error);
+        }
+    }
+
+    private Binding Activate(Binding binding, ConstructorInfo constructor, string settings)
+    {
+        try
+        {
+            return binding with { Modifier = (Modifier)constructor.Invoke([settings]) };
+        }
+        catch (Exception error)
+        {
+            throw new InvalidDataException($"Cannot start {binding.Id} on {binding.Target}. {error.GetBaseException().Message}", error);
         }
     }
 

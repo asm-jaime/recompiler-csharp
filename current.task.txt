@@ -297,8 +297,14 @@ Levels 6 and 7 in parallel with live recovery
   and reversed a nearby approach only. Tested the action with direct
   typed inputs, without emulating its complete decision tree.
 
+
+  A numeric Replace silently passed for an action replacement and
+  constructed the mods. The loader checks every selected method against
+  its base definition before invoking any constructor. A hidden Multiply
+  also fails with the ID, target and required override. All 384 tests passed.
+
   Next red test
-    loader_should_verify_every_declared_override_before_constructing_the_first_modifier
+    fact_replay_should_apply_legacy_hooks_and_typed_amounts_in_the_same_order_as_play
 
   Battle City checks two fetched bytes in sequence. Each high bit vetoes,
   zero continues, and otherwise an unsigned comparison may veto. The second
