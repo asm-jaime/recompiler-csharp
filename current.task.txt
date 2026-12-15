@@ -2,6 +2,18 @@ TASK  Teach local Qwen4 to discover, build and verify a standalone NES mod
 STATUS  Prepared 2026-12-16 for user review. No Qwen4 trial has run.
   Next session starts with the baseline. No skill edits before that run.
 
+Let Qwen4's reactions guide each revision
+  Treat the design below as a set of hypotheses. Decide what to change
+  from how Qwen4 responds to the instructions and tool output in each run.
+  Record what it read, what it tried next, where it repeated a step or
+  guessed, and what helped it recover on its own. Preserve what worked.
+
+  For each revision, cite the observed behavior, make one focused change
+  and predict what Qwen4 will do differently. Rerun in a fresh session
+  without coaching. Check whether the behavior improved and independently
+  verify the resulting mod. Use that evidence to keep, revise or drop
+  the change before choosing the next one.
+
 Recommendation for review
   Run the original uncoached skill and the current skill on the same
   generated game. Teach the shortest successful path through the game's
