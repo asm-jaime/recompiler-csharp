@@ -1,4 +1,6 @@
-# Package and disable
+# Package, install and disable
+
+Use this page to install a tested ZIP, and for older games where `mod.py list` prints no typed targets.
 
 - Trial ZIP → DLL + same-name JSON. Keep ROM, saves and trust list private.
 - Live install needs separate approval. Review code, settings and exact DLL.

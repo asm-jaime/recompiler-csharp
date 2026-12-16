@@ -41,6 +41,12 @@ def test(game, mod, out, frames, inputs):
     digest = hashlib.sha256(rom.read_bytes()).hexdigest()
     out.mkdir(parents=True)
     name, binary, manifest, profile = package(mod, digest)
+    shutil.copy(mod / "artifacts" / f"{name}.zip", out / f"{name}.zip")
+    source = out / "source"
+    source.mkdir()
+    for pattern in ("*.cs", "*.json", "*.csproj"):
+        for path in mod.glob(pattern):
+            shutil.copy(path, source)
     player = out / "player"
     run("dotnet", "build", game / "Game.csproj", "-c", "Release", "-o", player, "-v:q")
     if (game / "resources").is_dir():
@@ -70,7 +76,11 @@ def test(game, mod, out, frames, inputs):
     if hashlib.sha256(rom.read_bytes()).hexdigest() != digest:
         raise SystemExit("Image changed.")
     print("undo OK. Five files identical. Image unchanged.")
-    report = compare(argparse.Namespace(original=before, edited=changed, expect="changed"))
+    report = compare(argparse.Namespace(original=before, edited=changed, expect="report"))
+    if report["equal"]:
+        raise SystemExit("RESULT: no effect. The run with the mod is identical to the clean run.\n"
+                         "The rule never changed anything on this input. Fix the condition or target,\n"
+                         "rebuild the mod and test again with a new test folder.")
     print("First difference (frame, log line or sample)", report["first"])
     rows = scan(argparse.Namespace(original=before, edited=changed, first=1, last=int(frames),
                                    output=out / "changes.json"))
@@ -78,6 +88,16 @@ def test(game, mod, out, frames, inputs):
     print("RAM   first..last   old -> new")
     for row in rows["rows"][:8]:
         print(f"{row['address']}  {row['first']}..{row['last']}  {row['before']:02X} -> {row['after']:02X}")
+    frames = [value for value in (report["first"]["ram.bin"], report["first"]["pixels.bin"]) if value is not None]
+    first = "unknown"
+    if frames:
+        first = min(frames)
+    print(f"RESULT: changed from frame {first}. Undo exact. ZIP {out / (name + '.zip')}")
+    print(f"Tested source saved in {source}")
+    print("This trial already installed and played the mod in a separate test copy. No other install is needed.")
+    print("Check the change against the request. If it matches, Stop editing mod/ and write the")
+    print("report now: ZIP path, what changed, what stayed the same, and how to disable it")
+    print("(move the DLL and JSON out of mods/ and restart).")
 
 
 def main():

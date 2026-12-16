@@ -57,6 +57,12 @@ def test(args):
     compare(argparse.Namespace(original=before, edited=restored, expect="same"))
     print("undo OK. Returned to clean project. Five files identical.")
     verify(args, before, changed)
+    if getattr(args, "same", False):
+        print("RESULT: unchanged as required. Undo exact.")
+        return
+    print("RESULT: changed. Undo exact.")
+    print(f"Edited copy {edit}. If the checks above match the request, Stop editing and write the")
+    print("report: what changed, what stayed the same, and that undo means playing the original game.")
 
 
 if __name__ == "__main__":

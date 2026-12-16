@@ -170,8 +170,12 @@ def skill_example_should_build_change_pixels_and_restore_all_recordings(work, sk
     assert commands
     environment = dict(os.environ, HOME=str(home), skill=str(skill), cli=str(cli),
                        DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1")
-    subprocess.run(["bash", "-eu", "-o", "pipefail", "-c", "\n".join(commands)],
-                   cwd=demo, env=environment, check=True)
+    result = subprocess.run(["bash", "-eu", "-o", "pipefail", "-c", "\n".join(commands)],
+                            cwd=demo, env=environment, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    for block in guide.split("```text\n")[1:]:
+        for line in block.split("```", 1)[0].splitlines():
+            assert line in result.stdout, (line, result.stdout)
     for folder, step in [("before", 3), ("changed", 4), ("restored", 3)]:
         ram = (demo / "check" / folder / "ram.bin").read_bytes()
         pixels = (demo / "check" / folder / "pixels.bin").read_bytes()
@@ -182,6 +186,28 @@ def skill_example_should_build_change_pixels_and_restore_all_recordings(work, sk
         assert (demo / "check/before" / name).read_bytes() == (demo / "check/restored" / name).read_bytes()
     with zipfile.ZipFile(demo / "kit/Extra/artifacts/Extra.zip") as archive:
         assert sorted(archive.namelist()) == ["Extra.dll", "Extra.json"]
+
+
+def example_table_should_find_the_value_edit_a_copy_and_check_the_change(work, skill, cli):
+    # Arrange
+    demo = work / "table example"
+    demo.mkdir()
+    guide = (skill / "references/example-table.md").read_text(encoding="utf-8")
+    commands = [block.split("```", 1)[0] for block in guide.split("```sh\n")[1:]]
+    environment = dict(os.environ, HOME=str(work), skill=str(skill), cli=str(cli),
+                       DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1")
+
+    # Act
+    result = subprocess.run(["bash", "-eu", "-o", "pipefail", "-c", "\n".join(commands)], cwd=demo,
+                            env=environment, capture_output=True, text=True)
+
+    # Assert
+    assert result.returncode == 0, result.stdout + result.stderr
+    for block in guide.split("```text\n")[1:]:
+        for line in block.split("```", 1)[0].splitlines():
+            assert line in result.stdout, (line, result.stdout)
+    image = (demo / "steps/rom.nes").read_bytes()
+    assert image[16 + 0x101] == 0x02 and (demo / "faster/rom.nes").read_bytes() == image
 
 
 def example_actor_window_should_keep_current_input_and_ignore_future_changes(work, skill, cli):
@@ -244,7 +270,15 @@ def typed_mod_should_use_only_offered_targets_and_test_in_a_fresh_copy(work, ski
     trial = (sys.executable, skill / "scripts/trial.py", game, mod, example / "trial")
     assert "approve-test" in run(*trial, success=False)
     assert not (example / "trial").exists()
-    assert "undo OK" in run(*trial, "--approve-test")
+    output = run(*trial, "--approve-test")
+    assert "undo OK" in output
+    assert "RESULT: changed" in output and "Stop editing" in output, output
+    assert "already installed and played the mod in a separate test copy" in output, output
+    assert (example / "trial/source/Step.json").read_bytes() == (mod / "Step.json").read_bytes()
+    assert (example / "trial/source/Gameplay.cs").exists()
+    with zipfile.ZipFile(example / "trial/Step.zip") as tested:
+        assert sorted(tested.namelist()) == ["Step.dll", "Step.json"]
+    assert f"ZIP {example / 'trial/Step.zip'}" in output, output
     assert not list(game.rglob("trusted-mods.txt"))
     assert not list((example / "trial").rglob("trusted-mods.txt"))
     assert "exists" in run(*trial, "--approve-test", success=False)
@@ -370,6 +404,84 @@ def action_preview_should_print_one_runnable_command_and_only_movement_data(work
     assert "if (dy > 0)" in (mod / "Gameplay.cs").read_text()
 
 
+def move_should_report_which_observed_choices_the_condition_changes(work, skill, cli):
+    # Arrange
+    game = work / "guarded rows"
+    target = position_samples(game, cli)
+    (game / "choices.tsv").write_text(
+        "Decision\tFrame\tEntryX\tEntryY\tOtherX\tOtherY\tResultHex\tPossibleEffect\tIndex\n"
+        "Select\t10\t12\t5\t10\t5\t01\tDecreaseX\t1\n"
+        "Select\t11\t20\t5\t10\t5\t01\tDecreaseX\t2\n"
+        "Select\t12\t11\t8\t10\t5\t01\tDecreaseX\t3\n"
+        "Select\t13\t9\t5\t10\t5\t02\tIncreaseX\t1\n"
+        "Select\t14\t8\t5\t10\t5\t01\tDecreaseX\t2\n")
+    tool = (sys.executable, skill / "scripts/mod.py", "move", game)
+
+    # Act
+    preview = run(*tool, work / "Unused")
+    near = run(*tool, work / "Near", "away", "--when", "dy == 0 && Math.Abs(dx) <= 2")
+    touching = run(*tool, work / "Touching", "away", "--when", "dx == 0 && dy == 0")
+
+    # Assert
+    assert target in preview
+    assert "Other is the same position for every slot in each frame" in preview, preview
+    assert "changes 2 of 5 observed choices" in near, near
+    assert "10 1 12,5 10,5 2 0 DecreaseX -> IncreaseX" in near, near
+    assert "13 1 9,5 10,5 -1 0 IncreaseX -> DecreaseX" in near, near
+    assert "14 2" not in near.split("unchanged")[0], near
+    assert "Changed rows have dx from -1 to 2 and dy from 0 to 0" in near, near
+    code = (work / "Near/Gameplay.cs").read_text()
+    assert "bool otherIsRight = choice.Other.X > choice.Entry.X;" in code, code
+    assert "if (otherIsRight)" in code and "Do not edit" in near, near
+    assert "changes none of the 5 observed choices" in touching, touching
+    assert (work / "Touching/Gameplay.cs").exists()
+    assert "run move again" in touching and "delete" not in touching, touching
+
+
+def list_should_filter_number_targets_by_current_value(work, skill, cli):
+    # Arrange
+    game = work / "numbers"
+    position_samples(game, cli)
+    (game / "Gameplay/README.txt").write_text(
+        "pair.ram-5A1-5B1.u8.value-5/1 pair.ram-5A0-5B0.u8.value-1/1 amount.ram-18.u8.add-8/1 "
+        "amount.ram-30.u8.subtract-5/1 horizontal-action.ram-70-71/1")
+
+    # Act
+    five = run(sys.executable, skill / "scripts/mod.py", "list", game, work / "Lives", "--number", "5")
+    none = run(sys.executable, skill / "scripts/mod.py", "list", game, work / "Lives", "--number", "7")
+
+    # Assert
+    assert "pair.ram-5A1-5B1.u8.value-5/1" in five and "amount.ram-30.u8.subtract-5/1" in five, five
+    assert "value-1/1" not in five and "add-8" not in five and "horizontal-action" not in five, five
+    assert "--value N" in five, five
+    assert "No number target" in none, none
+
+
+def move_should_replace_its_own_mod_files_when_run_again(work, skill, cli):
+    # Arrange
+    game = work / "rerun"
+    position_samples(game, cli)
+    mod = work / "Rerun"
+    tool = (sys.executable, skill / "scripts/mod.py", "move", game, mod)
+    run(*tool, "away", "--when", "dy == 99")
+    (mod / "obj").mkdir()
+    (mod / "obj/stale.txt").write_text("old build")
+
+    # Act
+    run(*tool, "away", "--when", "dy == 1")
+    (work / "Foreign").mkdir()
+    (work / "Foreign/notes.txt").write_text("user file")
+    refused = run(sys.executable, skill / "scripts/mod.py", "move", game, work / "Foreign", "away",
+                  "--when", "dy == 1", success=False)
+
+    # Assert
+    code = (mod / "Gameplay.cs").read_text()
+    assert "if (!(dy == 1))" in code and "dy == 99" not in code, code
+    assert not (mod / "obj").exists()
+    assert "empty" in refused, refused
+    assert (work / "Foreign/notes.txt").read_text() == "user file"
+
+
 def packaged_cli_should_build_a_standalone_genesis_project(work, cli):
     image = bytearray(1024)
     image[:8] = bytes.fromhex("00fffe00 00000200")
@@ -455,6 +567,7 @@ if __name__ == "__main__":
         compare_should_locate_first_differences_and_require_exact_undo(scratch, bundle)
         if sys.platform.startswith("linux"):
             example_actor_window_should_keep_current_input_and_ignore_future_changes(scratch, bundle, tool)
+            example_table_should_find_the_value_edit_a_copy_and_check_the_change(scratch, bundle, tool)
             example_table_edit_should_change_live_data_and_restore_clean_replay(scratch, bundle, tool)
             typed_mod_should_use_only_offered_targets_and_test_in_a_fresh_copy(scratch, bundle, tool)
             action_table_should_show_both_inputs_for_observed_positions(scratch, bundle, tool)
@@ -462,6 +575,9 @@ if __name__ == "__main__":
             action_conditions_should_set_direction_and_keep_unmatched_inputs(scratch, bundle, tool)
             action_move_should_use_one_condition_with_both_sides_and_ties(scratch, bundle, tool)
             action_preview_should_print_one_runnable_command_and_only_movement_data(scratch, bundle, tool)
+            move_should_report_which_observed_choices_the_condition_changes(scratch, bundle, tool)
+            move_should_replace_its_own_mod_files_when_run_again(scratch, bundle, tool)
+            list_should_filter_number_targets_by_current_value(scratch, bundle, tool)
             skill_example_should_build_change_pixels_and_restore_all_recordings(scratch, bundle, tool)
         packaged_cli_should_build_a_standalone_genesis_project(scratch, tool)
         packaged_mods_should_change_and_restore_a_replay(scratch, bundle, tool)
