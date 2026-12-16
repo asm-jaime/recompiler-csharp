@@ -45,6 +45,7 @@ public sealed partial class DendyConsole : IConsoleBus
     }
 
     public RecompiledMachine Cpu { get; }
+    internal ReadOnlySpan<byte> WorkRam => memory.WorkRam;
     public long Cycles { get; private set; } = 7;
     public int Frame { get; private set; }
     public byte PlayerOne { get; set; }

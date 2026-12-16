@@ -2,6 +2,28 @@ namespace NesRecompiler.Runtime;
 
 public sealed partial class RecompiledMachine
 {
+    public ReadOnlySpan<byte> InternalRamFrom(ushort address)
+    {
+        if (address >= 0x2000)
+        {
+            return [];
+        }
+        var offset = address & 0x7FF;
+        return bus switch
+        {
+            DendyConsole system => system.WorkRam[offset..],
+            NromBus memory => memory.WorkRam[offset..],
+            _ => []
+        };
+    }
+
+    public bool MatchesCopy(ushort address, ReadOnlySpan<byte> bytes) => InternalRamFrom(address).StartsWith(bytes);
+
+    public void ReportCopy(ushort pc, string match)
+    {
+        RuleCompleted?.Invoke(new RuleVisit(pc, -1, match, "RAM copy"));
+    }
+
     private bool HasRamBytes(ushort address, int count) => address switch
     {
         < 0x2000 => address + count <= 0x2000,

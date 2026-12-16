@@ -3,6 +3,7 @@ using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using NesRecompiler.Decoding;
+using NesRecompiler.Discovery;
 using NesRecompiler.Runtime;
 using NesRecompiler.Writing;
 
@@ -15,7 +16,9 @@ internal sealed class TraceCompiler
     public IRecompiledProgram Compile(NromCartridge cartridge, IReadOnlyList<Instruction> instructions,
         AssemblyLoadContext? context = null)
     {
-        var operations = instructions.DistinctBy(instruction => instruction.Opcode).OrderBy(i => i.Opcode).ToArray();
+        var copies = new CopyDiscovery(cartridge);
+        var operations = instructions.Concat(copies.CharacterOperations()).DistinctBy(instruction => instruction.Opcode)
+            .OrderBy(i => i.Opcode).ToArray();
         var declarations = operations.Select(instruction =>
         {
             var argument = instruction.HighOffset switch
@@ -41,7 +44,7 @@ internal sealed class TraceCompiler
             actions[instruction.Opcode] = type.GetMethod($"Run_{instruction.Opcode:X2}")!
                 .CreateDelegate<Action<RecompiledMachine, ushort>>(methods);
         }
-        return new TraceProgram(cartridge, instructions, actions);
+        return new TraceProgram(cartridge, instructions, actions, copies);
     }
 
     public IRecompiledProgram Compile(string source, AssemblyLoadContext? context = null)
@@ -66,17 +69,21 @@ internal sealed class TraceCompiler
         return assembly.GetType(name, throwOnError: true)!;
     }
 
-    private sealed class TraceProgram : IRecompiledProgram
+    private sealed class TraceProgram : IRecompiledProgram, ICopiedCodeTrace
     {
         private readonly record struct Call(Action<RecompiledMachine, ushort> Run, ushort Operand);
         private readonly Call[] calls;
         private readonly Dictionary<(int Offset, int NextBank), Call> split = [];
         private readonly NromCartridge cartridge;
+        private readonly CopyDiscovery copies;
+        private readonly Action<RecompiledMachine, ushort>[] methods;
 
         public TraceProgram(NromCartridge cartridge, IReadOnlyList<Instruction> instructions,
-            Action<RecompiledMachine, ushort>[] actions)
+            Action<RecompiledMachine, ushort>[] actions, CopyDiscovery discovery)
         {
             this.cartridge = cartridge;
+            copies = discovery;
+            methods = actions;
             calls = new Call[cartridge.HasBankedProgram switch
             {
                 true => cartridge.ProgramRom.Length,
@@ -101,6 +108,26 @@ internal sealed class TraceCompiler
             }
         }
 
+        public CopiedRoutine? StepCopy(RecompiledMachine machine)
+        {
+            if (copies.Find(machine) is not { } copy)
+            {
+                return null;
+            }
+            var pc = machine.ProgramCounter;
+            var instruction = copy.Instructions[pc];
+            if (instruction.Operation == Operation.JumpIndirect)
+            {
+                machine.JumpThroughRam();
+            }
+            else
+            {
+                methods[instruction.Opcode](machine, instruction.Operand);
+            }
+            machine.ReportCopy(pc, copy.Names[pc]);
+            return copy;
+        }
+
         public void Step(RecompiledMachine machine)
         {
             machine.RequireImage(cartridge.ImageSha256);
@@ -110,7 +137,10 @@ internal sealed class TraceCompiler
             }
             if (machine.ProgramCounter < 0x8000)
             {
-                machine.StepRamRoutine();
+                if (StepCopy(machine) is null)
+                {
+                    machine.StepRamRoutine();
+                }
                 return;
             }
             var index = cartridge.HasBankedProgram switch

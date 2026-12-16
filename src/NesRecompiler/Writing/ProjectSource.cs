@@ -19,7 +19,12 @@ public sealed class ProjectSource
         var files = new Dictionary<string, string>();
         var banked = cartridge.HasBankedProgram;
         var pages = writer.Pages(compilation.Instructions, banked);
-        files["RecompiledProgram.cs"] = writer.Main(pages.Select(page => page.Key), cartridge.ImageSha256, banked);
+        files["RecompiledProgram.cs"] = writer.Main(pages.Select(page => page.Key), cartridge.ImageSha256, banked,
+            copies: map.RamCode.Count > 0);
+        if (map.RamCode.Count > 0)
+        {
+            WriteCopies(files, map);
+        }
 
         var owners = new Dictionary<Instruction, string>();
         var locations = new Dictionary<Instruction, string>();
@@ -218,6 +223,48 @@ public sealed class ProjectSource
             return null;
         }
         return "Ports." + register;
+    }
+
+    private void WriteCopies(Dictionary<string, string> files, ExecutionMap map)
+    {
+        var rows = new List<string> { "RAM\tMatchingOffset\tOperation\tEntry\tVisits\tRegion\tSource" };
+        var lines = new List<string>
+        {
+            "    private void StepRam(RecompiledMachine machine)",
+            "    {",
+            "        switch (machine.ProgramCounter)",
+            "        {"
+        };
+        var guards = new List<string>();
+        var routines = map.RamCode.Keys.Select(key => key.Routine).Distinct()
+            .OrderBy(copy => copy.Start).ThenBy(copy => copy.Region, StringComparer.Ordinal)
+            .ThenBy(copy => copy.Instructions[copy.Start].ProgramOffset);
+        var header = PartialHeader.Count(character => character == '\n') + 1;
+        foreach (var copy in routines)
+        {
+            var guard = $"Matches_{copy.Start:X4}_{copy.Region}_{copy.Instructions[copy.Start].ProgramOffset:X5}";
+            var bytes = string.Join(", ", copy.Bytes.ToArray().Select(value => $"0x{value:X2}"));
+            guards.Add($"    private bool {guard}(RecompiledMachine machine) => machine.MatchesCopy(0x{copy.Start:X4}, [{bytes}]);");
+            foreach (var (pc, instruction) in copy.Instructions)
+            {
+                lines.Add($"            case 0x{pc:X4} when {guard}(machine):");
+                var operation = instruction.Operation switch
+                {
+                    Operation.JumpIndirect => "machine.JumpThroughRam();",
+                    _ => operations.Write(instruction)
+                };
+                lines.Add($"                {operation}");
+                var visits = map.RamCode.GetValueOrDefault((copy, pc));
+                rows.Add($"{pc:X4}\t{instruction.ProgramOffset:X5}\t{instruction.Operation}\t{copy.Start:X4}\t{visits}\t{copy.Region}\tRecompiled/Ram.cs:{header + lines.Count}");
+                lines.Add($"                machine.ReportCopy(0x{pc:X4}, \"{copy.Names[pc]}\");");
+                lines.Add("                return;");
+            }
+        }
+        lines.Add("        }");
+        lines.Add("        machine.StepRamRoutine();");
+        lines.Add("    }");
+        files["Recompiled/Ram.cs"] = Partial(lines.Concat(guards));
+        files["ram-code.tsv"] = string.Join(Environment.NewLine, rows);
     }
 
     private const string PartialHeader = """

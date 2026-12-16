@@ -22,8 +22,13 @@ internal sealed class ProgramWriter
         }).OrderBy(page => page.Key).ToArray();
     }
 
-    public string Main(IEnumerable<int> pages, string imageSha256, bool banked, string methods = "")
+    public string Main(IEnumerable<int> pages, string imageSha256, bool banked, string methods = "", bool copies = false)
     {
+        var ram = copies switch
+        {
+            true => "StepRam(machine);",
+            false => "machine.StepRamRoutine();"
+        };
         var key = banked switch
         {
             true => "machine.ProgramOffset(0)",
@@ -45,7 +50,7 @@ internal sealed class ProgramWriter
                     }
                     if (machine.ProgramCounter < 0x8000)
                     {
-                        machine.StepRamRoutine();
+                        {{ram}}
                         return;
                     }
 

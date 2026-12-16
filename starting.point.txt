@@ -30,6 +30,18 @@ What to change
   require a target in mapped PRG. Keep both timed pointer reads including
   page wrap. Coverage lists RAM indirect jump separately from RAM jump.
   Count those visits separately from recovered gameplay.
+
+  CopyDiscovery compares live internal RAM with PRG and CHR bytes during
+  --trace. Follow contiguous decoded instructions through a return or jump.
+  Require branch destinations at instruction boundaries within the copy.
+  Permit calls to PRG, indirect exits through PRG and a copied self jump.
+  The generated Recompiled/Ram.cs checks the entire sequence before each
+  timed instruction. ram-code.tsv lists the CPU address, matching offset
+  and region, discovery visits and generated line. Identical bytes can
+  occur at multiple offsets. A match alone does not establish which bank
+  supplied the bytes. RAM copy coverage counts timed instructions. Calls
+  into PRG use the current mapping. New copies require another trace.
+
   ram-audio.tsv records absolute STA to an APU register followed by RTS in
   internal or cartridge RAM. Check the live bytes and destination on each use. The return
   is a separate timed step. Coverage leaves PRG blank for these device writes.

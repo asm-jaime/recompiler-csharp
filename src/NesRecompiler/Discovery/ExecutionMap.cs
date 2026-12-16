@@ -67,6 +67,7 @@ public sealed partial class ExecutionMap
     internal NromCartridge Cartridge => cartridge;
     internal Dictionary<(ushort Origin, ushort Target, int Offset), long> RamJumps { get; } = [];
     internal Dictionary<(ushort Origin, ushort Port), long> RamAudio { get; } = [];
+    internal Dictionary<(CopiedRoutine Routine, ushort Pc), long> RamCode { get; } = [];
     internal Instruction? FixedInstruction(ushort address)
     {
         if (cartridge.HasBankedProgram || address < 0x8000 ||
@@ -343,12 +344,17 @@ public sealed partial class ExecutionMap
                 map.current = null;
                 map.loaded = null;
                 map.Actors.Interrupt();
-                if (machine.StepRamRoutine() is { } port)
+                if (program is ICopiedCodeTrace trace && trace.StepCopy(machine) is { } copy)
+                {
+                    var site = (copy, pc);
+                    map.RamCode[site] = map.RamCode.GetValueOrDefault(site) + 1;
+                }
+                else if (machine.StepRamRoutine() is { } port)
                 {
                     var write = (pc, port);
                     map.RamAudio[write] = map.RamAudio.GetValueOrDefault(write) + 1;
                 }
-                else if (map.console.Peek(pc) is 0x4C or 0x6C)
+                if (machine.ProgramCounter >= 0x8000 && map.console.Peek(pc) is 0x4C or 0x6C)
                 {
                     var jump = (pc, machine.ProgramCounter, machine.ProgramOffset(0));
                     map.RamJumps[jump] = map.RamJumps.GetValueOrDefault(jump) + 1;

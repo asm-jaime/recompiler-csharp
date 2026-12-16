@@ -167,9 +167,13 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
         return candidates;
     }
 
-    private Instruction? DecodeAt(ushort address, int offset, int? nextBank)
+    internal Instruction? DecodeCopy(ushort address, int offset, ReadOnlyMemory<byte> source) =>
+        DecodeAt(address, offset, null, source);
+
+    private Instruction? DecodeAt(ushort address, int offset, int? nextBank, ReadOnlyMemory<byte>? copy = null)
     {
-        var opcode = cartridge.ProgramRom.Span[offset];
+        var bytes = (copy ?? cartridge.ProgramRom).Span;
+        var opcode = bytes[offset];
         (Operation Operation, AddressMode Mode)? decoded = opcode switch
         {
             0x00 => (Operation.Break, AddressMode.Implied),
@@ -426,6 +430,10 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
         var (operation, mode) = instruction;
         int Resolve(int displacement)
         {
+            if (copy.HasValue)
+            {
+                return offset + displacement;
+            }
             if (nextBank is not int start)
             {
                 return cartridge.ProgramOffset((ushort)(address + displacement));
@@ -444,17 +452,18 @@ internal sealed class InstructionDecoder(NromCartridge cartridge)
         }
 
         var wide = mode is AddressMode.Absolute or AddressMode.AbsoluteX or AddressMode.AbsoluteY or AddressMode.Indirect;
-        if (address == 0xFFFF || (wide && address == 0xFFFE))
+        if (address == 0xFFFF || (wide && address == 0xFFFE) ||
+            copy.HasValue && (offset + 1 >= bytes.Length || wide && offset + 2 >= bytes.Length))
         {
             return null;
         }
         var low = Resolve(1);
-        ushort operand = cartridge.ProgramRom.Span[low];
+        ushort operand = bytes[low];
         location = location with { OperandOffset = low };
         if (wide)
         {
             var high = Resolve(2);
-            operand |= (ushort)(cartridge.ProgramRom.Span[high] << 8);
+            operand |= (ushort)(bytes[high] << 8);
             location = location with { HighOffset = high };
         }
         return new Instruction(location, operation, operand, opcode, mode);
