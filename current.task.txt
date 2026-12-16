@@ -4,6 +4,52 @@ STATUS  2026-12-16. Research build. Release deferred. No tag, push or live insta
   Qwen4 can complete some basic mods. General independent discovery remains open.
   Six expert changes and a known patch replay are different tests from blind Qwen4 runs.
 
+Review and fixed sandbox, 2026-12-16 evening
+  Root cause of most earlier Qwen4 failures: the OpenCode permission rules in the
+  trial runner denied every edit and write call (0 of 50 succeeded in about 30 runs),
+  every piped or chained shell command and mkdir and ls. 365 bash calls were denied.
+  head and tail were blocked, so the model read whole files and filled its context.
+  Skill revisions C to G were shaped around that bug ("script writes code").
+  The fix keeps bwrap as the only boundary and allows every OpenCode tool. A smoke
+  run proved write, edit, pipes and mkdir work and that writes outside mod/, scratch/
+  and game/bin/ fail as read-only. Runners are artifacts/qwen-trial/runner2.py,
+  artifacts/qwen-color/runner2.py and artifacts/qwen-motion/runner2.py. The harness,
+  clean games, judges and every run are kept under artifacts/ (ignored by Git).
+  The Codex configuration loads ~/.codex/CAVEMAN.md, so Codex wrote the skill in a
+  telegraphic style. Skill text is now plain English. Tell Codex to write files in
+  plain sentences when it edits the skill.
+
+  Guard task, fixed sandbox, full passes by the unchanged judge
+    G skill (7a3b393b)            2 of 6
+    K skill (checkout at a11ee64) 0 of 3, every run spent 80 steps investigating
+    R  plain SKILL.md, move checks its condition, trial verdict       4 of 6
+    R2 R plus dx/dy range line and named direction code               1 of 6
+    R3 R2 plus rerunnable move, near defaults to 3 cells              4 of 6
+  R2 on other tasks: lives 1 of 3, color 1 of 3, enemy motion 0 of 3.
+  Typical failures: "near" with no distance or a wide one (the judge's far guard is
+  9 cells away), flipping guards that already move away, exploring generated code
+  instead of running the first command, wrong number target for lives.
+
+  R4 (commit 20279ee) adds a routing table with one first command and one worked
+  example per request type: movement choice (rules.md), number (example.md with
+  mod.py list --number), data table (example-table.md, new fixture), enemy speed
+  (example-motion.md, written by Codex in a worktree and merged). trial.py keeps the
+  tested ZIP and source in its test folder.
+  R4 results (skill ZIP 2677ba93), judged independently:
+    guards 5 of 6 full passes (one ran out of steps before a ZIP)
+    lives  3 of 3 (seven lives, no guard choice changed, 10 to 21 steps)
+    color  3 of 3 (all 2,273,280 pixels as expected, timing and audio equal, clean return)
+    enemy motion on the real game 0 of 3
+  Motion runs stalled at the first step: actors.py printed one line per sprite slot,
+  about 60 near-identical lines for three multi-tile enemies. Commit 0620314 adds a
+  summary by RAM address (player 009A, enemies 009C, 009D, 009E). flow.py 009C then
+  reaches the expert's table (0414 <- 02AD3 <- Table_02679) but lists eight candidate
+  tables, and the real game uses signed 8.8 velocity with a cap, where a larger byte
+  is slower. The fixture example has one hop and an unsigned step. Likely next tool:
+  a speed search that tries each candidate table byte in a private copy, measures the
+  target's position change over the window and keeps edits that speed up only the
+  requested actors. R5 (actors summary only) motion x3 is running.
+
 Open this skill attempt
   codex://threads/01a27ba4-24ed-7581-a5c7-532d9a6a0c5b
   codex resume 01a27ba4-24ed-7581-a5c7-532d9a6a0c5b
