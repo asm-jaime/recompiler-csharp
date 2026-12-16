@@ -129,7 +129,7 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
 
     private CopiedRoutine? CartridgeRoutine(RecompiledMachine machine, ushort pc)
     {
-        var ram = machine.VideoBytesFrom(pc);
+        var ram = machine.ExecutableRamFrom(pc);
         if (ram is not [0xB1, _, 0x60, ..])
         {
             return CartridgeTransfer(machine, pc);

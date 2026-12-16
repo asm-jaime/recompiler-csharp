@@ -1,28 +1,8 @@
 namespace NesRecompiler.Runtime;
 
-public sealed partial class DendyConsole
-{
-    internal ReadOnlySpan<byte> ExecutableRam => CanFetchProgramRam switch
-    {
-        true => ProgramRam.AsSpan(RamBase, 8192),
-        false => []
-    };
-}
-
 public sealed partial class RecompiledMachine
 {
-    public ReadOnlySpan<byte> VideoBytesFrom(ushort address)
-    {
-        if (address is >= 0x6000 and < 0x8000 && console is DendyConsole system)
-        {
-            var ram = system.ExecutableRam;
-            if (!ram.IsEmpty)
-            {
-                return ram[(address - 0x6000)..];
-            }
-        }
-        return InternalRamFrom(address);
-    }
+    public ReadOnlySpan<byte> VideoBytesFrom(ushort address) => ExecutableRamFrom(address);
 
     public bool MatchesVideoTransfer(ushort start, ReadOnlySpan<byte> template, ReadOnlySpan<ushort> loads)
     {

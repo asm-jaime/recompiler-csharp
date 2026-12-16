@@ -1,5 +1,14 @@
 namespace NesRecompiler.Runtime;
 
+public sealed partial class DendyConsole
+{
+    internal ReadOnlySpan<byte> ExecutableRam => CanFetchProgramRam switch
+    {
+        true => ProgramRam.AsSpan(RamBase, 8192),
+        false => []
+    };
+}
+
 public sealed partial class RecompiledMachine
 {
     public ReadOnlySpan<byte> InternalRamFrom(ushort address)
@@ -17,7 +26,20 @@ public sealed partial class RecompiledMachine
         };
     }
 
-    public bool MatchesCopy(ushort address, ReadOnlySpan<byte> bytes) => VideoBytesFrom(address).StartsWith(bytes);
+    public ReadOnlySpan<byte> ExecutableRamFrom(ushort address)
+    {
+        if (address is >= 0x6000 and < 0x8000 && console is DendyConsole system)
+        {
+            var ram = system.ExecutableRam;
+            if (!ram.IsEmpty)
+            {
+                return ram[(address - 0x6000)..];
+            }
+        }
+        return InternalRamFrom(address);
+    }
+
+    public bool MatchesCopy(ushort address, ReadOnlySpan<byte> bytes) => ExecutableRamFrom(address).StartsWith(bytes);
 
     public void ReportCopy(ushort pc, string match)
     {
