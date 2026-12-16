@@ -2,13 +2,13 @@ PACKAGING RETRORECOMPILER
 =========================
 
 skills/nes-recompiler/VERSION sets the CLI version, installer path and
-release tag. Use X.Y.Z in the file and vX.Y.Z for the tag. Keep the
-nes.gameplay/1 ABI independent of the application release number.
+release tag. Use X.Y.Z in the file and vX.Y.Z for the tag. Keep both
+nes.gameplay/1 and retro.gameplay/1 independent of the release number.
 
 With Python 3.9+ and the .NET 10 SDK, use a fresh destination.
   dotnet test -c Release
-  python3 release/package.py artifacts/v1.0.1 --tag v1.0.1
-  python3 tests.e2e/verify-release.py artifacts/v1.0.1
+  python3 release/package.py artifacts/v2.0.0 --tag v2.0.0
+  python3 tests.e2e/verify-release.py artifacts/v2.0.0
 
 Run the verifier on both Windows x64 and Linux x64. It checks all ZIPs,
 installs the host CLI offline, tests refusal to overwrite and refusal of
@@ -18,11 +18,12 @@ profile, checks for a generated rule and builds the standalone game.
 The two skill templates change an instruction result and input mask.
 The verifier also checks RAM differences, instruction lookups, the
 standalone mod release script, both no-mods launchers and undo.
-Linux also runs the extracted skill's references/example.md in a fresh
-folder with Bash, zip, Python 3 and the SDK. It checks the typed DLL,
-visible color change, unchanged clock and five identical files after undo.
-Separate action tests compile a rule and call it with both directions.
-No game assets or machine trust files belong in the packages.
+Linux also runs the extracted skill's number, data table and enemy motion
+examples in fresh folders with Bash, zip, Python 3 and the SDK. It checks
+the typed DLL, visible changes and exact replay restoration after undo.
+Separate tests check movement choices and compile a rule to call it with
+both directions. Inspect all three archives for ROMs, recordings, saves,
+transcripts, trust files and other private game data before tagging.
 
 For a local agent test, extract nes-recompiler-skill.zip into a fresh
 skills folder. From nes-recompiler/ run scripts/install.py with Python.
@@ -33,6 +34,9 @@ directory intact. The Windows executable uses the .exe extension.
 
 The tag workflow publishes only after both operating systems pass.
 Check the intended commit, clean working tree, tag and authorization
-before pushing a release. Verify the GitHub workflow, release listing
-and uploaded checksums before reporting successful publication.
+before pushing main and then the annotated tag. Follow the NES release
+workflow through the package, windows and publish jobs. Download all four
+assets into an empty folder. Run sha256sum --check checksums.txt there.
+Extract the Linux archive and check that ./nes-recompile --version prints
+2.0.0 before reporting successful publication.
 Keep generated games separate. Their command.release.sh includes the ROM.

@@ -1,5 +1,6 @@
 TASK  General NES modding with local Qwen4
-STATUS  2026-12-16. Research build. Release deferred. No tag, push or live install.
+STATUS  2026-12-16. The user requested v2.0.0 for testing while research continues.
+  The release candidate passed local verification. See the final step below.
   The old G task below is history. User requested broader discovery and changes.
   Qwen4 can complete some basic mods. General independent discovery remains open.
   Six expert changes and a known patch replay are different tests from blind Qwen4 runs.
@@ -805,25 +806,13 @@ Independent review and definition of done
     task separately before claiming the workflow generalizes.
 
 Final step  Publish v2.0.0
-  After the Qwen4 trials end by a pass or the stop rule in "Settle before
-  the baseline", item 4, and after independent verification, set
-  skills/nes-recompiler/VERSION to 2.0.0. This also versions the combined
-  CLI and installer. Keep nes.gameplay/1 and retro.gameplay/1 compatible.
-  Update README.md, NES.md, the release guide and the release notes in
-  .github/workflows/release.yml. Cover both console targets, editable
-  resources, typed mods, the revised skill and measured limitations.
-
-  Build and verify the final candidate in a fresh directory.
-    python3 release/package.py artifacts/v2.0.0 --tag v2.0.0
-    python3 tests.e2e/verify-release.py artifacts/v2.0.0
-
-  Check the release commit and package contents. Keep private games,
-  recordings, transcripts and trust files out. Push tag v2.0.0 on the
-  verified commit. Follow the GitHub workflow through Linux x64 and
-  Windows x64 verification and publication. Confirm the release page,
-  both CLI archives, nes-recompiler-skill.zip and checksums.txt. Verify
-  downloaded hashes and the installed CLI version. Record the release
-  URL, commit and results here before archiving the task.
+  The user requested publication of the current main branch on 2026-12-16.
+  All 448 Release tests passed in a fresh directory. Packaging, the release
+  verifier and inspection of the three archives passed. The release notes
+  report the independent R4 results. Enemy speed research continues separately.
+  Follow the NES release workflow through Linux, Windows and publication.
+  Verify the downloaded checksums and Linux CLI version, then record the
+  commit and release URL in resources.history/task.release-2.0.0.txt.
 
 END OF PLAN
 

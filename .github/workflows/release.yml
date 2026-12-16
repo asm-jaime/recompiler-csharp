@@ -63,17 +63,44 @@ jobs:
           sha256sum --check checksums.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
             --title "NES Recompiler $GITHUB_REF_NAME" *.zip checksums.txt --notes-file - <<EOF
-          Recompile your own supported NROM or MMC3 image into an editable C# game.
-          Choose the Linux x64 or Windows x64 CLI. Keep its Templates folder beside the executable.
+          ## What changed since v1.0.1
 
-          Release each mod from its own project with the skill's templates/command.release.sh.
-          Move an approved DLL and its JSON profile between mods/ and mods-disabled/ to toggle it.
-          Generated game releases include play-no-mods.bat and play-no-mods.sh for a single session
-          without gameplay DLLs. Existing nes.gameplay/1 mods remain compatible.
+          One nes-recompile command now turns supported NES, Famicom, Dendy and Sega Genesis
+          (Mega Drive) images into standalone C# projects. It detects iNES and SEGA headers.
+          Use --target nes or --target genesis for ambiguous images. NES support covers NROM
+          and selected MMC3 cartridges with Dendy timing. Genesis timing is approximate.
 
-          Extract nes-recompiler-skill.zip into your coding agent's skills directory for guided modding,
-          replay analysis and two nes.gameplay/1 examples. The skill can install the matching CLI.
+          - Use typed retro.gameplay/1 mods to change recovered values on both consoles.
+            Some NES games also expose movement choices and checks. Existing nes.gameplay/1 mods remain compatible.
+          - Trace a scene to see where the game uses a tile, which palette it selects and how it flips the tile.
+            Edit PNGs and palettes, then pack supported source edits into a new cartridge image.
+            Keep the original image for play.
 
-          Building games and mods needs the .NET 10 SDK. Windowed play needs SDL2.
-          See [installation, mapper support and limits](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md).
+          ## Try the revised NES skill
+
+          Extract nes-recompiler-skill.zip into your coding agent's skills directory.
+          [SKILL.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/skills/nes-recompiler/SKILL.md)
+          gives each request one first command and one runnable worked example.
+
+          - For movement choices, start with mod.py move and follow rules.md.
+          - For numbers such as starting lives, use mod.py list with --number and follow example.md.
+          - For data tables such as colors, use find.py with value and follow example-table.md.
+          - For enemy speed, start with actors.py and follow example-motion.md.
+
+          Run trial.py for a DLL or check.py for an edited copy. Both replay the same input,
+          verify that undo restores all five recording files byte for byte and report a RESULT line
+          at the end of the test. Check that the change matches your request.
+
+          ## Measured limits
+
+          An independent judge evaluated skill R4 with local Qwen4 35B (q4) through OpenCode.
+          It passed 5 of 6 guard behavior runs, 3 of 3 starting lives runs, 3 of 3 backdrop color
+          runs and 0 of 3 enemy rise speed runs on a real game. Speed changes in real games
+          still need a stronger agent or manual investigation.
+
+          ## Installation
+
+          Choose the Linux x64 or Windows x64 CLI and keep its Templates folder beside the executable.
+          The skill can also install the matching CLI. Building games and mods requires the .NET 10 SDK.
+          Windowed play requires SDL2. See the [getting started guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md).
           EOF

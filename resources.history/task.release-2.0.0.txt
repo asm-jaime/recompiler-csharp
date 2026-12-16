@@ -1,0 +1,20 @@
+TASK  Ship NES Recompiler v2.0.0
+STATUS  The release candidate passed local verification on 2026-12-16.
+
+The Linux and Windows packages now use one nes-recompile command for NES
+and Genesis. Both targets support typed retro.gameplay/1 mods, editable
+graphics and scene tracing. Existing nes.gameplay/1 mods remain compatible.
+The CLI, installer and NES skill share version 2.0.0.
+
+The skill pairs each request with a first command and a worked example.
+The replay tools report a RESULT line and verify undo. An independent
+judge evaluated skill R4 with local Qwen4 35B (q4) through OpenCode.
+It passed 5 of 6 guard behavior runs, 3 of 3 starting lives runs, 3 of 3
+backdrop color runs and 0 of 3 enemy rise speed runs on a real game.
+Speed changes in real games still need a stronger agent or manual work.
+
+All 448 Release tests passed in a fresh directory. The packager built both
+x64 CLI archives and the skill ZIP. The Linux verifier checked the offline
+installer, both standalone builds, mod examples, lookups and exact replay
+restoration. Inspection of all three archives found no ROMs, recordings,
+saves, transcripts, trust files or other private game data.

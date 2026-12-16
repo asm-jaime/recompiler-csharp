@@ -13,26 +13,29 @@ original ROM at launch and leaves it untouched.
 
 ## Recompile and play
 
-Use the .NET 10 SDK to build and SDL2 for windowed play. Run the commands
-below from the repository root with a fresh output folder, or download the
-[prebuilt NES tools](https://github.com/asm-jaime/recompiler-csharp/releases).
+Download [NES Recompiler 2.0.0](https://github.com/asm-jaime/recompiler-csharp/releases/tag/v2.0.0)
+for Linux or Windows x64. Extract the entire archive and keep `Templates/`
+beside the executable. Use the .NET 10 SDK to build games and SDL2 for windowed play.
 
-The current source and locally built archives use one command for both
-targets. `nes-recompile` detects iNES and SEGA headers. Put `--target nes`
+Version 2.0.0 brings both consoles to one command. `nes-recompile`
+detects iNES and SEGA headers. Put `--target nes`
 or `--target genesis` first if the header is ambiguous. Run
 `nes-recompile --target genesis --help` for inspection commands.
+Run these examples with the extracted command on your PATH and fresh output folders.
+To build from source, replace `nes-recompile` with
+`dotnet run --project src/NesRecompiler.Cli --` from the repository root.
 
 **NES** · NROM and selected MMC3 cartridges
 
 ```sh
-dotnet run --project src/NesRecompiler.Cli -- game.nes ../MyNesGame --trace 600
+nes-recompile game.nes ../MyNesGame --trace 600
 dotnet run -c Release --project ../MyNesGame -- game.nes --play
 ```
 
 **Genesis** · 68000 games, with approximate timing
 
 ```sh
-dotnet run --project src/GenesisRecompiler.Cli -- game.bin ../MyGenesisGame MyGame
+nes-recompile game.bin ../MyGenesisGame MyGame
 dotnet run -c Release --project ../MyGenesisGame -- game.bin
 ```
 
@@ -42,13 +45,31 @@ Edit the C# in `Recompiled/` and rebuild, or load a separate DLL without
 rebuilding the game. Only approve DLLs you trust. Launch with `--no-mods`
 to disable them.
 
-- **[Typed mods](resources.howto/howto.typed-mods.txt)** can change recovered amounts across consoles. Each image needs a compatible profile.
-- **[NES mods](resources.howto/howto.gameplay-mods.txt)** can change game rules and controller input. Open `resources/index.html` to find and edit sprites.
+- **[Typed mods](resources.howto/howto.typed-mods.txt)** use `retro.gameplay/1` to change values the compiler recovers on both consoles. Each image needs a compatible profile.
+- **[NES mods](resources.howto/howto.gameplay-mods.txt)** can change game rules and controller input. Existing `nes.gameplay/1` mods remain compatible.
 - **[Genesis mods](resources.howto/howto.genesis-gameplay-mods.txt)** can control player two or recolor sprites. Press F12 to export graphics and sounds for editing.
+
+### Trace a scene and edit its graphics
+
+In a traced [NES project](resources.howto/howto.change-png-resource.txt), open
+`resources/index.html` and pick a pixel to find its tile and palette. For
+[Genesis](resources.howto/howto.genesis-change-png-resource.txt), start with
+`resources/sources.txt` and the tile placements beside scripted screenshots.
+Both targets let you edit PNGs and pack supported source changes into a new
+cartridge image. Keep the original for play.
 
 ## AI agent skills
 
 Install the matching [skill folder](skills/) in your coding agent, or point
-it directly at the folder’s `SKILL.md`. Try this in a generated game project.
+it directly at the folder’s `SKILL.md`. The [NES skill](skills/nes-recompiler/SKILL.md)
+now pairs each request with a first command and a runnable example. Start with
+[movement choices](skills/nes-recompiler/references/rules.md),
+[numbers](skills/nes-recompiler/references/example.md),
+[data tables](skills/nes-recompiler/references/example-table.md) or
+[enemy speed](skills/nes-recompiler/references/example-motion.md).
+Both `trial.py` and `check.py` verify undo and report a `RESULT` line.
 
-> Find what controls movement speed. Make a reversible mod and compare the same replay with and without it.
+In [independent trials](NES.md#release-200), local Qwen4 passed all six
+starting lives and backdrop color runs. It passed none of the three enemy
+rise speed runs on a real game. Use a stronger agent or investigate speed
+changes manually.

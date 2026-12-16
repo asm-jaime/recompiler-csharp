@@ -4,9 +4,9 @@ Turn a supported NES, Famicom or Dendy image into a standalone, editable C# game
 The runtime targets Dendy timing. Support covers NROM and selected MMC3 cartridges.
 See [limits](#limits) before choosing a game. Supply your own cartridge image.
 
-## Combined command in local builds
+## One command for both consoles
 
-The current source also accepts Genesis / Mega Drive images. The command
+`nes-recompile` also accepts Genesis / Mega Drive images. The command
 detects iNES and SEGA headers even when the extension is misleading. Put
 `--target nes` or `--target genesis` first for ambiguous headers. Check
 the printed timing before comparing recordings. Genesis timing is approximate.
@@ -17,21 +17,50 @@ the printed timing before comparing recordings. Genesis timing is approximate.
 dotnet run -c Release --project /path/to/genesis -- /path/to/input.bin
 ```
 
-## Release 1.0.1
+## Release 2.0.0
 
-Release mods from their own projects with the skill's `templates/command.release.sh`.
-New games include dedicated launchers for playing without gameplay DLLs.
-Existing `nes.gameplay/1` mods remain compatible. See [gameplay mods](#gameplay-mods).
+Since 1.0.1, both CLI archives have gained Genesis support and
+[typed mods](https://github.com/asm-jaime/recompiler-csharp/blob/v2.0.0/resources.howto/howto.typed-mods.txt). Both consoles expose
+recovered values through `retro.gameplay/1`. Some NES games also expose
+movement choices and checks. Existing [`nes.gameplay/1` mods](#gameplay-mods)
+remain compatible.
 
-Use the [release archives](https://github.com/asm-jaime/recompiler-csharp/releases)
+To edit a scene, trace until it appears and open `resources/index.html`.
+Pick a pixel to find its tile and palette. Check `resources/graphics/uses.tsv`
+for other places the trace saw that tile. Edit a shared CHR sheet to change
+the source or a layer sheet to change only sprites or backgrounds.
+Use `--pack-cartridge` to save shared CHR edits to a new image.
+
+The revised NES skill pairs each request with one first command and a
+runnable example. Follow the full command in `SKILL.md` for your game.
+
+| Request | First command | Worked example |
+| --- | --- | --- |
+| Change a movement choice. | `mod.py move game mod` | [rules.md](https://github.com/asm-jaime/recompiler-csharp/blob/v2.0.0/skills/nes-recompiler/references/rules.md) |
+| Change a number such as starting lives. | `mod.py list game mod --number OLD` | [example.md](https://github.com/asm-jaime/recompiler-csharp/blob/v2.0.0/skills/nes-recompiler/references/example.md) |
+| Find a color in a data table. | `find.py game value HEX` | [example-table.md](https://github.com/asm-jaime/recompiler-csharp/blob/v2.0.0/skills/nes-recompiler/references/example-table.md) |
+| Investigate enemy rise speed. | `actors.py game scratch/base FIRST LAST Y --approve-test` | [example-motion.md](https://github.com/asm-jaime/recompiler-csharp/blob/v2.0.0/skills/nes-recompiler/references/example-motion.md) |
+
+Use `trial.py` for a mod DLL and `check.py` for an edited copy. Both verify
+that undo restores all five replay files byte for byte and print a `RESULT`
+line in the final report. Check the observed change against the request.
+
+An independent judge evaluated skill R4 with local Qwen4 35B (q4) through
+OpenCode. It passed 5 of 6 guard behavior runs, 3 of 3 starting lives runs,
+3 of 3 backdrop color runs and 0 of 3 enemy rise speed runs on a real game.
+Speed changes in real games still need a stronger agent or manual investigation.
+
+### Install the release
+
+Use the [release archives](https://github.com/asm-jaime/recompiler-csharp/releases/tag/v2.0.0)
 or a local release folder. Check the ZIP against `checksums.txt` using `sha256sum`
 or PowerShell `Get-FileHash`. Extract the entire archive into a new directory.
 
 | Archive | Contents |
 | --- | --- |
-| `nes-recompiler-linux-x64.zip` | Self-contained `nes-recompile` and project templates |
-| `nes-recompiler-win-x64.zip` | Self-contained `nes-recompile.exe` and project templates |
-| `nes-recompiler-skill.zip` | AI agent skill, installer, RAM and PRG lookups, two mod templates |
+| `nes-recompiler-linux-x64.zip` | This archive includes the self-contained `nes-recompile` command and project templates. |
+| `nes-recompiler-win-x64.zip` | This archive includes the self-contained `nes-recompile.exe` command and project templates. |
+| `nes-recompiler-skill.zip` | The NES skill includes the CLI installer, tracing and replay tools, mod templates and runnable examples. |
 
 From the extracted CLI folder on Linux, run the commands below. On Windows
 use `.\nes-recompile.exe` in PowerShell. Keep the output outside the extracted
