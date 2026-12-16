@@ -33,13 +33,15 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-81fd573, clean16 through clean18 and ram16. All 93 remaining
-     transfers outside PRG reproduced under 3425036. Start with
-     diagnostic.jsonl and groups.txt. Check the patched $0300 transfers
-     in ram16/4 and 5 against board wiring. See ram16/10 through 13
-     below. Handle the two patched JMP targets and the two relocated
-     reads without relaxing guards on other bytes. Preserve mapping
-     and exact variant identity across multiple discovery scripts.
+  1. See scan-f63bf3f, ram19, clean16 through clean18, clean20 and ram16.
+     Start with the 87 transfers in diagnostic.jsonl and groups.txt.
+     Check repeated writes to $2007 in cartridge RAM at $7F22 and
+     $7E82. See ram19/7F22 and 7E82. Investigate the dynamic $2006
+     and $2007 data in patch-3 and 4 so unseen controls can continue
+     safely through $040F. Keep complete guards on other copies.
+     Check board wiring in ram16/4 and 5 before following BRK
+     at $0035. Reproduce the mid-line enable of rendering in patch-3
+     on a synthetic fixture and check the first difference on frame 3.
      Verify menu slots separately in subgames.jsonl. Trace the frame
      513 video divergence in flow-9. Keep the interrupted paths.
      Check copy-1 after mode selection and copy-7 after cursor movement.
@@ -797,3 +799,90 @@ Turn decision, 2026-12-17
   and $8318 fetch at 10418888. Initial comparison rejected SuROM.
   Used private board13 profile for mapper 1 with 512 KiB PRG and no
   CHR ROM inferred by NesHawk. See 13/board/events.log. Wiring unverified.
+
+Guarded operand changes, 2026-12-17
+  0c9de4b. See ram19/red.log, red-repeat.log, red-many.log and
+  red-board.log. Failures at $0340 included a second retargeting,
+  same-page table change and 80 operands written twice before reuse.
+  Rejected altered opcodes, branches, stores, unknown originals and
+  unseen variants. See starting.point.txt. Comparator now matches the
+  SuROM profile inferred by NesHawk for legacy 512 KiB mapper 1 with
+  CHR RAM. Verified synthetic and real cold starts, no header edits.
+  See cores3.log and all3.log. 543 tests passed.
+
+  scan-0c9de4b, refresh19.py and ram19/target3.jsonl. Checked SHA-256
+  and paths for 2343 distinct images plus 291 others. No file changes.
+  843 rejected, 1500 compiled, 1448 completed boot, 1408 finished both
+  short runs, 963 responded visibly. 175 unmapped write warnings.
+  Of 93 prior transfers outside PRG, six reached 480 frames including
+  five visible responses. 87 transfers still stopped, two at a new PC.
+  Prior 27 paired builds regenerated once with identical C# and TSV.
+  Of 461 pending slot records on 13 images, 387 are advertised counts
+  only. No assumption about unique games or accessible slots.
+
+  patch-1 and 2 also reached $0340. Indexed read $0300 became $0399.
+  patch-3 and 4 switched the JMP at $040C between PRG and $040F.
+  See ram16/12/second.bin for the 521 byte body and 86 changed bytes.
+  patch-5 had no visible response. See patch-1 through 6/check19,
+  proof.json, short.json, report.json and ram19/compare.py. Matched
+  short trace picture metrics in 12 external replays. Against NesHawk
+  all 12 matched RAM, four matched pixels, eight passed the PCM check
+  including silence and none matched every selected event.
+
+  patch-3 frame 3 first differs at (186,164), palette 51 vs 14.
+  34 differing pixels, all on that scanline. See ram19/pixel/events.log.
+  CPU $8EB5 at PRG $00EB5 writes $18 to $2001 at cycle 83946, line 164
+  dot 185. Both runs wrote zero to $2005 at 83936 and 83940. First
+  selected event difference at $2004, cycle 98353 vs 98354.
+  See ram19/exit4 and exit5. Under declared mapper 0, writes $8800 and
+  $8000 reach $C1A2. RTS at $C6CB reads $34 from $01FF and zero from
+  $0100. NesHawk fetches BRK at $0035 on cycle 4481150 and vectors
+  to $C06F. Recompiler stops before BRK. Wiring unresolved.
+
+Shared copy instructions, 2026-12-17
+  f63bf3f. Stopped both clean19 builds when Roslyn reached 29 GB.
+  See ram19/red-share.log. 48 variants produced 48 mapped loads.
+  Each now maps to the same load. Verified separate rule identities,
+  all 48 values and refusal before the next store on unexpected edit.
+  See share.log and full-share.log. All 544 tests passed. Rebuilt CLI
+  and compatibility tool in Release. All six check20 pairs matched
+  check19 recordings, coverage and mapped visits. See comparison.json.
+
+  patch-3 and 4 clean20. Ram.cs shrank from 156854052 to 2541038
+  bytes and from 74548744 to 1261489. See patch20.py, ram19/show20.sh,
+  signal20.py, bound.py, pairs20.py and proof20.py. Played for 120
+  frames with Xvfb and dummy audio. Inspected 480, 3000 and 6000.
+  Round 1 at 480 and round 7 at 6000 on both travel scripts. At
+  3000 patch-3 returned to title. No claim of continuous progression.
+  Reset, unvisited modes, saves where applicable and rule proof pending.
+  All 6000 RAM frames matched NesHawk in each case. Only 1039 and
+  1161 matched pixels. First differences frames 3 and 132. First
+  selected event mismatch $2004 one cycle late in both. First PCM
+  differences frames 241 and 363. See signals.json and pcm.log.
+
+  See clean20/controls.json. Unseen $040F copies stopped patch-3 hold
+  and omit after 526 and 534 frames. In patch-4 the first pair stayed
+  paused. Both B paths stopped after 571 before planned input. Earlier
+  Up at 520 stopped after 535. Independent RAM matched every completed
+  frame. New bounded runs with inputs withheld from discovery verified
+  pause on patch-3 and steering on patch-4. Start at 492 froze road
+  scrolling. RAM first changed at 494, pixels at 497. At 525 $0200
+  was 15 vs 7. After Start at 510, Up at 520 changed car orientation
+  and road. At 534 $05 was 8 vs 4. Pixel change first at 523, one
+  frame earlier than independent. Score area unchanged in both pairs.
+
+  ram19/7F22 and 7E82. Independent mapper 4 probes saw JSR from
+  $C6C6 and $C6AA at PRG $1C6C6 and $1C6AA. Entry fetches at 98975
+  and 98967. Both wrote 32 immediate loads and absolute $2007 stores
+  followed by RTS into cartridge RAM. No exact 161 byte ROM match.
+
+  scan-f63bf3f, refresh20.py. Verified all paths, digests and 291
+  other files. Results identical to 0c9de4b. 27 prior projects matched
+  generated C# and TSV in match20. Two new external generations per
+  image for patch-3 and 4 matched source, maps, coverage and all five
+  recording files over 6000 frames. See play20/ram-code.tsv and
+  clean20/stages.json. 419911 and 199657 RAM rows at 360 and 394
+  locations. 4641747 and 4585383 timed copy visits. PRG fallback
+  61830583 and 61898059 visits. No pure rule recovery in these two.
+  127 evidence records, 29 reproducible images, 25 limited gameplay
+  checks passed, four blocked. Fully verified 0 of 2343.
