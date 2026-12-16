@@ -96,6 +96,13 @@ internal sealed partial class GameplayWriter
                 guide.Add("    Pass a Button for one probe. Probes gives the frames. A tie or missing result leaves the association open.");
                 guide.Add("    Evidence belongs to the recording. It cannot identify a later occupant or establish ownership.");
             }
+            if (files.ContainsKey($"{rules}/Transition.cs"))
+            {
+                guide.Add($"  {rules}/Transition.cs");
+                guide.Add("    Steps follows table[current] repeatedly. Count zero means 256 steps.");
+                guide.Add("    Implement Adjust in a separate partial class to change each successor.");
+                guide.Add($"    See {live}/TransitionAdapter.cs for the table and counter. Debug steps and hooks use timed code.");
+            }
             if (files.ContainsKey($"{rules}/Feedback.cs"))
             {
                 guide.Add($"  {rules}/Feedback.cs");

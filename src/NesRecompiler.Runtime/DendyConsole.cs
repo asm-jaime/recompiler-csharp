@@ -62,6 +62,13 @@ public sealed partial class DendyConsole : IConsoleBus
     public bool IrqAsserted => audio.Interrupt || memory.Mapper is Mmc3 { Interrupt: true };
     public string ImageSha256 => memory.ImageSha256;
     public int ProgramOffset(ushort address) => memory.ProgramOffset(address);
+
+    internal ReadOnlyMemory<byte> TransitionTable(ushort address)
+    {
+        ReadOnlyMemory<byte> source = data ?? original;
+        return source.Slice(ProgramOffset(address), 256);
+    }
+
     public bool TakeNmi() => picture.TakeNmi();
 
     public bool TakeDma(out byte page)
