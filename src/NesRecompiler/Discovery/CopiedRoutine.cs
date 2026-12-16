@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using NesRecompiler.Decoding;
 using NesRecompiler.Runtime;
 
@@ -8,20 +10,41 @@ public interface ICopiedCodeTrace
     CopiedRoutine? StepCopy(RecompiledMachine machine);
 }
 
-public sealed class CopiedRoutine(ushort start, string region, ReadOnlyMemory<byte> bytes, IReadOnlyDictionary<ushort, Instruction> instructions)
+public sealed record OperandPatch(Instruction Original, ushort Replacement);
+
+public sealed class CopiedRoutine(ushort start, string region, ReadOnlyMemory<byte> bytes,
+    IReadOnlyDictionary<ushort, Instruction> instructions, IReadOnlyList<OperandPatch>? patches = null)
 {
     public ushort Start { get; } = start;
     public string Region { get; } = region;
     public ReadOnlyMemory<byte> Bytes { get; } = bytes;
     public IReadOnlyDictionary<ushort, Instruction> Instructions { get; } = instructions;
-    public IReadOnlyDictionary<ushort, string> Names { get; } = instructions.ToDictionary(item => item.Key,
-        item => $"RAM_{item.Key:X4}_Match_{region}_{item.Value.ProgramOffset:X5}");
+    public IReadOnlyList<OperandPatch> Patches { get; } = patches ?? [];
+    public string Variant { get; } = patches switch
+    {
+        { Count: > 0 } => "_Patch_" + Convert.ToHexString(SHA256.HashData(bytes.Span)),
+        _ => ""
+    };
+    private IReadOnlyDictionary<ushort, string>? names;
+    public IReadOnlyDictionary<ushort, string> Names => names ??= Instructions.ToDictionary(item => item.Key,
+        item => $"RAM_{item.Key:X4}_Match_{Region}_{item.Value.ProgramOffset:X5}{Variant}");
 }
 
 public sealed class CopyDiscovery(NromCartridge cartridge)
 {
     private readonly Dictionary<ushort, List<CopiedRoutine>> routines = [];
     private readonly InstructionDecoder decoder = new(cartridge);
+    private readonly ConditionalWeakTable<RecompiledMachine, RamWriteHistory> histories = new();
+    private RecompiledMachine? observed;
+
+    public void ObserveWrites(RecompiledMachine machine)
+    {
+        if (observed != machine)
+        {
+            histories.GetValue(machine, cpu => new RamWriteHistory(cpu));
+            observed = machine;
+        }
+    }
 
     public IEnumerable<Instruction> CharacterOperations()
     {
@@ -42,6 +65,16 @@ public sealed class CopyDiscovery(NromCartridge cartridge)
     }
 
     public CopiedRoutine? Find(RecompiledMachine machine)
+    {
+        var copy = Identify(machine);
+        if (copy is not null && copy.Start == machine.ProgramCounter && histories.TryGetValue(machine, out var history))
+        {
+            history.Remember(copy, machine.Cycles);
+        }
+        return copy;
+    }
+
+    private CopiedRoutine? Identify(RecompiledMachine machine)
     {
         var pc = machine.ProgramCounter;
         if (routines.TryGetValue(pc, out var known))
@@ -73,8 +106,12 @@ public sealed class CopyDiscovery(NromCartridge cartridge)
         {
             return null;
         }
-        var copy = Match(pc, ram, prefix, "PRG", cartridge.ProgramRom) ??
-            Match(pc, ram, prefix, "CHR", cartridge.CharacterRom);
+        var copy = Match(pc, ram, ram[..prefix], "PRG", cartridge.ProgramRom) ??
+            Match(pc, ram, ram[..prefix], "CHR", cartridge.CharacterRom);
+        if (copy is null && prefix == 5 && histories.TryGetValue(machine, out var history))
+        {
+            copy = MatchPatched(pc, ram, prefix, history);
+        }
         if (copy is not null)
         {
             foreach (var address in copy.Instructions.Keys)
@@ -90,17 +127,58 @@ public sealed class CopyDiscovery(NromCartridge cartridge)
         return copy;
     }
 
-    private CopiedRoutine? Match(ushort start, ReadOnlySpan<byte> ram, int prefix, string region, ReadOnlyMemory<byte> source)
+    private CopiedRoutine? MatchPatched(ushort start, ReadOnlySpan<byte> ram, int prefix, RamWriteHistory history)
+    {
+        if (history.LastEntry(start) is { } prior)
+        {
+            var source = prior.Region switch
+            {
+                "PRG" => cartridge.ProgramRom,
+                _ => cartridge.CharacterRom
+            };
+            var offset = prior.Instructions[start].ProgramOffset;
+            var original = source.Span.Slice(offset, prior.Bytes.Length);
+            if (history.Revise(prior, original, ram[..original.Length]) is { } revised)
+            {
+                return revised;
+            }
+        }
+        foreach (var original in history.Prefixes(start, prefix))
+        {
+            var copy = Match(start, ram, original, "PRG", cartridge.ProgramRom, history) ??
+                Match(start, ram, original, "CHR", cartridge.CharacterRom, history);
+            if (copy is not null)
+            {
+                return copy;
+            }
+        }
+        return null;
+    }
+
+    private CopiedRoutine? Match(ushort start, ReadOnlySpan<byte> ram, ReadOnlySpan<byte> prefix, string region,
+        ReadOnlyMemory<byte> source, RamWriteHistory? history = null)
     {
         var search = 0;
-        while (source.Span[search..].IndexOf(ram[..prefix]) is >= 0 and var match)
+        while (source.Span[search..].IndexOf(prefix) is >= 0 and var match)
         {
             var offset = search + match;
             var body = new Dictionary<ushort, Instruction>();
-            var length = Recover(start, ram, source, offset, body);
-            if (length >= prefix)
+            var candidate = ram;
+            if (history is not null)
             {
-                return new CopiedRoutine(start, region, source.Slice(offset, length), body);
+                candidate = source.Span.Slice(offset, Math.Min(ram.Length, source.Length - offset));
+            }
+            var length = Recover(start, candidate, source, offset, body);
+            if (length >= prefix.Length)
+            {
+                if (history is null)
+                {
+                    return new CopiedRoutine(start, region, source.Slice(offset, length), body);
+                }
+                if (history.Patched(start, region, candidate[..length], ram[..length], body) is { } patched)
+                {
+                    return patched;
+                }
             }
             search = offset + 1;
         }

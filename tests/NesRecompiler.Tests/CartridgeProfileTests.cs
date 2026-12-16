@@ -3,6 +3,25 @@ namespace NesRecompiler.Tests;
 public sealed class CartridgeProfileTests
 {
     [Test]
+    public void comparator_should_expect_surom_for_legacy_mapper_one_with_512_kib_prg_and_chr_ram()
+    {
+        // Arrange
+        var profile = new CartridgeProfile();
+        var large = new byte[16 + 512 * 1024];
+        Convert.FromHexString("4E45531A20001000").CopyTo(large, 0);
+        var small = large[..(16 + 256 * 1024)];
+        small[4] = 16;
+
+        // Act
+        var largeBoard = profile.Board(large);
+        var smallBoard = profile.Board(small);
+
+        // Assert
+        Assert.That(largeBoard, Is.EqualTo("SuROM"));
+        Assert.That(smallBoard, Is.EqualTo("SxROM"));
+    }
+
+    [Test]
     public void comparator_should_check_the_actual_board_for_each_supported_mapper()
     {
         // Arrange

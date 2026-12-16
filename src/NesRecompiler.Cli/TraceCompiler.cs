@@ -131,6 +131,7 @@ internal sealed class TraceCompiler
         public void Step(RecompiledMachine machine)
         {
             machine.RequireImage(cartridge.ImageSha256);
+            copies.ObserveWrites(machine);
             if (machine.TryEnterInterrupt())
             {
                 return;

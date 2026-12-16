@@ -227,7 +227,17 @@ public sealed class ProjectSource
 
     private void WriteCopies(Dictionary<string, string> files, ExecutionMap map)
     {
-        var rows = new List<string> { "RAM\tMatchingOffset\tOperation\tEntry\tVisits\tRegion\tSource" };
+        var patches = new List<string> { "RAM\tMatchingOffset\tOriginal\tReplacement\tEntry\tRegion\tVariant" };
+        var hasPatches = map.RamCode.Keys.Any(key => key.Routine.Patches.Count != 0);
+        string Variant(string value)
+        {
+            if (hasPatches)
+            {
+                return "\t" + value;
+            }
+            return "";
+        }
+        var rows = new List<string> { "RAM\tMatchingOffset\tOperation\tEntry\tVisits\tRegion\tSource" + Variant("Variant") };
         var lines = new List<string>
         {
             "    private void StepRam(RecompiledMachine machine)",
@@ -237,13 +247,18 @@ public sealed class ProjectSource
         };
         var guards = new List<string>();
         var routines = map.RamCode.Keys.Select(key => key.Routine)
-            .DistinctBy(copy => (copy.Start, copy.Region, copy.Instructions[copy.Start].ProgramOffset))
+            .DistinctBy(copy => (copy.Start, copy.Region, copy.Instructions[copy.Start].ProgramOffset, copy.Variant))
             .OrderBy(copy => copy.Start).ThenBy(copy => copy.Region, StringComparer.Ordinal)
-            .ThenBy(copy => copy.Instructions[copy.Start].ProgramOffset);
+            .ThenBy(copy => copy.Instructions[copy.Start].ProgramOffset).ThenBy(copy => copy.Variant, StringComparer.Ordinal);
         var header = PartialHeader.Count(character => character == '\n') + 1;
         foreach (var copy in routines)
         {
-            var guard = $"Matches_{copy.Start:X4}_{copy.Region}_{copy.Instructions[copy.Start].ProgramOffset:X5}";
+            var guard = $"Matches_{copy.Start:X4}_{copy.Region}_{copy.Instructions[copy.Start].ProgramOffset:X5}{copy.Variant}";
+            foreach (var patch in copy.Patches)
+            {
+                var code = patch.Original;
+                patches.Add($"{code.Address:X4}\t{code.ProgramOffset:X5}\t{code.Operand:X4}\t{patch.Replacement:X4}\t{copy.Start:X4}\t{copy.Region}\t{copy.Variant}");
+            }
             var bytes = string.Join(", ", copy.Bytes.ToArray().Select(value => $"0x{value:X2}"));
             guards.Add($"    private bool {guard}(RecompiledMachine machine) => machine.MatchesCopy(0x{copy.Start:X4}, [{bytes}]);");
             foreach (var (pc, instruction) in copy.Instructions)
@@ -256,7 +271,7 @@ public sealed class ProjectSource
                 };
                 lines.Add($"                {operation}");
                 var visits = map.RamCode.GetValueOrDefault((copy, pc));
-                rows.Add($"{pc:X4}\t{instruction.ProgramOffset:X5}\t{instruction.Operation}\t{copy.Start:X4}\t{visits}\t{copy.Region}\tRecompiled/Ram.cs:{header + lines.Count}");
+                rows.Add($"{pc:X4}\t{instruction.ProgramOffset:X5}\t{instruction.Operation}\t{copy.Start:X4}\t{visits}\t{copy.Region}\tRecompiled/Ram.cs:{header + lines.Count}{Variant(copy.Variant)}");
                 lines.Add($"                machine.ReportCopy(0x{pc:X4}, \"{copy.Names[pc]}\");");
                 lines.Add("                return;");
             }
@@ -266,14 +281,18 @@ public sealed class ProjectSource
         lines.Add("    }");
         files["Recompiled/Ram.cs"] = Partial(lines.Concat(guards));
         files["ram-code.tsv"] = string.Join(Environment.NewLine, rows);
+        if (hasPatches)
+        {
+            files["ram-patches.tsv"] = string.Join(Environment.NewLine, patches);
+        }
         if (map.RamTraces.Count > 0)
         {
-            var traces = new List<string> { "Trace\tRAM\tRegion\tMatchingOffset\tVisits\tEntry" };
+            var traces = new List<string> { "Trace\tRAM\tRegion\tMatchingOffset\tVisits\tEntry" + Variant("Variant") };
             for (var index = 0; index < map.RamTraces.Count; index++)
             {
                 foreach (var ((copy, pc), visits) in map.RamTraces[index])
                 {
-                    traces.Add($"{index + 1}\t{pc:X4}\t{copy.Region}\t{copy.Instructions[pc].ProgramOffset:X5}\t{visits}\t{copy.Start:X4}");
+                    traces.Add($"{index + 1}\t{pc:X4}\t{copy.Region}\t{copy.Instructions[pc].ProgramOffset:X5}\t{visits}\t{copy.Start:X4}{Variant(copy.Variant)}");
                 }
             }
             files["ram-traces.tsv"] = string.Join(Environment.NewLine, traces);

@@ -49,6 +49,18 @@ What to change
   trace supplies PRG recovery, scenes and primary visits. ram-traces.tsv
   lists extra visits in command order. Keep new test inputs withheld.
 
+  For copies with changed operands the trace records distinct CPU writes
+  in internal RAM per cold boot. Before accepting a patch, require a prior
+  matching sequence at one point in time or an earlier execution of the
+  guarded copy followed by observed writes. Retain the last two distinct
+  writes per byte. Allow immediate LDA, absolute or indexed LDA relocated
+  into RAM and direct JMP to PRG from PRG or the next instruction. Keep
+  opcode, branch, store and skipped data bytes exact. The full patched
+  span gets a separate guard and SHA-256 variant. ram-patches.tsv records
+  original and replacement operands with their template offsets. Join
+  ram-code.tsv and ram-traces.tsv by variant as well as location. An
+  unseen version still requires discovery. These paths remain timed.
+
   ram-audio.tsv records absolute STA to an APU register followed by RTS in
   internal or cartridge RAM. Check the live bytes and destination on each use. The return
   is a separate timed step. Coverage leaves PRG blank for these device writes.

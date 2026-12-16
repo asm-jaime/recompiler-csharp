@@ -16,7 +16,12 @@ public sealed class CartridgeProfile
         switch (mapper)
         {
             case 0: return "NROM";
-            case 1: return "SxROM";
+            case 1:
+                if ((image[7] & 12) != 8 && image[4] == 32 && image[5] == 0)
+                {
+                    return "SuROM";
+                }
+                return "SxROM";
             case 2: return "UxROM";
             case 3: return "CNROM";
             case 4: return "TxROM";

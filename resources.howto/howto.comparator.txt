@@ -102,7 +102,10 @@ Full cartridge replay
     100=08 108=00 180=08 188=00 220=80 268=20 300=01 309=00
 
   The script uses temporary files. Check the detected board against the iNES
-  mapper. The recorder accepts NROM, SxROM, UxROM, CNROM, TxROM and AxROM.
+  mapper. The recorder accepts NROM, SxROM, SuROM, UxROM, CNROM, TxROM and AxROM.
+  For legacy mapper 1 images with 512 KiB PRG and CHR RAM the recorder
+  expects SuROM. NesHawk can infer that board from the header. Record
+  this inference separately from evidence for the actual wiring.
   Database overrides can select another board. Investigate any disagreement.
   Both sides use Dendy timing, zeroed CPU RAM and two connected NES gamepads.
   An idle gamepad shifts in ones after eight reads. An unplugged port in
