@@ -24,6 +24,7 @@ Read the example for your row before you start. It shows every command and its o
 | an actor's left or right choice: turn around, run away, chase | `python3 SKILL/scripts/mod.py move game mod` | [rules](references/rules.md) |
 | a number the game starts with or adds: lives, a count, a step | `python3 SKILL/scripts/mod.py list game mod --number OLD` | [number](references/example.md) |
 | a value in the game's data: a color, a speed pattern, a damage amount | `python3 SKILL/scripts/find.py game value HEX` | [table](references/example-table.md) |
+| how fast an actor moves: rise, fall, walk or fly faster or slower | `python3 SKILL/scripts/actors.py game scratch/base FIRST LAST Y --approve-test` | [motion](references/example-motion.md) |
 | art or tiles | `python3 SKILL/scripts/find.py game slot N` | [graphics](references/graphics.md) |
 | music or sound | `python3 SKILL/scripts/find.py game sound` | [music](references/music.md) |
 

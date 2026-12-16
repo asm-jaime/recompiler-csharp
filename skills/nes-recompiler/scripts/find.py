@@ -6,6 +6,9 @@ import re
 from inspect_game import rows
 
 
+table_definition = re.compile(r"ReadOnlySpan<byte>\s+(Table_[\da-fA-F]+)\s*=\s*\[([^]]*)\];")
+
+
 def records(game, name):
     if (game / name).is_file():
         yield from rows(game, name)
@@ -49,7 +52,7 @@ def values(game, value):
     data = {row["PRG"]: row for row in records(game, "tables.tsv")}
     for file in sorted((game / "Recompiled/Data").glob("Rom_*.cs")):
         content = file.read_text(encoding="utf-8")
-        for name, body in re.findall(r"ReadOnlySpan<byte>\s+(Table_[\da-fA-F]+)\s*=\s*\[([^]]*)\];", content):
+        for name, body in table_definition.findall(content):
             for i, item in enumerate(body.split(",")):
                 if not item.strip() or int(item, 0) != value:
                     continue
@@ -111,10 +114,17 @@ def sites(game, kind, value, cpu=None):
             name = row["Table"]
             yield f"{name} PRG={address} also instruction={row['AlsoInstructionByte']}"
             for source in sorted((game / "Recompiled/Data").glob("Rom_*.cs")):
-                for line, text in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
-                    if name in text and "DefineTable" not in text:
-                        yield f"{source.relative_to(game)}:{line}"
-                        break
+                content = source.read_text(encoding="utf-8")
+                for match in table_definition.finditer(content):
+                    if match[1] != name:
+                        continue
+                    line = content.count("\n", 0, match.start()) + 1
+                    items = match[2].split(",")
+                    position = number - int(name[6:], 16)
+                    location = f"{source.relative_to(game)}:{line}"
+                    if 0 <= position < len(items) and items[position].strip():
+                        location += f" value={int(items[position], 0):02X}"
+                    yield location
             for prg in offsets(row["ReaderPRG"]):
                 yield from site("reader", prg)
         return

@@ -210,6 +210,40 @@ def example_table_should_find_the_value_edit_a_copy_and_check_the_change(work, s
     assert image[16 + 0x101] == 0x02 and (demo / "faster/rom.nes").read_bytes() == image
 
 
+def example_motion_should_find_speed_table_and_change_one_actor_type(work, skill, cli):
+    demo = work / "motion example"
+    demo.mkdir()
+    home = work / "motion home"
+    home.mkdir()
+    guide = (skill / "references/example-motion.md").read_text(encoding="utf-8")
+    commands = [block.split("```", 1)[0] for block in guide.split("```sh\n")[1:]]
+    assert commands
+    environment = dict(os.environ, HOME=str(home), skill=str(skill), cli=str(cli),
+                       DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1")
+    result = subprocess.run(["bash", "-eu", "-o", "pipefail", "-c", "\n".join(commands)],
+                            cwd=demo, env=environment, check=True, stdout=subprocess.PIPE, text=True)
+    excerpts = [block.split("```", 1)[0] for block in guide.split("```text\n")[1:]]
+    assert len(excerpts) == len(commands)
+    for excerpt in excerpts:
+        assert excerpt in result.stdout, excerpt
+
+    check = demo / "check"
+    before = (check / "before/ram.bin").read_bytes()
+    changed = (check / "changed/ram.bin").read_bytes()
+    ticks = range(9)
+    for ram, speed in [(before, 2), (changed, 4)]:
+        assert ram[0x51::2048] == bytes(ticks)
+        assert ram[0x10::2048] == ram[0x203::2048] == bytes(0x20 + tick for tick in ticks)
+        assert ram[0x300::2048] == ram[0x204::2048] == bytes(0xA0 - tick for tick in ticks)
+        assert ram[0x301::2048] == ram[0x208::2048] == bytes(0xC0 - speed * tick for tick in ticks)
+        assert ram[0x310::2048] == bytes(9) and ram[0x311::2048] == bytes([1] * 9)
+    differences = {i % 2048 for i, (old, new) in enumerate(zip(before, changed)) if old != new}
+    assert differences == {0x301, 0x208}
+    assert (check / "before/pixels.bin").read_bytes() != (check / "changed/pixels.bin").read_bytes()
+    for name in ("ram.bin", "frames.log", "pixels.bin", "audio.pcm", "events.log"):
+        assert (check / "before" / name).read_bytes() == (check / "restored" / name).read_bytes()
+
+
 def example_actor_window_should_keep_current_input_and_ignore_future_changes(work, skill, cli):
     example = work / "window"
     example.mkdir()
@@ -579,6 +613,7 @@ if __name__ == "__main__":
             move_should_replace_its_own_mod_files_when_run_again(scratch, bundle, tool)
             list_should_filter_number_targets_by_current_value(scratch, bundle, tool)
             skill_example_should_build_change_pixels_and_restore_all_recordings(scratch, bundle, tool)
+            example_motion_should_find_speed_table_and_change_one_actor_type(scratch, bundle, tool)
         packaged_cli_should_build_a_standalone_genesis_project(scratch, tool)
         packaged_mods_should_change_and_restore_a_replay(scratch, bundle, tool)
     print("Verified release archives, installer, Genesis build, traced NES game, both mods, lookups and restored replay.")

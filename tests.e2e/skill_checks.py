@@ -46,6 +46,16 @@ def game_map_should_link_live_ram_to_executed_code_rule_table_and_caller(root, s
     assert "trace" in run(*tool, "ram", "55").lower()
 
 
+def table_lookup_should_show_the_generated_byte_at_the_requested_offset(root, scripts):
+    game = root / "speeds"
+    data = game / "Recompiled/Data"
+    data.mkdir(parents=True)
+    (game / "tables.tsv").write_text("PRG\tTable\tAlsoInstructionByte\tReaderPRG\n00101\tTable_00100\tFalse\t00094\n")
+    (data / "Rom_00.cs").write_text("ReadOnlySpan<byte> Table_00100 =\n[\n    0x01, 0x02,\n];")
+    result = run(scripts / "find.py", game, "table", "00101")
+    assert "value=02" in result, result
+
+
 def flow_should_follow_indexed_fields_to_table_readers_and_stop_at_unrelated_code(root, scripts):
     game = root / "flow"
     game.mkdir()
@@ -209,6 +219,7 @@ if __name__ == "__main__":
     scripts = Path(sys.argv[1]).resolve() / "scripts"
     with tempfile.TemporaryDirectory() as temp:
         for check in (game_map_should_link_live_ram_to_executed_code_rule_table_and_caller,
+                      table_lookup_should_show_the_generated_byte_at_the_requested_offset,
                       flow_should_follow_indexed_fields_to_table_readers_and_stop_at_unrelated_code,
                       code_lookup_should_distinguish_mirrors_and_unobserved_candidates,
                       sprite_lookup_should_show_shared_tile_uses_and_ram_sources,
