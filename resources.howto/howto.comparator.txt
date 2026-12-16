@@ -97,7 +97,23 @@ Full NROM or MMC3 cartridge replay
   direction. Count those explicitly. The CPU can end a frame partway through
   an instruction in NesHawk. The generated host snapshots RAM on the exact
   boundary bus cycle and finishes the instruction for the register log.
-  Keep frame register logs for diagnosis. No register or PCM equality is implied.
+  Keep frame register logs for diagnosis. No register equality is implied.
+
+  record-dendy.sh writes interleaved signed little-endian 16-bit stereo at
+  44,100 Hz and a sample pair count per frame. The generated host writes
+  signed 16-bit mono at 48,000 Hz. Run the separate audio check with
+    tests.e2e/comparator/compare-pcm.sh reference generated 6000
+  compare-game.sh runs both checks even if the first one fails. compare.py
+  still checks only RAM, base palette and bus events on existing recordings.
+  The audio check rejects unequal reference channels, missing frames and
+  incomplete samples. Durations must agree within one reference sample.
+  It samples the generated signal at the reference times by linear
+  interpolation from index zero, rounding to the nearest integer. Sample
+  indices and offsets start at zero, frame numbers at one. Reports first
+  difference, count and RMS error in signed PCM units. Returns nonzero for
+  any difference. No amplitude adjustment, filtering or alignment search.
+  Mixer, filter and sampling differences can affect the entire waveform.
+  This comparison alone cannot identify timing or register errors.
 
   Timing references
   https://www.nesdev.org/wiki/DMA

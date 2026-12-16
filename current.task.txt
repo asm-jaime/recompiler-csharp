@@ -33,9 +33,10 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Measure independent PCM on all three cases. Preserve the original
-     recordings and compare sample counts, onset and waveform at a common
-     rate. Check the 348 remaining runtime stops for shared causes.
+  1. Check the 348 remaining runtime stops for shared causes. 176 transfers
+     outside PRG, 170 unsupported writes, one JAM, one missing entry.
+     Probe unmapped expansion writes on the supported boards. Distinguish
+     multicart registers from open bus and keep uncertain profiles visible.
   2. For the banked case trace the first stack difference on frame 931 and
      the first scanline after late mask writes at frames 3560 and 3566.
      For the pilot lift movement and fuel updates. Compare PCM and exercise
@@ -252,3 +253,18 @@ RAM transfers and table recovery, 2026-12-17
   full-reference matched all RAM and base palette frames. After the known
   DMA offset, event 134675 differed by three cycles. A held controller read
   differed at 37620804. Keep independent correctness open.
+
+Independent audio, 2026-12-17
+  See howto.comparator.txt and private artifacts/nes-proof/sound5. Enabled
+  synchronous stereo output on the same pinned core. All four previous
+  reference files per case stayed identical over 6,000 frames. Repeated a
+  200-frame capture with the checked-in recorder. All six files identical.
+  New tests first missed an altered sample and accepted truncated audio.
+  494 tests and 29 independent probes passed after adding PCM comparison.
+  Each case has 5,291,059 stereo pairs and 5,758,975 generated mono samples.
+  Audio differs on all three. See pcm.txt in each sound5 case directory.
+  Pilot first differs at frame 8 sample 6609, banked frame 5 sample 3367,
+  local-1 frame 27 sample 22774. Pilot pulse starts before reference after
+  the initial length writes. See pulse.py and delayed.py for isolated probes.
+  No timing adjustment made. Separate mixer, divider and filtering effects.
+  Comparison source https://github.com/TASEmulators/BizHawk/blob/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES/APU.cs

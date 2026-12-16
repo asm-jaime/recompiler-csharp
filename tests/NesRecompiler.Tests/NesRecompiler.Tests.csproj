@@ -13,6 +13,7 @@
     <Using Include="NUnit.Framework" />
     <Compile Include="../TypedPackage.cs" Link="TypedPackage.cs" />
     <Compile Include="../../tests.e2e/compatibility/CompatibilityProbe.cs" Link="CompatibilityProbe.cs" />
+    <Compile Include="../../tests.e2e/comparator/PcmComparison.cs" Link="PcmComparison.cs" />
     <Compile Include="../../src/NesRecompiler.Cli/TraceCompiler.cs" Link="TraceCompiler.cs" />
     <ProjectReference Include="../../reference/NesRecompiler.Reference/NesRecompiler.Reference.csproj" />
     <None Include="../../fixtures/nes6502/*.json.gz" Link="nes6502/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -48,6 +48,8 @@ public sealed class CartridgeProbe : IController
         Directory.CreateDirectory(directory);
         var communication = new CoreComm(Console.WriteLine, (message, duration) => Console.WriteLine(message), new DendyProbe(), 0, null);
         using (var core = new NES(communication, new GameInfo(), image, display, settings))
+        using (var audio = new BinaryWriter(File.Create(Path.Combine(directory, "stereo.pcm"))))
+        using (var counts = File.CreateText(Path.Combine(directory, "samples.txt")))
         using (var memory = File.Create(Path.Combine(directory, "ram.bin")))
         using (var pixels = File.Create(Path.Combine(directory, "pixels.bin")))
         using (var events = File.CreateText(Path.Combine(directory, "events.log")))
@@ -55,6 +57,7 @@ public sealed class CartridgeProbe : IController
         {
             var ram = core.ServiceProvider.GetService<IMemoryDomains>()["RAM"];
             var video = core.ServiceProvider.GetService<IVideoProvider>();
+            var sound = core.ServiceProvider.GetService<ISoundProvider>();
             Definition = core.ControllerDefinition;
             Console.WriteLine(string.Join(" ", Definition.BoolButtons));
             var expectedBoard = "NROM";
@@ -89,7 +92,15 @@ public sealed class CartridgeProbe : IController
                 {
                     held = next;
                 }
-                core.FrameAdvance(this, true, false);
+                core.FrameAdvance(this, true, true);
+                short[] samples;
+                int pairs;
+                sound.GetSamplesSync(out samples, out pairs);
+                counts.WriteLine(pairs);
+                for (var sample = 0; sample < pairs * 2; sample++)
+                {
+                    audio.Write(samples[sample]);
+                }
                 var buffer = video.GetVideoBuffer();
                 for (var index = 0; index < screen.Length; index++)
                 {
