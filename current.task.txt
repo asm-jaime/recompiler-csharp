@@ -33,9 +33,9 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Verify the RAM jump fix on the remaining local image. Run --trace on
-     a private copy, build, compare with the pinned reference, exercise the
-     changed interrupt targets, then rescan both roots and group changes.
+  1. Measure independent PCM on all three cases. Preserve the original
+     recordings and compare sample counts, onset and waveform at a common
+     rate. Check the 348 remaining runtime stops for shared causes.
   2. For the banked case trace the first stack difference on frame 931 and
      the first scanline after late mask writes at frames 3560 and 3566.
      For the pilot lift movement and fuel updates. Compare PCM and exercise
@@ -212,3 +212,43 @@ Timing, banked recovery and withheld inputs, 2026-12-17
   differing pixel frames. The first extra held read remains. See mask/original,
   oam and clean4/stages.json under banked. Pilot independent results unchanged.
   Neither pilot has complete recovery or independent sound proof.
+
+RAM transfers and table recovery, 2026-12-17
+  9337030 follows absolute JMP in mirrored internal RAM to compiled PRG.
+  Regression failed at $0840. Tracing, replay and debugger now recheck the
+  live destination. Other RAM code remains unsupported. 490 tests passed.
+  Rescanned and reconciled both roots. Of 79 changed outcomes, 73 previous
+  failures finished both short replays. Six reached different failures.
+  No lost completions. The 846e801 scan reproduced these counts and errors.
+  2,343 unique images, 291 other files, no additions, removals or changes.
+  843 load failures. All 1,500 accepted images compiled. 1,206 booted
+  (1,174 picture, 32 blank), 294 boot failures, 54 replay failures.
+  1,152 completed both replays, 782 visible responses, 370 unconfirmed.
+  See artifacts/nes-proof/scan-846e801 and queue.jsonl. Seven evidence
+  records across revisions, three current. Fully verified 0 of 2,343.
+
+  846e801 recovers a counted table walk as Steps. Tested a missing rule,
+  standalone edits, live table replacement and resume at four boundaries.
+  492 tests passed. See regenerate.py, install.py, stages5.py and refresh.py
+  in artifacts/nes-proof. In pilot, banked and local-1, clean5/proof.json
+  records two clean external builds with identical C# (149, 291 and 130
+  files), coverage and five outputs over 6,000 frames against timed builds.
+  See clean5/stages.json, commands.log and views. Each play5/command.play.sh
+  launched under Xvfb for 120 frames. Pilot turn and banked drive5 replayed
+  both paths. Independent results unchanged. Earlier edit proofs for these
+  two are at 2359327. No soft reset, late levels or full recovery yet.
+
+  Local-1 previously stopped on frame 3. Now 477 RAM jumps to two targets
+  in 480 discovery frames and 5,997 in play. One feedback subroutine among
+  50 routines and one inner loop cover 812 of 5,580,970 traced instructions
+  including adapter. The 6,000-frame run used 289 feedback and six transition
+  calls. Gameplay script progress.txt differs from discovery input.txt.
+  A withheld move solved the first level. Control remained at 50 percent.
+  Continued to level two and timed out. See plan.txt and rotation-plan.txt.
+  rotation/run.py checked 65,536 state and count pairs and 256 feedback
+  inputs outside the NES runtime. Changing one result prevented completion
+  as predicted. RAM and pixels first differed at frame 471. The 850-frame
+  control and 6,000-frame rollback matched all five outputs exactly.
+  full-reference matched all RAM and base palette frames. After the known
+  DMA offset, event 134675 differed by three cycles. A held controller read
+  differed at 37620804. Keep independent correctness open.
