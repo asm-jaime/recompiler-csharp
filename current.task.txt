@@ -1,3 +1,216 @@
+TASK  General NES modding with local Qwen4
+STATUS  2026-12-16. Research build. Release deferred. No tag, push or live install.
+  The old G task below is history. User requested broader discovery and changes.
+  Qwen4 can complete some basic mods. General independent discovery remains open.
+  Six expert changes and a known patch replay are different tests from blind Qwen4 runs.
+
+Open this skill attempt
+  codex://threads/01a27ba4-24ed-7581-a5c7-532d9a6a0c5b
+  codex resume 01a27ba4-24ed-7581-a5c7-532d9a6a0c5b
+  Review with direct links to previews and evidence
+  artifacts/nes-study/review.md
+  All thread files, OpenCode session IDs, public events, actions and judges
+  artifacts/nes-study/sessions/index.txt
+  artifacts/nes-study/sessions/scores.tsv
+  Private local paths below start at the repository root. Ignored by Git.
+  These links require the study machine. Do not distribute games or logs.
+
+Six independent Sol 6.2 sessions. Three generated NES games. Dendy.
+  No skill or other solution given. Each report has its search trail, failed
+  assertion, override, controls, rollback, limits and reproduction commands.
+
+  Music. New opening phrase. Twelve note edits. Timing and pixels preserved.
+  codex://threads/01a27d8b-890d-7602-bf9a-c175be408c2c
+  artifacts/nes-study/music/report.txt
+  artifacts/nes-study/music/results/verification.txt
+  artifacts/nes-study/music/results/melody.patch
+  artifacts/nes-study/music/results/melody.wav
+
+  Player art. Robot. Replays reached 23 of 28 poses. Both facings.
+  codex://threads/01a27d8b-a709-7372-8f93-59b5572a97a2
+  artifacts/nes-study/hero/report.txt
+  artifacts/nes-study/hero/results.txt
+  artifacts/nes-study/hero/robot-poses.png
+
+  Player motion. Faster right pulse. Left, idle and 24 NPC fields matched.
+  codex://threads/01a27d8b-c766-75f1-8c74-d8b61e85b3be
+  artifacts/nes-study/player/report.txt
+  artifacts/nes-study/player/results.txt
+  artifacts/nes-study/player/player-right.patch
+
+  NPC art. Ghost across a class sharing tiles. Two inputs. Player intact.
+  codex://threads/01a27d92-6195-7cb2-aaca-47aeee6c46f1
+  artifacts/nes-study/npc/report.txt
+  artifacts/nes-study/npc/results.txt
+  artifacts/nes-study/npc/ghost-preview.png
+
+  NPC motion. Faster ascent for three enemies. Player held on three inputs.
+  codex://threads/01a27d92-7b38-7df1-9036-82985bc589a1
+  artifacts/nes-study/alternate/report.txt
+  artifacts/nes-study/alternate/enemy-motion-results/verification.txt
+  artifacts/nes-study/alternate/enemy-motion-results/frame-401.png
+  artifacts/nes-study/alternate/enemy-motion.patch
+
+  Boss. Rail robot. One stage. Title and post-stage controls matched.
+  codex://threads/01a27d92-4911-7cd2-808e-0ec2e5bab815
+  artifacts/nes-study/boss/report.txt
+  artifacts/nes-study/boss/results.tsv
+  artifacts/nes-study/boss/robot-preview.png
+
+Reusable findings in skills/nes-recompiler/
+  Start with an event and an untouched case. Input probes can land on menus.
+  A role label or changing byte cannot prove ownership. Compare a button pulse,
+  the actor state and the later sprite upload. Watch for camera motion, delayed
+  copies, flicker, slot reuse, background bosses and shared graphics.
+  find.py follows RAM, buttons, code, rule members, tables, APU bases and art.
+  actors.py compares changing OAM coordinates with RAM over the chosen window.
+  It skips offscreen Y samples. Equal trajectories are ambiguous. Test both axes.
+  flow.py lists nearby reads for writers and one level of upstream writers.
+  Confirm index, mapped PRG and CPU by a live watch. Static rows miss new input.
+  Preserve flags, carries, collision checks, timing, unaffected slots and paths.
+  Trace sound writes to the cue before editing a shared pitch table.
+  Use offered typed DLL targets or a verified hook when a separate DLL fits.
+  Otherwise edit.py copy checks traced table bytes or indexed layer tiles.
+  Source edits need review and rebuild. Keep a clean sibling for rollback.
+  check.py builds clean, edited, clean. proof.py tests named effects, controls,
+  exact RAM at frames and time-bounded bus activity. No automatic semantic proof.
+  Neither --original nor --no-mods reverses a compiled source change.
+
+Known edits through the new scripts
+  artifacts/nes-study/final-zip/verify.py
+  One Dendy replay per expert edit. Matched all 30 expert recording products
+  and all 30 clean rollback products. Input included expert-selected bytes,
+  original new tile designs and a hand-written C# patch. This checks mechanics.
+  artifacts/nes-study/final-zip/music.log
+  artifacts/nes-study/final-zip/hero.log
+  artifacts/nes-study/final-zip/player.log
+  artifacts/nes-study/final-zip/npc.log
+  artifacts/nes-study/final-zip/alternate.log
+  artifacts/nes-study/final-zip/boss.log
+  artifacts/nes-study/reuse/actors-fixed.log
+  artifacts/nes-study/reuse/flow.log
+
+Qwen4 on OpenCode. Blind local sessions. See index above for every attempt.
+  Earlier G. Guards 1/3 correct packages, 0/3 complete workflows. Lives 2/3.
+  artifacts/nes-study/sessions/G2/public.jsonl
+  artifacts/nes-study/sessions/TG3/public.jsonl
+  artifacts/nes-skill-local/private/READ-ME.txt
+  Same G, fresh synthetic game, swap A and B on controller one only.
+  All three packages passed 256 paired inputs, bypass and undo. The game
+  provided a different controller example. No typed targets.
+  artifacts/nes-study/sessions/P1/public.jsonl
+  artifacts/nes-study/sessions/P2/public.jsonl
+  artifacts/nes-study/sessions/P3/public.jsonl
+  artifacts/nes-skill-local/controller-check/results.txt
+  artifacts/nes-skill-local/controller-check/buttons.tsv
+
+  H used the same isolated OpenCode setup as G. Local Ollama, Qwen4 35B,
+  no Sol solutions in the sandbox. Output folders and builds were disposable.
+  Color task. Replace one beat, preserve three others and timing. All three
+  private edits passed independent rebuilds and 37-frame tests. Each checked
+  2,273,280 pixels, clock, audio, CPU frame log and return to clean.
+  H1 found a traced table, changed the byte and explained undo.
+  H2 used the palette. It then pursued an unnecessary DLL and hit the step
+  limit. The prompt included approval to install only in the disposable copy.
+  H3 used the table. It reached the step limit exploring installation.
+  Three edited copies passed. Only H1 finished with a clear handoff.
+  artifacts/nes-study/sessions/H1/public.jsonl
+  artifacts/nes-study/sessions/H1/judge.log
+  artifacts/nes-study/sessions/H2/public.jsonl
+  artifacts/nes-study/sessions/H2/judge.log
+  artifacts/nes-study/sessions/H3/public.jsonl
+  artifacts/nes-study/sessions/H3/judge.log
+
+  M1, same H skill. Real game, faster rising enemies through 520 frames.
+  Failed. Guessed two named register updates. Screen and sound changed.
+  All three target Y values stayed unchanged. The model claimed success.
+  Independent rebuild and exact target assertion caught the error.
+  artifacts/nes-study/sessions/M1/public.jsonl
+  artifacts/nes-study/sessions/M1/actions.txt
+  artifacts/nes-study/sessions/M1/judge.log
+  artifacts/nes-study/sessions/M1/measurements.txt
+  artifacts/nes-study/sessions/M1/positions.tsv
+
+  I1, initial sprite matcher. Reached the movement routine. Tried CPU
+  addresses in a physical-offset report. No edited project after 80 steps.
+  Opened full files. Peak reported context 235,998 tokens. Never invoked
+  actors.py. The isolated run had no access to this review or the helper output.
+  artifacts/nes-study/sessions/I1/public.jsonl
+  artifacts/nes-study/sessions/I1/actions.txt
+  artifacts/nes-study/sessions/I1/skill.zip
+
+  J1 and K1 both used the final K ZIP, same game and prompt. J1 initially
+  piped queries through head. My runner omitted that command. OpenCode
+  blocked them. It later used actors.py via Python and produced a typed DLL.
+  Undo passed. All three enemy Y tracks stayed identical for all 520 frames.
+  artifacts/nes-study/sessions/J1/public.jsonl
+  artifacts/nes-study/sessions/J1/actions.txt
+  artifacts/nes-study/sessions/J1/judge.log
+  artifacts/nes-study/sessions/J1/measurements.txt
+  artifacts/nes-study/sessions/J1/positions.tsv
+  K1 allowed common shell inspection tools in the same isolated sandbox.
+  Both actors.py and flow.py executed. OpenCode reached the step limit
+  with a draft, no package and no test. I built the remaining source in
+  isolation. It changed audio, RAM and events. Pixels and the three
+  enemy vertical tracks were unchanged throughout 520 frames.
+  All four real movement attempts failed. Versions and tool permissions
+  varied. No reliable general AI success claim. Earlier elapsed times
+  include runner limits and GPU scheduling. No speed comparison intended.
+  artifacts/nes-study/sessions/K1/public.jsonl
+  artifacts/nes-study/sessions/K1/actions.txt
+  artifacts/nes-study/sessions/K1/rebuilt/Gameplay.cs
+  artifacts/nes-study/sessions/K1/judge.log
+  artifacts/nes-study/sessions/K1/measurements.txt
+  artifacts/nes-study/sessions/K1/positions.tsv
+  artifacts/nes-study/sessions/movement-read-tools.py
+
+  H added project search, copy and proof. I added sprite matching. A real
+  short-window replay exposed future button changes rejected by the host.
+  J added input clipping on a temporary file and nearby read search.
+  K fixed repeated --keep, --change and --ram flags after an OpenCode run
+  used repeated options. Previously only the last group was enforced.
+  J reran all six known changes. Only proof.py changed in K. Rechecked
+  all nine recording pairs and clean returns with K and repeated options.
+  Three extra synthetic games moved code, table, RAM, CHR bank and tile.
+  A separate script checked the discovered locations against each generator,
+  all 17 frames of pixels, timing, undo and unchanged neighboring tile bytes.
+  These are tool checks. They do not measure model success.
+  artifacts/nes-study/relocated/check_variants.py
+  artifacts/nes-study/relocated/results.txt
+  artifacts/nes-study/audit-K.txt
+
+Verified locally on Linux. Skill and tests commit a11ee64.
+  K passed 448/448 Debug and 448/448 Release, no skips. Standalone mods,
+  mod release, graphics, cartridge, skill validator and complete archive
+  verification passed. Zip contains 32 text files. No Windows runtime test.
+  CLI packages, checksums and judge logs stay in private artifacts.
+  No game-specific lookup files or observed solutions in the skill.
+  No approval granted for publication or live installation.
+
+Local bundles
+  H 91c4e9f936e9b538df55dc34a14611b1a24c223da8768d70384a7fc6fba7fd8e
+  I trial 9d30fd2c33efed8041fda735fbdad6de1826fca7647523ef5e378aefb64740a1
+  J 1edb3c2be8118808af815031e61fb7f46abeae1eb8e9e0ba9454b41f838684f0
+  K 68bd14c964b4ebb85eb6e90a6efd1af84711061f0bcb2473af43916a85a87c89
+  artifacts/nes-study/package-K/nes-recompiler-skill.zip
+  artifacts/nes-study/package-K/checksums.txt
+  artifacts/nes-study/verify-K.log
+
+Ways forward
+  1. Give OpenCode small query results by default. Record which step it
+     takes. Measure tool use, role identification, actual effect, controls,
+     return to clean and final explanation separately on unseen games.
+  2. Emit frame-indexed OAM uploads with mapped CHR, visible rectangles,
+     changes of occupant and source writes. Add a multi-address watch.
+  3. Join live reads, writes, register values and mapped program bytes
+     for a selected window. Mark hypotheses. Test opposite inputs.
+  4. Turn the requested effect into assertions before editing. Reuse
+     them on clean, changed and control replays. Report failed targets
+     even if some output changes and rollback succeeds.
+
+Earlier task record. Historical scope and scores follow.
+======================================================================
+
 TASK  Teach local Qwen4 to build and verify a standalone NES mod, then release v2.0.0
 STATUS  2026-12-16. Local NES trials complete. User deferred release.
   Keep G for local use. Five revisions tested. Stop here. No live install.
