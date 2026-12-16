@@ -33,12 +33,13 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Inspect the 164 remaining transfers outside PRG, including $0650 and
-     $7EBF. Seven internal RAM entries use indirect JMP. Check actual pointers
-     and destinations before extending the guarded jump path. Verify keyboard
-     input on ports-1 and ports-2. Trace repeated $4017 reads on all three.
-     Keep the 170 unmapped write warnings visible while verifying wiring.
-     See scan-3428b5f for the latest reports and clean11 for the eight cases.
+  1. See scan-ab6d963 for the latest inventory and clean13 for thirteen
+     cases. Inspect the 159 remaining transfers outside PRG. For $7F00
+     and $7EBF verify current cartridge RAM mapping, visibility and bytes
+     before allowing jumps or audio writes. $0530 and $0650 run longer
+     sequences. Check the first entry, every exit and intervening bank writes.
+     Trace repeated $4017 reads on ports-1 through ports-3. Keep the 171
+     unmapped write warnings visible while verifying wiring.
      Trace the audio-1 scanline 191 difference and test in-game save/load
      with XDG_DATA_HOME set to a fresh private directory.
   2. For the banked case trace the first stack difference on frame 931 and
@@ -477,3 +478,61 @@ Subor keyboard, 2026-12-17
   across revisions, eight current reproducible builds, eight limited gameplay
   checks. All eight still fail independent comparison. No complete image.
   Baseline, edits, controls and rollback repeated in batch12.
+
+Indirect RAM jumps, 2026-12-17
+  ab6d963. All seven old stops reproduced. diagnose/pointers/check.jsonl
+  shows five pointers in PRG, two in internal RAM. All had PRG targets.
+  Two new NUnit tests first failed at $0840. Reuse timed JumpIndirect,
+  check the current pointer region and target high byte before execution,
+  preserve page wrap. Both tests now pass including live pointer change,
+  fetch order, cycle count, map and coverage. 514 fast passes, 49 Dendy
+  probes. See indirect/red.log, green.log, all.log, cores.log and post.jsonl.
+
+  scan-ab6d963. Unchanged paths and SHA-256. 2,343 NES, 291 other formats.
+  843 load failures, 1,500 compiled, 1,397 booted, 1,337 short replay pairs
+  completed. 911 visible responses include menus, 426 unconfirmed.
+  103 boot and 60 replay stops. 159 outside PRG, 3 JAM, one missing code.
+  Five more replay pairs finished. Two stops advanced to $7F00 and $0530.
+  No regression in short status. New unmapped write at $4020. Check all
+  171 warnings. See differences.jsonl, evidence.jsonl and queue.jsonl.
+  58 proof records by revision. Thirteen current reproducible builds,
+  twelve limited gameplay paths, one blocked. All thirteen still fail
+  independent comparison. Fully verified 0 of 2,343.
+
+  prepare10.py 13, batch13.sh, ports12.py with clean13, indirect13.py,
+  install13.py. See stages13.py, ports-stages13.py, indirect/evidence.py
+  then refresh10.py ab6d963. All thirteen matched generated C# and five
+  recording outputs across two external builds. Tested play13 launchers
+  under Xvfb. Reviewed early, middle and late frames. Repeated movement,
+  fuel, rotation, drive and arithmetic edits, controls and rollbacks.
+  Preserve XDG_DATA_HOME isolation for saves.
+
+  indirect-1 through indirect-5. See indirect/long.sh, check.sh, signals.py
+  and withheld.sh. Private recorder checks SxROM in addition to prior boards.
+  292, 127, 210, 107 and 183 C# files. RAM indirect jump visits 467, 1902,
+  10506, 5448 and 5687. No high-level rule proof from these jumps.
+  All five matched all 6,000 RAM frames. Pixel matches 6000, 5999, 1352,
+  6000, 6000 on input.txt. First differing pixel frame 4 at (0,1) in
+  indirect-2, frame 1345 at (252,130) in indirect-3. All five first differ
+  on OAM writes and PCM. See clean13/signals.json for first cycles and samples.
+
+  Paired scripts in action.py, path.py and run4.py under indirect. Check
+  clean13/stages.json for input digests and independent errors. All paired
+  RAM frames matched the reference. In indirect-1 Right at 1800 moved X
+  64 to 95 by 1830. In indirect-3 it scrolled scenery with status unchanged.
+  In indirect-4 Start at 1300 paused play. Removing it and holding Left at
+  1400 opened the street view by 1430 with the lower panel unchanged.
+  First differing pixel on the held path at frame 1408 (182,191).
+  In indirect-5 final A at 1900 confirmed e2-e4, followed by a reply by
+  2200. Withhold A to leave the move pending. In indirect-2 the peripheral
+  prompt persists. Idle and gamepad gave identical RAM, pixels, PCM and
+  events through frame 6000. No gamepad proof. Reset, later progression,
+  save/load and gameplay recovery remain open.
+
+  batch13/live.sh launched play13 for pilot, ports-1 and ports-2 under
+  Xvfb. Real SDL window events through xdotool. See clean13/live for
+  inputs and paused captures. Replay of the exact pilot log matched all
+  displayed RGB pixels at frame 343. Its 420 frame replay called vertical
+  and horizontal movement 181 times each and fuel 91 times. F2 then Left
+  in each keyboard window matched replay pixels from frames 291 and 289
+  respectively. This checks host input and replay, not core equivalence.
