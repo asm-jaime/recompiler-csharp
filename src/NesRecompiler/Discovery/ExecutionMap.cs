@@ -67,7 +67,7 @@ public sealed partial class ExecutionMap
     internal NromCartridge Cartridge => cartridge;
     internal Instruction? FixedInstruction(ushort address)
     {
-        if (cartridge.UsesMmc3 || address < 0x8000 ||
+        if (cartridge.HasBankedProgram || address < 0x8000 ||
             !candidates.TryGetValue(cartridge.ProgramOffset(address), out var instructions))
         {
             return null;
@@ -147,7 +147,7 @@ public sealed partial class ExecutionMap
         }
         foreach (var choice in choices)
         {
-            if (!cartridge.UsesMmc3 && choice.Address != address)
+            if (!cartridge.HasBankedProgram && choice.Address != address)
             {
                 continue;
             }
@@ -226,7 +226,7 @@ public sealed partial class ExecutionMap
         MarkEntry(At(cartridge.ResetVector), "Reset");
         MarkEntry(At(cartridge.NmiVector), "Nmi");
         MarkEntry(At(cartridge.IrqVector), "Irq");
-        if (cartridge.UsesMmc3)
+        if (cartridge.HasBankedProgram)
         {
             foreach (var pc in new[] { cartridge.ResetVector, cartridge.NmiVector, cartridge.IrqVector })
             {
@@ -332,7 +332,8 @@ public sealed partial class ExecutionMap
                 return;
             }
             var pc = machine.ProgramCounter;
-            var instruction = map.At(pc) ?? throw new InvalidOperationException($"No trace candidate at CPU ${pc:X4} in frame {map.frame}.");
+            var instruction = map.At(pc) ?? throw new InvalidOperationException(
+                $"{machine.MissingInstruction().Message} Dendy frame {map.frame}.");
             map.FrameSites[^1].Add(instruction);
             map.Visit(instruction, pc);
             map.Follow(instruction, pc);

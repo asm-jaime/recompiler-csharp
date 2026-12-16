@@ -1,13 +1,55 @@
 using System.Reflection;
+using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using NesRecompiler.Decoding;
 using NesRecompiler.Runtime;
+using NesRecompiler.Writing;
 
 namespace NesRecompiler.Cli;
 
 internal sealed class TraceCompiler
 {
-    public IRecompiledProgram Compile(string source)
+    private readonly InstructionWriter writer = new();
+
+    public IRecompiledProgram Compile(NromCartridge cartridge, IReadOnlyList<Instruction> instructions,
+        AssemblyLoadContext? context = null)
+    {
+        var operations = instructions.DistinctBy(instruction => instruction.Opcode).OrderBy(i => i.Opcode).ToArray();
+        var declarations = operations.Select(instruction =>
+        {
+            var argument = instruction.HighOffset switch
+            {
+                null => "(byte)operand",
+                _ => "operand"
+            };
+            return $"        public void Run_{instruction.Opcode:X2}(RecompiledMachine machine, ushort operand) {{ {writer.Write(instruction, argument)} }}";
+        });
+        var source = $$"""
+            using NesRecompiler.Runtime;
+
+            public sealed class TraceMethods
+            {
+            {{string.Join(Environment.NewLine, declarations)}}
+            }
+            """;
+        var type = CompileType(source, "TraceMethods", context);
+        var methods = Activator.CreateInstance(type);
+        var actions = new Action<RecompiledMachine, ushort>[256];
+        foreach (var instruction in operations)
+        {
+            actions[instruction.Opcode] = type.GetMethod($"Run_{instruction.Opcode:X2}")!
+                .CreateDelegate<Action<RecompiledMachine, ushort>>(methods);
+        }
+        return new TraceProgram(cartridge, instructions, actions);
+    }
+
+    public IRecompiledProgram Compile(string source, AssemblyLoadContext? context = null)
+    {
+        return (IRecompiledProgram)Activator.CreateInstance(CompileType(source, "RecompiledProgram", context))!;
+    }
+
+    private Type CompileType(string source, string name, AssemblyLoadContext? context)
     {
         var references = new[] { typeof(object).Assembly, Assembly.Load("System.Runtime"), typeof(RecompiledMachine).Assembly }
             .Select(assembly => MetadataReference.CreateFromFile(assembly.Location));
@@ -19,7 +61,73 @@ internal sealed class TraceCompiler
         {
             throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Take(10)));
         }
-        var type = Assembly.Load(stream.ToArray()).GetType("RecompiledProgram", throwOnError: true)!;
-        return (IRecompiledProgram)Activator.CreateInstance(type)!;
+        stream.Position = 0;
+        var assembly = context?.LoadFromStream(stream) ?? Assembly.Load(stream.ToArray());
+        return assembly.GetType(name, throwOnError: true)!;
+    }
+
+    private sealed class TraceProgram : IRecompiledProgram
+    {
+        private readonly record struct Call(Action<RecompiledMachine, ushort> Run, ushort Operand);
+        private readonly Call[] calls;
+        private readonly Dictionary<(int Offset, int NextBank), Call> split = [];
+        private readonly NromCartridge cartridge;
+
+        public TraceProgram(NromCartridge cartridge, IReadOnlyList<Instruction> instructions,
+            Action<RecompiledMachine, ushort>[] actions)
+        {
+            this.cartridge = cartridge;
+            calls = new Call[cartridge.HasBankedProgram switch
+            {
+                true => cartridge.ProgramRom.Length,
+                false => 32768
+            }];
+            foreach (var instruction in instructions)
+            {
+                var call = new Call(actions[instruction.Opcode], instruction.Operand);
+                if (!cartridge.HasBankedProgram)
+                {
+                    calls[instruction.Address - 0x8000] = call;
+                }
+                else if (instruction.NextAddress > 8192)
+                {
+                    var last = instruction.HighOffset ?? instruction.OperandOffset!.Value;
+                    split.Add((instruction.ProgramOffset, last >> 13), call);
+                }
+                else
+                {
+                    calls[instruction.ProgramOffset] = call;
+                }
+            }
+        }
+
+        public void Step(RecompiledMachine machine)
+        {
+            machine.RequireImage(cartridge.ImageSha256);
+            if (machine.TryEnterInterrupt())
+            {
+                return;
+            }
+            if (machine.ProgramCounter < 0x8000)
+            {
+                throw machine.MissingInstruction();
+            }
+            var index = cartridge.HasBankedProgram switch
+            {
+                true => machine.ProgramOffset(0),
+                false => machine.ProgramCounter - 0x8000
+            };
+            var call = calls[index];
+            if (call.Run is null)
+            {
+                var displacement = 8192 - (index & 8191);
+                if (!cartridge.HasBankedProgram || displacement > 2 || machine.ProgramCounter + displacement > 65535 ||
+                    !split.TryGetValue((index, machine.ProgramOffset(displacement) >> 13), out call))
+                {
+                    throw machine.MissingInstruction();
+                }
+            }
+            call.Run(machine, call.Operand);
+        }
     }
 }

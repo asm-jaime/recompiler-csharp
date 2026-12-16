@@ -7,7 +7,7 @@ internal sealed partial class GameplayWriter
 {
     private void WriteChecks(Dictionary<string, string> files, ActorStorage storage, string actor)
     {
-        if (map.Cartridge.UsesMmc3 || new StepCheckRecovery().Find(storage) is not { } checks ||
+        if (map.Cartridge.HasBankedProgram || new StepCheckRecovery().Find(storage) is not { } checks ||
             new[] { checks.First, checks.Second }.Any(check =>
                 new[] { check.Read, check.High, check.Zero, check.Compare, check.Low }.Any(site => Operations.ContainsKey(site.Code))))
         {

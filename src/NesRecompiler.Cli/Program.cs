@@ -74,7 +74,7 @@ try
     {
         ["--trace", var frames, .. var changes] => Replay.Parse(frames, changes),
         ["--static"] => null,
-        [] when cartridge.UsesMmc3 => new Replay(120, []),
+        [] when cartridge.HasBankedProgram => new Replay(120, []),
         [] => null,
         _ => throw new FormatException("Expected --trace frames [frame=buttons ...] or --static.")
     };
@@ -87,7 +87,7 @@ try
     else
     {
         Console.WriteLine($"Tracing generated C# for {replay.Frames} Dendy frames");
-        map.Run(new TraceCompiler().Compile(compilation.Source), replay.Frames, replay.Changes, replay.Second, probeFrame);
+        map.Run(new TraceCompiler().Compile(cartridge, compilation.Instructions), replay.Frames, replay.Changes, replay.Second, probeFrame);
         foreach (var failure in map.IncompleteProbes)
         {
             Console.Error.WriteLine($"Input experiment incomplete: {failure}");

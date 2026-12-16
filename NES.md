@@ -1,7 +1,7 @@
 # NES / Dendy to C#
 
 Turn a supported NES, Famicom or Dendy image into a standalone, editable C# game.
-The runtime targets Dendy timing. Support covers NROM and selected MMC3 cartridges.
+The runtime targets Dendy timing. The source build supports NROM, MMC1, UxROM, CNROM, MMC3 and AxROM within the limits below.
 See [limits](#limits) before choosing a game. Supply your own cartridge image.
 
 ## One command for both consoles
@@ -130,14 +130,44 @@ No game files or emulator installation are needed. The optional
 2. [NesPipeline](src/NesRecompiler/Pipeline/NesPipeline.cs) discovers reachable instructions and emits C# with a CPU address and PRG offset map.
 3. [The tests](tests/NesRecompiler.Tests/RecompiledProgramTests.cs) compile the source in memory and execute it against the [runtime](src/NesRecompiler.Runtime/RecompiledMachine.cs).
 
-The compiler handles all 151 documented NES 6502 opcodes. NROM discovery
+The compiler handles 151 documented and 93 unofficial NES 6502 opcodes. NROM discovery
 starts at reset, follows both branch paths, and queues subroutines and continuations.
 Returns use the live CPU stack. Indirect transfers can only resume at compiled entries.
-Unimplemented device accesses and undocumented opcodes stop with a diagnostic.
+Unimplemented device accesses and the 12 CPU-halting JAM encodings stop with a diagnostic.
 Dispatch checks the image SHA-256 and each instruction byte's mapping. The runtime
 checks actual fetches against the generated code.
 
-Mapper 4 support covers MMC3 boards with power-of-two PRG and CHR ROM sizes.
+### Cartridge support
+
+| Mapper | Board | Switching and limits |
+| --- | --- | --- |
+| 0 | NROM | 16 or 32 KiB PRG and 8 KiB CHR ROM or RAM |
+| 1 | MMC1 | Serial control, paired or split PRG and CHR, single-screen and horizontal/vertical mirroring, outer PRG selection up to 512 KiB and banked PRG RAM |
+| 2 | UxROM | Switch the lower 16 KiB, keep the final 16 KiB fixed |
+| 3 | CNROM | Fixed PRG with switchable 8 KiB CHR ROM |
+| 4 | MMC3 | Switch 8 KiB PRG and 1 or 2 KiB CHR pages, including 8 KiB writable CHR RAM, PRG RAM protection, mirroring and filtered PPU A12 interrupts |
+| 7 | AxROM | Switch 32 KiB PRG and choose a single nametable |
+
+The loader checks power-of-two ROM sizes and section bounds. Classic iNES
+defaults to bus conflicts on mappers 2 and 3 and no conflict on mapper 7.
+NES 2.0 submappers 1 and 2 on these boards explicitly disable and enable
+conflicts. Mapper 1 accepts NES 2.0 submapper 0. MMC1 uses the declared
+PRG RAM size for extra RAM banks. Older headers often omit this information.
+
+Mapper 4 accepts 16 KiB through 2 MiB PRG with extended bank numbers above
+512 KiB. Up to 256 KiB CHR ROM is addressable. A larger CHR chip needs board
+wiring information. Check the dump and mapper before trying such a cartridge.
+Classic iNES defaults to Sharp MMC3. NES 2.0 mapper 4 submappers 0 through 5
+select Sharp, MMC6, fixed mirroring, MC-ACC, NEC and T9552 respectively.
+The loader accepts common linear NES 2.0 ROM and RAM sizes for these boards.
+It rejects unsupported size extensions and mixed CHR ROM/RAM configurations.
+
+For the automated [compatibility report](resources.howto/howto.nes-compatibility.txt),
+use a private collection directory. Each run counts loading, compiling, booting,
+pictures and visible responses to player input separately.
+
+### Generated execution
+
 The compiler emits candidate instructions at each decodable PRG offset. This includes
 data that looks like code. The live bank mapping chooses the method to run.
 For instructions that span two banks, the dispatcher checks the mapped operand
@@ -147,8 +177,9 @@ and physical PRG offsets. Unvisited candidates go into `unresolved.tsv`.
 The [CPU checks](resources.howto/howto.prove-an-instruction.txt) compare generated
 C# and an independent test-only CPU against pinned register, RAM and bus traces.
 The offline suite runs 94,544 cases per implementation. The extended suite runs
-all 10,000 cases for each documented opcode. The optional NesHawk probe also
-exercises a UxROM return after a bank change. Compiler support for UxROM is pending.
+all 10,000 cases for each documented opcode. Generated code also runs 2,976
+unofficial instruction cases offline or 930,000 additional cases with the full
+corpus. The optional NesHawk probe exercises a UxROM return after a bank change.
 
 ## Generate a project
 
@@ -223,15 +254,15 @@ dotnet run -c Release --project src/NesRecompiler.Cli -- input.nes /tmp/nes-trac
   --trace 900 80=08 90=00 420=80 470=81 490=00
 ```
 
-Use the same frame and button syntax as `--record`. MMC3 defaults to 120 boot
-frames. NROM defaults to static discovery. Pass `--static` to skip execution.
-Static output has no replay frames or data read evidence. On MMC3 it labels
+Use the same frame and button syntax as `--record`. MMC1, UxROM, MMC3 and AxROM default to 120 boot
+frames. NROM and CNROM default to static discovery. Pass `--static` to skip execution.
+Static output has no replay frames or data read evidence. On banked PRG it labels
 the power-on vectors and keeps other candidates in the fallback files.
 
 Use `--trace` for NROM games with indirect jumps or data directly after a
 branch. The compiler prepares candidates at each CPU address backed by PRG,
 including mirrored entries. Only executed candidates become observed code.
-An unsupported opcode on the live path still stops the trace. Keep the
+A JAM instruction on the live path stops the trace. Keep the
 unresolved files so paths outside the recording can run.
 
 Read `map.txt` first. When a trace matches a supported decision, follow
@@ -342,12 +373,14 @@ after removing files from the destination. For SSH deployment, set
 
 ## Limits
 
-Code in RAM, undocumented instructions and DMC sample playback are unsupported.
-MMC3 IRQ timing approximates regular background and sprite pattern fetches.
-Other mapper 4 variants, unusual PPU A12 transitions and CHR RAM on MMC3 remain unverified.
-The PPU approximates sprite evaluation and register races. The mixer supplies
-pulse, triangle and noise audio. Sound and video timing still need testing on
-more cartridges.
+Execution from RAM, unimplemented expansion devices and other mapper families
+can still stop a game. Static discovery can reach embedded data. Try `--trace`
+to follow the live path. The unstable immediate opcodes use the vector corpus
+model with $EE. Physical CPUs can differ. DMC sample reads use live cartridge
+mapping and stall the CPU. Exact DMA collisions, controller glitches and sound
+quality still need hardware comparison. The PPU approximates sprite evaluation,
+fetch timing and register races. A successful boot cannot establish that every
+level, board revision or input sequence works.
 
 See [starting.point.txt](starting.point.txt) for the architecture and
 [the research report](resources.howto/recommendation.nes-recompiler.txt) for timing,

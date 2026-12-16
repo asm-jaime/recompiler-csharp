@@ -62,6 +62,20 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
         }
     }
 
+    public InvalidOperationException MissingInstruction()
+    {
+        if (ProgramCounter < 0x8000)
+        {
+            return new InvalidOperationException($"Execution outside PRG at CPU ${ProgramCounter:X4}.");
+        }
+        var opcode = bus.Peek(ProgramCounter);
+        if (opcode is 0x02 or 0x12 or 0x22 or 0x32 or 0x42 or 0x52 or 0x62 or 0x72 or 0x92 or 0xB2 or 0xD2 or 0xF2)
+        {
+            return new InvalidOperationException($"CPU halted on JAM ${opcode:X2} at CPU ${ProgramCounter:X4}, PRG ${ProgramOffset(0):X4}.");
+        }
+        return new InvalidOperationException($"No compiled code at CPU ${ProgramCounter:X4}, PRG ${ProgramOffset(0):X4}.");
+    }
+
     public byte PeekZeroPage(byte address) => bus.Peek(address);
 
     public void LoadAccumulatorImmediate(byte value, byte? replacement = null)
@@ -266,6 +280,15 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
         return Read(address, true);
     }
 
+    private void FetchSample(DendyConsole system)
+    {
+        var address = system.Delta.Address;
+        DataRead?.Invoke(address);
+        var sample = system.ReadData(address);
+        system.Delta.Accept(sample);
+        Record(BusAccessKind.Read, address, sample);
+    }
+
     private byte Read(ushort address, bool data = false)
     {
         if (console != null && console.TakeDma(out var page))
@@ -277,8 +300,23 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
             }
             for (var index = 0; index < 256; index++)
             {
+                if (console is DendyConsole { Delta.Ready: true } duringCopy)
+                {
+                    FetchSample(duringCopy);
+                    ReadBus(address);
+                }
                 Write(0x2004, ReadBus((ushort)((page << 8) | index)));
             }
+        }
+        if (console is DendyConsole { Delta.Ready: true } system)
+        {
+            ReadBus(address);
+            ReadBus(address);
+            if ((system.Cycles & 1) != 0)
+            {
+                ReadBus(address);
+            }
+            FetchSample(system);
         }
         if (data && bus is DendyConsole dendy)
         {

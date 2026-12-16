@@ -11,10 +11,25 @@ internal sealed class RoutineDiscovery
         var visited = new HashSet<CodeLocation>();
         var instructions = new List<Instruction>();
         var pending = new Stack<ushort>(entries);
+        var origins = new Dictionary<ushort, ushort>();
         pending.Push(cartridge.ResetVector);
         while (pending.TryPop(out var address))
         {
-            var instruction = decoder.Decode(address);
+            Instruction instruction;
+            try
+            {
+                instruction = decoder.Decode(address);
+            }
+            catch (NotSupportedException error) when (origins.ContainsKey(address))
+            {
+                var route = new Stack<string>();
+                while (route.Count < 8 && origins.TryGetValue(address, out var previous))
+                {
+                    route.Push($"${previous:X4}");
+                    address = previous;
+                }
+                throw new NotSupportedException($"{error.Message} Static path via {string.Join(" -> ", route)}. Try --trace for embedded data.", error);
+            }
             if (!visited.Add(instruction.Location))
             {
                 continue;
@@ -27,20 +42,30 @@ internal sealed class RoutineDiscovery
             }
             if (instruction.Operation == Operation.JumpToSubroutine)
             {
-                pending.Push(instruction.NextAddress);
-                pending.Push(instruction.Operand);
+                Follow(instruction.NextAddress);
+                Follow(instruction.Operand);
                 continue;
             }
             if (instruction.Operation == Operation.JumpAbsolute)
             {
-                pending.Push(instruction.Operand);
+                Follow(instruction.Operand);
                 continue;
             }
             if (instruction.Mode == AddressMode.Relative)
             {
-                pending.Push((ushort)(instruction.NextAddress + (sbyte)instruction.Operand));
+                var target = (ushort)(instruction.NextAddress + (sbyte)instruction.Operand);
+                Follow(target);
             }
-            pending.Push(instruction.NextAddress);
+            Follow(instruction.NextAddress);
+
+            void Follow(ushort target)
+            {
+                if (!origins.ContainsKey(target) && target != cartridge.ResetVector)
+                {
+                    origins.Add(target, address);
+                }
+                pending.Push(target);
+            }
         }
         return instructions;
     }

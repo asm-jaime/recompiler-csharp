@@ -32,8 +32,12 @@ public sealed partial class DendyConsole : IConsoleBus
     {
         original = cartridge.ProgramRom;
         memory = new NromBus(cartridge);
+        ProgramRam = new byte[cartridge.ProgramRamSize];
         picture = new PictureUnit(cartridge, memory.Mapper);
-        cartridge.Trainer.Span.CopyTo(ProgramRam.AsSpan(0x1000));
+        if (!cartridge.Trainer.IsEmpty)
+        {
+            cartridge.Trainer.Span.CopyTo(ProgramRam.AsSpan(0x1000));
+        }
         Cpu = new RecompiledMachine(this, new CpuState(cartridge.ResetVector, 0xFD, 0, 0, 0, 0x24));
     }
 
@@ -42,7 +46,8 @@ public sealed partial class DendyConsole : IConsoleBus
     public int Frame { get; private set; }
     public byte PlayerOne { get; set; }
     public byte PlayerTwo { get; set; }
-    public byte[] ProgramRam { get; } = new byte[8192];
+    public byte[] ProgramRam { get; }
+    private int RamBase => (memory.Mapper?.RamBank ?? 0) * 8192;
     public Action<TileSample>? TileSampled
     {
         get => picture.Sampled;
@@ -53,7 +58,8 @@ public sealed partial class DendyConsole : IConsoleBus
     public byte SpriteAddress => picture.SpriteAddress;
     public byte[] Pixels => picture.Pixels;
     public ReadOnlySpan<short> Samples => audio.Samples;
-    public bool IrqAsserted => audio.Interrupt || memory.Mapper?.Interrupt == true;
+    internal DeltaModulation Delta => audio.Delta;
+    public bool IrqAsserted => audio.Interrupt || memory.Mapper is Mmc3 { Interrupt: true };
     public string ImageSha256 => memory.ImageSha256;
     public int ProgramOffset(ushort address) => memory.ProgramOffset(address);
     public bool TakeNmi() => picture.TakeNmi();
@@ -72,8 +78,10 @@ public sealed partial class DendyConsole : IConsoleBus
     public byte Peek(ushort address) => address switch
     {
         < 0x2000 or >= 0x8000 => memory.Peek(address),
-        >= 0x6000 when memory.Mapper?.RamEnabled == false => openBus,
-        >= 0x6000 => ProgramRam[address - 0x6000],
+        >= 0x6000 when memory.Mapper is Mmc3 { InternalRam: true } internalRam =>
+            internalRam.ReadInternal(address, ProgramRam, openBus),
+        >= 0x6000 when ProgramRam.Length == 0 || memory.Mapper?.RamEnabled == false => openBus,
+        >= 0x6000 => ProgramRam[RamBase + address - 0x6000],
         _ => throw new NotSupportedException($"No side-effect-free view at ${address:X4}.")
     };
 
@@ -121,7 +129,7 @@ public sealed partial class DendyConsole : IConsoleBus
         switch (address)
         {
             case < 0x2000:
-                memory.Write(address, value);
+                memory.Write(address, value, Cycles);
                 break;
             case < 0x4000:
                 picture.WriteRegister(address & 7, value);
@@ -140,14 +148,20 @@ public sealed partial class DendyConsole : IConsoleBus
             case <= 0x4017:
                 audio.Write(address, value);
                 break;
+            case >= 0x5000 and < 0x6000 when memory.Mapper is Mmc3 { Scrambled: true } scrambled:
+                scrambled.Write(address, value, Cycles);
+                break;
+            case >= 0x6000 and < 0x8000 when memory.Mapper is Mmc3 { InternalRam: true } internalRam:
+                internalRam.WriteInternal(address, ProgramRam, value);
+                break;
             case >= 0x6000 and < 0x8000:
-                if (memory.Mapper?.RamWritable != false)
+                if (ProgramRam.Length > 0 && memory.Mapper?.RamWritable != false)
                 {
-                    ProgramRam[address - 0x6000] = value;
+                    ProgramRam[RamBase + address - 0x6000] = value;
                 }
                 break;
             case >= 0x8000 when memory.Mapper is not null:
-                memory.Write(address, value);
+                memory.Write(address, value, Cycles);
                 break;
             default:
                 throw new NotSupportedException($"Unsupported Dendy bus write at ${address:X4}.");

@@ -38,7 +38,7 @@ internal sealed partial class GameplayWriter
     private void WriteLiveActions(Dictionary<string, string> files, string name, ReturnedDecision decision, EntryStorage storage)
     {
         var comparisons = new[] { (Axis: "X", Site: decision.X), (Axis: "Y", Site: decision.Y) };
-        if (map.Cartridge.UsesMmc3 || storage.SaveY.Next is not { } complete ||
+        if (map.Cartridge.HasBankedProgram || storage.SaveY.Next is not { } complete ||
             decision.X.Compare == decision.Y.Compare ||
             comparisons.Any(pair => Operations.ContainsKey(pair.Site.Compare.Code) ||
                 Operations.ContainsKey(pair.Site.Branch.Code)))

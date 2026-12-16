@@ -32,3 +32,9 @@ Use the URL above with the lowercase opcode in place of 60. The fast fixture
 additional.json.gz takes indices 0, 313, 626, ... through 9703 from each file
 in manifest order (32 per opcode). Regenerate or run all 1,510,000 cases as
 described in resources.howto/howto.prove-an-instruction.txt.
+
+unofficial.sha256 uses the same revision, URL pattern, license and digest
+format for the 93 unofficial instructions that return control. The sample
+unofficial.json.gz takes the same indices as additional.json.gz. The
+12 JAM opcodes stop execution and are checked separately. The independent
+reference CPU continues to cover only the documented instructions.

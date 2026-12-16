@@ -1,0 +1,72 @@
+NES COMPATIBILITY REPORT
+========================
+
+Use .NET 10 at the checkout root. Run the long probe separately from dotnet test.
+Choose fresh output paths in an ignored directory. Both reports are private.
+
+  mkdir -p artifacts
+  dotnet build -c Release tests.e2e/compatibility
+  dotnet tests.e2e/compatibility/bin/Release/net10.0/Compatibility.dll \
+    resources.games.nes artifacts/report.jsonl 4 120 360 > artifacts/report.md
+
+Arguments after the two paths are workers, boot frames and replay frames.
+Defaults are 1, 120 and 360. Increase workers only with enough RAM. Pass
+--pages last to compile the entire initial C# page source with Roslyn.
+That mode uses significantly more memory. Start with one worker.
+
+The tool visits .nes, .unf, .unif, .fds, .fcn and .bin recursively. Files
+with no iNES header still count and will fail at the loader. The first
+table covers only .nes images directly under the collection root. The second
+includes variants and other formats. Each file counts once, even when
+another path has the same SHA-256. Keep every filename and hash private.
+
+One JSON line per image records its relative path, SHA-256, header mapper,
+timing, compiler, frame limits, measured times, completed frames, first
+nonuniform picture, number of different frames and the first error.
+Progress goes to stderr. Inspect the JSON lines even if a run is interrupted.
+The Markdown tables appear after all images have been checked.
+
+How to interpret the columns
+  Loaded means the loader accepted the header and found all required sections.
+  Compiled means NesPipeline emitted the trace candidates and Roslyn built
+  executable C# using the CLI trace backend. Each instruction binds a generated
+  method and its constant operand before execution. The alternative --pages
+  mode compiles the page switches instead. Neither mode builds the edited
+  standalone project or runs its SDL host. Check those separately.
+  Boot completed means both consoles survived the idle interval from reset.
+  Picture requires at least two palette indices in at least one boot frame.
+  Replay completed means both consoles also survived the entire input script.
+  Input response means at least three different frames between the two runs
+  and a nonuniform picture at some point. A game may first draw during replay.
+  Menus can react to input. A blank screen, an automatic demo or a slow title
+  sequence can hide a working game. Verify play with an image-specific script
+  before reporting it as playable.
+
+Both runs use the Dendy clock. The 120-frame replay pattern repeats from
+phase 0. Both press Start during 0-5. Only the player run then presses
+Right at 12-41, Right+A at 42-57, B at 58-75, Down at 76-89 and Left at
+90-111. All other buttons stay released. A failed stage leaves later stages
+skipped. A completed run with insufficient evidence stays unconfirmed.
+
+Hardware references for this implementation
+  https://www.nesdev.org/wiki/INES_Mapper_001
+  https://www.nesdev.org/wiki/INES_Mapper_004
+  https://www.nesdev.org/wiki/Submapper
+  https://www.nesdev.org/wiki/NES_2.0
+  https://www.nesdev.org/wiki/MMC6
+  https://www.nesdev.org/wiki/T9552
+  https://forums.nesdev.org/viewtopic.php?p=284134
+  https://www.nesdev.org/wiki/APU_DMC
+  https://www.nesdev.org/wiki/DMA
+  https://www.nesdev.org/wiki/CPU_unofficial_opcodes
+  https://www.nesdev.org/wiki/Programming_with_unofficial_opcodes
+
+Hardware assumptions
+  The Dendy profile uses the NTSC DMC period table with the Dendy CPU rate.
+  MC-ACC clocks on the first falling edge of each eight-pulse group and
+  resets its divider on C001. Published observations disagree about edge
+  polarity. The test fixes this implementation choice. Check against the
+  physical board before treating sub-cycle timing as verified.
+  T9552 permutations use submapper 5 ROM order, with pattern 2 unscrambled.
+  The tests use synthetic banks. Header-only detection cannot distinguish
+  every pirate board or unlabelled revision.

@@ -5,11 +5,8 @@ internal sealed class NromBus(NromCartridge cartridge) : ICpuBus
     private readonly byte[] ram = new byte[2048];
     internal Span<byte> WorkRam => ram;
 
-    public Mmc3? Mapper { get; } = cartridge.UsesMmc3 switch
-    {
-        true => new Mmc3(cartridge),
-        false => null
-    };
+    private long cycles;
+    public CartridgeMapper? Mapper { get; } = CartridgeMapper.Create(cartridge);
 
     public string ImageSha256 => cartridge.ImageSha256;
     public bool IrqAsserted => false;
@@ -18,7 +15,11 @@ internal sealed class NromBus(NromCartridge cartridge) : ICpuBus
         >= 0x8000 when Mapper is not null => Mapper.ProgramOffset(address),
         _ => cartridge.ProgramOffset(address)
     };
-    public byte Read(ushort address) => Peek(address);
+    public byte Read(ushort address)
+    {
+        cycles++;
+        return Peek(address);
+    }
 
     public byte Peek(ushort address) => address switch
     {
@@ -27,11 +28,13 @@ internal sealed class NromBus(NromCartridge cartridge) : ICpuBus
         _ => throw new NotSupportedException($"Unsupported NROM read at CPU ${address:X4}.")
     };
 
-    public void Write(ushort address, byte value)
+    public void Write(ushort address, byte value) => Write(address, value, ++cycles);
+
+    public void Write(ushort address, byte value, long cycle)
     {
         if (address >= 0x8000 && Mapper is not null)
         {
-            Mapper.Write(address, value);
+            Mapper.Write(address, value, cycle);
             return;
         }
         if (address >= 0x2000)

@@ -54,3 +54,10 @@ Full documented instruction suite
   DocumentedOpcodeTests. The runner decodes three-byte slots independently, compiles
   each distinct opcode and operand combination, then executes against original state
   and compares every bus access. These cases use a flat memory bus with no devices.
+
+Unofficial instructions
+  The same prepare.py run verifies unofficial.sha256 and builds the fast
+  unofficial.json.gz in the ignored cache. The fast suite tests 32 samples
+  for each of the 93 returning opcodes. NES_FULL_VECTORS also runs all 930,000
+  cases against generated C#. Keep the independent CPU restricted to documented
+  operations. JAM has no normal final state. Test the halt diagnostic separately.

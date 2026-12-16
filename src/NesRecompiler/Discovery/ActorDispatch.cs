@@ -13,7 +13,7 @@ internal sealed class ActorDispatchRecovery(ExecutionMap map)
 {
     public ActorDispatch? Find(ActorStorage storage, DirectionTable heading)
     {
-        if (map.Cartridge.UsesMmc3 || storage.Selector.ActiveCalls.ToArray() is not [var call] ||
+        if (map.Cartridge.HasBankedProgram || storage.Selector.ActiveCalls.ToArray() is not [var call] ||
             InitialSlot(call, storage.Selector.Code.Operand) is not { } initial ||
             call.Successors is not [var select] || select.Code.Operation != LoadAccumulator ||
             select.Code.Mode != heading.Field.Code.Mode || select.Code.Operand != heading.Field.Code.Operand ||

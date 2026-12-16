@@ -14,5 +14,5 @@ Fresh folder. Dendy timing. Adjust frame count and buttons to reach event.
 A 01, B 02, Select 04, Start 08, Up 10, Down 20, Left 40, Right 80.
 CLI standalone. Build needs .NET 10 SDK. Play needs SDL2. Skill scripts need Python 3.9+. Mod packaging uses Bash and zip.
 
-NROM default static. MMC3 default 120 frames. Other boards, undocumented opcodes and DMC may stop.
+NROM and CNROM default to static discovery. MMC1, UxROM, MMC3 and AxROM default to 120 frames. Other boards, JAM instructions, code in RAM and unimplemented devices can stop a run. Check the installed CLI version for older builds.
 Known MMC3 subgame → put `--mmc3-banks firstPRG countPRG firstCHR countCHR` before `--trace`. Units 8 KiB PRG, 1 KiB CHR. Keep generated rom.nes. Skip copy step.

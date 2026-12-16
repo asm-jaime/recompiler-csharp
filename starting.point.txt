@@ -95,7 +95,7 @@ Priorities
      image after verifying its identity. Keep the original intact and make edits reversible.
 
 Design
-  Cartridge   Parse the image, validate sizes and identify the board. Support NROM and selected MMC3 boards.
+  Cartridge   Parse the image, validate sizes and identify the board. See NES.md for board limits.
               Distinguish CPU addresses, physical program offsets and graphics storage.
   CPU         Decode the NES 6502 variant. Account for addressing, flags, stack, interrupt entry,
               page crossings and bus accesses. Make unsupported operations visible.
@@ -116,7 +116,7 @@ Working baseline
   To verify the trace independently, see resources.howto/howto.comparator.txt.
 
   NromCartridge.FromINes validates section bounds, hashes the entire iNES image and maps
-  NROM PRG or banked MMC3 ROM. NesPipeline.Compile starts at reset. Instruction records carry the
+  NROM, MMC1, UxROM, CNROM, MMC3 and AxROM. NesPipeline.Compile starts at reset. Instruction records carry the
   CPU address and the physical PRG offset of each encoded byte. Preserve these records for
   both baseline and future readable output. Avoid parsing the generated C# for analysis.
 
@@ -125,20 +125,24 @@ Working baseline
   check the actual bus bytes against compiled expectations. No extra reads are allowed.
   A mapper change needs a compiled entry for the new mapping. Unrecognized code stops.
   Execution from RAM is unsupported. Immediate replacements preserve fetch checks.
-  Each MMC3 console owns its PRG/CHR selection, mirroring, PRG RAM control
-  and IRQ counter. The Dendy profile starts MMC3 with vertical mirroring.
-  Rendering approximates scanline counter clocks, including 8x16 sprite
-  pattern table selection with the background in the lower table. The
-  status register models diagonal sprite overflow checks and NesHawk's
+  Each console owns its mapper. MMC1 uses serial writes, CHR pins and CPU cycle
+  spacing. UxROM and CNROM default to bus conflicts. AxROM selects one screen.
+  The default MMC3 starts with vertical mirroring and counts filtered A12
+  edges from CPU-driven PPU addresses and rendering fetch phases. See NES.md
+  for submappers. CHR RAM uses the active mapping for both reads and writes.
+  The status register models diagonal sprite overflow checks and NesHawk's
   open bus decay interval.
-  MMC3 compilation scans documented opcode candidates across all 8 KiB banks.
+  Banked PRG compilation scans opcode candidates across all 8 KiB banks.
   Dispatch by physical PRG offset with the live CPU PC. Split instructions
   retain separate operand mappings. The map labels offsets within banks.
   Data can appear in this candidate list. Reachability is not implied.
 
-  For project generation, the CLI can compile this first pass with Roslyn.
+  For a trace, Roslyn compiles a C# method per distinct opcode using the same
+  InstructionWriter as the standalone pages. TraceCompiler binds each method
+  and operand to its mapped instruction before execution. Run the collection
+  probe in tests.e2e/compatibility as described in howto.nes-compatibility.txt.
   --trace frames [frame=buttons ...] uses the same controller syntax as --record.
-  MMC3 defaults to a 120-frame trace. NROM defaults to --static. ExecutionMap
+  Banked PRG defaults to 120 frames. NROM and CNROM default to --static. ExecutionMap
   records mapped instruction visits, transfers, ROM operand reads and PPU samples.
   For a known self-contained MMC3 game inside an iNES multicart, pass
   --mmc3-banks first-prg count-prg first-chr count-chr before --trace.
@@ -191,7 +195,7 @@ Working baseline
   For a load, carry setup, immediate arithmetic and store to the same
   field, see Rules/Update_*/RegisterUpdate.cs. The timed game fetches the
   verified bytes and calls Update. Resume with a different carry uses the
-  original operation. MMC3 does not use these bindings.
+  original operation. Banked PRG does not use these bindings.
 
   A zero test followed by a conditional memory increment or decrement
   can generate Rules/Update_*/Update.cs. This also covers a short helper
@@ -273,14 +277,15 @@ Working baseline
 
   RecompiledMachine starts after reset and records each CPU bus access.
   Generated operations and the independent test CPU cover the 151 documented
-  NES 6502 opcodes. See fixtures/nes6502/source.txt and howto.prove-an-instruction.txt.
+  NES 6502 opcodes. Generated code additionally covers 93 unofficial instructions.
+  The remaining 12 JAM encodings halt. See fixtures/nes6502/source.txt and howto.prove-an-instruction.txt.
   NROM reads support RAM and PRG including mirrors. Writes support internal RAM
   and mirrors. Unimplemented I/O reads and writes fail at the bus.
   Static NROM discovery starts at reset and follows both branch paths, JSR targets and continuations.
   RTS, RTI, BRK and indirect jumps end a path. The live PC determines the next
   dispatch. Uncompiled targets stop explicitly. A visited location ends only
   that path. Unsupported instructions on either path stop compilation.
-  For NROM --trace, CompileGame instead prepares documented candidates
+  For NROM --trace, CompileGame instead prepares candidates
   throughout PRG-backed CPU space. Keep distinct mirror PCs and exclude
   operands that wrap into RAM. Dispatch switches on the live PC and calls
   RequireMapping before executing each instruction. Unvisited candidates
@@ -300,8 +305,8 @@ Working baseline
   with SDL2. The host queues 48 kHz audio, reads keyboard and two gamepads
   with D-pad and left-stick movement and saves battery-backed PRG RAM on normal exit.
   P1 uses arrows, Z for A, X for B, either Enter for Start and M or either Shift for Select.
-  F10 toggles sound. Space pauses and Esc quits. Pulse, triangle and noise
-  channels are implemented. DMC playback stops explicitly. See NES.md
+  F10 toggles sound. Space pauses and Esc quits. Pulse, triangle, noise and
+  DMC playback share the APU mixer. DMC reads steal CPU cycles. See NES.md
   for keys. Verify the window under Xvfb with tests.e2e/standalone/check-window.sh.
 
   Generated command.play.sh and command.play.ps1 expect a private rom.nes

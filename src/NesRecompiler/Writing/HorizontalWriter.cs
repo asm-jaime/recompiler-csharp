@@ -6,7 +6,7 @@ internal sealed partial class GameplayWriter
 {
     private void WriteHorizontalSites(Dictionary<string, string> files)
     {
-        if (map.Cartridge.UsesMmc3)
+        if (map.Cartridge.HasBankedProgram)
         {
             return;
         }

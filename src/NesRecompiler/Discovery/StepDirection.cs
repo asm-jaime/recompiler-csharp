@@ -47,7 +47,7 @@ internal sealed class DirectionRecovery
 
     public Dictionary<int, Displacement>? Deltas(NromCartridge cartridge, DirectionTable heading)
     {
-        if (cartridge.UsesMmc3 || heading.Mask > 15)
+        if (cartridge.HasBankedProgram || heading.Mask > 15)
         {
             return null;
         }

@@ -7,7 +7,12 @@ public sealed class NromCartridge
     private readonly byte[] program;
 
     public ReadOnlyMemory<byte> ProgramRom => program;
-    public bool UsesMmc3 { get; }
+    public int MapperNumber { get; }
+    public int Submapper { get; }
+    public bool UsesMmc3 => MapperNumber == 4;
+    public bool HasBankedProgram => MapperNumber is 1 or 2 or 4 or 7;
+    public int ProgramRamSize { get; }
+    private readonly CartridgeMapper? initialMapper;
     public string ImageSha256 { get; }
     public ReadOnlyMemory<byte> CharacterRom { get; }
     public bool VerticalMirroring { get; }
@@ -18,12 +23,26 @@ public sealed class NromCartridge
     private NromCartridge(byte[] program, byte[] characters, ReadOnlySpan<byte> image)
     {
         this.program = program;
-        UsesMmc3 = (image[6] >> 4) == 4;
+        MapperNumber = image[6] >> 4;
+        var extended = (image[7] & 12) == 8;
+        if (extended)
+        {
+            Submapper = image[8] >> 4;
+        }
+        ProgramRamSize = (extended, MapperNumber, image[8]) switch
+        {
+            (true, 4, _) when Submapper == 1 => 1024,
+            (true, _, _) when image[10] == 0 => 0,
+            (true, _, _) => 64 << ((image[10] & 15) | (image[10] >> 4)),
+            (false, 1, 2 or 4) => image[8] * 8192,
+            _ => 8192
+        };
         ImageSha256 = Convert.ToHexString(SHA256.HashData(image));
         CharacterRom = characters;
+        initialMapper = CartridgeMapper.Create(this);
         VerticalMirroring = (image[6] & 1) != 0;
         FourScreen = (image[6] & 8) != 0;
-        BatteryBacked = (image[6] & 2) != 0;
+        BatteryBacked = (image[6] & 2) != 0 || (extended && image[10] >= 16);
         if ((image[6] & 4) != 0)
         {
             Trainer = image.Slice(16, 512).ToArray();
@@ -40,21 +59,55 @@ public sealed class NromCartridge
         {
             throw new InvalidDataException("Invalid iNES signature.");
         }
-        if ((image[7] & 0x0C) == 0x08)
+        var mapper = (image[6] >> 4) | (image[7] & 0xF0);
+        if ((image[7] & 0x0C) == 8)
         {
-            throw new NotSupportedException("NES 2.0 images are unsupported.");
+            var submapper = image[8] >> 4;
+            mapper |= (image[8] & 15) << 8;
+            var valid = mapper switch
+            {
+                2 or 3 or 7 => submapper <= 2,
+                4 => submapper <= 5,
+                1 => submapper == 0,
+                _ => false
+            };
+            if (!valid || (image[7] & 3) != 0 || image[9] != 0)
+            {
+                throw new NotSupportedException($"Unsupported NES 2.0 mapper {mapper}.{submapper}, console or ROM size extension.");
+            }
+            var memory = (mapper, submapper) switch
+            {
+                (4, 1) => image[10] is 0 or 4 or 0x40,
+                (1, _) => image[10] is 0 or 7 or 8 or 9 or 0x70 or 0x80 or 0x90,
+                _ => image[10] is 0 or 7 or 0x70
+            };
+            if (!memory || image[11] is not (0 or 7) || (image[11] != 0 && image[5] != 0)
+                || ((image[6] & 4) != 0 && (image[10] == 0 || mapper == 4 && submapper == 1)))
+            {
+                throw new NotSupportedException($"Unsupported NES 2.0 RAM layout for mapper {mapper}.{submapper}.");
+            }
         }
-        if ((image[7] & 0x0F) != 0)
+        else if ((image[7] & 0x0F) != 0)
         {
             throw new NotSupportedException($"Unsupported iNES format or console flags ${image[7]:X2}.");
         }
 
-        var mapper = (image[6] >> 4) | (image[7] & 0xF0);
-        if (mapper is not (0 or 4))
+        var programBanks = image[4];
+        var characterBanks = image[5];
+        var supported = mapper switch
         {
-            throw new NotSupportedException($"Unsupported iNES mapper {mapper}.");
+            0 or 4 => true,
+            1 => programBanks is 1 or 2 or 4 or 8 or 16 or 32 && characterBanks is 0 or 1 or 2 or 4 or 8 or 16,
+            2 => programBanks is 2 or 4 or 8 or 16 or 32 or 64 or 128 && characterBanks <= 1,
+            3 => programBanks is 1 or 2 && characterBanks is 1 or 2 or 4 or 8 or 16 or 32,
+            7 => programBanks is 2 or 4 or 8 or 16 or 32 && characterBanks <= 1,
+            _ => false
+        };
+        if (!supported)
+        {
+            throw new NotSupportedException($"Unsupported iNES mapper {mapper} or bank counts ({programBanks} PRG, {characterBanks} CHR).");
         }
-        if (mapper == 4 && (image[4] is not (2 or 4 or 8 or 16 or 32) || image[5] is not (1 or 2 or 4 or 8 or 16 or 32)))
+        if (mapper == 4 && (image[4] is not (1 or 2 or 4 or 8 or 16 or 32 or 64 or 128) || image[5] is not (0 or 1 or 2 or 4 or 8 or 16 or 32)))
         {
             throw new NotSupportedException($"Unsupported MMC3 size, {image[4]} PRG and {image[5]} CHR banks.");
         }
@@ -94,11 +147,11 @@ public sealed class NromCartridge
     {
         if (address < 0x8000)
         {
-            throw new NotSupportedException($"Address ${address:X4} is outside NROM PRG.");
+            throw new NotSupportedException($"Address ${address:X4} is outside cartridge PRG.");
         }
-        if (UsesMmc3)
+        if (initialMapper is not null)
         {
-            return new Mmc3(this).ProgramOffset(address);
+            return initialMapper.ProgramOffset(address);
         }
         return (address - 0x8000) % program.Length;
     }

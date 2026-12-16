@@ -53,7 +53,7 @@ internal sealed class ProgramWriter
 
                 private InvalidOperationException Missing(RecompiledMachine machine)
                 {
-                    return new InvalidOperationException($"No compiled code at CPU ${machine.ProgramCounter:X4}, PRG ${machine.ProgramOffset(0):X4}.");
+                    return machine.MissingInstruction();
                 }
 
             {{methods}}

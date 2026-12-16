@@ -1,0 +1,63 @@
+TASK  NES compatibility
+STATUS  Done 2026-12-17
+  Implement MMC1, UxROM, CNROM and AxROM with timed banking and compiled dispatch.
+  Complete MMC3 including writable CHR, size handling and filtered A12.
+  Implement DMC audio and undocumented CPU operations.
+  Measure loading, recompilation, boot and gameplay separately across the local
+  collection. Keep private results out of version control.
+  Baseline, 1971 top-level .nes images, 650 accepted. 448 fast tests passed.
+
+  Added per-console MMC1, UxROM, CNROM, AxROM and banked CHR RAM.
+  Mapper tests first failed for rejected boards. Filtered A12 tests failed on
+  CPU address changes. Kept both existing Dendy IRQ timing checks intact.
+  Added DMC fetch, IRQ, looping and mixing after reproducing the exception.
+  Compiled the 93 non-halting unofficial opcodes. Full NES_FULL_VECTORS
+  suite passed 463 tests including 930,000 independent unofficial CPU cases.
+  Added a live JAM diagnostic. Static discovery includes the route to the error.
+  Trace compiler now binds generated operations to mapped addresses for the CLI
+  and collection probe. Six sample runs matched original generated page execution
+  for all frame counts and responses. One halted at the same RAM address.
+
+  Added common NES 2.0 layouts for the requested mappers. New tests first
+  hit the NES 2.0 rejection. They now cover explicit bus conflicts and all
+  six mapper 4 submapper choices, including MMC6 protection, NEC IRQ,
+  MC-ACC divider, fixed mirroring and T9552 wiring. Tested 16 KiB mirrored
+  and extended 1 MiB mapper 4 PRG. A header alone cannot resolve every clone.
+  See resources.howto/howto.nes-compatibility.txt for hardware assumptions,
+  sources, report definitions and the reproduction command.
+
+Verification
+  .NET SDK 10.0.301. dotnet test --no-restore passed all 475 tests.
+  NES_FULL_VECTORS="$PWD/tools/oracle-vectors" dotnet test -c Release --no-restore
+  also passed 475 with all 10,000 cases for each returning opcode.
+  tests.e2e/standalone/check-project.sh, check-selection.sh and check-mods.sh
+  passed. Generated one local image per requested mapper with --trace 120.
+  Built five independent Release projects and ran paired 480-frame --original
+  recordings. All five matched the probe's counts of differing frames.
+  A separate --pages scan of six images matched both completion stages and
+  all observed frame counts. One AxROM image stopped outside PRG in both.
+
+Private collection check
+  Dendy, 16 workers, 120 idle frames then 360 replay frames in each run.
+  Checked every path, SHA-256 and frame limit against the private input tree.
+  The aggregate counts below describe files, including possible duplicates.
+  Do not commit the reports, recordings, game names, hashes or images.
+
+  Input                   Files    Compiled   Boot   Picture   Replay   Response
+  Top-level .nes           1971        1449   1130      1099     1075        738
+  All including variants   2632        1498   1142      1110     1078        740
+
+  Every accepted image compiled for tracing. The first run with full pages
+  was superseded by the CLI trace method run. Only the six-sample comparison
+  used full pages to completion. The probe does not build every standalone
+  project. Visible input response includes menu changes and is insufficient
+  evidence to classify a game as playable.
+
+  The main set includes 430 mapper 1 headers, two truncated CHR sections,
+  and 485 mapper 4 headers including three NES 2.0 images. Three mapper 4
+  images specify 512 KiB CHR. Standard MMC3 can address 256 KiB. These
+  require different board information. Do not silently discard upper banks.
+  Of the 1449 compiled images, 227 stopped executing outside PRG and 147
+  stopped on unsupported writes. Remaining hardware uncertainty includes
+  DMC collisions, exact rendering and mapper timing and unstable opcodes.
+  No release or installation performed.

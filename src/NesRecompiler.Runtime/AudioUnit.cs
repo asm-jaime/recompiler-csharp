@@ -16,7 +16,7 @@ internal sealed class AudioUnit
     private int linear;
     private bool reloadLinear;
     private int shift = 1;
-    private int direct;
+    public DeltaModulation Delta { get; } = new();
     private bool fiveSteps;
     private bool inhibitInterrupt;
     private double average;
@@ -27,7 +27,8 @@ internal sealed class AudioUnit
         channels[2].Phase = 15;
     }
 
-    public bool Interrupt { get; private set; }
+    private bool frameInterrupt;
+    public bool Interrupt => frameInterrupt || Delta.Interrupt;
     public ReadOnlySpan<short> Samples => samples.AsSpan(0, sampleCount);
 
     public void BeginFrame() => sampleCount = 0;
@@ -36,14 +37,11 @@ internal sealed class AudioUnit
     {
         switch (address)
         {
-            case 0x4011:
-                direct = value & 127;
+            case >= 0x4010 and <= 0x4013:
+                Delta.Write(address, value);
                 return;
             case 0x4015:
-                if ((value & 16) != 0)
-                {
-                    throw new NotSupportedException("DMC sample playback is not implemented.");
-                }
+                Delta.Write(address, value);
                 for (var index = 0; index < channels.Length; index++)
                 {
                     var voice = channels[index];
@@ -59,7 +57,7 @@ internal sealed class AudioUnit
                 inhibitInterrupt = (value & 0x40) != 0;
                 if (inhibitInterrupt)
                 {
-                    Interrupt = false;
+                    frameInterrupt = false;
                 }
                 fiveSteps = (value & 0x80) != 0;
                 if (fiveSteps)
@@ -115,16 +113,25 @@ internal sealed class AudioUnit
                 status |= (byte)(1 << number);
             }
         }
-        if (Interrupt)
+        if (Delta.Interrupt)
+        {
+            status |= 128;
+        }
+        if (Delta.Active)
+        {
+            status |= 16;
+        }
+        if (frameInterrupt)
         {
             status |= 0x40;
-            Interrupt = false;
+            frameInterrupt = false;
         }
         return status;
     }
 
     public void Clock()
     {
+        Delta.Clock();
         sequence++;
         if (sequence is 7457 or 14913 or 22371 || (!fiveSteps && sequence == 29829) || (fiveSteps && sequence == 37281))
         {
@@ -136,7 +143,7 @@ internal sealed class AudioUnit
         }
         if (!fiveSteps && sequence == 29829 && !inhibitInterrupt)
         {
-            Interrupt = true;
+            frameInterrupt = true;
         }
         if ((!fiveSteps && sequence == 29830) || sequence == 37282)
         {
@@ -236,7 +243,7 @@ internal sealed class AudioUnit
         {
             noise = channels[3].Volume;
         }
-        var tnd = triangle / 8227.0 + noise / 12241.0 + direct / 22638.0;
+        var tnd = triangle / 8227.0 + noise / 12241.0 + Delta.Output / 22638.0;
         var signal = 95.88 * pulses / (8128 + 100 * pulses) + 159.79 * tnd / (1 + 100 * tnd);
         average += (signal - average) * 0.012;
         filtered += (signal - average - filtered) * 0.72;

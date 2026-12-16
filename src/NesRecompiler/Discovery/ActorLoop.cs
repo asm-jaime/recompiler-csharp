@@ -12,7 +12,7 @@ internal sealed class ActorLoopRecovery(ExecutionMap map)
 {
     public ActorLoop? Find(ActorStorage storage, string name)
     {
-        if (map.Cartridge.UsesMmc3 || new DirectionRecovery().Find(storage) is not { } heading ||
+        if (map.Cartridge.HasBankedProgram || new DirectionRecovery().Find(storage) is not { } heading ||
             heading.Mask > 15 || storage.Selector.ActiveCalls.ToArray() is not [var call] ||
             call.Successors is not [var request] || !Indexed(request, LoadAccumulator) ||
             call.Predecessors is not [var save] || save.Code is not { Operation: StoreX, Mode: AddressMode.ZeroPage } ||

@@ -17,7 +17,7 @@ public sealed class ProjectSource
         IReadOnlyDictionary<string, string>? names = null, bool includeModTemplate = false)
     {
         var files = new Dictionary<string, string>();
-        var banked = cartridge.UsesMmc3;
+        var banked = cartridge.HasBankedProgram;
         var pages = writer.Pages(compilation.Instructions, banked);
         files["RecompiledProgram.cs"] = writer.Main(pages.Select(page => page.Key), cartridge.ImageSha256, banked);
 

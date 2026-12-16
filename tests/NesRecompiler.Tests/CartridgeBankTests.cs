@@ -1,0 +1,428 @@
+using NesRecompiler.Runtime;
+
+namespace NesRecompiler.Tests;
+
+public sealed class CartridgeBankTests
+{
+    private byte[] Image(byte mapper, byte programBanks, byte characterBanks = 0)
+    {
+        var image = new byte[16 + programBanks * 16384 + characterBanks * 8192];
+        "NES\x1A"u8.CopyTo(image);
+        image[4] = programBanks;
+        image[5] = characterBanks;
+        image[6] = (byte)(mapper << 4);
+        Array.Fill(image, (byte)2, 16, programBanks * 16384);
+        for (var page = 0; page < characterBanks * 2; page++)
+        {
+            image[16 + programBanks * 16384 + page * 4096] = (byte)page;
+        }
+        return image;
+    }
+
+    private DendyConsole Start(byte[] image) => DendyConsole.PowerOn(NromCartridge.FromINes(image));
+
+    private void Serial(DendyConsole console, ushort address, int value, int bits = 5)
+    {
+        for (var bit = 0; bit < bits; bit++)
+        {
+            console.Read(0);
+            console.Write(address, (byte)((value >> bit) & 1));
+        }
+    }
+
+    private void SetAddress(DendyConsole console, int address)
+    {
+        console.Write(0x2006, (byte)(address >> 8));
+        console.Write(0x2006, (byte)address);
+    }
+
+    private byte Video(DendyConsole console, int address)
+    {
+        SetAddress(console, address);
+        console.Read(0x2007);
+        return console.Read(0x2007);
+    }
+
+    [Test]
+    public void mmc1_should_commit_on_fifth_write_and_ignore_consecutive_data_but_accept_reset()
+    {
+        // Arrange
+        var console = Start(Image(1, 8));
+
+        // Act
+        Serial(console, 0x8000, 3, 4);
+        console.Write(0xE000, 0);
+        var initial = console.ProgramOffset(0x8000);
+        Serial(console, 0xE000, 0, 1);
+        var selected = console.ProgramOffset(0x8000);
+        Serial(console, 0x8000, 8);
+        var fixedFirst = console.ProgramOffset(0x8000);
+        var upper = console.ProgramOffset(0xC000);
+        Serial(console, 0xE000, 1, 3);
+        console.Write(0x8000, 0x80);
+        Serial(console, 0xE000, 2);
+
+        // Assert
+        Assert.That(initial, Is.Zero);
+        Assert.That(selected, Is.EqualTo(3 * 16384));
+        Assert.That(fixedFirst, Is.Zero);
+        Assert.That(upper, Is.EqualTo(3 * 16384));
+        Assert.That(console.ProgramOffset(0x8000), Is.EqualTo(2 * 16384));
+        Assert.That(console.ProgramOffset(0xC000), Is.EqualTo(7 * 16384));
+    }
+
+    [Test]
+    public void mmc1_should_switch_character_pages_pair_program_banks_and_control_ram()
+    {
+        // Arrange
+        var console = Start(Image(1, 4, 4));
+        console.Write(0x6000, 9);
+
+        // Act
+        Serial(console, 0x8000, 0x12);
+        Serial(console, 0xA000, 5);
+        Serial(console, 0xC000, 2);
+        Serial(console, 0xE000, 0x13);
+        console.Write(0x6000, 1);
+        var lower = Video(console, 0);
+        var upper = Video(console, 0x1000);
+        Serial(console, 0x8000, 2);
+        Serial(console, 0xE000, 3);
+
+        // Assert
+        Assert.That(console.Peek(0x6000), Is.EqualTo(9));
+        Assert.That(console.ProgramOffset(0x8000), Is.EqualTo(32768));
+        Assert.That(lower, Is.EqualTo(5));
+        Assert.That(upper, Is.EqualTo(2));
+        Assert.That(Video(console, 0), Is.EqualTo(4));
+        Assert.That(Video(console, 0x1000), Is.EqualTo(5));
+    }
+
+    [Test]
+    public void sxrom_should_bank_outer_program_and_persistent_ram_with_character_register()
+    {
+        // Arrange
+        var image = Image(1, 32);
+        image[8] = 4;
+        var console = Start(image);
+        console.Write(0x6000, 42);
+
+        // Act
+        Serial(console, 0xA000, 0x1C);
+        console.Write(0x6000, 91);
+        var upper = console.ProgramOffset(0xC000);
+        Serial(console, 0xA000, 0);
+
+        // Assert
+        Assert.That(upper, Is.EqualTo(31 * 16384));
+        Assert.That(console.ProgramRam[3 * 8192], Is.EqualTo(91));
+        Assert.That(console.Peek(0x6000), Is.EqualTo(42));
+    }
+
+    [Test]
+    public void uxrom_should_execute_switched_code_and_keep_the_last_bank_fixed()
+    {
+        // Arrange
+        var image = Image(2, 4);
+        image[16] = 0xFF;
+        new byte[] { 0xA9, 42, 0x85, 2, 0x4C, 4, 0x80 }.CopyTo(image, 16 + 16384);
+        new byte[] { 0xA9, 1, 0x8D, 0, 0x80, 0x4C, 0, 0x80 }.CopyTo(image, 16 + 49152);
+        image[16 + 65532] = 0;
+        image[16 + 65533] = 0xC0;
+        var cartridge = NromCartridge.FromINes(image);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+        var console = DendyConsole.PowerOn(cartridge);
+
+        // Act
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(console.Peek(2), Is.EqualTo(42));
+        Assert.That(console.ProgramOffset(0xC000), Is.EqualTo(49152));
+        Assert.That(cartridge.ProgramOffset(0x8000), Is.Zero);
+    }
+
+    [Test]
+    public void cnrom_should_apply_rom_bus_conflicts_and_keep_program_mirrored()
+    {
+        // Arrange
+        var console = Start(Image(3, 1, 4));
+
+        // Act
+        console.Write(0x8000, 3);
+
+        // Assert
+        Assert.That(Video(console, 0), Is.EqualTo(4));
+        Assert.That(console.ProgramOffset(0xC000), Is.Zero);
+    }
+
+    [Test]
+    public void axrom_should_switch_whole_program_and_select_one_nametable()
+    {
+        // Arrange
+        var console = Start(Image(7, 8));
+        SetAddress(console, 0x2000);
+        console.Write(0x2007, 7);
+
+        // Act
+        console.Write(0x8000, 0x13);
+        SetAddress(console, 0x2400);
+        console.Write(0x2007, 9);
+        var second = Video(console, 0x2800);
+        var upper = console.ProgramOffset(0xFFFF);
+        console.Write(0xFFFF, 0);
+
+        // Assert
+        Assert.That(second, Is.EqualTo(9));
+        Assert.That(upper, Is.EqualTo(131071));
+        Assert.That(Video(console, 0x2C00), Is.EqualTo(7));
+    }
+
+    [Test]
+    public void mmc3_should_route_character_ram_writes_through_inverted_banks()
+    {
+        // Arrange
+        var console = Start(Image(4, 8));
+        console.Write(0x8000, 2);
+        console.Write(0x8001, 15);
+        SetAddress(console, 0x1000);
+        console.Write(0x2007, 0x45);
+
+        // Act
+        console.Write(0x8000, 0x83);
+        console.Write(0x8001, 7);
+
+        // Assert
+        Assert.That(Video(console, 0x400), Is.EqualTo(0x45));
+        Assert.That(Video(console, 0x1000), Is.Zero);
+    }
+
+    [Test]
+    public void mmc3_should_filter_short_a12_pulses_and_count_cpu_driven_edges()
+    {
+        // Arrange
+        var console = Start(Image(4, 2, 1));
+        console.Write(0xC000, 1);
+        console.Write(0xC001, 0);
+        console.Write(0xE001, 0);
+
+        // Act
+        SetAddress(console, 0x1000);
+        SetAddress(console, 0);
+        SetAddress(console, 0x1000);
+        var shortPulse = console.IrqAsserted;
+        SetAddress(console, 0);
+        console.Read(0);
+        SetAddress(console, 0x1000);
+
+        // Assert
+        Assert.That(shortPulse, Is.False);
+        Assert.That(console.IrqAsserted, Is.True);
+    }
+
+    [Test]
+    public void mmc3_should_address_extended_program_banks_without_aliasing_the_fixed_bank()
+    {
+        // Arrange
+        var console = Start(Image(4, 64));
+
+        // Act
+        console.Write(0x8000, 6);
+        console.Write(0x8001, 0x40);
+
+        // Assert
+        Assert.That(console.ProgramOffset(0x8000), Is.EqualTo(0x80000));
+        Assert.That(console.ProgramOffset(0xE000), Is.EqualTo(0xFE000));
+    }
+
+    [Test]
+    public void mmc1_should_track_live_character_register_for_outer_program_pin()
+    {
+        // Arrange
+        var console = Start(Image(1, 32));
+        Serial(console, 0x8000, 0x1C);
+        Serial(console, 0xC000, 16);
+
+        // Act
+        SetAddress(console, 0x1000);
+        var upper = console.ProgramOffset(0x8000);
+        Serial(console, 0xC000, 0);
+
+        // Assert
+        Assert.That(upper, Is.EqualTo(0x40000));
+        Assert.That(console.ProgramOffset(0x8000), Is.Zero);
+    }
+
+    private byte[] Variant(int submapper)
+    {
+        var image = Image(4, 16, 32);
+        image[7] = 8;
+        image[8] = (byte)(submapper << 4);
+        image[10] = 7;
+        return image;
+    }
+
+    [Test]
+    public void mmc6_should_mirror_and_protect_each_half_of_internal_ram()
+    {
+        // Arrange
+        var image = Variant(1);
+        image[10] = 4;
+        var console = Start(image);
+        console.Write(0x8000, 32);
+        console.Write(0xA001, 0xF0);
+        console.Write(0x7001, 42);
+        console.Write(0x7201, 73);
+
+        // Act
+        console.Write(0xA001, 0x20);
+        console.Write(0x7401, 88);
+        var first = console.Read(0x7801);
+        var disabled = console.Read(0x7E01);
+        console.Write(0x8000, 0);
+        console.Write(0xA001, 0xF0);
+        console.Write(0x8000, 32);
+        console.Write(0x7201, 9);
+        console.Write(0xA001, 0x80);
+
+        // Assert
+        Assert.That(console.ProgramRam, Has.Length.EqualTo(1024));
+        Assert.That(first, Is.EqualTo(42));
+        Assert.That(disabled, Is.Zero);
+        Assert.That(console.Read(0x7601), Is.EqualTo(73));
+    }
+
+    [Test]
+    public void mmc3_fixed_mirroring_should_ignore_a000()
+    {
+        // Arrange
+        var console = Start(Variant(2));
+        SetAddress(console, 0x2000);
+        console.Write(0x2007, 19);
+
+        // Act
+        console.Write(0xA000, 0);
+
+        // Assert
+        Assert.That(Video(console, 0x2400), Is.EqualTo(19));
+        Assert.That(Video(console, 0x2800), Is.Zero);
+    }
+
+    [Test]
+    public void nec_mmc3_should_require_a_transition_to_zero_while_sharp_repeats()
+    {
+        // Arrange
+        var sharp = Start(Variant(0));
+        var nec = Start(Variant(4));
+
+        // Act
+        foreach (var console in new[] { sharp, nec })
+        {
+            console.Write(0xC000, 0);
+            console.Write(0xE001, 0);
+            SetAddress(console, 0x1000);
+        }
+
+        // Assert
+        Assert.That(sharp.IrqAsserted, Is.True);
+        Assert.That(nec.IrqAsserted, Is.False);
+    }
+
+    [Test]
+    public void mc_acc_should_count_the_first_and_ninth_pulses_and_restart_on_reload()
+    {
+        // Arrange
+        var console = Start(Variant(3));
+        console.Write(0xC000, 1);
+        console.Write(0xC001, 0);
+        console.Write(0xE001, 0);
+
+        // Act
+        for (var pulse = 0; pulse < 8; pulse++)
+        {
+            SetAddress(console, 0x1000);
+            SetAddress(console, 0);
+        }
+        var before = console.IrqAsserted;
+        SetAddress(console, 0x1000);
+        var beforeFall = console.IrqAsserted;
+        SetAddress(console, 0);
+        var ninth = console.IrqAsserted;
+        console.Write(0xE000, 0);
+        console.Write(0xC000, 0);
+        console.Write(0xC001, 0);
+        console.Write(0xE001, 0);
+        SetAddress(console, 0);
+        SetAddress(console, 0x1000);
+        SetAddress(console, 0);
+
+        // Assert
+        Assert.That(before, Is.False);
+        Assert.That(beforeFall, Is.False);
+        Assert.That(ninth, Is.True);
+        Assert.That(console.IrqAsserted, Is.True);
+    }
+
+    [Test]
+    public void t9552_should_scramble_program_and_character_lines_until_pattern_two()
+    {
+        // Arrange
+        var console = Start(Variant(5));
+        console.Write(0x8000, 6);
+        console.Write(0x8001, 2);
+        console.Write(0x8000, 2);
+        console.Write(0x8001, 4);
+
+        // Act
+        var initialProgram = console.ProgramOffset(0x8000);
+        var initialCharacter = Video(console, 0x1000);
+        console.Write(0x5000, 2);
+
+        // Assert
+        Assert.That(initialProgram, Is.EqualTo(131072));
+        Assert.That(initialCharacter, Is.EqualTo(2));
+        Assert.That(console.ProgramOffset(0x8000), Is.EqualTo(16384));
+        Assert.That(Video(console, 0x1000), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void uxrom_should_follow_explicit_bus_conflict_submapper()
+    {
+        // Arrange
+        var image = Image(2, 4);
+        image[7] = 8;
+        image[8] = 16;
+        image[11] = 7;
+        var without = Start(image);
+        image[8] = 32;
+        var withConflict = Start(image);
+
+        // Act
+        without.Write(0x8000, 3);
+        withConflict.Write(0x8000, 3);
+
+        // Assert
+        Assert.That(without.ProgramOffset(0x8000), Is.EqualTo(49152));
+        Assert.That(withConflict.ProgramOffset(0x8000), Is.EqualTo(32768));
+    }
+
+    [Test]
+    public void mmc3_should_resolve_reset_and_mirror_a_pair_of_program_pages()
+    {
+        // Arrange
+        var image = Image(4, 1, 1);
+        image[16 + 16380] = 0x34;
+        image[16 + 16381] = 0xE2;
+
+        // Act
+        var console = Start(image);
+        console.Write(0x8000, 6);
+        console.Write(0x8001, 7);
+
+        // Assert
+        Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0xE234));
+        Assert.That(console.ProgramOffset(0x8000), Is.EqualTo(8192));
+        Assert.That(console.ProgramOffset(0xE000), Is.EqualTo(8192));
+        Assert.That(console.ProgramOffset(0xC000), Is.Zero);
+    }
+}

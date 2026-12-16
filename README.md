@@ -33,7 +33,7 @@ Run these examples with the extracted command on your PATH and fresh output fold
 To build from source, replace `nes-recompile` with
 `dotnet run --project src/NesRecompiler.Cli --` from the repository root.
 
-**NES** · NROM and selected MMC3 cartridges
+**NES** · The source build covers NROM, MMC1, UxROM, CNROM, MMC3 and AxROM. See [board limits](NES.md#cartridge-support).
 
 ```sh
 nes-recompile game.nes ../MyNesGame --trace 600

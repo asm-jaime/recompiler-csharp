@@ -3,7 +3,7 @@ namespace NesRecompiler.Runtime;
 internal sealed partial class PictureUnit
 {
     private readonly byte[] patterns;
-    private readonly Mmc3? mapper;
+    private readonly CartridgeMapper? mapper;
     private readonly byte[] names = new byte[4096];
     private readonly byte[] palette = new byte[32];
     private readonly byte[] sprites = new byte[256];
@@ -30,7 +30,7 @@ internal sealed partial class PictureUnit
     private int line = 291;
     private int dot;
 
-    public PictureUnit(NromCartridge cartridge, Mmc3? mapper)
+    public PictureUnit(NromCartridge cartridge, CartridgeMapper? mapper)
     {
         writablePatterns = cartridge.CharacterRom.IsEmpty;
         this.mapper = mapper;
@@ -114,6 +114,10 @@ internal sealed partial class PictureUnit
 
     public void ClockLatch()
     {
+        if (mapper is Mmc3 counter)
+        {
+            counter.ClockCpu();
+        }
         if (--lowDecay == 0)
         {
             latch &= 0xE0;
@@ -205,6 +209,7 @@ internal sealed partial class PictureUnit
                 {
                     temporary = (temporary & 0x7F00) | value;
                     address = temporary;
+                    DriveAddress();
                 }
                 second = !second;
                 break;
@@ -223,6 +228,15 @@ internal sealed partial class PictureUnit
             increment = 32;
         }
         address = (address + increment) & 0x7FFF;
+        DriveAddress();
+    }
+
+    private void DriveAddress()
+    {
+        if ((mask & 0x18) == 0 || line is >= 240 and < 311)
+        {
+            mapper?.DriveA12((address & 0x1000) != 0);
+        }
     }
 
     private int NameIndex(int location)
@@ -230,6 +244,10 @@ internal sealed partial class PictureUnit
         if (fourScreen)
         {
             return location & 0xFFF;
+        }
+        if (mapper?.SingleScreen is int page)
+        {
+            return (location & 0x3FF) | (page << 10);
         }
         if (mapper?.Vertical ?? vertical)
         {
@@ -260,7 +278,7 @@ internal sealed partial class PictureUnit
         {
             if (writablePatterns)
             {
-                patterns[location] = value;
+                patterns[mapper?.CharacterOffset(location) ?? location] = value;
             }
         }
         else if (location < 0x3F00)

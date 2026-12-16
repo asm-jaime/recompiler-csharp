@@ -6,7 +6,7 @@ internal sealed partial class GameplayWriter
 {
     private void WriteDrawingHelpers(Dictionary<string, string> files, ActorStorage storage, string actor)
     {
-        if (map.Cartridge.UsesMmc3)
+        if (map.Cartridge.HasBankedProgram)
         {
             return;
         }

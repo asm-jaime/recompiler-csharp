@@ -8,7 +8,7 @@ internal sealed partial class GameplayWriter
 {
     private void WriteIndexedStep(Dictionary<string, string> files, IndexedDecision decision, string name)
     {
-        if (map.Cartridge.UsesMmc3 || decision.Update.Predecessors is not [var add] ||
+        if (map.Cartridge.HasBankedProgram || decision.Update.Predecessors is not [var add] ||
             !Independent(decision))
         {
             summary.Add($"{name} uses timed fallback because the mapping or field independence is unresolved.");

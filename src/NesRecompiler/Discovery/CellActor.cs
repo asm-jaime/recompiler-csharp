@@ -13,7 +13,7 @@ internal sealed class CellActorRecovery(ExecutionMap map)
 {
     public IEnumerable<CellActor> Find()
     {
-        if (map.Cartridge.UsesMmc3)
+        if (map.Cartridge.HasBankedProgram)
         {
             yield break;
         }

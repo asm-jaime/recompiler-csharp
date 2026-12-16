@@ -38,3 +38,11 @@ with ThreadPoolExecutor(4) as pool:
 data = json.dumps(samples, separators=(",", ":")).encode()
 (cache / "additional.json.gz").write_bytes(gzip.compress(data, mtime=0))
 print(f"Verified additional opcodes, selected {len(samples)} fast cases")
+
+with ThreadPoolExecutor(4) as pool:
+    groups = pool.map(load, (fixtures / "unofficial.sha256").read_text().splitlines())
+    samples = [case for group in groups for case in group]
+
+data = json.dumps(samples, separators=(",", ":")).encode()
+(cache / "unofficial.json.gz").write_bytes(gzip.compress(data, mtime=0))
+print(f"Verified unofficial opcodes, selected {len(samples)} fast cases")

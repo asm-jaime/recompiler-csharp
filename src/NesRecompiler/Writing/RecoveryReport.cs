@@ -34,7 +34,7 @@ internal sealed partial class GameplayWriter
         {
             return ("Adapter", "Timed rule input");
         }
-        if (map.Cartridge.UsesMmc3)
+        if (map.Cartridge.HasBankedProgram)
         {
             if (code.OperandOffset != null && site.Pc % 8192 == 8191 ||
                 code.HighOffset != null && site.Pc % 8192 == 8190)

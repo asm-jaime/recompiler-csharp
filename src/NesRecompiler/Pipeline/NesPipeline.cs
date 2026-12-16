@@ -11,7 +11,7 @@ public sealed class NesPipeline
 {
     public Compilation CompileGame(NromCartridge cartridge, IEnumerable<ushort>? additionalEntries = null, bool forTrace = false)
     {
-        if (forTrace && !cartridge.UsesMmc3)
+        if (forTrace && !cartridge.HasBankedProgram)
         {
             var candidates = new InstructionDecoder(cartridge).DecodeNromCandidates();
             return new Compilation(new ProgramWriter().Write(candidates, cartridge.ImageSha256), candidates);
@@ -36,7 +36,7 @@ public sealed class NesPipeline
 
     private Compilation CompileEntries(NromCartridge cartridge, IEnumerable<ushort> entries)
     {
-        if (cartridge.UsesMmc3)
+        if (cartridge.HasBankedProgram)
         {
             var candidates = new InstructionDecoder(cartridge).DecodeBanks();
             var program = new ProgramWriter().Write(candidates, cartridge.ImageSha256, true);

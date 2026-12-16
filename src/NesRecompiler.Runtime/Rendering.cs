@@ -9,7 +9,7 @@ internal sealed partial class PictureUnit
     public GraphicsOverrides Graphics { get; } = new();
     private readonly int[] spriteRow = new int[8];
     private int spriteCount;
-    private int spriteEdges;
+    private int spriteTables;
 
     private void RenderDot()
     {
@@ -21,17 +21,17 @@ internal sealed partial class PictureUnit
             }
             Pixels[line * 256 + dot - 1] = RenderPixel(dot - 1);
         }
-        if (mapper is not null && line < 240 && dot == 256)
+        if (mapper is Mmc3 or Mmc1 && dot == 256)
         {
-            spriteEdges = TallSpriteEdges();
+            spriteTables = SpritePatternTables();
         }
         if ((mask & 0x18) == 0)
         {
             return;
         }
-        if (mapper is not null && dot >= 260 && MapperEdge())
+        if (mapper is Mmc3 or Mmc1 && (dot & 3) == 0)
         {
-            mapper.ClockCounter();
+            mapper.DriveA12(FetchUpperTable());
         }
         if (dot == 256)
         {
@@ -48,25 +48,32 @@ internal sealed partial class PictureUnit
         }
     }
 
-    private bool MapperEdge()
+    private bool FetchUpperTable()
     {
-        if ((control & 0x10) != 0)
+        if ((dot & 4) == 0 || dot >= 336)
         {
-            return dot == 325 && (control & 8) == 0;
+            return false;
         }
-        if ((control & 0x20) == 0)
+        if (dot is >= 260 and < 324)
         {
-            return dot == 260 && (control & 8) != 0;
+            return (spriteTables & (1 << ((dot - 260) / 8))) != 0;
         }
-        var phase = dot - 260;
-        return phase is >= 0 and < 64 && phase % 8 == 0 && (spriteEdges & (1 << (phase / 8))) != 0;
+        return (control & 0x10) != 0;
     }
 
-    private int TallSpriteEdges()
+    private int SpritePatternTables()
     {
-        if ((mask & 0x18) == 0 || (control & 0x20) == 0)
+        if ((control & 0x20) == 0)
         {
-            return 1;
+            return (control & 8) switch
+            {
+                0 => 0,
+                _ => 255
+            };
+        }
+        if (line == 311)
+        {
+            return spriteTables;
         }
         var upper = 0xFF;
         var slot = 0;
@@ -82,7 +89,7 @@ internal sealed partial class PictureUnit
                 slot++;
             }
         }
-        return upper & ~(upper << 1);
+        return upper;
     }
 
     private void AdvanceRow()
