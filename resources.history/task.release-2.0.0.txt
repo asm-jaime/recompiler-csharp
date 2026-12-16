@@ -1,5 +1,5 @@
 TASK  Ship NES Recompiler v2.0.0
-STATUS  The release candidate passed local verification on 2026-12-16.
+STATUS  Windows verification blocked publication on 2026-12-16.
 
 The Linux and Windows packages now use one nes-recompile command for NES
 and Genesis. Both targets support typed retro.gameplay/1 mods, editable
@@ -18,3 +18,9 @@ x64 CLI archives and the skill ZIP. The Linux verifier checked the offline
 installer, both standalone builds, mod examples, lookups and exact replay
 restoration. Inspection of all three archives found no ROMs, recordings,
 saves, transcripts, trust files or other private game data.
+
+The annotated tag v2.0.0 points to d4bd6e45fb801c8d4284b0ed3553d30a39f7739c.
+In GitHub Actions run 49774657323, Linux passed and Windows failed at
+step 5 while running python tests.e2e/verify-release.py artifacts/release.
+GitHub skipped publication. No public assets were available to verify.
+The investigation continues in current.task.txt.

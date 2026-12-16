@@ -1,6 +1,6 @@
 TASK  General NES modding with local Qwen4
-STATUS  2026-12-16. The user requested v2.0.0 for testing while research continues.
-  The release candidate passed local verification. See the final step below.
+STATUS  2026-12-16. Windows verification blocked publication of v2.0.0.
+  The annotated tag is on origin. See the final step below.
   The old G task below is history. User requested broader discovery and changes.
   Qwen4 can complete some basic mods. General independent discovery remains open.
   Six expert changes and a known patch replay are different tests from blind Qwen4 runs.
@@ -810,9 +810,17 @@ Final step  Publish v2.0.0
   All 448 Release tests passed in a fresh directory. Packaging, the release
   verifier and inspection of the three archives passed. The release notes
   report the independent R4 results. Enemy speed research continues separately.
-  Follow the NES release workflow through Linux, Windows and publication.
-  Verify the downloaded checksums and Linux CLI version, then record the
-  commit and release URL in resources.history/task.release-2.0.0.txt.
+  Tag v2.0.0 points to d4bd6e45fb801c8d4284b0ed3553d30a39f7739c.
+  Linux passed. Windows step 5 exited with code 1 during verification.
+  GitHub skipped publication. The release API returned HTTP 404.
+  https://github.com/asm-jaime/recompiler-csharp/actions/runs/49774657323/job/153344241695
+
+  Check the signed-in Windows log for the first failing assertion. Both
+  public log downloads returned HTTP 403. A local run with Windows path
+  formatting failed at tests.e2e/skill_checks.py line 39. The test expects
+  Rules/Switch/Step.cs and find.py printed Rules\Switch\Step.cs.
+  Confirm the cause before preparing a fix. Get the user's approval before
+  changing the tag. The public asset checksums and CLI version remain unverified.
 
 END OF PLAN
 
