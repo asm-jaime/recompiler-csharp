@@ -1,5 +1,5 @@
 TASK  Ship NES Recompiler v2.0.1
-STATUS  In progress 2026-12-16
+STATUS  Done 2026-12-16
 
 v2.0.0 was tagged on d4bd6e45 but never published. Its Windows job failed
 because find.py printed generated source paths with backslashes, and the
@@ -16,3 +16,10 @@ real game it ranked the expert's byte 02679:B0:80 first among 44 edits in
 163 seconds. With the R6 skill, local Qwen4 passed the independent motion
 judge in 3 of 3 runs, up from 0 of 3 with R4 and R5. One run wrote a final
 report in 46 steps; two kept testing the correct copy until step 80.
+
+Published: https://github.com/asm-jaime/recompiler-csharp/releases/tag/v2.0.1
+Tag v2.0.1 on 0057a384. Local: 448 Release tests and the release verifier
+passed; the archives hold no ROMs, recordings or private data. The
+windows-check run on the same commit passed. GitHub Actions run 49783277534
+passed package, windows and publish. The downloaded assets match
+checksums.txt, and the downloaded Linux CLI and skill both report 2.0.1.

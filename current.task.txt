@@ -1,7 +1,6 @@
 TASK  General NES modding with local Qwen4
-STATUS  2026-12-16. v2.0.0 tag on origin was never published (Windows check failed).
-  The user chose v2.0.1 with the Windows fix and speed.py.
-  See resources.history/task.release-2.0.1.txt.
+STATUS  2026-12-16. v2.0.1 published and verified (Windows fix and speed.py).
+  v2.0.0 tag on origin was never published. See resources.history/task.release-2.0.1.txt.
   The old G task below is history. User requested broader discovery and changes.
   Qwen4 can complete some basic mods. General independent discovery remains open.
   Six expert changes and a known patch replay are different tests from blind Qwen4 runs.
