@@ -54,7 +54,9 @@ What to change
   matching sequence at one point in time or an earlier execution of the
   guarded copy followed by observed writes. Retain the last two distinct
   writes per byte. Allow immediate LDA, absolute or indexed LDA relocated
-  into RAM and direct JMP to PRG from PRG or the next instruction. Keep
+  into RAM, absolute X-indexed LDA retargeted within PRG and direct JMP
+  to PRG from PRG or the next instruction. Use the current PRG mapping
+  for indexed reads, including the extra read on a page crossing. Keep
   opcode, branch, store and skipped data bytes exact. The full patched
   span gets a SHA-256 variant. Copies with the same source, destination,
   length and instruction layout share generated code. Even a cached
@@ -71,7 +73,10 @@ What to change
   patch its own fixed guard. Keep $2000 values fixed. When checking
   later changes use the live bytes saved at the last entry. For readable
   cartridge RAM allow live data in two or more immediate LDA and
-  STA $2007 pairs ending in RTS. Check the entire span except these data bytes
+  STA $2007 pairs ending in RTS. Internal RAM can also set $2006 from
+  the caller's A and X and write three immediate values from Y, A and X
+  to $2007. Only those three values may change in that sequence.
+  Check the entire span except the selected data bytes
   before each step, including the exit. See ram-video.tsv for live
   operands and generated lines. ram-patches.tsv records the initial
   substitution where available. Count RAM video transfer coverage as
@@ -82,8 +87,9 @@ What to change
   fills set $2006 twice with immediate loads then use immediate loads
   and stores from A, X or Y. Buffered rows set $2006 twice using
   immediate loads or, on the first row, zero-page loads. Each row then
-  reads cartridge RAM at fixed absolute addresses and writes at least
-  two bytes to $2007. Guard all rows together. At a rebuilt cartridge RAM
+  reads internal RAM, its mirrors or cartridge RAM at fixed absolute
+  addresses and writes at least two bytes to $2007. Guard all rows
+  together. At a rebuilt cartridge RAM
   entry give each observed sequence its own SHA-256 variant. For these
   RAM and WRAM rows in ram-code.tsv use offsets relative to the entry.
   There is no implied ROM source. ram-video.tsv has only its header if

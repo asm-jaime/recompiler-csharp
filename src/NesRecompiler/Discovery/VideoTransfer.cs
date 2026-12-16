@@ -13,9 +13,14 @@ public sealed partial class CopyDiscovery
         }
     }
 
-    private CopiedRoutine? InternalVideoFill(RecompiledMachine machine, ushort start)
+    private CopiedRoutine? InternalVideoTransfer(RecompiledMachine machine, ushort start)
     {
         var ram = machine.InternalRamFrom(start);
+        if (ram is [0xA0, _, 0x8D, 0x06, 0x20, 0x8E, 0x06, 0x20, 0xA9, _, 0xA2, _,
+            0x8C, 0x07, 0x20, 0x8D, 0x07, 0x20, 0x8E, 0x07, 0x20, 0x60, ..])
+        {
+            return DecodeTransfer(start, "RAM", ram[..22], [start, (ushort)(start + 8), (ushort)(start + 10)]);
+        }
         var end = 0;
         while (ram[end..] is [0x8D, 0x07, 0x20, ..])
         {
@@ -86,7 +91,7 @@ public sealed partial class CopyDiscovery
         {
             end += 10;
             var data = end;
-            while (ram[end..] is [0xAD, _, >= 0x60 and < 0x80, 0x8D, 0x07, 0x20, ..])
+            while (ram[end..] is [0xAD, _, < 0x20 or >= 0x60 and < 0x80, 0x8D, 0x07, 0x20, ..])
             {
                 end += 6;
             }
@@ -103,7 +108,7 @@ public sealed partial class CopyDiscovery
         return DecodeTransfer(start, "WRAM", ram[..(end + 1)]);
     }
 
-    private CopiedRoutine DecodeTransfer(ushort start, string region, ReadOnlySpan<byte> transfer)
+    private CopiedRoutine DecodeTransfer(ushort start, string region, ReadOnlySpan<byte> transfer, ushort[]? loads = null)
     {
         var bytes = transfer.ToArray();
         var instructions = new Dictionary<ushort, Instruction>();
@@ -114,7 +119,7 @@ public sealed partial class CopyDiscovery
             instructions.Add(address, instruction);
             index = instruction.NextAddress - start;
         }
-        return new CopiedRoutine(start, region, bytes, instructions, videoLoads: []);
+        return new CopiedRoutine(start, region, bytes, instructions, videoLoads: loads ?? []);
     }
 
     private CopiedRoutine VideoTransfer(CopiedRoutine routine)

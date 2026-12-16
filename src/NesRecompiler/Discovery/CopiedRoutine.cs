@@ -107,7 +107,7 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
         {
             >= 0x6000 and < 0x8000 when known is null ||
                 known.Any(entry => entry.Start == pc && entry.VideoLoads.IsEmpty) => CartridgeTransfer(machine, pc),
-            < 0x2000 when known is null => InternalCopy(machine, pc) ?? InternalVideoFill(machine, pc),
+            < 0x2000 when known is null => InternalCopy(machine, pc) ?? InternalVideoTransfer(machine, pc),
             < 0x2000 when !known.Any(entry => entry.Region == "RAM") => InternalCopy(machine, pc),
             _ => null
         };

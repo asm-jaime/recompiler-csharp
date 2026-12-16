@@ -201,6 +201,44 @@ public sealed partial class GameMapTests
     }
 
     [Test]
+    public void patched_copy_should_use_the_verified_indexed_prg_operand_and_preserve_page_crossing_reads()
+    {
+        // Arrange
+        var cartridge = PatchedCopy("A201BD00808D072060", "A9FF8D43032040034C5080");
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+
+        // Assert
+        Assert.That(files["ram-patches.tsv"], Does.Contain("0342\t00042\t8000\t80FF"));
+        foreach (var program in new[] { trace, generated })
+        {
+            var console = AtCopiedEntry(cartridge, program);
+            var reads = new List<ushort>();
+            console.Cpu.BusAccessed += access =>
+            {
+                if (access.Kind == BusAccessKind.Read && access.Address >= 0x8000)
+                {
+                    reads.Add(access.Address);
+                }
+            };
+            program.Step(console.Cpu);
+            program.Step(console.Cpu);
+            Assert.That(reads, Is.EqualTo(new ushort[] { 0x8000, 0x8100 }));
+        }
+        var invalid = AtCopiedEntry(cartridge, generated);
+        invalid.Write(0x0344, 0x81);
+        var before = invalid.Cycles;
+        Assert.That(() => generated.Step(invalid.Cpu), Throws.InvalidOperationException);
+        Assert.That(invalid.Cycles, Is.EqualTo(before));
+    }
+
+    [Test]
     public void patched_copy_should_execute_relocated_absolute_and_indexed_reads_from_live_ram()
     {
         // Arrange

@@ -119,7 +119,7 @@ internal sealed class TraceCompiler
             var instruction = copy.Instructions[pc];
             if (copy.VideoLoads.Span.Contains(pc))
             {
-                machine.LoadAccumulatorImmediate(machine.VideoBytesFrom(pc)[1]);
+                methods[instruction.Opcode](machine, machine.VideoBytesFrom(pc)[1]);
             }
             else if (instruction.Operation == Operation.JumpIndirect)
             {

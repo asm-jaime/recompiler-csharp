@@ -6,6 +6,78 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void cartridge_video_copy_should_read_internal_ram_and_its_mirrors_without_relaxing_the_guard()
+    {
+        // Arrange
+        var routine = Convert.FromHexString("A5118D0620A5128D0620AD12008D0720AD11188D072060");
+
+        // Act
+        var cartridge = VideoProgram(0x6100, routine);
+
+        // Assert
+        CheckFixedTransfer(cartridge, 0x6100, routine, 9, 36, [0x20, 0x44, 0x44, 0x20]);
+    }
+
+    [Test]
+    public void internal_video_transfer_should_use_the_callers_address_and_three_live_register_values()
+    {
+        // Arrange
+        var routine = Convert.FromHexString("A0018D06208E0620A902A2038C07208D07208E072060");
+        var cartridge = VideoProgram(0x0340, routine);
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+
+        // Assert
+        Assert.That(files["ram-video.tsv"], Does.Contain("0340\t0341\t2007").And.Contain("0348\t0349\t2007")
+            .And.Contain("034A\t034B\t2007"));
+        foreach (var program in new[] { trace, generated })
+        {
+            var console = AtVideoEntry(cartridge, program, 0x0340);
+            console.Write(0x0341, 0x14);
+            console.Write(0x0349, 0x24);
+            console.Write(0x034B, 0x34);
+            var writes = new List<BusAccess>();
+            var start = console.Cycles;
+            console.Cpu.BusAccessed += access =>
+            {
+                if (access.Kind == BusAccessKind.Write)
+                {
+                    writes.Add(access with { Cycle = console.Cycles - start });
+                }
+            };
+            for (var index = 0; index < 9; index++)
+            {
+                program.Step(console.Cpu);
+            }
+            Assert.That(writes, Is.EqualTo(new[]
+            {
+                new BusAccess(6, BusAccessKind.Write, 0x2006, 0x53),
+                new BusAccess(10, BusAccessKind.Write, 0x2006, 0),
+                new BusAccess(18, BusAccessKind.Write, 0x2007, 0x14),
+                new BusAccess(22, BusAccessKind.Write, 0x2007, 0x24),
+                new BusAccess(26, BusAccessKind.Write, 0x2007, 0x34)
+            }));
+            Assert.That(console.Cycles - start, Is.EqualTo(32));
+            Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x8073));
+            foreach (var address in new ushort[] { 0x0343, 0x0348, 0x034D, 0x0355 })
+            {
+                var invalid = AtVideoEntry(cartridge, program, 0x0340);
+                program.Step(invalid.Cpu);
+                invalid.Write(address, 0xFF);
+                var before = invalid.Cycles;
+                Assert.That(() => program.Step(invalid.Cpu), Throws.InvalidOperationException);
+                Assert.That(invalid.Cycles, Is.EqualTo(before));
+            }
+        }
+    }
+
+    [Test]
     public void internal_video_fill_should_repeat_the_callers_accumulator_and_guard_the_return()
     {
         // Arrange

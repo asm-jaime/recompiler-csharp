@@ -297,7 +297,11 @@ public sealed class ProjectSource
                 if (template.VideoLoads.Span.Contains(pc))
                 {
                     operand = $"machine.VideoBytesFrom(0x{pc:X4})[1]";
-                    var port = template.Instructions[instruction.NextAddress].Operand;
+                    var port = template.Region switch
+                    {
+                        "RAM" => Ports.PpuData,
+                        _ => template.Instructions[instruction.NextAddress].Operand
+                    };
                     video.Add($"{pc:X4}\t{pc + 1:X4}\t{port:X4}\t{template.Start:X4}\t{template.Region}\t{instruction.ProgramOffset:X5}\tRecompiled/Ram.cs:{header + lines.Count + 1}");
                 }
                 if (copies.Length > 1)
