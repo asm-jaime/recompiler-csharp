@@ -5,6 +5,25 @@ namespace NesRecompiler.Tests;
 public sealed class CompatibilityTests
 {
     [Test]
+    public void compatibility_should_record_the_first_unmapped_write_even_if_execution_continues()
+    {
+        // Arrange
+        var image = new NromImage();
+        new byte[] { 0xA9, 0x37, 0x8D, 8, 0x50, 0x8D, 0, 0xA0, 0x4C, 8, 0x80 }.CopyTo(image.Bytes, 16);
+        image.Bytes[0x400D] = 0x80;
+        var probe = new CompatibilityProbe(1, 1);
+
+        // Act
+        var result = probe.Check(image.Bytes, cartridge =>
+            new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source));
+
+        // Assert
+        Assert.That(result.FirstUnmappedWrite, Is.EqualTo(new BusAccess(13, BusAccessKind.Write, 0x5008, 0x37)));
+        Assert.That(result.Frames, Is.EqualTo(2));
+        Assert.That(result.Gameplay, Is.EqualTo("unconfirmed"));
+    }
+
+    [Test]
     public void compatibility_report_should_separate_loader_rejection_from_failed_compilation()
     {
         // Arrange

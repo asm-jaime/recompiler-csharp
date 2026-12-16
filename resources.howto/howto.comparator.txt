@@ -48,6 +48,15 @@ Run the independent Dendy check
   256. The middle two advance the OAM address by one. Repeating the disabled
   mask leaves it unchanged. Check the marker by reading $2004 after setting
   $2003. This measures the write boundary in our three-dot CPU clock.
+  Five probes write $4020, $4025, $4800, $4FFF, $5008 and $5FFF on
+  NROM, SxROM, UxROM, CNROM and TxROM. NROM also writes $A000. Reading
+  $5008 returns the last operand byte $50 and $A000 retains its bank
+  marker. This covers standard profiles only. Preserve the submapper 5
+  register at $5000. FCEUX includes special KT-008 handling in MMC3 and
+  different expansion decoding on ANROM. Keep uncertain boards open.
+  https://github.com/TASEmulators/fceux/blob/master/src/boards/mmc1.cpp
+  https://github.com/TASEmulators/fceux/blob/master/src/boards/mmc3.cpp
+  https://github.com/TASEmulators/fceux/blob/master/src/boards/datalatch.cpp
   These checks describe this reference profile. Hardware timing, DMC overlap
   with sprite DMA and PCM equivalence require separate evidence.
   dotnet test uses the same five NROM instruction traces to compare the recompiled program after reset.

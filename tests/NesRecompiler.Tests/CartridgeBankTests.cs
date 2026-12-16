@@ -44,6 +44,55 @@ public sealed class CartridgeBankTests
     }
 
     [Test]
+    public void unconnected_cartridge_writes_should_drive_the_bus_without_changing_the_board()
+    {
+        // Arrange
+        var boards = new[]
+        {
+            Start(Image(0, 2, 1)), Start(Image(1, 8)), Start(Image(2, 8)),
+            Start(Image(3, 2, 4)), Start(Image(4, 8, 8))
+        };
+        var addresses = new ushort[] { 0x4020, 0x4025, 0x4800, 0x4FFF, 0x5008, 0x5FFF };
+
+        foreach (var console in boards)
+        {
+            var bank = console.ProgramOffset(0x8000);
+            var cycles = console.Cycles;
+
+            // Act
+            foreach (var address in addresses)
+            {
+                console.Write(address, 0xA3);
+            }
+            var floating = console.Read(0x4800);
+
+            // Assert
+            Assert.That(floating, Is.EqualTo(0xA3));
+            Assert.That(console.Cycles, Is.EqualTo(cycles + addresses.Length + 1));
+            Assert.That(console.ProgramOffset(0x8000), Is.EqualTo(bank));
+            Assert.That(console.ProgramRam, Is.All.Zero);
+        }
+    }
+
+    [Test]
+    public void nrom_should_preserve_rom_bytes_and_timing_after_program_and_expansion_writes()
+    {
+        // Arrange
+        var console = Start(Image(0, 1, 1));
+
+        // Act
+        console.Write(0x5008, 0x37);
+        console.Write(0xA000, 0xC1);
+        var bus = console.Read(0x5008);
+        var data = console.Read(0xE000);
+
+        // Assert
+        Assert.That(console.Cycles, Is.EqualTo(11));
+        Assert.That(bus, Is.EqualTo(0xC1));
+        Assert.That(data, Is.EqualTo(2));
+    }
+
+    [Test]
     public void mmc1_should_commit_on_fifth_write_and_ignore_consecutive_data_but_accept_reset()
     {
         // Arrange

@@ -20,6 +20,7 @@ public sealed class DendyProbe : ICoreFileProvider
         probe.dendy_txs_and_bpl_should_match_all_branch_timings(args[5]);
         probe.dendy_jsr_and_rts_should_return_to_the_caller(args[6]);
         probe.neshawk_uxrom_should_resume_in_the_new_bank();
+        probe.neshawk_should_leave_standard_boards_unchanged_on_expansion_writes();
         probe.neshawk_oam_should_match_each_dma_phase(args[7]);
         probe.neshawk_dmc_should_match_the_first_five_sample_fetches(args[8]);
         probe.neshawk_dmc_should_preserve_the_first_button_during_a_sample_halt();
@@ -299,6 +300,50 @@ public sealed class DendyProbe : ICoreFileProvider
                 writes.Last() != $"{phase[2]} Write 2004 00" || trace.Last() != $"{phase[3]} Read 8005 4C")
             {
                 throw new InvalidOperationException("NesHawk OAM DMA phase mismatch");
+            }
+        }
+    }
+
+    private void neshawk_should_leave_standard_boards_unchanged_on_expansion_writes()
+    {
+        var boards = new[] { "NROM", "SxROM", "UxROM", "CNROM", "TxROM" };
+        for (var mapper = 0; mapper < boards.Length; mapper++)
+        {
+            // Arrange
+            var banks = new[] { 2, 8, 8, 2, 8 }[mapper];
+            var characters = new[] { 1, 0, 0, 4, 8 }[mapper];
+            var end = 16 + banks * 16384;
+            var image = new byte[end + characters * 8192];
+            new byte[] { 0x4E, 0x45, 0x53, 0x1A, (byte)banks, (byte)characters, (byte)(mapper << 4) }.CopyTo(image, 0);
+            for (var page = 0; page < banks * 2 - 1; page++)
+            {
+                image[16 + page * 8192] = (byte)(42 + page);
+            }
+            image[end - 3] = 0xE0;
+            var program = new List<byte> { 0xA9, 0xA3 };
+            var addresses = new List<int> { 0x4020, 0x4025, 0x4800, 0x4FFF, 0x5008, 0x5FFF };
+            if (mapper == 0)
+            {
+                addresses.Add(0xA000);
+            }
+            foreach (var address in addresses)
+            {
+                program.AddRange(new byte[] { 0x8D, (byte)address, (byte)(address >> 8) });
+            }
+            program.AddRange(new byte[] { 0xAD, 8, 0x50, 0x85, 3, 0xAD, 0, 0xA0, 0x85, 2 });
+            program.AddRange(new byte[] { 0x4C, (byte)program.Count, 0xE0 });
+            program.CopyTo(image, end - 8192);
+            var lastWrite = 9 + 4 * addresses.Count;
+
+            // Act
+            var observed = RunFrame(image, boards[mapper], 43, 43, lastWrite + 14);
+
+            // Assert
+            if (!addresses.Select((address, index) => $"{13 + index * 4} Write {address:X4} A3").All(observed.Trace.Contains) ||
+                !observed.Trace.Contains($"{lastWrite + 4} Read 5008 50") ||
+                !observed.Trace.Contains($"{lastWrite + 11} Read A000 2B"))
+            {
+                throw new InvalidOperationException($"Unexpected expansion bus on {boards[mapper]}");
             }
         }
     }

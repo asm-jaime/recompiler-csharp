@@ -11,6 +11,7 @@ internal sealed class CompatibilityResult
     public int Frames { get; set; }
     public int DifferentFrames { get; set; }
     public int FirstPicture { get; set; }
+    public BusAccess? FirstUnmappedWrite { get; set; }
     public string Error { get; set; } = "";
 }
 
@@ -30,6 +31,7 @@ internal sealed class CompatibilityProbe(int bootFrames, int playFrames)
             result.Boot = "failed";
             var player = DendyConsole.PowerOn(cartridge);
             var control = DendyConsole.PowerOn(cartridge);
+            player.UnmappedWrite = control.UnmappedWrite = access => result.FirstUnmappedWrite ??= access;
             for (var frame = 0; frame < bootFrames; frame++)
             {
                 player.RunFrame(program);

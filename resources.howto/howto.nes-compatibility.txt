@@ -23,6 +23,11 @@ another path has the same SHA-256. Keep every filename and hash private.
 One JSON line per image records its relative path, SHA-256, header mapper,
 timing, compiler, frame limits, measured times, completed frames, first
 nonuniform picture, number of different frames and the first error.
+FirstUnmappedWrite gives the first cycle, address and value seen on
+either replay when the declared board has no write target. Keep this
+warning even for a finished replay. Check the actual board, expansion
+devices and subgames before trusting the result. A multicart may use a
+register that the standard board lacks. See howto.comparator.txt.
 Progress goes to stderr. Inspect the JSON lines even if a run is interrupted.
 The Markdown tables appear after all images have been checked.
 

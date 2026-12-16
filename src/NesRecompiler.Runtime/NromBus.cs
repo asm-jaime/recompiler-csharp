@@ -7,6 +7,7 @@ internal sealed class NromBus(NromCartridge cartridge) : ICpuBus
 
     private long cycles;
     public CartridgeMapper? Mapper { get; } = CartridgeMapper.Create(cartridge);
+    public int MapperNumber => cartridge.MapperNumber;
 
     public string ImageSha256 => cartridge.ImageSha256;
     public bool IrqAsserted => false;
