@@ -291,6 +291,10 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
 
     private byte Read(ushort address, bool data = false)
     {
+        if (console is DendyConsole halted && halted.Delta.TakeCancelledHalt())
+        {
+            Record(BusAccessKind.Read, address, halted.ReadDuringSampleHalt(address));
+        }
         if (console != null && console.TakeDma(out var page))
         {
             ReadBus(address);

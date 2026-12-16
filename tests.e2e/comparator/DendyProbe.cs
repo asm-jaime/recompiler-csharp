@@ -23,6 +23,7 @@ public sealed class DendyProbe : ICoreFileProvider
         probe.neshawk_oam_should_match_each_dma_phase(args[7]);
         probe.neshawk_dmc_should_match_the_first_five_sample_fetches(args[8]);
         probe.neshawk_dmc_should_preserve_the_first_button_during_a_sample_halt();
+        probe.neshawk_dmc_should_distinguish_stops_around_a_refill();
     }
 
     private void dendy_should_repeat_the_write_and_detect_a_changed_marker(string traceFile)
@@ -123,6 +124,43 @@ public sealed class DendyProbe : ICoreFileProvider
         if (!observed.Trace.SequenceEqual(expected))
         {
             throw new InvalidOperationException("Dendy JSR and RTS trace mismatch");
+        }
+    }
+
+    private void neshawk_dmc_should_distinguish_stops_around_a_refill()
+    {
+        for (var stop = 1605; stop <= 1608; stop++)
+        {
+            // Arrange
+            var program = new List<byte> { 0xA9, 13, 0x8D, 0x10, 0x40, 0xA9, 1, 0x8D, 0x13, 0x40,
+                0xA9, 16, 0x8D, 0x15, 0x40, 0xA2, 0, 0xCA, 0xD0, 0xFD, 0xA2, 56, 0xCA, 0xD0, 0xFD };
+            var delay = stop - 1596;
+            if (delay % 2 == 1)
+            {
+                program.AddRange(new byte[] { 0xA5, 0 });
+                delay -= 3;
+            }
+            program.AddRange(Enumerable.Repeat((byte)0xEA, delay / 2));
+            program.AddRange(new byte[] { 0xA9, 0, 0x8D, 0x15, 0x40, 0x85, 2 });
+            program.AddRange(new byte[] { 0x4C, (byte)program.Count, 0x80 });
+            var expected = new List<string> { $"{stop} Write 4015 00" };
+            if (stop >= 1607)
+            {
+                expected.Add("1610 Read C001 0D");
+            }
+            var marker = new[] { 1608, 1610, 1614, 1614 };
+            expected.Add($"{marker[stop - 1605]} Write 0002 00");
+
+            // Act
+            var observed = Observe(0, program.ToArray(), lastCycle: 1620);
+
+            // Assert
+            var events = observed.Trace.Where(line => line.Contains(" Write 4015 00") ||
+                line.Contains(" Read C001 ") || line.Contains(" Write 0002 "));
+            if (!events.SequenceEqual(expected))
+            {
+                throw new InvalidOperationException($"NesHawk DMC stop mismatch at {stop}");
+            }
         }
     }
 

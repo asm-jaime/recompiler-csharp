@@ -16,12 +16,22 @@ internal sealed class DeltaModulation
     private bool silent = true;
     private long cycle = ResetCycles;
     private long request;
+    private long lastTransfer;
+    private bool cancelledHalt;
+    private bool finishingFetch;
 
     public int Output { get; private set; }
     public bool Interrupt { get; private set; }
     public ushort Address { get; private set; }
     public bool Active => remaining != 0;
-    public bool Ready => Active && !buffer.HasValue && cycle >= request;
+    public bool Ready => finishingFetch || (Active && !buffer.HasValue && cycle >= request);
+
+    public bool TakeCancelledHalt()
+    {
+        var pending = cancelledHalt;
+        cancelledHalt = false;
+        return pending;
+    }
 
     public void Write(ushort address, byte value)
     {
@@ -47,6 +57,8 @@ internal sealed class DeltaModulation
                 Interrupt = false;
                 if ((value & 16) == 0)
                 {
+                    cancelledHalt |= Active && lastTransfer == cycle;
+                    finishingFetch = Ready;
                     remaining = 0;
                 }
                 else if (!Active)
@@ -68,6 +80,11 @@ internal sealed class DeltaModulation
     {
         buffer = sample;
         Address = (ushort)((Address + 1) | 0x8000);
+        if (finishingFetch)
+        {
+            finishingFetch = false;
+            return;
+        }
         if (--remaining == 0)
         {
             if ((control & 64) != 0)
@@ -111,6 +128,7 @@ internal sealed class DeltaModulation
             shift = buffer.GetValueOrDefault();
             if (buffer.HasValue)
             {
+                lastTransfer = cycle;
                 buffer = null;
                 request = cycle | 1;
             }

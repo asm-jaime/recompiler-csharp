@@ -20,6 +20,49 @@ public sealed class DmcTests
     }
 
     [Test]
+    public void dmc_stop_should_cancel_or_finish_the_refill_according_to_the_write_cycle()
+    {
+        // Arrange
+        foreach (var (stop, resume, fetch) in new[] { (1605, 1608, 0), (1606, 1610, 0), (1607, 1614, 1611), (1608, 1614, 1611) })
+        {
+            byte[] padding = stop switch
+            {
+                1605 => [0xA5, 0, 0xEA, 0xEA, 0xEA],
+                1606 => [0xEA, 0xEA, 0xEA, 0xEA, 0xEA],
+                1607 => [0xA5, 0, 0xEA, 0xEA, 0xEA, 0xEA],
+                _ => [0xEA, 0xEA, 0xEA, 0xEA, 0xEA, 0xEA]
+            };
+            var cartridge = new InstructionFixture().Cartridge([
+                0xA9, 13, 0x8D, 0x10, 0x40, 0xA9, 1, 0x8D, 0x13, 0x40, 0xA9, 16, 0x8D, 0x15, 0x40,
+                0xA2, 0, 0xCA, 0xD0, 0xFD, 0xA2, 56, 0xCA, 0xD0, 0xFD, .. padding,
+                0xA9, 0, 0x8D, 0x15, 0x40, 0x85, 2, 0x4C, (byte)(32 + padding.Length), 0x80]);
+            var console = DendyConsole.PowerOn(cartridge);
+            var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+            var events = new List<(long Cycle, ushort Address)>();
+            console.Cpu.BusAccessed += access =>
+            {
+                if (console.Cycles > 1600 && access.Address is 0x4015 or 2 or >= 0xC001)
+                {
+                    events.Add((console.Cycles, access.Address));
+                }
+            };
+            var expected = new List<(long, ushort)> { (stop, 0x4015) };
+            if (fetch != 0)
+            {
+                expected.Add((fetch, 0xC001));
+            }
+            expected.Add((resume, 2));
+
+            // Act
+            console.RunFrame(program);
+
+            // Assert
+            Assert.That(events, Is.EqualTo(expected), $"DMC stop at cycle {stop}");
+            Assert.That(console.Read(0x4015) & 16, Is.Zero);
+        }
+    }
+
+    [Test]
     public void dmc_halt_should_keep_both_controller_shift_registers_until_the_read_resumes()
     {
         // Arrange
