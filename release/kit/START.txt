@@ -1,0 +1,44 @@
+NES MOD KIT
+===========
+
+Mod NES games by asking an AI agent in plain words. Needs Python 3.9+ and the
+.NET 10 SDK (https://dotnet.microsoft.com/download). Windowed play needs SDL2.
+On Windows, type "py -3" wherever this guide says "python3".
+
+1. Put one cartridge image (.nes) that you own in the rom folder.
+
+2. Make the game:
+     python3 start.py
+   This turns the cartridge into a C# game in the game folder and builds it.
+   It takes a minute or two.
+
+3. Play the original:
+     python3 start.py play
+   Enter = Start, arrows = D-pad, Z = A, X = B, M = Select, Escape = quit.
+
+4. Mod it. Open your AI agent in this folder: Claude Code, Codex, OpenCode,
+   Cursor, Grok or any other agent that can run commands. Ask in plain words:
+     Start with 7 lives instead of 5.
+     Make the flying enemies rise faster.
+     Change the blue backdrop color to red.
+     Make nearby enemies turn away from the player.
+   The agent reads AGENTS.md and follows skills/nes-recompiler/SKILL.md.
+   It tests each change against the original game and reports a RESULT line.
+   If your agent ignores AGENTS.md, tell it: Read AGENTS.md and follow it.
+
+5. Play the mod. The agent makes one of two things:
+   - A mod ZIP. Install it with:
+       python3 start.py install PATH/TO/MOD.zip
+     It shows the mod and asks before installing. Mods run with your permissions.
+     Play without mods: python3 start.py play --no-mods
+   - A changed copy of the game in its own folder. Play it with:
+       python3 start.py play FOLDER
+
+The original cartridge image is never changed. To start over with another
+game, delete the game folder and put the new .nes file in rom.
+
+Folders
+  rom/      your cartridge image
+  game/     the game as C#, made by start.py
+  cli/      nes-recompile, the converter
+  skills/   the AI agent skill: SKILL.md, scripts and worked examples

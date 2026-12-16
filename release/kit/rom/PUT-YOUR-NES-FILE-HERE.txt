@@ -1,0 +1,2 @@
+Put one NES cartridge image (.nes) that you own in this folder.
+Then run python3 start.py in the folder above (Windows: py -3 start.py).

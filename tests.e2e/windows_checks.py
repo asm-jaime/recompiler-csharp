@@ -36,6 +36,11 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temporary:
         scratch = Path(temporary).resolve()
         bundle = verify.release_should_ship_two_clis_and_a_portable_skill(release, scratch)
+        folder = scratch / "kit"
+        folder.mkdir()
+        failures += attempt("kit_should_turn_the_rom_in_its_folder_into_a_ready_game_and_point_agents_to_the_skill",
+                            lambda: verify.kit_should_turn_the_rom_in_its_folder_into_a_ready_game_and_point_agents_to_the_skill(
+                                release, folder))
         scripts = bundle / "scripts"
         for name, function in inspect.getmembers(checks, inspect.isfunction):
             if "_should_" in name and function.__module__ == checks.__name__:

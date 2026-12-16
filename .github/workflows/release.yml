@@ -63,52 +63,13 @@ jobs:
           sha256sum --check checksums.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
             --title "NES Recompiler $GITHUB_REF_NAME" *.zip checksums.txt --notes-file - <<EOF
-          ## Version 2.0.1
+          Start here: download nes-modkit for your system and extract it. Put your .nes file in rom/,
+          run python3 start.py (Windows: py -3 start.py), then ask any AI agent in that folder for a change.
+          START.txt has the details.
 
-          Version 2.0.0 was tagged but never published because its Windows check failed.
-          This release fixes it: lookups print generated source paths with forward slashes on Windows.
-          It also adds speed.py to the NES skill. It tries each data byte that feeds an actor's position
-          in a private copy, replays the same input and ranks the edits by measured speed.
+          - nes-modkit-linux-x64.zip, nes-modkit-win-x64.zip: everything in one folder
+          - nes-recompiler-linux-x64.zip, nes-recompiler-win-x64.zip: the CLI only
+          - nes-recompiler-skill.zip: the AI agent skill only
 
-          ## What changed since v1.0.1
-
-          One nes-recompile command now turns supported NES, Famicom, Dendy and Sega Genesis
-          (Mega Drive) images into standalone C# projects. It detects iNES and SEGA headers.
-          Use --target nes or --target genesis for ambiguous images. NES support covers NROM
-          and selected MMC3 cartridges with Dendy timing. Genesis timing is approximate.
-
-          - Use typed retro.gameplay/1 mods to change recovered values on both consoles.
-            Some NES games also expose movement choices and checks. Existing nes.gameplay/1 mods remain compatible.
-          - Trace a scene to see where the game uses a tile, which palette it selects and how it flips the tile.
-            Edit PNGs and palettes, then pack supported source edits into a new cartridge image.
-            Keep the original image for play.
-
-          ## Try the revised NES skill
-
-          Extract nes-recompiler-skill.zip into your coding agent's skills directory.
-          [SKILL.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/skills/nes-recompiler/SKILL.md)
-          gives each request one first command and one runnable worked example.
-
-          - For movement choices, start with mod.py move and follow rules.md.
-          - For numbers such as starting lives, use mod.py list with --number and follow example.md.
-          - For data tables such as colors, use find.py with value and follow example-table.md.
-          - For actor speed, start with actors.py, then run speed.py and follow example-motion.md.
-
-          Run trial.py for a DLL or check.py for an edited copy. Both replay the same input,
-          verify that undo restores all five recording files byte for byte and report a RESULT line
-          at the end of the test. Check that the change matches your request.
-
-          ## Measured limits
-
-          An independent judge evaluated the skill with local Qwen4 35B (q4) through OpenCode.
-          It passed 5 of 6 guard behavior runs, 3 of 3 starting lives runs and 3 of 3 backdrop color
-          runs. With speed.py it passed 3 of 3 enemy rise speed runs on a real game, up from 0 of 3.
-          Two of those runs kept testing the correct copy until they ran out of steps instead of
-          writing a final report. Check every result against your request.
-
-          ## Installation
-
-          Choose the Linux x64 or Windows x64 CLI and keep its Templates folder beside the executable.
-          The skill can also install the matching CLI. Building games and mods requires the .NET 10 SDK.
-          Windowed play requires SDL2. See the [getting started guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md).
+          Needs the .NET 10 SDK and Python 3.9+. Windowed play needs SDL2.
           EOF

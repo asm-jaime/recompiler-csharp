@@ -31,6 +31,7 @@ def cli_should_include_instructions_for_the_extracted_archive(archive):
 
 def release_should_ship_two_clis_and_a_portable_skill(release, work):
     names = {f"nes-recompiler-{suffix}.zip" for suffix in ("linux-x64", "win-x64", "skill")}
+    names |= {f"nes-modkit-{runtime}.zip" for runtime in ("linux-x64", "win-x64")}
     assert {p.name for p in release.iterdir()} == names | {"checksums.txt"}
     lines = (release / "checksums.txt").read_text().splitlines()
     assert len(lines) == len(names)
@@ -44,7 +45,9 @@ def release_should_ship_two_clis_and_a_portable_skill(release, work):
             entries = archive.namelist()
             assert not any(item.lower().endswith((".nes", ".sav", ".pcm", ".bin", ".pdb", "trusted-mods.txt",
                                                   "command.release.settings")) for item in entries)
-            if name.endswith("skill.zip"):
+            if name.startswith("nes-modkit-"):
+                assert all(item.startswith("nes-modkit/") for item in entries)
+            elif name.endswith("skill.zip"):
                 assert all(item.startswith("nes-recompiler/") for item in entries)
                 assert not any(item.endswith((".dll", ".exe")) for item in entries)
                 archive.extractall(work)
@@ -64,6 +67,56 @@ def release_should_ship_two_clis_and_a_portable_skill(release, work):
                     assert archive.read("nes-recompile").startswith(b"\x7fELF")
                     assert "libcoreclr.so" in entries
     return work / "nes-recompiler"
+
+
+def kit_should_turn_the_rom_in_its_folder_into_a_ready_game_and_point_agents_to_the_skill(release, work):
+    # Arrange
+    runtime = "win-x64" if os.name == "nt" else "linux-x64"
+    with zipfile.ZipFile(release / f"nes-modkit-{runtime}.zip") as archive:
+        entries = archive.namelist()
+        archive.extractall(work / "kit download")
+    kit = work / "kit download/nes-modkit"
+    executable = "cli/nes-recompile.exe" if os.name == "nt" else "cli/nes-recompile"
+    for entry in ("START.txt", "AGENTS.md", "CLAUDE.md", "start.py", "rom/PUT-YOUR-NES-FILE-HERE.txt",
+                  executable, "skills/nes-recompiler/SKILL.md", "skills/nes-recompiler/scripts/speed.py"):
+        assert f"nes-modkit/{entry}" in entries, entry
+    assert all(entry.startswith("nes-modkit/") for entry in entries)
+    version = (kit / "skills/nes-recompiler/VERSION").read_text().strip()
+    for guide in ("AGENTS.md", "CLAUDE.md"):
+        assert "skills/nes-recompiler/SKILL.md" in (kit / guide).read_text(encoding="utf-8")
+    assert "python3 start.py" in (kit / "START.txt").read_text(encoding="utf-8")
+    start = [sys.executable, kit / "start.py"]
+    empty = subprocess.run(start, capture_output=True, text=True)
+    subprocess.run([sys.executable, kit / "skills/nes-recompiler/scripts/make_fixture.py"], cwd=kit / "rom",
+                   check=True, capture_output=True)
+    mod = work / "Tiny.zip"
+    with zipfile.ZipFile(mod, "w") as archive:
+        archive.writestr("Tiny.dll", b"not a real assembly")
+        archive.writestr("Tiny.json", "{}")
+
+    # Act
+    ready = subprocess.run(start + ["--frames", "6"], capture_output=True, text=True)
+    again = subprocess.run(start, capture_output=True, text=True)
+    play = subprocess.run(start + ["play", "--dry-run"], capture_output=True, text=True)
+    installed = subprocess.run(start + ["install", mod, "--yes"], capture_output=True, text=True)
+
+    # Assert
+    assert empty.returncode != 0 and "rom" in empty.stderr + empty.stdout, empty
+    assert ready.returncode == 0, ready.stdout + ready.stderr
+    game = kit / "game"
+    assert (game / "rom.nes").read_bytes() == (kit / "rom/pulse.nes").read_bytes()
+    assert (game / "gameplay-input.txt").is_file()
+    assert (game / "bin/Release/net10.0/Game.dll").is_file()
+    assert "Ready" in ready.stdout and "AI agent" in ready.stdout, ready.stdout
+    assert again.returncode == 0 and "already" in again.stdout and "Tracing" not in again.stdout, again.stdout
+    assert play.returncode == 0 and "--play" in play.stdout and "Game.dll" in play.stdout, play.stdout + play.stderr
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    player = game / "bin/Release/net10.0"
+    assert (player / "mods/Tiny.dll").read_bytes() == b"not a real assembly"
+    assert (player / "mods/Tiny.json").is_file()
+    digest = hashlib.sha256(b"not a real assembly").hexdigest()
+    assert digest in (player / "trusted-mods.txt").read_text()
+    assert version in subprocess.run([kit / executable, "--version"], capture_output=True, text=True).stdout
 
 
 def installer_should_reject_damage_and_overwrites(release, work, skill):
@@ -629,6 +682,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temporary:
         scratch = Path(temporary).resolve()
         bundle = release_should_ship_two_clis_and_a_portable_skill(folder, scratch)
+        kit_should_turn_the_rom_in_its_folder_into_a_ready_game_and_point_agents_to_the_skill(folder, scratch)
         subprocess.run([sys.executable, Path(__file__).with_name("skill_checks.py"), bundle], check=True)
         tool = installer_should_reject_damage_and_overwrites(folder, scratch, bundle)
         ram_lookup_should_find_indexed_and_indirect_sites(scratch, bundle)

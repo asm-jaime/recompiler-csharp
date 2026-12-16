@@ -1,0 +1,16 @@
+TASK  Ship NES Recompiler v2.1.0 with a mod kit
+STATUS  Prepared 2026-12-16. Waiting for the user's publish decision.
+
+The user asked how people who download the release know where to start.
+2.0.1 shipped three loose ZIPs and no start guide. 2.1.0 adds
+nes-modkit-linux-x64.zip and nes-modkit-win-x64.zip. Each holds one folder
+with START.txt, AGENTS.md and CLAUDE.md for any agent, an empty rom folder,
+start.py, the CLI in cli/ and the skill in skills/nes-recompiler/.
+
+start.py converts the single .nes file in rom/ into game/ (1320 frames,
+Start on frame 100), builds it and prints what to ask an agent. play runs
+the game or a changed copy, and install shows a mod ZIP's SHA-256, asks,
+installs it and adds it to trusted-mods.txt. The named verifier test runs
+the extracted kit without a ROM, with a fixture, twice, play --dry-run and
+install. A fresh kit with Lode Runner was ready in 26 seconds with the
+same 15 typed targets as the trials.

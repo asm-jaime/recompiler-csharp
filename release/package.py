@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[1]
 skill = root / "skills/nes-recompiler"
 
 
-def package_skill(folder):
+def skill_files():
     files = ["SKILL.md", "VERSION", "agents/openai.yaml", "scripts/install.py", "scripts/inspect_game.py",
              "scripts/make_fixture.py", "scripts/make_motion_fixture.py",
              "scripts/mod.py", "scripts/trial.py", "scripts/actions.py",
@@ -21,9 +21,32 @@ def package_skill(folder):
     files.extend(path.relative_to(skill) for path in sorted((skill / "references").glob("*.md")))
     for name in ("Decision", "Follow"):
         files.extend([f"templates/{name}/{name}.csproj", f"templates/{name}/GameplayV1.cs"])
+    return files
+
+
+def package_skill(folder):
     with zipfile.ZipFile(folder / "nes-recompiler-skill.zip", "x", zipfile.ZIP_DEFLATED) as archive:
-        for file in files:
+        for file in skill_files():
             archive.write(skill / file, Path(skill.name) / file)
+
+
+def write_cli(archive, published, prefix):
+    for path in sorted(published.rglob("*")):
+        if path.is_file():
+            archive.write(path, prefix / path.relative_to(published))
+    archive.write(root / "NES.md", prefix / "README.md")
+
+
+def package_kit(folder, runtime, published):
+    kit = root / "release/kit"
+    top = Path("nes-modkit")
+    with zipfile.ZipFile(folder / f"nes-modkit-{runtime}.zip", "x", zipfile.ZIP_DEFLATED) as archive:
+        for name in ("START.txt", "AGENTS.md", "start.py", "rom/PUT-YOUR-NES-FILE-HERE.txt"):
+            archive.write(kit / name, top / name)
+        archive.write(kit / "AGENTS.md", top / "CLAUDE.md")
+        write_cli(archive, published, top / "cli")
+        for file in skill_files():
+            archive.write(skill / file, top / "skills" / skill.name / file)
 
 
 def package_cli(folder, runtime):
@@ -33,14 +56,12 @@ def package_cli(folder, runtime):
                         "-o", temporary], check=True)
         published = Path(temporary)
         with zipfile.ZipFile(folder / f"nes-recompiler-{runtime}.zip", "x", zipfile.ZIP_DEFLATED) as archive:
-            for path in sorted(published.rglob("*")):
-                if path.is_file():
-                    archive.write(path, path.relative_to(published))
-            archive.write(root / "NES.md", "README.md")
+            write_cli(archive, published, Path())
+        package_kit(folder, runtime, published)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build standalone NES CLI and skill archives.")
+    parser = argparse.ArgumentParser(description="Build standalone NES CLI, skill and mod kit archives.")
     parser.add_argument("destination", type=Path)
     parser.add_argument("--tag", help="Check a vX.Y.Z tag against the skill and CLI version")
     args = parser.parse_args()
