@@ -32,7 +32,7 @@ public sealed class FactRun : IRecompiledProgram
 
     public void Step(RecompiledMachine machine)
     {
-        if (machine.InterruptPending)
+        if (machine.InterruptPending || machine.ProgramCounter < 0x8000)
         {
             offset = -1;
         }

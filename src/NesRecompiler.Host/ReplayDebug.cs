@@ -180,7 +180,7 @@ internal sealed class ReplayDebug : IRecompiledProgram
     public void Step(RecompiledMachine machine)
     {
         state = machine.State;
-        if (machine.InterruptPending)
+        if (machine.InterruptPending || machine.ProgramCounter < 0x8000)
         {
             offset = -1;
             program.Step(machine);

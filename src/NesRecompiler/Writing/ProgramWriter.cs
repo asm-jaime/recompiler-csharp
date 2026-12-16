@@ -43,6 +43,11 @@ internal sealed class ProgramWriter
                     {
                         return;
                     }
+                    if (machine.ProgramCounter < 0x8000)
+                    {
+                        machine.JumpThroughRam();
+                        return;
+                    }
 
                     switch ({{key}} >> 8)
                     {

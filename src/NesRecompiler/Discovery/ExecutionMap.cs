@@ -65,6 +65,7 @@ public sealed partial class ExecutionMap
 {
     private readonly NromCartridge cartridge;
     internal NromCartridge Cartridge => cartridge;
+    internal Dictionary<(ushort Origin, ushort Target, int Offset), long> RamJumps { get; } = [];
     internal Instruction? FixedInstruction(ushort address)
     {
         if (cartridge.HasBankedProgram || address < 0x8000 ||
@@ -332,6 +333,21 @@ public sealed partial class ExecutionMap
                 return;
             }
             var pc = machine.ProgramCounter;
+            if (pc < 0x8000)
+            {
+                map.site = null;
+                map.current = null;
+                map.loaded = null;
+                map.Actors.Interrupt();
+                machine.JumpThroughRam();
+                var jump = (pc, machine.ProgramCounter, machine.ProgramOffset(0));
+                map.RamJumps[jump] = map.RamJumps.GetValueOrDefault(jump) + 1;
+                if (entry.Length == 0)
+                {
+                    entry = "Routine";
+                }
+                return;
+            }
             var instruction = map.At(pc) ?? throw new InvalidOperationException(
                 $"{machine.MissingInstruction().Message} Dendy frame {map.frame}.");
             map.FrameSites[^1].Add(instruction);

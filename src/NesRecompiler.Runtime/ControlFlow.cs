@@ -2,6 +2,22 @@ namespace NesRecompiler.Runtime;
 
 public sealed partial class RecompiledMachine
 {
+    public void JumpThroughRam()
+    {
+        var origin = ProgramCounter;
+        if (origin > 0x1FFD || bus.Peek(origin) != 0x4C)
+        {
+            throw MissingInstruction();
+        }
+        var target = (ushort)(bus.Peek((ushort)(origin + 1)) | (bus.Peek((ushort)(origin + 2)) << 8));
+        if (target < 0x8000)
+        {
+            throw MissingInstruction();
+        }
+        JumpAbsolute(target);
+        RuleCompleted?.Invoke(new RuleVisit(target, ProgramOffset(0), $"RAM_{origin:X4}", "RAM jump"));
+    }
+
     public void BranchIfPositive(byte offset) => Branch(0x10, offset, !Negative);
     public void BranchIfNegative(byte offset) => Branch(0x30, offset, Negative);
     public void BranchIfOverflowClear(byte offset) => Branch(0x50, offset, (State.Status & Overflow) == 0);

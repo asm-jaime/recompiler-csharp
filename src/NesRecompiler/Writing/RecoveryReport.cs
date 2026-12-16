@@ -7,6 +7,15 @@ internal sealed partial class GameplayWriter
 {
     private void WriteRecoveryReport(Dictionary<string, string> files)
     {
+        if (map.RamJumps.Count > 0)
+        {
+            var jumps = new List<string> { "RAM\tTargetCPU\tTargetPRG\tVisits" };
+            foreach (var (jump, visits) in map.RamJumps.OrderBy(pair => pair.Key))
+            {
+                jumps.Add($"{jump.Origin:X4}\t{jump.Target:X4}\t{jump.Offset:X5}\t{visits}");
+            }
+            files["ram-jumps.tsv"] = string.Join(Environment.NewLine, jumps);
+        }
         var rules = bindings.ToDictionary(binding => binding.Code, binding => $"{binding.Name}.{binding.Member}");
         var rows = new List<string>
         {
