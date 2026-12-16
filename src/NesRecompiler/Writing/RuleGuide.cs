@@ -96,6 +96,13 @@ internal sealed partial class GameplayWriter
                 guide.Add("    Pass a Button for one probe. Probes gives the frames. A tie or missing result leaves the association open.");
                 guide.Add("    Evidence belongs to the recording. It cannot identify a later occupant or establish ownership.");
             }
+            if (files.ContainsKey($"{rules}/Arithmetic.cs"))
+            {
+                guide.Add($"  {rules}/Arithmetic.cs");
+                guide.Add("    Add or Subtract returns the full integer result for two byte inputs.");
+                guide.Add("    Use Adjust in a separate partial class to change it. The game stores the low byte.");
+                guide.Add($"    See {live}/ArithmeticAdapter.cs for inputs and destination. Hooks and stepping use timed code.");
+            }
             if (files.ContainsKey($"{rules}/Transition.cs"))
             {
                 guide.Add($"  {rules}/Transition.cs");

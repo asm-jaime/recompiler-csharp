@@ -26,10 +26,14 @@ public sealed partial class RecompiledMachine
 
     public void AddWithCarry(byte value)
     {
-        var sum = Accumulator + value + (State.Status & Carry);
+        ApplySum(value, Accumulator + value + (State.Status & Carry));
+    }
+
+    private void ApplySum(byte value, int sum)
+    {
         SetFlag(Carry, sum > 255);
         SetFlag(Overflow, (~(Accumulator ^ value) & (Accumulator ^ sum) & 0x80) != 0);
-        LoadAccumulator((byte)sum);
+        LoadAccumulator(unchecked((byte)sum));
     }
 
     public void SubtractWithCarry(byte value) => AddWithCarry((byte)~value);
