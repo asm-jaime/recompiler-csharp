@@ -33,11 +33,13 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-96fd7c9, clean16, clean17 and ram16. All 93 remaining
+  1. See scan-81fd573, clean16 through clean18 and ram16. All 93 remaining
      transfers outside PRG reproduced under 3425036. Start with
      diagnostic.jsonl and groups.txt. Check the patched $0300 transfers
-     in ram16/4 and 5 against board wiring. Check the two $0600 loops
-     starting with LDY and the two $0400 entries starting with BIT.
+     in ram16/4 and 5 against board wiring. See ram16/10 through 13
+     below. Handle the two patched JMP targets and the two relocated
+     reads without relaxing guards on other bytes. Preserve mapping
+     and exact variant identity across multiple discovery scripts.
      Verify menu slots separately in subgames.jsonl. Trace the frame
      513 video divergence in flow-9. Keep the interrupted paths.
      Check copy-1 after mode selection and copy-7 after cursor movement.
@@ -49,8 +51,9 @@ Next work, in order
      with XDG_DATA_HOME set to a fresh private directory.
   2. For the banked case trace the first stack difference on frame 931 and
      the first scanline after late mask writes at frames 3560 and 3566.
-     For the pilot lift turn selection. Compare PCM and exercise
-     reset and progression. Use the latest private evidence by revision.
+     For the pilot lift the direction request and boundary checks before
+     the turn decision. Compare PCM and exercise reset and progression.
+     Use the latest private evidence by revision.
   3. Automate the evidence checks and resume queue by image, compiler revision
      and script. Report the first failure per stage and next action. Work through
      every image, including all short-scan successes. Group common failures for
@@ -744,3 +747,53 @@ Guarded control flow and multiple boot scripts, 2026-12-17
   revision distinct in queue.jsonl. 124 evidence records, 27 reproducible
   builds, 23 limited gameplay checks passed, four blocked. All 27 fail
   independent checks. Fully verified 0 of 2343. Task active.
+
+Turn decision, 2026-12-17
+  81fd573. Two named tests failed on missing Change.ShouldApply.
+  See change18/failed.log, focused.log and all.log. 536 tests passed,
+  none skipped. Release CLI and scanner built. Pilot now traces the
+  first 1320 frames of input.txt including movement. See clean18/names.json,
+  proof.json and commands.log. Keep the prior names file for older builds.
+  Two fresh projects outside the checkout matched all 175 C# files, all
+  five outputs for 6000 frames and coverage. Outputs identical to clean16.
+  Checked three snapshots and play18/command.play.sh in Xvfb. Independent
+  RAM and base pixels still exact. DMA timing and PCM still differ.
+
+  At $C54C requested direction loads from $E5, compared at $C54E to
+  $E6. At $C550 ApplyTurn.Change.ShouldApply decides whether to execute
+  the call at $C552 and reload $E5 for the store at $C557. Timed code
+  retains those effects. See play18/decisions.tsv and Rules/ApplyTurn.
+  39 calls in discovery, 176 calls over 6000 frames. Eight bindings
+  from the feedback, sum, spending, crossing and change passes span
+  16788 traced instructions including adapters across four of 66 routines.
+  Of 15171260 total traced instructions 8029517 fall back and 1023923
+  access devices. Other bindings include low-level loops. 28631 unvisited
+  fallback candidates. No claim of full routine recovery.
+
+  See pilot/turn18/prediction.txt, run.py, result.json and ram16/proof18.py.
+  All 65536 input pairs tested without NES. On a separate build vetoed
+  2 to 4 only. Down at 292 left request 4 but current direction 2 at
+  305. First pixel change 306. At 320 Y 127 vs 133. Withheld Down at
+  306 gave 127 vs 145 at 335. Both no-turn controls remained identical.
+  Undo restored 6000 frames and coverage. New live Up at 306 gave 96 vs
+  127 at 340 and was unaffected by the veto. Checked pause and resume.
+  All six unedited movement and control recordings matched independent
+  RAM and pixels. See clean18/live, controls.json and stages.json.
+
+  scan-81fd573 and refresh18.py. Verified all 2343 paths, SHA-256
+  identities and 291 others. No result changes from 96fd7c9. All
+  26 other long cases regenerated once. Every C# and TSV file matched
+  the prior paired builds. See match18/same.json. Kept tested revisions.
+  125 evidence records, 27 reproducible, 23 limited gameplay checks,
+  four blocked. Fully verified 0 of 2343.
+
+  ram16/10 and 11. Independent read $FE00 at 29782 and write $0600
+  at 29788. PRG offset $7E00. Reads of $FD2C relocated to $062C by
+  writes to $0604 and $0618 at 33903 and 33907. $8000 write at 33922
+  before JSR $0600. In 12 and 13 PRG $100 copied to $0400. Patched
+  JMP at $040C from $040F to $8318. In 12 writes to $040D and $040E
+  at 6057447 and 6057453, NMI vector high at 6091746, $4014 at
+  6091762, $8318 fetch at 6092280. In 13 vector high at 10418355
+  and $8318 fetch at 10418888. Initial comparison rejected SuROM.
+  Used private board13 profile for mapper 1 with 512 KiB PRG and no
+  CHR ROM inferred by NesHawk. See 13/board/events.log. Wiring unverified.
