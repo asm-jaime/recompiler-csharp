@@ -180,6 +180,10 @@ internal sealed partial class PictureUnit
                 temporary = (temporary & 0x73FF) | ((value & 3) << 10);
                 break;
             case 1:
+                if (line < 240 && dot is >= 63 and <= 255 && (mask & 0x18) != 0 && (value & 0x18) == 0)
+                {
+                    spriteAddress++;
+                }
                 mask = value;
                 break;
             case 3:

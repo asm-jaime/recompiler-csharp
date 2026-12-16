@@ -25,6 +25,7 @@ public sealed class DendyProbe : ICoreFileProvider
         probe.neshawk_dmc_should_preserve_the_first_button_during_a_sample_halt();
         probe.neshawk_dmc_should_distinguish_stops_around_a_refill();
         probe.neshawk_dmc_should_sample_the_rate_during_reload();
+        probe.neshawk_mask_disable_should_shift_oam_writes_during_sprite_evaluation();
     }
 
     private void dendy_should_repeat_the_write_and_detect_a_changed_marker(string traceFile)
@@ -125,6 +126,46 @@ public sealed class DendyProbe : ICoreFileProvider
         if (!observed.Trace.SequenceEqual(expected))
         {
             throw new InvalidOperationException("Dendy JSR and RTS trace mismatch");
+        }
+    }
+
+    private void neshawk_mask_disable_should_shift_oam_writes_during_sprite_evaluation()
+    {
+        foreach (var cycle in new[] { 30027, 29800, 29864, 29978 })
+        {
+            // Arrange
+            var program = new List<byte> { 0xA9, 24, 0x8D, 1, 0x20 };
+            for (var index = 0; index < 23; index++)
+            {
+                program.AddRange(new byte[] { 0xA2, 0, 0xCA, 0xD0, 0xFD });
+            }
+            program.AddRange(new byte[] { 0xA2, 58, 0xCA, 0xD0, 0xFD });
+            var delay = cycle - 29773;
+            if (delay % 2 == 1)
+            {
+                program.AddRange(new byte[] { 0xA5, 0 });
+                delay -= 3;
+            }
+            program.AddRange(Enumerable.Repeat((byte)0xEA, delay / 2));
+            byte address = 0;
+            if (cycle == 29800 || cycle == 29864)
+            {
+                address = 1;
+            }
+            program.AddRange(new byte[] { 0xA9, 0, 0x8D, 1, 0x20, 0x8D, 1, 0x20,
+                0xA9, 0x55, 0x8D, 4, 0x20, 0xA9, address, 0x8D, 3, 0x20, 0xAD, 4, 0x20, 0x85, 2 });
+            program.AddRange(new byte[] { 0x4C, (byte)program.Count, (byte)(0x80 + (program.Count >> 8)) });
+
+            // Act
+            var observed = RunFrame(Nrom(program.ToArray()), "NROM", 0x55, 0x55, cycle + 30,
+                firstCycle: cycle, frames: 2);
+
+            // Assert
+            if (!observed.Trace.Contains($"{cycle} Write 2001 00") ||
+                !observed.Trace.Contains($"{cycle + 20} Read 2004 55"))
+            {
+                throw new InvalidOperationException($"NesHawk OAM address mismatch at {cycle}");
+            }
         }
     }
 
@@ -313,7 +354,7 @@ public sealed class DendyProbe : ICoreFileProvider
 
     private (string State, string[] Trace) RunFrame(byte[] image, string board, byte accumulator, byte marker,
         int lastCycle, byte? expectedX = null, byte? expectedStack = null, int firstAddress = 0,
-        IController controller = null)
+        IController controller = null, int firstCycle = 8, int frames = 1)
     {
         using (var hash = SHA256.Create())
         {
@@ -333,7 +374,7 @@ public sealed class DendyProbe : ICoreFileProvider
             {
                 core.MemoryCallbacks.Add(new MemoryCallback("System Bus", kind, "trace", (address, value, flags) =>
                 {
-                    if (address >= firstAddress && core.TotalExecutedCycles >= 8 && core.TotalExecutedCycles <= lastCycle)
+                    if (address >= firstAddress && core.TotalExecutedCycles >= firstCycle && core.TotalExecutedCycles <= lastCycle)
                     {
                         trace.Add($"{core.TotalExecutedCycles} {kind} {address:X4} {value:X2}");
                     }
@@ -345,13 +386,16 @@ public sealed class DendyProbe : ICoreFileProvider
             {
                 throw new InvalidOperationException("Expected zeroed work RAM at power-on");
             }
-            core.FrameAdvance(controller ?? NullController.Instance, false, false);
+            for (var frame = 0; frame < frames; frame++)
+            {
+                core.FrameAdvance(controller ?? NullController.Instance, false, false);
+            }
             var registers = core.GetCpuFlagsAndRegisters();
             var observed = ram.PeekByte(2);
             var result = $"{core.Region} {core.BoardName} frame={core.Frame} A={registers["A"].Value:X2} X={registers["X"].Value:X2} PC={registers["PC"].Value:X4} RAM[2]={observed:X2} cycles={core.TotalExecutedCycles}";
             Console.WriteLine(result);
             Console.WriteLine(string.Join("\n", trace));
-            if (core.Region != DisplayType.Dendy || core.BoardName != board || core.Frame != 1 ||
+            if (core.Region != DisplayType.Dendy || core.BoardName != board || core.Frame != frames ||
                 observed != marker || registers["A"].Value != accumulator ||
                 (expectedX.HasValue && registers["X"].Value != expectedX.Value) ||
                 (expectedStack.HasValue && registers["S"].Value != expectedStack.Value))

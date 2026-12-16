@@ -5,6 +5,31 @@ namespace NesRecompiler.Tests;
 public sealed class DendyConsoleTests
 {
     [Test]
+    public void disabling_rendering_during_sprite_evaluation_should_advance_oam_address_once()
+    {
+        // Arrange
+        var cartridge = NromCartridge.FromINes(new NromImage().Bytes);
+        foreach (var (cycle, expected) in new[] { (30027, 0), (29800, 1), (29864, 1), (29978, 0) })
+        {
+            var console = DendyConsole.PowerOn(cartridge);
+            console.Write(0x2001, 0x18);
+            while (console.Cycles < cycle - 1)
+            {
+                console.Read(0);
+            }
+
+            // Act
+            console.Write(0x2001, 0);
+            console.Write(0x2001, 0);
+            console.Write(0x2004, 0x55);
+            console.Write(0x2003, (byte)expected);
+
+            // Assert
+            Assert.That(console.Read(0x2004), Is.EqualTo(0x55), $"Rendering disabled at cycle {cycle}");
+        }
+    }
+
+    [Test]
     public void instruction_hook_should_skip_the_interrupted_pc_during_nmi_entry()
     {
         // Arrange
