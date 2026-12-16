@@ -1,5 +1,5 @@
-TASK  Ship NES Recompiler v2.2.0 with self-installing start scripts
-STATUS  Prepared 2026-12-17
+TASK  Ship NES Recompiler v2.2.1 with self-installing start scripts
+STATUS  Publishing 2026-12-17
 
 User review of the 2.1.0 kit: no duplicated agent files, a start script per
 system instead of start.py, and the script installs what is missing instead
@@ -23,3 +23,12 @@ nes-recompiler-linux-x64.zip and nes-recompiler-win-x64.zip with the kit
 in a nes-recompiler folder, plus checksums.txt. The CLI-only and
 skill-only archives are gone. install.py installs the cli/ folder of the
 matching release ZIP, so the unchanged installer test still passes.
+
+The v2.2.0 tag (d76d25e) never published. Its Windows job runs the
+verifier from pwsh, and Windows PowerShell started from PowerShell 7
+inherits the PowerShell 7 module path. Expand-Archive in start.ps1 then
+failed with "Cannot find an overload for ExtractToDirectory". The
+windows-check workflow reproduced it with a pwsh step. start.ps1 now
+resets PSModulePath and uses .NET to download and extract. All three
+Windows verifier runs passed on c80f1c8. The release job now reports
+Windows verifier output as an annotation. The fixed release is v2.2.1.

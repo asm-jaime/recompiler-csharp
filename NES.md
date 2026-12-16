@@ -17,7 +17,7 @@ the printed timing before comparing recordings. Genesis timing is approximate.
 dotnet run -c Release --project /path/to/genesis -- /path/to/input.bin
 ```
 
-## Release 2.2.0
+## Release 2.2.1
 
 **Quick start: mod an NES game with an AI agent.** Download `nes-recompiler-linux-x64.zip`
 or `nes-recompiler-win-x64.zip` from the
@@ -46,7 +46,7 @@ actors rank last.
 ## Changes since 1.0.1
 
 Since 1.0.1, both CLI archives have gained Genesis support and
-[typed mods](https://github.com/asm-jaime/recompiler-csharp/blob/v2.2.0/resources.howto/howto.typed-mods.txt). Both consoles expose
+[typed mods](https://github.com/asm-jaime/recompiler-csharp/blob/v2.2.1/resources.howto/howto.typed-mods.txt). Both consoles expose
 recovered values through `retro.gameplay/1`. Some NES games also expose
 movement choices and checks. Existing [`nes.gameplay/1` mods](#gameplay-mods)
 remain compatible.
@@ -62,10 +62,10 @@ runnable example. Follow the full command in `SKILL.md` for your game.
 
 | Request | First command | Worked example |
 | --- | --- | --- |
-| Change a movement choice. | `mod.py move game mod` | [rules.md](https://github.com/asm-jaime/recompiler-csharp/blob/v2.2.0/skills/nes-recompiler/references/rules.md) |
-| Change a number such as starting lives. | `mod.py list game mod --number OLD` | [example.md](https://github.com/asm-jaime/recompiler-csharp/blob/v2.2.0/skills/nes-recompiler/references/example.md) |
-| Find a color in a data table. | `find.py game value HEX` | [example-table.md](https://github.com/asm-jaime/recompiler-csharp/blob/v2.2.0/skills/nes-recompiler/references/example-table.md) |
-| Make an actor move faster or slower. | `actors.py game scratch/base FIRST LAST Y --approve-test`, then `speed.py` | [example-motion.md](https://github.com/asm-jaime/recompiler-csharp/blob/v2.2.0/skills/nes-recompiler/references/example-motion.md) |
+| Change a movement choice. | `mod.py move game mod` | [rules.md](https://github.com/asm-jaime/recompiler-csharp/blob/v2.2.1/skills/nes-recompiler/references/rules.md) |
+| Change a number such as starting lives. | `mod.py list game mod --number OLD` | [example.md](https://github.com/asm-jaime/recompiler-csharp/blob/v2.2.1/skills/nes-recompiler/references/example.md) |
+| Find a color in a data table. | `find.py game value HEX` | [example-table.md](https://github.com/asm-jaime/recompiler-csharp/blob/v2.2.1/skills/nes-recompiler/references/example-table.md) |
+| Make an actor move faster or slower. | `actors.py game scratch/base FIRST LAST Y --approve-test`, then `speed.py` | [example-motion.md](https://github.com/asm-jaime/recompiler-csharp/blob/v2.2.1/skills/nes-recompiler/references/example-motion.md) |
 
 Use `trial.py` for a mod DLL and `check.py` for an edited copy. Both verify
 that undo restores all five replay files byte for byte and print a `RESULT`
@@ -80,7 +80,7 @@ steps instead of writing a final report.
 
 ### Install the release
 
-Use the [release archives](https://github.com/asm-jaime/recompiler-csharp/releases/tag/v2.2.0)
+Use the [release archives](https://github.com/asm-jaime/recompiler-csharp/releases/tag/v2.2.1)
 or a local release folder. Check the ZIP against `checksums.txt` using `sha256sum`
 or PowerShell `Get-FileHash`. Extract the entire archive into a new directory.
 

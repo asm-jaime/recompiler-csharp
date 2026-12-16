@@ -43,7 +43,15 @@ jobs:
         with:
           name: packages
           path: artifacts/release
-      - run: python tests.e2e/verify-release.py artifacts/release
+      - name: Verify the release on Windows and report its output on failure
+        run: |
+          python tests.e2e/verify-release.py artifacts/release *> verify.log
+          if ($LASTEXITCODE -ne 0) {
+            $text = (Get-Content verify.log -Raw)
+            $text = $text.Substring([Math]::Max(0, $text.Length - 6000)).Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+            Write-Output "::error title=verify-release::$text"
+            exit 1
+          }
 
   publish:
     needs: windows

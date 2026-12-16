@@ -21,7 +21,7 @@ It installs whatever is missing on the first run.
 Then open any AI agent in that folder and ask for a change in plain words.
 `START.txt` in the kit explains each step.
 
-For the command alone, download [NES Recompiler 2.2.0](https://github.com/asm-jaime/recompiler-csharp/releases/tag/v2.2.0)
+For the command alone, download [NES Recompiler 2.2.1](https://github.com/asm-jaime/recompiler-csharp/releases/tag/v2.2.1)
 for Linux or Windows x64. Extract the entire archive and keep `Templates/`
 beside the executable. Use the .NET 10 SDK to build games and SDL2 for windowed play.
 
