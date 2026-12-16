@@ -117,6 +117,45 @@ public sealed class Mmc3Tests
     }
 
     [Test]
+    public void palette_selection_and_writes_should_leave_mmc3_a12_unchanged_until_an_external_address()
+    {
+        // Arrange
+        foreach (var page in new byte[] { 0x10, 0x30, 0x3E })
+        {
+            var console = DendyConsole.PowerOn(NromCartridge.FromINes(Image()));
+            console.Write(0x4017, 0x40);
+            console.Write(0xC000, 0);
+            console.Write(0xC001, 0);
+            console.Write(0xE001, 0);
+
+            // Act
+            console.Write(0x2006, 0x3F);
+            console.Write(0x2006, 1);
+            var selected = console.IrqAsserted;
+            console.Write(0x2007, 0x27);
+            var written = console.IrqAsserted;
+            console.Write(0x2006, page);
+            console.Write(0x2006, 1);
+            var external = console.IrqAsserted;
+            console.Write(0xE000, 0);
+            console.Write(0xE001, 0);
+            console.Write(0x2006, 0x3F);
+            console.Write(0x2006, 1);
+            console.Read(0);
+            console.Read(0);
+            console.Read(0);
+            console.Write(0x2006, page);
+            console.Write(0x2006, 1);
+
+            // Assert
+            Assert.That(selected, Is.False);
+            Assert.That(written, Is.False);
+            Assert.That(external, Is.True);
+            Assert.That(console.IrqAsserted, Is.False);
+        }
+    }
+
+    [Test]
     public void rendering_should_reload_count_down_then_assert_irq_until_acknowledged()
     {
         // Arrange

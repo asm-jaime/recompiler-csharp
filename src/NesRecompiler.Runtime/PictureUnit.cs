@@ -237,6 +237,10 @@ internal sealed partial class PictureUnit
 
     private void DriveAddress()
     {
+        if (mapper is Mmc3 && (address & 0x3FFF) >= 0x3F00)
+        {
+            return;
+        }
         if ((mask & 0x18) == 0 || line is >= 240 and < 311)
         {
             mapper?.DriveA12((address & 0x1000) != 0);

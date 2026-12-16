@@ -108,7 +108,10 @@ What to change
   after a size change in vblank. Keep the pattern table bits of tiles
   selected on line 239 using the sprite height on that line. The small
   sprite table setting alone cannot predict those bits. Check MMC3 IRQ
-  acknowledgement cycles when changing sizes.
+  acknowledgement cycles when changing sizes. When driving A12 from
+  the PPU address, leave the MMC3 line unchanged for internal palette
+  locations $3F00 through $3FFF. Check both the second $2006 write
+  and the increment after $2007.
 
   ArithmeticRecovery recognizes fixed RAM sums and differences with explicit
   carry setup. ArithmeticWriter emits Add or Subtract over byte operands.
