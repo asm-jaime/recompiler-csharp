@@ -21,6 +21,7 @@ public sealed class DendyProbe : ICoreFileProvider
         probe.dendy_jsr_and_rts_should_return_to_the_caller(args[6]);
         probe.neshawk_uxrom_should_resume_in_the_new_bank();
         probe.neshawk_should_leave_standard_boards_unchanged_on_expansion_writes();
+        probe.neshawk_should_distinguish_unused_ports_from_axrom_bank_selection();
         probe.neshawk_should_fetch_the_modified_audio_register_from_a_ram_mirror();
         probe.neshawk_oam_should_match_each_dma_phase(args[7]);
         probe.neshawk_dmc_should_match_the_first_five_sample_fetches(args[8]);
@@ -371,6 +372,55 @@ public sealed class DendyProbe : ICoreFileProvider
                 !observed.Trace.Contains($"{lastWrite + 11} Read A000 2B"))
             {
                 throw new InvalidOperationException($"Unexpected expansion bus on {boards[mapper]}");
+            }
+        }
+    }
+
+    private void neshawk_should_distinguish_unused_ports_from_axrom_bank_selection()
+    {
+        foreach (var address in new[] { 0x4018, 0x4019, 0x401A, 0x401B, 0x401C, 0x401D, 0x401E, 0x401F,
+            0x4020, 0x480D, 0x4FFF, 0x5000, 0x5FFF, 0x8000 })
+        {
+            // Arrange
+            byte banks = 2;
+            byte characters = 1;
+            byte mapper = 0;
+            var board = "NROM";
+            if (address >= 0x4020)
+            {
+                banks = 8;
+                characters = 0;
+                mapper = 7;
+                board = "AxROM";
+            }
+            var image = new byte[16 + banks * 16384 + characters * 8192];
+            new byte[] { 0x4E, 0x45, 0x53, 0x1A, banks, characters, (byte)(mapper << 4) }.CopyTo(image, 0);
+            for (var page = 0; page < banks / 2; page++)
+            {
+                var start = 16 + page * 32768;
+                image[start + 0x7FFD] = 0xE0;
+                image[start + 0x2000] = (byte)(42 + page);
+                image[start] = 0xFF;
+                new byte[] { 0xA9, 3, 0x8D, (byte)address, (byte)(address >> 8), 0xAD, (byte)address,
+                    (byte)(address >> 8), 0x85, 3, 0xAD, 0, 0xA0, 0x85, 2, 0x4C, 0x0F, 0xE0 }.CopyTo(image, start + 0x6000);
+            }
+            byte marker = 42;
+            var readback = (byte)(address >> 8);
+            if (address == 0x8000)
+            {
+                marker = 45;
+                readback = 0xFF;
+            }
+
+            // Act
+            var observed = RunFrame(image, board, marker, marker, 27);
+
+            // Assert
+            if (!observed.Trace.Contains($"13 Write {address:X4} 03") ||
+                !observed.Trace.Contains($"17 Read {address:X4} {readback:X2}") ||
+                !observed.Trace.Contains($"24 Read A000 {marker:X2}"))
+            {
+                throw new InvalidOperationException($"Unexpected {board} bus after write to ${address:X4}");
             }
         }
     }

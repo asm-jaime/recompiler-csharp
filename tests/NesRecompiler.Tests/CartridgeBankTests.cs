@@ -44,6 +44,55 @@ public sealed class CartridgeBankTests
     }
 
     [Test]
+    public void dendy_should_report_unused_io_writes_and_leave_the_value_on_the_bus()
+    {
+        // Arrange
+        var console = Start(Image(0, 2, 1));
+        var warnings = new List<BusAccess>();
+        console.UnmappedWrite = warnings.Add;
+        for (ushort address = 0x4018; address <= 0x401F; address++)
+        {
+            var cycle = console.Cycles;
+
+            // Act
+            console.Write(address, 3);
+            var value = console.Read(address);
+
+            // Assert
+            Assert.That(value, Is.EqualTo(3));
+            Assert.That(console.Cycles, Is.EqualTo(cycle + 2));
+            Assert.That(warnings.Last(), Is.EqualTo(new BusAccess(cycle + 1, BusAccessKind.Write, address, 3)));
+        }
+        Assert.That(warnings, Has.Count.EqualTo(8));
+    }
+
+    [Test]
+    public void axrom_should_report_expansion_writes_and_switch_banks_only_at_the_cartridge_register()
+    {
+        // Arrange
+        var console = Start(Image(7, 8));
+        var warnings = new List<BusAccess>();
+        console.UnmappedWrite = warnings.Add;
+        ushort[] addresses = [0x4020, 0x480D, 0x4FFF, 0x5000, 0x5FFF];
+
+        // Act
+        foreach (var address in addresses)
+        {
+            console.Write(address, 3);
+        }
+        var bank = console.ProgramOffset(0xA000);
+        var bus = console.Read(0x480D);
+        console.Write(0x8000, 3);
+
+        // Assert
+        Assert.That(warnings.Select(access => access.Address), Is.EqualTo(addresses));
+        Assert.That(bank, Is.EqualTo(0x2000));
+        Assert.That(bus, Is.EqualTo(3));
+        Assert.That(console.ProgramOffset(0xA000), Is.EqualTo(0x1A000));
+        Assert.That(console.Cycles, Is.EqualTo(14));
+    }
+
+    [Test]
     public void unconnected_cartridge_writes_should_drive_the_bus_without_changing_the_board()
     {
         // Arrange

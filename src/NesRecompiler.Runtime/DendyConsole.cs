@@ -169,7 +169,7 @@ public sealed partial class DendyConsole : IConsoleBus
             case >= 0x5000 and < 0x6000 when memory.Mapper is Mmc3 { Scrambled: true } scrambled:
                 scrambled.Write(address, value, Cycles);
                 break;
-            case >= 0x4020 and < 0x6000 when memory.MapperNumber is 0 or 1 or 2 or 3 or 4:
+            case >= 0x4018 and < 0x6000 when memory.MapperNumber is 0 or 1 or 2 or 3 or 4 or 7:
             case >= 0x8000 when memory.MapperNumber == 0:
                 UnmappedWrite?.Invoke(new BusAccess(Cycles, BusAccessKind.Write, address, value));
                 break;
