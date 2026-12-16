@@ -236,7 +236,8 @@ public sealed class ProjectSource
             "        {"
         };
         var guards = new List<string>();
-        var routines = map.RamCode.Keys.Select(key => key.Routine).Distinct()
+        var routines = map.RamCode.Keys.Select(key => key.Routine)
+            .DistinctBy(copy => (copy.Start, copy.Region, copy.Instructions[copy.Start].ProgramOffset))
             .OrderBy(copy => copy.Start).ThenBy(copy => copy.Region, StringComparer.Ordinal)
             .ThenBy(copy => copy.Instructions[copy.Start].ProgramOffset);
         var header = PartialHeader.Count(character => character == '\n') + 1;
@@ -265,6 +266,18 @@ public sealed class ProjectSource
         lines.Add("    }");
         files["Recompiled/Ram.cs"] = Partial(lines.Concat(guards));
         files["ram-code.tsv"] = string.Join(Environment.NewLine, rows);
+        if (map.RamTraces.Count > 0)
+        {
+            var traces = new List<string> { "Trace\tRAM\tRegion\tMatchingOffset\tVisits\tEntry" };
+            for (var index = 0; index < map.RamTraces.Count; index++)
+            {
+                foreach (var ((copy, pc), visits) in map.RamTraces[index])
+                {
+                    traces.Add($"{index + 1}\t{pc:X4}\t{copy.Region}\t{copy.Instructions[pc].ProgramOffset:X5}\t{visits}\t{copy.Start:X4}");
+                }
+            }
+            files["ram-traces.tsv"] = string.Join(Environment.NewLine, traces);
+        }
     }
 
     private const string PartialHeader = """

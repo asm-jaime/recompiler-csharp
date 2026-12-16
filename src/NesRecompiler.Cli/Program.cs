@@ -13,7 +13,8 @@ if (args is ["--version"])
 if (args is ["--help"])
 {
     Console.WriteLine("""
-        nes-recompile [--target nes] IMAGE OUT [hex-entry ...] [--names FILE] [--trace FRAMES [--probe-frame N] [--input FILE] | --static]
+        nes-recompile [--target nes] IMAGE OUT [hex-entry ...] [--names FILE] [--ram-trace FRAMES FILE]... [--trace FRAMES [--probe-frame N] [--input FILE] | --static]
+        Repeat --ram-trace before --trace to discover additional copied RAM code from separate cold boots.
         nes-recompile [--target genesis] IMAGE OUT [NAME]
         nes-recompile --target genesis --help
         Detect iNES and SEGA headers automatically. Specify the target for ambiguous images.
@@ -23,7 +24,7 @@ if (args is ["--help"])
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: nes-recompile image.nes output-directory [hex-entry ...] [--mmc3-banks first-prg count-prg first-chr count-chr] [--names FILE] [--trace frames [--probe-frame N] [--input FILE] [frame=buttons ...] | --static]");
+    Console.Error.WriteLine("Usage: nes-recompile image.nes output-directory [hex-entry ...] [--mmc3-banks first-prg count-prg first-chr count-chr] [--names FILE] [--ram-trace frames file]... [--trace frames [--probe-frame N] [--input FILE] [frame=buttons ...] | --static]");
     return 2;
 }
 
@@ -64,6 +65,16 @@ try
             ?? throw new InvalidDataException("Expected a JSON object with decision and field names.");
         options = options[2..];
     }
+    var ramTraces = new List<Replay>();
+    while (options is ["--ram-trace", var ramFrames, var ramFile, ..])
+    {
+        ramTraces.Add(Replay.Parse(ramFrames, ["--input", ramFile]));
+        options = options[3..];
+    }
+    if (options is ["--ram-trace", ..] || ramTraces.Count > 0 && options is not ["--trace", _, ..])
+    {
+        throw new FormatException("Expected --ram-trace FRAMES FILE before --trace FRAMES.");
+    }
     int? probeFrame = null;
     if (options is ["--trace", _, "--probe-frame", var start, ..])
     {
@@ -87,7 +98,13 @@ try
     else
     {
         Console.WriteLine($"Tracing generated C# for {replay.Frames} Dendy frames");
-        map.Run(new TraceCompiler().Compile(cartridge, compilation.Instructions), replay.Frames, replay.Changes, replay.Second, probeFrame, replay.Keyboard);
+        var program = new TraceCompiler().Compile(cartridge, compilation.Instructions);
+        map.Run(program, replay.Frames, replay.Changes, replay.Second, probeFrame, replay.Keyboard);
+        foreach (var additional in ramTraces)
+        {
+            Console.WriteLine($"Tracing RAM copies for {additional.Frames} Dendy frames");
+            map.RunRamTrace(program, additional.Frames, additional.Changes, additional.Second, additional.Keyboard);
+        }
         foreach (var failure in map.IncompleteProbes)
         {
             Console.Error.WriteLine($"Input experiment incomplete: {failure}");
@@ -197,6 +214,9 @@ try
         --play --subor redirects the keyboard to the base nine rows, including F1-F8.
         Physical gamepads still work. Use Pause to pause, F10 for sound and F12 to quit.
         Use --trace FRAMES --probe-frame N to add each P1 button from N in separate runs.
+        Repeat --ram-trace FRAMES FILE before --trace for other paths that load code into RAM.
+        Each starts from power-on. ram-code.tsv shows primary visits, ram-traces.tsv counts
+        additional visits by trace number in command order. These paths only add RAM copies.
         By default probes start at the first of the last 60 frames if P1 was read.
         --frames N or --frames N-M limits debug output and breaks. --ram dumps at
         the recorded boundary or just before a breakpoint. --watch-write keeps running.

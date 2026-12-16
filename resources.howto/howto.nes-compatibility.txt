@@ -68,6 +68,15 @@ Verify copied RAM code in a standalone project
 
   If one path stops, keep its frame, PC, bank and live bytes. Trace that
   input in a fresh output directory and rerun both paths on the new build.
+  When different scripts load distinct routines at the same address,
+  request both paths in one generation. Example from the checkout root
+
+    src/NesRecompiler.Cli/bin/Release/net10.0/nes-recompile IMAGE GAME --ram-trace 480 control.txt --trace 480 --input active.txt
+
+  Repeat --ram-trace FRAMES FILE before --trace to add more cold boots.
+  Only the main --trace supplies PRG recovery and visits in ram-code.tsv.
+  Check ram-traces.tsv for extra visits, numbered from 1 in command order.
+  Inputs used by any discovery trace no longer qualify as withheld.
   A new routine can appear thousands of frames into play. Check a longer
   run and an input withheld from discovery. Count RAM copy visits as timed
   work. Keep unsupported transfers and device warnings in the report.

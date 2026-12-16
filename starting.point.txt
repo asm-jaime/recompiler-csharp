@@ -44,6 +44,10 @@ What to change
   occur at multiple offsets. A match alone does not establish which bank
   supplied the bytes. RAM copy coverage counts timed instructions. Calls
   into PRG use the current mapping. New copies require another trace.
+  Add --ram-trace FRAMES FILE before --trace for each additional input
+  that loads a different copy. Each starts from power-on. Only the main
+  trace supplies PRG recovery, scenes and primary visits. ram-traces.tsv
+  lists extra visits in command order. Keep new test inputs withheld.
 
   ram-audio.tsv records absolute STA to an APU register followed by RTS in
   internal or cartridge RAM. Check the live bytes and destination on each use. The return

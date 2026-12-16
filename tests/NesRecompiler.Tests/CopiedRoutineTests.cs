@@ -6,6 +6,41 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void supplemental_ram_trace_should_compile_two_controller_selected_copies_without_changing_primary_visits()
+    {
+        // Arrange
+        var image = new NromImage();
+        image.Bytes[16 + 0x3FFD] = 0x80;
+        Convert.FromHexString("A9018D16404A8D1640AD16402901F004A205D002A200A000BD3080994003E8C8C005D0F42040034C2780")
+            .CopyTo(image.Bytes, 16);
+        Convert.FromHexString("A922852160A944852160").CopyTo(image.Bytes, 16 + 0x30);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+        map.Run(trace, 1, []);
+        var primary = new ProjectSource().Write(game, cartridge, map);
+
+        // Act
+        map.RunRamTrace(trace, 1, new Dictionary<int, byte> { [1] = 1 });
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+        var pressed = DendyConsole.PowerOn(cartridge);
+        pressed.PlayerOne = 1;
+        pressed.RunFrame(generated);
+        var idle = DendyConsole.PowerOn(cartridge);
+        idle.RunFrame(generated);
+
+        // Assert
+        Assert.That(pressed.Peek(0x21), Is.EqualTo(0x44));
+        Assert.That(idle.Peek(0x21), Is.EqualTo(0x22));
+        Assert.That(files["recovery.tsv"], Is.EqualTo(primary["recovery.tsv"]));
+        Assert.That(files["ram-code.tsv"], Does.Contain("0340\t00030\tLoadAccumulatorImmediate\t0340\t1")
+            .And.Contain("0340\t00035\tLoadAccumulatorImmediate\t0340\t0"));
+        Assert.That(files["ram-traces.tsv"], Does.Contain("1\t0340\tPRG\t00035\t1"));
+    }
+
+    [Test]
     public void copied_branch_should_reject_a_target_inside_an_operand_before_fetching_the_entry()
     {
         // Arrange
