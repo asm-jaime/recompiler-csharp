@@ -253,7 +253,7 @@ public sealed class ProjectSource
             .ThenBy(copy => copy.Instructions[copy.Start].ProgramOffset).ThenBy(copy => copy.Variant, StringComparer.Ordinal);
         var header = PartialHeader.Count(character => character == '\n') + 1;
         var groups = routines.GroupBy(copy => (copy.Start, copy.Region, copy.Instructions[copy.Start].ProgramOffset,
-            copy.Bytes.Length, copy.VideoLoads.IsEmpty)).ToArray();
+            copy.Bytes.Length, Video: copy.VideoLoads.IsEmpty switch { true => "", false => copy.Variant })).ToArray();
         if (groups.Any(group => group.Count() > 1))
         {
             guards.Add(CopyVariants);

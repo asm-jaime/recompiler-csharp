@@ -9,14 +9,22 @@ internal sealed class RamWriteHistory
 
     private readonly Write[] previous = new Write[2048];
     private readonly Write[] latest = new Write[2048];
-    private readonly Dictionary<ushort, (CopiedRoutine Routine, long Cycle)> entries = [];
+    private readonly Dictionary<ushort, (CopiedRoutine Routine, long Cycle, ReadOnlyMemory<byte> Bytes)> entries = [];
 
     public RamWriteHistory(RecompiledMachine machine)
     {
         machine.BusAccessed += Record;
     }
 
-    public void Remember(CopiedRoutine routine, long cycle) => entries[routine.Start] = (routine, cycle);
+    public void Remember(CopiedRoutine routine, RecompiledMachine machine)
+    {
+        var bytes = routine.Bytes;
+        if (!routine.VideoLoads.IsEmpty)
+        {
+            bytes = machine.InternalRamFrom(routine.Start)[..bytes.Length].ToArray();
+        }
+        entries[routine.Start] = (routine, machine.Cycles, bytes);
+    }
 
     public CopiedRoutine? LastEntry(ushort start) => entries.GetValueOrDefault(start).Routine;
 
@@ -75,13 +83,13 @@ internal sealed class RamWriteHistory
 
     public CopiedRoutine? Revise(CopiedRoutine prior, ReadOnlySpan<byte> original, ReadOnlySpan<byte> ram)
     {
-        var cycle = entries[prior.Start].Cycle;
+        var entry = entries[prior.Start];
         for (var index = 0; index < ram.Length; index++)
         {
-            if (ram[index] != prior.Bytes.Span[index])
+            if (ram[index] != entry.Bytes.Span[index])
             {
                 var write = latest[(prior.Start & 0x7FF) + index];
-                if (write.Cycle <= cycle || write.Value != ram[index])
+                if (write.Cycle <= entry.Cycle || write.Value != ram[index])
                 {
                     return null;
                 }

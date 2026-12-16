@@ -6,6 +6,48 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void video_transfer_should_keep_each_observed_jump_fixed_across_live_data_changes()
+    {
+        // Arrange
+        var bytes = new byte[0x100];
+        Convert.FromHexString("A20CBD40809D4003CA10F7A9558D4103A9508D4B03A9808D4C034C4003").CopyTo(bytes, 0);
+        Convert.FromHexString("A9108D0720A9208D07204C4D03").CopyTo(bytes, 0x40);
+        Convert.FromHexString("E624A524C902F008A9668D41034C4003A9708D4B034C4003").CopyTo(bytes, 0x50);
+        Convert.FromHexString("E6254C7280").CopyTo(bytes, 0x70);
+        var cartridge = new InstructionFixture().Cartridge(bytes);
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+
+        // Assert
+        var console = AtVideoEntry(cartridge, generated, 0x0340);
+        console.Write(0x341, 0x88);
+        var writes = new List<byte>();
+        console.Cpu.BusAccessed += access =>
+        {
+            if (access is { Kind: BusAccessKind.Write, Address: 0x2007 })
+            {
+                writes.Add(access.Value);
+            }
+        };
+        console.RunFrame(generated);
+        Assert.That(writes, Is.EqualTo(new byte[] { 0x88, 0x20, 0x66, 0x20, 0x66, 0x20 }));
+        Assert.That(console.Peek(0x24), Is.EqualTo(2));
+        Assert.That(console.Peek(0x25), Is.EqualTo(1));
+        Assert.That(files["ram-video.tsv"].Split(Environment.NewLine), Has.Length.EqualTo(5));
+        var invalid = AtVideoEntry(cartridge, generated, 0x0340);
+        invalid.Write(0x34B, 0x69);
+        var cycles = invalid.Cycles;
+        Assert.That(() => generated.Step(invalid.Cpu), Throws.InvalidOperationException.With.Message.Contains("$0340"));
+        Assert.That(invalid.Cycles, Is.EqualTo(cycles));
+    }
+
+    [Test]
     public void cartridge_video_transfer_should_map_unbacked_code_and_supplemental_visits_by_variant()
     {
         // Arrange

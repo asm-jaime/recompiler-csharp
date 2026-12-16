@@ -66,8 +66,10 @@ What to change
   The _Video variant treats selected immediate operands as live
   graphics input. For a verified patched internal copy, require an
   initial sequence of immediate LDA and absolute STA pairs to $2000,
-  $2006 or $2007 with at least two $2007 writes. All patches must be
-  values sent to $2006 or $2007. Keep $2000 values fixed. For readable
+  $2006 or $2007 with at least two $2007 writes. Only values sent to
+  $2006 or $2007 may vary within a guard. Give each verified final JMP
+  patch its own fixed guard. Keep $2000 values fixed. When checking
+  later changes use the live bytes saved at the last entry. For readable
   cartridge RAM accept only two or more immediate LDA and STA $2007
   pairs ending in RTS. WRAM offsets are relative to that entry and
   imply no PRG source. Check the entire span except these data bytes

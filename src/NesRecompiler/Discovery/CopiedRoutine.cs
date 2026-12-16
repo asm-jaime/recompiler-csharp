@@ -24,6 +24,9 @@ public sealed class CopiedRoutine(ushort start, string region, ReadOnlyMemory<by
     public ReadOnlyMemory<ushort> VideoLoads { get; } = videoLoads ?? [];
     public string Variant { get; } = patches switch
     {
+        _ when videoLoads is { Length: > 0 } &&
+            patches?.LastOrDefault(item => item.Original.Operation == Operation.JumpAbsolute) is { } jump
+            => $"_Video_Jump_{jump.Replacement:X4}",
         _ when videoLoads is { Length: > 0 } => "_Video",
         { Count: > 0 } => "_Patch_" + Convert.ToHexString(SHA256.HashData(bytes.Span)),
         _ => ""
@@ -72,7 +75,7 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
         var copy = Identify(machine);
         if (copy is { Start: < 0x2000 } && copy.Start == machine.ProgramCounter && histories.TryGetValue(machine, out var history))
         {
-            history.Remember(copy, machine.Cycles);
+            history.Remember(copy, machine);
         }
         return copy;
     }

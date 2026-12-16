@@ -50,9 +50,21 @@ public sealed partial class CopyDiscovery
             }
             pc = store.NextAddress;
         }
-        if (dataWrites < 2 || routine.Patches.Any(patch => !loads.Contains(patch.Original.Address)))
+        if (dataWrites < 2)
         {
             return routine;
+        }
+        foreach (var patch in routine.Patches)
+        {
+            if (patch.Original.Operation == Operation.JumpAbsolute &&
+                patch.Original.NextAddress == routine.Start + routine.Bytes.Length)
+            {
+                continue;
+            }
+            if (!loads.Contains(patch.Original.Address))
+            {
+                return routine;
+            }
         }
         return new CopiedRoutine(routine.Start, routine.Region, routine.Bytes, routine.Instructions,
             routine.Patches, loads.ToArray());
