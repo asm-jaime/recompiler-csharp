@@ -150,6 +150,33 @@ def actor_search_should_ignore_hidden_sprite_frames_and_report_support(root, scr
         assert "4/8" in result and f"ram {field}" in result, result
 
 
+def actor_search_should_summarize_many_sprite_slots_by_ram_address(root, scripts):
+    # Arrange
+    game = root / "tiled actors"
+    game.mkdir()
+    rows = "".join(f"{slot}\tY\t{0x200 + 4 * slot:04X}\n" for slot in range(2, 14))
+    (game / "sprites.tsv").write_text("Slot\tComponent\tBuffer\n" + rows)
+    (game / "fields.tsv").write_text("Address\tWritersPRG\tReadersPRG\n009C\t02BAF:9\t\n009D\t02BAF:9\t\n")
+    (game / "objects.tsv").write_text("Entries\tStride\tFields\n3\t1\t009C\n")
+    ram = bytearray(2048 * 8)
+    for frame in range(8):
+        start = frame * 2048
+        ram[start + 0x9C] = 90 - frame
+        ram[start + 0x9D] = 150 - 2 * frame
+        for slot in range(2, 14):
+            ram[start + 0x200 + 4 * slot] = ram[start + 0x9C + slot % 2]
+    (game / "ram.bin").write_bytes(ram)
+
+    # Act
+    result = run(scripts / "actors.py", game, game, "1", "8", "Y")
+
+    # Assert
+    summary = result.split("Details")[0]
+    assert "ram 009C group 009C+0 Y 90->83 sprite slots 2,4,6,8,10,12 writers 02BAF" in summary, result
+    assert "ram 009D group 009C+1 Y 150->136 sprite slots 3,5,7,9,11,13 writers 02BAF" in summary, result
+    assert len(summary.splitlines()) <= 6, result
+
+
 def tiles_should_require_exact_layer_offsets_and_eight_rows_of_four_inks(root, scripts):
     spec = root / "tiles.txt"
     key = "sprites chr-003+020"
@@ -225,6 +252,7 @@ if __name__ == "__main__":
                       sprite_lookup_should_show_shared_tile_uses_and_ram_sources,
                       actor_search_should_join_moving_slots_to_ram_without_counting_copies_or_idle_slots,
                       actor_search_should_ignore_hidden_sprite_frames_and_report_support,
+                      actor_search_should_summarize_many_sprite_slots_by_ram_address,
                       tiles_should_require_exact_layer_offsets_and_eight_rows_of_four_inks,
                       replay_should_locate_events_and_reject_false_effect_or_broken_controls,
                       copy_should_guard_table_bytes_and_keep_original_and_local_state_separate):

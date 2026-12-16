@@ -1,4 +1,5 @@
 import argparse
+import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -45,6 +46,21 @@ def candidates(game, record, first, last, axis):
     yield from misses
 
 
+def summary(lines, axis):
+    actors = {}
+    for line in lines:
+        found = re.match(r"slot=(\d+) \w (\S+) \S+ buffer=\S+ ram (\w+) group (.*?) writers (.*)$", line)
+        if found is None:
+            continue
+        slot, track, address, group, writers = found.groups()
+        actor = actors.setdefault(address, dict(track=track, group=group.strip() or "-", writers=writers, slots=[]))
+        actor["slots"].append(slot)
+    for address, actor in sorted(actors.items()):
+        slots = ",".join(dict.fromkeys(actor["slots"]))
+        yield (f"ram {address} group {actor['group']} {axis} {actor['track']} sprite slots {slots} "
+               f"writers {actor['writers']}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("game", type=Path)
@@ -71,6 +87,13 @@ def main():
     elif args.input:
         parser.error("Use a new recording for a new input.")
     lines = list(candidates(args.game, out, args.first, args.last, args.axis))
+    actors = list(summary(lines, args.axis))
+    if actors and args.start == 0:
+        print("Actors by RAM address. One line per candidate actor; many sprite slots can draw one actor.")
+        print("Pick the lines whose movement matches the request, then run flow.py GAME RAM on each.")
+        for line in actors[:12]:
+            print(line)
+        print("Details per sprite slot")
     print("Candidates only. Equal on sampled frames (skip OAM Y >= 239). Group = base + entry index.")
     for line in lines[args.start:args.start + 16]:
         print(line)
