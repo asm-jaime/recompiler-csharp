@@ -33,11 +33,13 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Reproduce the banked DMC stop at the refill boundary. See banked/sync
-     under artifacts/nes-proof. Probe adjacent cycles, write a synthetic test,
-     rerun the independent comparison and investigate the next difference.
-  2. Verify withheld race input, extend recovery to gameplay decisions and
-     account for fallback and device work separately on banked programs.
+  1. Verify the RAM jump fix on the remaining local image. Run --trace on
+     a private copy, build, compare with the pinned reference, exercise the
+     changed interrupt targets, then rescan both roots and group changes.
+  2. For the banked case trace the first stack difference on frame 931 and
+     the first scanline after late mask writes at frames 3560 and 3566.
+     For the pilot lift movement and fuel updates. Compare PCM and exercise
+     reset and progression. Use the latest private evidence by revision.
   3. Automate the evidence checks and resume queue by image, compiler revision
      and script. Report the first failure per stage and next action. Work through
      every image, including all short-scan successes. Group common failures for
@@ -176,3 +178,37 @@ Recovery and inventory, 2026-12-17
   Rescanned both roots at 39f6040. scan-39f6040 and reconcile.py verified
   every digest, unchanged counts above and 291 other files. Keep queue and
   previous runs private. Fully verified images remain 0 of 2,343.
+
+Timing, banked recovery and withheld inputs, 2026-12-17
+  87b5a29 fixes DMC stop and cancelled halt. The synthetic store at 1609
+  needed one more cycle. RAM then agreed through frame 531. 269c21c fixes
+  writes through the reload cycle. The synthetic refill at 1581 moved to
+  1611. RAM now agrees through 930. 5672c79 advances the OAM address on
+  rendering disable during sprite evaluation. A marker failed at cycle 29800.
+  Checked both edges in new synthetic probes. See howto.comparator.txt.
+  Dendy observations only. NesHawk source for comparison
+  https://github.com/TASEmulators/BizHawk/blob/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES/PPU.run.cs
+
+  2359327 links calls mapped at two CPU addresses without duplicate keys.
+  Counts device sites separately on banked images. 486 fast tests and
+  29 fresh reference cores passed. Full scan and digest reconciliation with
+  artifacts/nes-proof/refresh.py 2359327 found no short-run status or error
+  changes. scan-2359327/evidence.jsonl retains both revisions and scripts.
+
+  Under artifacts/nes-proof, pilot and banked each have clean4/stages.json,
+  proof.json, commands.log and views. Both clean named builds reproduced all
+  C# and all 6,000 frames against the corresponding timed baseline. The
+  launchers pilot/play/command.play.sh and banked/play/command.play.sh ran
+  under Xvfb for 120 frames. Each experiment4 checked 256 byte inputs per
+  rule, edited a partial class, verified controls and restored all five
+  recordings exactly. banked/race4 repeated the predicted change during play.
+  See banked/drive4 for the separate A press versus idle. Sprite coordinates
+  and track changed, timer did not. Both matched independent pixels for
+  1,450 frames, RAM differed on one idle and two active frames.
+
+  Banked clean4 recorded 14,408 linked feedback calls, 5 unlinked and 2
+  interrupted. 404,916 traced instructions touched devices 408,912 times.
+  Independent 6,000-frame comparison has 44 differing RAM frames and two
+  differing pixel frames. The first extra held read remains. See mask/original,
+  oam and clean4/stages.json under banked. Pilot independent results unchanged.
+  Neither pilot has complete recovery or independent sound proof.
