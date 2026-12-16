@@ -455,3 +455,25 @@ Unused ports and three more builds, 2026-12-17
   sprite X from 112 to 54 at frame 1830. Y, upper screen and score unchanged.
   Both withheld and idle paths independently matched RAM and pixels for
   1,900 frames. No high-level movement rule yet. Check later progression.
+
+Subor keyboard, 2026-12-17
+  760561d. Four named tests, 512 fast passes, 49 independent probes.
+  See keyboard/red.log, green.log, try.sh, live.sh, moves.py and evidence.py.
+  Xvfb key press and release on two live windows. F2 entered play on both.
+  Paused window pixels matched replay frame 324. Two sets of 21 generated
+  facts unchanged in both builds. Both games stayed in menus with gamepads.
+  Base keys only. No independent core keyboard check or physical device test.
+
+  See ports12.py, ports-stages12.py and clean12. Held-out Left and Right at
+  340 moved each pointer 16 pixels in opposite directions at 360. Y and
+  score unchanged. In ports-1 F1 at 620 committed three letters for three
+  points. Computer answered for four by 800. Withhold F1 and scores stay
+  zero. In ports-2 Enter at 480 moved the selected square one cell right
+  and added three pieces by 560. Withhold Enter and board stays unchanged.
+  Both cases have 6,000 frame pairs. Keyboard discovery used only F2.
+  Append --subor to command.play.sh. Pause pauses and F12 quits.
+
+  scan-760561d. Unchanged inventory and short outcomes. 45 proof records
+  across revisions, eight current reproducible builds, eight limited gameplay
+  checks. All eight still fail independent comparison. No complete image.
+  Baseline, edits, controls and rollback repeated in batch12.
