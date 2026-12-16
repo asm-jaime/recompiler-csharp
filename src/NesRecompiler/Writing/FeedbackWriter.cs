@@ -59,7 +59,7 @@ internal sealed partial class GameplayWriter
                 """;
             foreach (var caller in routine.Callers)
             {
-                Operations.Add(caller.Code, $"Call_{entry.Id}(machine);");
+                Operations.TryAdd(caller.Code, $"Call_{entry.Id}(machine);");
                 Record(name, "Caller", caller);
             }
             Operations.Add(entry.Code, $"machine.ReportTimedEntry(this, 0x{entry.Code.ProgramOffset:X5}, \"{rule}\"); " +

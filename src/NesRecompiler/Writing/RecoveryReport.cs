@@ -38,18 +38,19 @@ internal sealed partial class GameplayWriter
         {
             return ("Adapter", "Timed rule input");
         }
-        if (map.Cartridge.HasBankedProgram)
+        if (map.Cartridge.HasBankedProgram &&
+            (code.OperandOffset != null && site.Pc % 8192 == 8191 ||
+             code.HighOffset != null && site.Pc % 8192 == 8190))
         {
-            if (code.OperandOffset != null && site.Pc % 8192 == 8191 ||
-                code.HighOffset != null && site.Pc % 8192 == 8190)
-            {
-                return ("Fallback", "Split fetch");
-            }
-            return ("Fallback", "Banked mapping");
+            return ("Fallback", "Split fetch");
         }
         if (site.DeviceAccesses > 0)
         {
             return ("Hardware", "Device access");
+        }
+        if (map.Cartridge.HasBankedProgram)
+        {
+            return ("Fallback", "Banked mapping");
         }
         return ("Fallback", "No recovered rule");
     }

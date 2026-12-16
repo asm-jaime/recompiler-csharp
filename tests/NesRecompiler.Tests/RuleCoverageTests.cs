@@ -6,6 +6,26 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void banked_trace_should_separate_controller_reads_and_mapper_writes_from_timed_code()
+    {
+        // Arrange
+        var image = new NromImage(2);
+        image.Bytes[6] = 0x40;
+        Array.Fill(image.Bytes, (byte)2, 16, 32768);
+        Convert.FromHexString("00E000E000E0").CopyTo(image.Bytes, 16 + 0x7FFA);
+        Convert.FromHexString("A9068D0080AD16404C08E0").CopyTo(image.Bytes, 16 + 0x6000);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+
+        // Act
+        var report = Trace(cartridge, 1)["recovery.tsv"];
+
+        // Assert
+        Assert.That(report, Does.Contain("E000\t06000\t06001\t\t1\tFallback\tBanked mapping")
+            .And.Contain("E002\t06002\t06003\t06004\t1\tHardware\tDevice access\t1")
+            .And.Contain("E005\t06005\t06006\t06007\t1\tHardware\tDevice access\t1"));
+    }
+
+    [Test]
     public void recovery_report_should_count_visits_per_mapped_fetch_and_keep_split_operands_in_timed_fallback()
     {
         // Arrange
