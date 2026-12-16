@@ -1,0 +1,164 @@
+using NesRecompiler.Discovery;
+using NesRecompiler.Runtime;
+
+namespace NesRecompiler.Tests;
+
+public sealed partial class GameMapTests
+{
+    [Test]
+    public void cartridge_video_transfer_should_map_unbacked_code_and_supplemental_visits_by_variant()
+    {
+        // Arrange
+        var image = new NromImage(2);
+        image.Bytes[6] = 0x40;
+        image.Bytes[16 + 0x7FFD] = 0x80;
+        var setup = new List<byte>();
+        var routine = Convert.FromHexString("A9048D0720A90B8D072060");
+        for (var index = 0; index < routine.Length; index++)
+        {
+            setup.AddRange([0xA9, routine[index], 0x8D, (byte)index, 0x60]);
+        }
+        setup.AddRange(Convert.FromHexString("2000604C3A80"));
+        setup.CopyTo(image.Bytes, 16);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        map.RunRamTrace(trace, 1, new Dictionary<int, byte> { [1] = 1 });
+        var files = new ProjectSource().Write(game, cartridge, map);
+
+        // Assert
+        Assert.That(image.Bytes.AsSpan().IndexOf(routine), Is.EqualTo(-1));
+        Assert.That(files["ram-code.tsv"], Does.Contain("6000\t00000\tLoadAccumulatorImmediate\t6000\t1\tWRAM")
+            .And.Contain("\t_Video"));
+        Assert.That(files["ram-traces.tsv"], Does.Contain("1\t6000\tWRAM\t00000\t1\t6000\t_Video"));
+        Assert.That(files.ContainsKey("ram-patches.tsv"), Is.False);
+        var source = files["Recompiled/Ram.cs"].Split(Environment.NewLine);
+        foreach (var row in files["ram-video.tsv"].Split(Environment.NewLine).Skip(1))
+        {
+            var fields = row.Split('\t');
+            var line = int.Parse(fields[^1].Split(':')[1]);
+            Assert.That(source[line - 1], Does.Contain($"machine.LoadAccumulatorImmediate(machine.VideoBytesFrom(0x{fields[0]})[1])"));
+        }
+    }
+
+    [Test]
+    public void cartridge_video_transfer_should_compile_live_bytes_and_recheck_the_entire_sequence()
+    {
+        // Arrange
+        var image = new NromImage(2);
+        image.Bytes[6] = 0x40;
+        image.Bytes[16 + 0x7FFD] = 0x80;
+        Convert.FromHexString("A20ABD40809DF57FCA10F720F57F4C0E80").CopyTo(image.Bytes, 16);
+        Convert.FromHexString("A90F8D0720A9228D072060").CopyTo(image.Bytes, 16 + 0x40);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+
+        // Assert
+        Assert.That(files["ram-video.tsv"], Does.Contain("7FF5\t7FF6\t2007").And.Contain("7FFA\t7FFB\t2007"));
+        foreach (var program in new[] { trace, generated })
+        {
+            var console = AtVideoEntry(cartridge, program, 0x7FF5);
+            console.Write(0x7FF6, 0x53);
+            var bus = new List<BusAccess>();
+            var visits = new List<RuleVisit>();
+            var start = console.Cycles;
+            console.Cpu.BusAccessed += access => bus.Add(access with { Cycle = console.Cycles - start });
+            console.Cpu.RuleCompleted += visits.Add;
+            for (var index = 0; index < 5; index++)
+            {
+                program.Step(console.Cpu);
+            }
+            Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x800E));
+            Assert.That(console.Cpu.State.StackPointer, Is.EqualTo(0xFD));
+            Assert.That(console.Cycles - start, Is.EqualTo(18));
+            Assert.That(bus.Where(access => access.Kind == BusAccessKind.Write), Is.EqualTo(new[]
+            {
+                new BusAccess(6, BusAccessKind.Write, 0x2007, 0x53),
+                new BusAccess(12, BusAccessKind.Write, 0x2007, 0x22)
+            }));
+            Assert.That(bus.Take(11).Where(access => access.Kind == BusAccessKind.Read)
+                .Select(access => (int)access.Address), Is.EqualTo(Enumerable.Range(0x7FF5, 10)));
+            Assert.That(visits.Select(visit => visit.Execution), Is.EqualTo(Enumerable.Repeat("RAM video transfer", 5)));
+            foreach (var address in new ushort[] { 0x7FF5, 0x7FF8, 0x7FFC, 0x7FFE, 0x7FFF, 0xA001 })
+            {
+                var invalid = AtVideoEntry(cartridge, program, 0x7FF5);
+                program.Step(invalid.Cpu);
+                invalid.Write(address, 0);
+                var cycles = invalid.Cycles;
+                Assert.That(() => program.Step(invalid.Cpu), Throws.InvalidOperationException.With.Message.Contains("$7FF7"));
+                Assert.That(invalid.Cycles, Is.EqualTo(cycles));
+            }
+        }
+    }
+
+    [Test]
+    public void copied_video_transfer_should_allow_unseen_address_and_data_but_pin_control_stores_and_exit()
+    {
+        // Arrange
+        var bytes = new byte[0x80];
+        Convert.FromHexString("A219BD40809D4003CA10F7A9118D50032040034C1380").CopyTo(bytes, 0);
+        Convert.FromHexString("A9048D0020A9208D0620A9408D0620A9108D0720A9128D072060").CopyTo(bytes, 0x40);
+        var cartridge = new InstructionFixture().Cartridge(bytes);
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+
+        // Assert
+        Assert.That(files["ram-video.tsv"], Does.Contain("034A\t034B\t2006").And.Contain("034F\t0350\t2007"));
+        foreach (var program in new[] { trace, generated })
+        {
+            var console = AtVideoEntry(cartridge, program, 0x0340);
+            console.Write(0x34B, 0x80);
+            console.Write(0x350, 0x54);
+            var writes = new List<byte>();
+            console.Cpu.BusAccessed += access =>
+            {
+                if (access.Kind == BusAccessKind.Write)
+                {
+                    writes.Add(access.Value);
+                }
+            };
+            for (var index = 0; index < 11; index++)
+            {
+                program.Step(console.Cpu);
+            }
+            Assert.That(writes, Is.EqualTo(new byte[] { 4, 0x20, 0x80, 0x54, 0x12 }));
+            Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x8013));
+        }
+        foreach (var address in new ushort[] { 0x341, 0x34F, 0x352, 0x359 })
+        {
+            var invalid = AtVideoEntry(cartridge, generated, 0x0340);
+            invalid.Write(address, 0xFE);
+            var cycles = invalid.Cycles;
+            Assert.That(() => generated.Step(invalid.Cpu), Throws.InvalidOperationException.With.Message.Contains("$0340"));
+            Assert.That(invalid.Cycles, Is.EqualTo(cycles));
+        }
+    }
+
+    private DendyConsole AtVideoEntry(NromCartridge cartridge, IRecompiledProgram program, ushort address)
+    {
+        var console = DendyConsole.PowerOn(cartridge);
+        for (var step = 0; step < 150 && console.Cpu.ProgramCounter != address; step++)
+        {
+            program.Step(console.Cpu);
+        }
+        Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(address));
+        return console;
+    }
+}

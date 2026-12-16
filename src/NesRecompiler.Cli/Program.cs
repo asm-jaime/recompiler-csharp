@@ -124,6 +124,10 @@ try
     File.Copy(Path.Combine(templates, "gameplay-mods.txt"), Path.Combine(output, "gameplay-mods.txt"));
     foreach (var file in Directory.EnumerateFiles(templates, "*.cs", SearchOption.AllDirectories))
     {
+        if (Path.GetFileName(file) == "VideoTransfer.cs" && !files.ContainsKey("ram-video.tsv"))
+        {
+            continue;
+        }
         var target = Path.Combine(output, Path.GetRelativePath(templates, file));
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.Copy(file, target);

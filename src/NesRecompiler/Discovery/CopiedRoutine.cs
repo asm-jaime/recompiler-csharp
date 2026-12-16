@@ -13,15 +13,18 @@ public interface ICopiedCodeTrace
 public sealed record OperandPatch(Instruction Original, ushort Replacement);
 
 public sealed class CopiedRoutine(ushort start, string region, ReadOnlyMemory<byte> bytes,
-    IReadOnlyDictionary<ushort, Instruction> instructions, IReadOnlyList<OperandPatch>? patches = null)
+    IReadOnlyDictionary<ushort, Instruction> instructions, IReadOnlyList<OperandPatch>? patches = null,
+    ushort[]? videoLoads = null)
 {
     public ushort Start { get; } = start;
     public string Region { get; } = region;
     public ReadOnlyMemory<byte> Bytes { get; } = bytes;
     public IReadOnlyDictionary<ushort, Instruction> Instructions { get; } = instructions;
     public IReadOnlyList<OperandPatch> Patches { get; } = patches ?? [];
+    public ReadOnlyMemory<ushort> VideoLoads { get; } = videoLoads ?? [];
     public string Variant { get; } = patches switch
     {
+        _ when videoLoads is { Length: > 0 } => "_Video",
         { Count: > 0 } => "_Patch_" + Convert.ToHexString(SHA256.HashData(bytes.Span)),
         _ => ""
     };
@@ -30,7 +33,7 @@ public sealed class CopiedRoutine(ushort start, string region, ReadOnlyMemory<by
         item => $"RAM_{item.Key:X4}_Match_{Region}_{item.Value.ProgramOffset:X5}{Variant}");
 }
 
-public sealed class CopyDiscovery(NromCartridge cartridge)
+public sealed partial class CopyDiscovery(NromCartridge cartridge)
 {
     private readonly Dictionary<ushort, List<CopiedRoutine>> routines = [];
     private readonly InstructionDecoder decoder = new(cartridge);
@@ -67,7 +70,7 @@ public sealed class CopyDiscovery(NromCartridge cartridge)
     public CopiedRoutine? Find(RecompiledMachine machine)
     {
         var copy = Identify(machine);
-        if (copy is not null && copy.Start == machine.ProgramCounter && histories.TryGetValue(machine, out var history))
+        if (copy is { Start: < 0x2000 } && copy.Start == machine.ProgramCounter && histories.TryGetValue(machine, out var history))
         {
             history.Remember(copy, machine.Cycles);
         }
@@ -81,13 +84,43 @@ public sealed class CopyDiscovery(NromCartridge cartridge)
         {
             foreach (var routine in known)
             {
-                if (machine.MatchesCopy(routine.Start, routine.Bytes.Span))
+                if (!routine.VideoLoads.IsEmpty)
+                {
+                    if (machine.MatchesVideoTransfer(routine.Start, routine.Bytes.Span, routine.VideoLoads.Span))
+                    {
+                        return routine;
+                    }
+                }
+                else if (machine.MatchesCopy(routine.Start, routine.Bytes.Span))
                 {
                     return routine;
                 }
             }
         }
 
+        var copy = pc switch
+        {
+            >= 0x6000 and < 0x8000 when known is null => CartridgeTransfer(machine, pc),
+            < 0x2000 => InternalCopy(machine, pc),
+            _ => null
+        };
+        if (copy is not null)
+        {
+            foreach (var address in copy.Instructions.Keys)
+            {
+                if (!routines.TryGetValue(address, out var entries))
+                {
+                    entries = [];
+                    routines.Add(address, entries);
+                }
+                entries.Add(copy);
+            }
+        }
+        return copy;
+    }
+
+    private CopiedRoutine? InternalCopy(RecompiledMachine machine, ushort pc)
+    {
         var ram = machine.InternalRamFrom(pc);
         if (ram.Length < 3 || ram[0] is 0x00 or 0x6C or 0x60 or 0x40)
         {
@@ -112,17 +145,9 @@ public sealed class CopyDiscovery(NromCartridge cartridge)
         {
             copy = MatchPatched(pc, ram, prefix, history);
         }
-        if (copy is not null)
+        if (copy is { Patches.Count: > 0 })
         {
-            foreach (var address in copy.Instructions.Keys)
-            {
-                if (!routines.TryGetValue(address, out var entries))
-                {
-                    entries = [];
-                    routines.Add(address, entries);
-                }
-                entries.Add(copy);
-            }
+            return VideoTransfer(copy);
         }
         return copy;
     }

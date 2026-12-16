@@ -61,8 +61,20 @@ What to change
   match must pass a byte comparison over the whole span before each
   step. Operand values come from the matched copy. ram-patches.tsv
   records original and replacement operands with template offsets. Join
-  ram-code.tsv and ram-traces.tsv by variant as well as location. An
-  unseen version still requires discovery. These paths remain timed.
+  ram-code.tsv and ram-traces.tsv by variant as well as location.
+
+  The _Video variant treats selected immediate operands as live
+  graphics input. For a verified patched internal copy, require an
+  initial sequence of immediate LDA and absolute STA pairs to $2000,
+  $2006 or $2007 with at least two $2007 writes. All patches must be
+  values sent to $2006 or $2007. Keep $2000 values fixed. For readable
+  cartridge RAM accept only two or more immediate LDA and STA $2007
+  pairs ending in RTS. WRAM offsets are relative to that entry and
+  imply no PRG source. Check the entire span except these data bytes
+  before each step, including the exit. See ram-video.tsv for live
+  operands and generated lines. ram-patches.tsv records the initial
+  substitution where available. Count RAM video transfer coverage as
+  timed execution. Other unseen versions still require discovery.
 
   ram-audio.tsv records absolute STA to an APU register followed by RTS in
   internal or cartridge RAM. Check the live bytes and destination on each use. The return

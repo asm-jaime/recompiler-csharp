@@ -116,7 +116,19 @@ internal sealed class TraceCompiler
             }
             var pc = machine.ProgramCounter;
             var instruction = copy.Instructions[pc];
-            if (instruction.Operation == Operation.JumpIndirect)
+            if (copy.VideoLoads.Span.Contains(pc))
+            {
+                machine.LoadAccumulatorImmediate(machine.VideoBytesFrom(pc)[1]);
+            }
+            else if (copy.Region == "WRAM" && instruction.Operation == Operation.StoreAccumulatorAbsolute)
+            {
+                machine.StoreAccumulatorAbsolute(Ports.PpuData);
+            }
+            else if (copy.Region == "WRAM" && instruction.Operation == Operation.ReturnFromSubroutine)
+            {
+                machine.ReturnFromSubroutine();
+            }
+            else if (instruction.Operation == Operation.JumpIndirect)
             {
                 machine.JumpThroughRam();
             }
@@ -124,7 +136,14 @@ internal sealed class TraceCompiler
             {
                 methods[instruction.Opcode](machine, instruction.Operand);
             }
-            machine.ReportCopy(pc, copy.Names[pc]);
+            if (copy.VideoLoads.IsEmpty)
+            {
+                machine.ReportCopy(pc, copy.Names[pc]);
+            }
+            else
+            {
+                machine.ReportVideoTransfer(pc, copy.Names[pc]);
+            }
             return copy;
         }
 

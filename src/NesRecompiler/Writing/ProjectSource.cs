@@ -227,11 +227,12 @@ public sealed class ProjectSource
 
     private void WriteCopies(Dictionary<string, string> files, ExecutionMap map)
     {
+        var video = new List<string> { "Load\tOperand\tPort\tEntry\tRegion\tOffset\tSource" };
         var patches = new List<string> { "RAM\tMatchingOffset\tOriginal\tReplacement\tEntry\tRegion\tVariant" };
-        var hasPatches = map.RamCode.Keys.Any(key => key.Routine.Patches.Count != 0);
+        var hasVariants = map.RamCode.Keys.Any(key => key.Routine.Variant.Length != 0);
         string Variant(string value)
         {
-            if (hasPatches)
+            if (hasVariants)
             {
                 return "\t" + value;
             }
@@ -251,7 +252,8 @@ public sealed class ProjectSource
             .OrderBy(copy => copy.Start).ThenBy(copy => copy.Region, StringComparer.Ordinal)
             .ThenBy(copy => copy.Instructions[copy.Start].ProgramOffset).ThenBy(copy => copy.Variant, StringComparer.Ordinal);
         var header = PartialHeader.Count(character => character == '\n') + 1;
-        var groups = routines.GroupBy(copy => (copy.Start, copy.Region, copy.Instructions[copy.Start].ProgramOffset, copy.Bytes.Length)).ToArray();
+        var groups = routines.GroupBy(copy => (copy.Start, copy.Region, copy.Instructions[copy.Start].ProgramOffset,
+            copy.Bytes.Length, copy.VideoLoads.IsEmpty)).ToArray();
         if (groups.Any(group => group.Count() > 1))
         {
             guards.Add(CopyVariants);
@@ -265,7 +267,13 @@ public sealed class ProjectSource
             if (copies.Length == 1)
             {
                 var bytes = string.Join(", ", template.Bytes.ToArray().Select(value => $"0x{value:X2}"));
-                guards.Add($"    private bool {guard}{template.Variant}(RecompiledMachine machine) => machine.MatchesCopy(0x{template.Start:X4}, [{bytes}]);");
+                var check = $"machine.MatchesCopy(0x{template.Start:X4}, [{bytes}])";
+                if (!template.VideoLoads.IsEmpty)
+                {
+                    var loads = string.Join(", ", template.VideoLoads.ToArray().Select(pc => $"0x{pc:X4}"));
+                    check = $"machine.MatchesVideoTransfer(0x{template.Start:X4}, [{bytes}], [{loads}])";
+                }
+                guards.Add($"    private bool {guard}{template.Variant}(RecompiledMachine machine) => {check};");
             }
             else
             {
@@ -286,6 +294,12 @@ public sealed class ProjectSource
                 lines.Add($"            case 0x{pc:X4} when {condition}:");
                 string? operand = null;
                 var name = $"\"{template.Names[pc]}\"";
+                if (template.VideoLoads.Span.Contains(pc))
+                {
+                    operand = $"machine.VideoBytesFrom(0x{pc:X4})[1]";
+                    var port = template.Instructions[instruction.NextAddress].Operand;
+                    video.Add($"{pc:X4}\t{pc + 1:X4}\t{port:X4}\t{template.Start:X4}\t{template.Region}\t{instruction.ProgramOffset:X5}\tRecompiled/Ram.cs:{header + lines.Count + 1}");
+                }
                 if (copies.Length > 1)
                 {
                     name = $"\"RAM_{pc:X4}_Match_{template.Region}_{instruction.ProgramOffset:X5}\" + match.Variant";
@@ -310,7 +324,12 @@ public sealed class ProjectSource
                     var visits = map.RamCode.GetValueOrDefault((copy, pc));
                     rows.Add($"{pc:X4}\t{instruction.ProgramOffset:X5}\t{instruction.Operation}\t{copy.Start:X4}\t{visits}\t{copy.Region}\tRecompiled/Ram.cs:{header + lines.Count}{Variant(copy.Variant)}");
                 }
-                lines.Add($"                machine.ReportCopy(0x{pc:X4}, {name});");
+                var report = template.VideoLoads.IsEmpty switch
+                {
+                    true => "ReportCopy",
+                    false => "ReportVideoTransfer"
+                };
+                lines.Add($"                machine.{report}(0x{pc:X4}, {name});");
                 lines.Add("                return;");
             }
         }
@@ -319,7 +338,11 @@ public sealed class ProjectSource
         lines.Add("    }");
         files["Recompiled/Ram.cs"] = Partial(lines.Concat(guards));
         files["ram-code.tsv"] = string.Join(Environment.NewLine, rows);
-        if (hasPatches)
+        if (video.Count > 1)
+        {
+            files["ram-video.tsv"] = string.Join(Environment.NewLine, video);
+        }
+        if (patches.Count > 1)
         {
             files["ram-patches.tsv"] = string.Join(Environment.NewLine, patches);
         }
