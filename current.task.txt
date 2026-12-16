@@ -33,10 +33,10 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-1611946, ram24, ram23, video21, clean21 through clean24.
-     Start with the 82 transfers in diagnostic.jsonl and groups.txt.
-     Check the internal data source at $72D7 in ram23/72D7. Check
-     $0300 and $0780 separately. Keep complete guards on other copies.
+  1. See scan-33d2969, ram25 and clean25. Start with the 79 transfers
+     in diagnostic.jsonl and groups.txt. Check mapper 1 at $0300 and
+     $6017 and mapper 4 at $07BA. Keep complete guards on other copies.
+     Check video-7 IRQ timing and video-6 frame 9543 after the sample read.
      Check video-1 rendering enable and video-2 scanline zero.
      Check board wiring in ram16/4 and 5 before following BRK
      at $0035. Reproduce the mid-line enable of rendering in patch-3
@@ -1035,3 +1035,58 @@ Multi-row transfers, 2026-12-17
   134 evidence records, 34 reproducible images, 30 limited gameplay
   checks passed, four blocked. Fully verified 0 of 2343. Keep track
   of free space before new long runs, 15 GiB available after clean24.
+
+Guarded video and indexed loads, 2026-12-17
+  33d2969. Three failing fixtures then 556 fast tests passed. See
+  ram25/72D7, 0300 and 0780. First case reads $056C at 275783,
+  writes $2007 at 275787. Second enters $0300 from $E192 at PRG
+  $1E192, cycle 14306508. Three immediate operands vary. Third
+  enters $0780 via $FFC5 at PRG $17FC5 after bank select. Template
+  PRG $008DC, 16 indexed loads changed from $8000 to $89D7 through
+  $89E6, returns to $FFC8 at 16803401. Kept exact patch guards.
+
+  video-6 through 8 check25. All 480 pictures matched NesHawk in
+  both short replays per case. Only video-6 matched PCM, silent.
+  clean25. Two new external builds each, 240, 266 and 282 identical
+  C# files, maps, coverage and five outputs. Launch 120 frames each
+  under Xvfb with dummy audio. Inspected 480, 3000 and 6000. All
+  6000 pictures matched independent in each. RAM matched 6000, 4182,
+  6000 frames. PCM first differs at 535, 205 and 8. See early-6
+  through 8. $C43E, $E9DA and $803D at PRG $1C43E, $1E9DA and
+  $0003D wrote $4014. First differing $2004 one cycle late vs
+  417611, 205267 and 90657. Live RAM rows 855/855, 9/9 and
+  810/810. Visits 23389, 200484 and 1120560. PRG fallback
+  69789583, 65613657 and 67269424. No pure gameplay proof.
+
+  Withheld pairs in plan.txt and controls.json. First recruited a
+  warrior and left the guild. Right at 9000 changed the street at
+  9003. At 9240 $007E was 1 vs 2, all 412 differing pixels inside
+  rows 17 through 111. HP stayed 15. Forward blocked both ways.
+  All 10000 pictures matched independently. Only RAM mismatch on
+  turn frame 9543 at $01F1. See ram25/late6-ref. Read $FF30 at
+  338389416 during BNE $C2F9 at PRG $1C2F9. NMI pushed $C2F7
+  vs generated $C2F9. Second pair Right at 720 changed picture at
+  721. At 750 $0203 was 54 vs 17, lives unchanged. All 900 pictures
+  matched each way. Seven RAM bytes differed over time at three
+  stack addresses per path. Third pair paused, input stored but
+  pictures identical. Added Start at 1110. Right at 1350 changed
+  picture at 1354. At 1390 $0207 was 124 vs 114, score unchanged.
+  All four 1500-frame paths matched independent RAM and pictures.
+
+  video-7 short frame 404. Stack $01F8 held $4D vs $4C at 14310384.
+  See ram25/irq, irq.log, stack-ref and stack2.log. Earlier $C001
+  reload 14285072. First IRQ vector 14288106 vs 14287994. Previous
+  sprite mode $90, changed to $A8 before pre-render. Long replay
+  first differs frame 432. Nine stack addresses account for all RAM
+  differences. See ram25/tall.py and other.py for synthetic probes.
+
+  scan-33d2969 via refresh25.py. Verified every path and SHA-256.
+  2343 images, 291 others, 843 rejected, 1500 compiled, 1454 boot,
+  1416 both, 964 visible responses. Three results changed. 175 write
+  warnings. 79 outside PRG and five other runtime stops. 461 pending
+  slots. 34 older generations matched all 6943 source files and maps.
+  137 records, 37 reproducible images, 33 limited gameplay checks passed,
+  four blocked. Fully verified 0. For compressed proof directories see
+  ram25/packed*.log. Run bash ram25/restore.sh DIR before reading raw
+  recordings. pack.py verified SHA-256 after decompression. Kept all
+  first runs raw. Reset, later play, saves and rule recovery remain.
