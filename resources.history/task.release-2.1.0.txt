@@ -1,5 +1,5 @@
 TASK  Ship NES Recompiler v2.1.0 with a mod kit
-STATUS  Prepared 2026-12-16. Waiting for the user's publish decision.
+STATUS  Done 2026-12-16
 
 The user asked how people who download the release know where to start.
 2.0.1 shipped three loose ZIPs and no start guide. 2.1.0 adds
@@ -14,3 +14,9 @@ installs it and adds it to trusted-mods.txt. The named verifier test runs
 the extracted kit without a ROM, with a fixture, twice, play --dry-run and
 install. A fresh kit with Lode Runner was ready in 26 seconds with the
 same 15 typed targets as the trials.
+
+Published: https://github.com/asm-jaime/recompiler-csharp/releases/tag/v2.1.0
+Tag v2.1.0 on cf3c686. Local: 448 Release tests, the release verifier and
+every Windows-wrapper check passed. The windows-check run on the same commit
+passed. Release run 49809635736 passed package, windows and publish. All
+five downloaded ZIPs match checksums.txt and the kit's CLI reports 2.1.0.
