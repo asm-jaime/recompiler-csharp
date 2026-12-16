@@ -244,6 +244,41 @@ def example_motion_should_find_speed_table_and_change_one_actor_type(work, skill
         assert (check / "before" / name).read_bytes() == (check / "restored" / name).read_bytes()
 
 
+def speed_search_should_measure_each_table_byte_and_rank_the_requested_actor_first(work, skill, cli):
+    # Arrange
+    demo = work / "speed search"
+    demo.mkdir()
+    subprocess.run([sys.executable, skill / "scripts/make_motion_fixture.py"], cwd=demo, check=True,
+                   capture_output=True)
+    game = demo / "motion"
+    run(cli, demo / "motion.nes", game, "--trace", "9", "1=80")
+    shutil.copy(demo / "motion.nes", game / "rom.nes")
+    (game / "gameplay-input.txt").write_text("1=80\n")
+    source = (game / "Recompiled/Data/Rom_00.cs").read_bytes()
+    search = [sys.executable, skill / "scripts/speed.py", game, demo / "speed", "0301", "--faster",
+              "--keep", "0300", "--frames", "9", "--approve-test"]
+
+    # Act
+    partial = run(*search, "--budget", "0")
+    finished = run(*search)
+    again = run(*search)
+
+    # Assert
+    assert "Not finished" in partial and "Run the same command again" in partial, partial
+    assert "Not finished" not in finished, finished
+    lines = finished.splitlines()
+    best = next(line for line in lines if line.startswith("Best "))
+    assert best.startswith("Best 00101:02:04 Table_00100"), finished
+    row = next(line for line in lines if line.startswith("00100:01:02 "))
+    assert "keep changed" in row and "0300" in row, finished
+    row = next(line for line in lines if line.startswith("00101:02:01 "))
+    assert "slower" in row, finished
+    assert f"edit.py copy {game}" in finished and "--table 00101:02:04" in finished, finished
+    assert again.count("Best 00101:02:04") == 1 and "Measured 0 new" in again, again
+    assert (game / "Recompiled/Data/Rom_00.cs").read_bytes() == source
+    assert not (game / "bin").exists()
+
+
 def example_actor_window_should_keep_current_input_and_ignore_future_changes(work, skill, cli):
     example = work / "window"
     example.mkdir()
@@ -614,6 +649,7 @@ if __name__ == "__main__":
             list_should_filter_number_targets_by_current_value(scratch, bundle, tool)
             skill_example_should_build_change_pixels_and_restore_all_recordings(scratch, bundle, tool)
             example_motion_should_find_speed_table_and_change_one_actor_type(scratch, bundle, tool)
+            speed_search_should_measure_each_table_byte_and_rank_the_requested_actor_first(scratch, bundle, tool)
         packaged_cli_should_build_a_standalone_genesis_project(scratch, tool)
         packaged_mods_should_change_and_restore_a_replay(scratch, bundle, tool)
     print("Verified release archives, installer, Genesis build, traced NES game, both mods, lookups and restored replay.")

@@ -90,7 +90,8 @@ def main():
     actors = list(summary(lines, args.axis))
     if actors and args.start == 0:
         print("Actors by RAM address. One line per candidate actor; many sprite slots can draw one actor.")
-        print("Pick the lines whose movement matches the request, then run flow.py GAME RAM on each.")
+        print("Pick the lines whose movement matches the request. To change their speed, pass those RAM")
+        print("addresses to speed.py. To see what writes one address, run flow.py GAME RAM.")
         for line in actors[:12]:
             print(line)
         print("Details per sprite slot")
