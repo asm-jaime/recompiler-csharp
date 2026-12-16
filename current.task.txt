@@ -33,18 +33,19 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-ab6d963 for the latest inventory and clean13 for thirteen
-     cases. Inspect the 159 remaining transfers outside PRG. For $7F00
-     and $7EBF verify current cartridge RAM mapping, visibility and bytes
-     before allowing jumps or audio writes. $0530 and $0650 run longer
-     sequences. Check the first entry, every exit and intervening bank writes.
-     Trace repeated $4017 reads on ports-1 through ports-3. Keep the 171
-     unmapped write warnings visible while verifying wiring.
+  1. See scan-34b537c, clean14 and pads14 for sixteen cases. Start with
+     scan-34b537c/diagnostic.jsonl and groups.py. All 156 transfers outside
+     PRG reproduced. Check the short $0768 status loop and $07F8 bank store
+     against the independent core. $0530 and $0650 run longer sequences.
+     Check the first entry, every exit and intervening bank writes. Keep
+     all 171 unmapped write warnings visible while verifying wiring.
+     Trace the ports-1 buffered PPU read on cycle 382732. Check indirect-2
+     controller reads before the first strobe and cart-1 peripheral input.
      Trace the audio-1 scanline 191 difference and test in-game save/load
      with XDG_DATA_HOME set to a fresh private directory.
   2. For the banked case trace the first stack difference on frame 931 and
      the first scanline after late mask writes at frames 3560 and 3566.
-     For the pilot lift turn selection and low fuel checks. Compare PCM and exercise
+     For the pilot lift turn selection. Compare PCM and exercise
      reset and progression. Use the latest private evidence by revision.
   3. Automate the evidence checks and resume queue by image, compiler revision
      and script. Report the first failure per stage and next action. Work through
@@ -536,3 +537,77 @@ Indirect RAM jumps, 2026-12-17
   and horizontal movement 181 times each and fuel 91 times. F2 then Left
   in each keyboard window matched replay pixels from frames 291 and 289
   respectively. This checks host input and replay, not core equivalence.
+
+Cartridge RAM, warning decision and controller comparisons, 2026-12-17
+  35cbd98. Reproduced mapped transfers, checked recent RAM and mapper
+  writes in cart/before.jsonl and reran in cart/after.jsonl. MMC1 jumps
+  at $7F00, MMC1 audio stores at $7EBF and MMC3 jumps at $68C2 now run
+  from enabled stable RAM. Keep checking the destination at every fetch.
+  Three named fixture checks, 517 fast passes and 49 independent probes.
+
+  34b537c. Two new crossing tests, 519 fast passes and 49 independent
+  probes. See crossing/test.sh, verify.py and trial/result.json. Matched
+  the previous baseline before naming the decision. Pilot play14 has
+  Rules/LowFuelWarning/Crossing.cs at $CBA5, PRG $00BA5. Six instructions,
+  232 entries, 175 complete calls in discovery. In 6000 frames 875 calls
+  and 241 early exits. Timed flags, branches and device effects remain.
+  Across the selected pilot decisions and adapters 16110 instruction visits
+  in four methods. Total discovery fallback 7431810. See clean14/stages.json.
+
+  pilot/warning14/result.json. Verified 65536 pairs without NES runtime.
+  Suppress 58 to 57 crossing. On frame 826 fuel stays 57 in both runs.
+  Queue bytes at $079A change from C5 00 to 9E F7 only on the original
+  path. PCM first changes at byte 1585726. All 1000 frames match for
+  video, fuel and movement fields $E7 through $EA. All five outputs match
+  for 400 control frames and after rollback for 6000 frames. No edit in play14.
+
+  See scan-34b537c/summary.json. Resumed the interrupted main scan for
+  the 1026 remaining files. Rechecked all paths and SHA-256 values.
+  2343 distinct NES images unchanged, 291 other formats. 843 rejected,
+  1500 compiled, 1400 completed boot including 34 blank. 1340 short replay
+  pairs, 913 visible responses including menus, 427 unconfirmed. All three
+  improved boot results finished both replays. No short status regression.
+  100 boot stops, 60 replay stops. 156 outside PRG, 3 JAM, one missing
+  code. 171 write warnings. cart/app captured the final 16 instruction
+  locations, readable bytes and recent writes for all 156 in diagnostic.jsonl.
+
+  prepare10.py 14, batch14.sh, ports12.py with clean14, mapped14.py,
+  install14.py. Verify with stages14.py, ports-stages14.py, indirect and
+  cart evidence14.py, then refresh14.py 34b537c. All sixteen matched C#
+  hashes, coverage and all five recording outputs in two external builds.
+  Launched play14 under Xvfb, inspected early, middle and late frames.
+  Repeated edits, controls and rollbacks. See batch14/live.sh and clean14/live.
+  Paused SDL window matched pilot replay frame 341. In 420 frames both
+  movement rules ran 182 times, fuel and warning 91 times each. F2 then
+  Left with --subor matched replay from frames 288 and 292 in ports-1 and
+  ports-2. No independent keyboard, reset or full progression proof.
+
+  cart-1 through cart-3. 168, 336 and 168 C# files. 23264 audio writes,
+  39682 and 85 cartridge jumps respectively. In cart-1 the idle and pad
+  scripts change RAM but have identical video and PCM, still at menu.
+  In cart-2 Right at 1500 changed sprite X from 30 to 67 by frame 1550.
+  Same Y and upper display, 432 changed pixels on rows 154 to 177.
+  In cart-3 Right at 2750 wrapped index 12 to 0. At 2800 only 90 cursor
+  pixels differed. A at 2900 revealed a tile by 3090. See plan.txt and
+  clean14/stages.json. Matched independent RAM on both pairs. First pixel
+  difference on both cart-2 controls at 1035, cart-3 pairs matched video.
+
+  53b6983. Independent recorder now checks six boards and connects two
+  NES gamepads. Three new NUnit tests, 522 fast passes. Two new recording
+  checks plus 49 independent probes. See pads14/red.log and final.log.
+  The original NesHawk right port was unplugged. On a latched idle pad
+  reads nine and ten return $41 instead of $40. All 299167 reads at $4017
+  across ports-1 through ports-3 now match including cycles. In ports-1
+  after accounting for DMA, event 1906 at 382732 reads $3F0F as $37 vs
+  $3F. Check the indexed dummy read at $FF97 PRG $07F97 before the $400F
+  write. In indirect-2 no $4016 writes, first different $4017 read on
+  cycle 277640. Check power-on shift state separately from latched state.
+
+  pads14/recheck.sh, evidence.py and register.py. New independent 6000
+  frame recordings for all sixteen. Preserved initial_reference and linked
+  reports by digest, compiler, comparator and script. 15 matched all RAM
+  frames, 11 matched all base palette frames. All first differ on $2004
+  DMA writes. PCM differs in 15, silence in write-1. 74 proof records by
+  revision, 16 current reproducible builds, 14 limited gameplay paths,
+  cart-1 and indirect-2 blocked. All independent checks still fail.
+  Fully verified 0 of 2343. See queue.jsonl and clean14/stages.json.
