@@ -13,9 +13,12 @@ Where to resume
 
 What to change
   The timed program still dispatches individual instructions and simulates
-  CPU and device state. Keep it as a comparison baseline. Start with one
-  executed gameplay routine that only touches RAM. Identify its callers,
-  inputs, effects and exits before replacing it.
+  CPU and device state. Keep it as a comparison baseline. FeedbackRecovery identifies
+  executed byte feedback subroutines and mapped callers. FeedbackWriter emits
+  standalone Advance methods under Rules/. The timed adapter runs them from
+  proven calls in unhooked frame execution. Step and bus observers take the
+  original instruction path. Use --coverage to check live calls and fallbacks.
+  Identify callers, inputs, effects and exits before lifting further routines.
 
   Work from decoded instructions and traces in src/NesRecompiler/ and the
   analysis passes in src/Recompiler.Core/. Preserve CPU addresses and physical

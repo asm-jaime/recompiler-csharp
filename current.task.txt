@@ -33,15 +33,11 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Start with artifacts/nes-proof/pilot. Pin an independent Dendy reference
-     and compare the same reset, RAM seed, save and input. Use the first mismatch
-     to write a synthetic regression. See resources.howto/howto.comparator.txt.
-     Establish a reproducible comparison before optimizing the selected path.
-  2. Select one executed RAM-only gameplay routine in that pilot. Record the
-     routine's effects, live inputs, outputs, callers and actual visit counts.
-     Write a failing generation test for a whole function with no CPU dependency.
-     Generate it, link it to the live game, prove equivalence and verify a reversible
-     rule change. Repeat on a banked image. Keep both as private regression cases.
+  1. Reproduce the banked DMC stop at the refill boundary. See banked/sync
+     under artifacts/nes-proof. Probe adjacent cycles, write a synthetic test,
+     rerun the independent comparison and investigate the next difference.
+  2. Verify withheld race input, extend recovery to gameplay decisions and
+     account for fallback and device work separately on banked programs.
   3. Automate the evidence checks and resume queue by image, compiler revision
      and script. Report the first failure per stage and next action. Work through
      every image, including all short-scan successes. Group common failures for
@@ -149,3 +145,34 @@ Independent comparison, 2026-12-17
   Fast regression first failed at cycle 16 vs 15. Both cores resume on the
   same cycle. Preserved halt reads and tested both observed schedules. 476
   tests passed. No exact DMA agreement, independent PCM or emphasis proof.
+
+
+Recovery and inventory, 2026-12-17
+  ee267c0 lifts a traced shift and conditional XOR with a zero page update
+  into pure C#. The adapter retains flags, timing, stack and interrupt exits.
+  39f6040 fixes initial DMC divider phase and lost controller bits during DMA.
+  481 fast tests and 17 independent fresh cores passed. Built CLI in Release.
+  In artifacts/nes-proof, pilot and banked have stages.json, clean2/proof.json
+  and clean2/commands.log. Two external generations with --names per image
+  matched all 148 and 290 C# files respectively. All five recorded outputs
+  matched corresponding timed builds for 6,000 frames. Launched each for
+  120 frames under Xvfb. No soft reset, late game or independent PCM proof.
+
+  Pilot recovered 1 of 63 observed routines, 3,746 of 15,694,081 traced
+  instructions including adapter. 3,652 linked calls, no misses for this rule.
+  A withheld turn changed sprite position as predicted. Both turn and control
+  matched independent RAM and pixels for 400 frames. DMA offset remains.
+  Banked recovered 2 of 209, 10,062 of 12,983,799 traced instructions.
+  14,253 linked calls, 10 unlinked, 2 interrupted. Other routines still timed.
+  Both experiment/ directories record standalone checks on every byte input,
+  reversible live edits and controls before timing fixes. On 39f6040 the
+  banked/race edit changed two predicted RAM bytes at frame 1,271 and pixels
+  at 1,520. Control and rollback matched all 1,700 frames.
+
+  Banked original RAM diverged at frame 103. After timing fixes RAM first
+  diverges at frame 408, pixels at 790. Additional held controller read at
+  frame 106. See banked/sync/stop and stopprobe.log for a later cycle lost
+  after disabling a sample. Audio, event alignment and full recovery open.
+  Rescanned both roots at 39f6040. scan-39f6040 and reconcile.py verified
+  every digest, unchanged counts above and 291 other files. Keep queue and
+  previous runs private. Fully verified images remain 0 of 2,343.
