@@ -53,6 +53,25 @@ Right at 12-41, Right+A at 42-57, B at 58-75, Down at 76-89 and Left at
 90-111. All other buttons stay released. A failed stage leaves later stages
 skipped. A completed run with insufficient evidence stays unconfirmed.
 
+Verify copied RAM code in a standalone project
+  The scan compiles operations for discovery. Each run can find a different
+  routine at the same RAM address. For a standalone project pass --trace
+  with the inputs that reach the routine. Check ram-code.tsv for its entry,
+  ROM region, matching offset and generated source line. A byte match does
+  not prove which copy supplied the bytes. Check the transfer in a bus trace.
+
+  Run the generated project twice with --record, --original and separate
+  --coverage files. Use the player and control inputs above. For the player,
+  find the first frame with more than one palette value in pixels.bin.
+  Count frames after boot where the two 61440-byte pictures differ. Check
+  both numbers against FirstPicture and DifferentFrames in the scan.
+
+  If one path stops, keep its frame, PC, bank and live bytes. Trace that
+  input in a fresh output directory and rerun both paths on the new build.
+  A new routine can appear thousands of frames into play. Check a longer
+  run and an input withheld from discovery. Count RAM copy visits as timed
+  work. Keep unsupported transfers and device warnings in the report.
+
 Hardware references for this implementation
   https://www.nesdev.org/wiki/INES_Mapper_001
   https://www.nesdev.org/wiki/INES_Mapper_004

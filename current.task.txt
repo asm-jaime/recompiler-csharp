@@ -33,12 +33,13 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-34b537c, clean14 and pads14 for sixteen cases. Start with
-     scan-34b537c/diagnostic.jsonl and groups.py. All 156 transfers outside
-     PRG reproduced. Check the short $0768 status loop and $07F8 bank store
-     against the independent core. $0530 and $0650 run longer sequences.
-     Check the first entry, every exit and intervening bank writes. Keep
-     all 171 unmapped write warnings visible while verifying wiring.
+  1. See scan-3f58b85, clean15 and ram15. All 114 remaining transfers
+     outside PRG reproduced. Start with diagnostic.jsonl and groups.txt.
+     Trace five $0400 entries starting with SEI and four $0200 entries
+     starting with LDX. Check write origins, bank switches and exits.
+     Check copy-1 after mode selection and copy-7 after cursor movement.
+     Verify the first differing pixel on frame 7 in copy-3 and copy-4.
+     Keep all 173 unmapped write warnings visible while verifying wiring.
      Trace the ports-1 buffered PPU read on cycle 382732. Check indirect-2
      controller reads before the first strobe and cart-1 peripheral input.
      Trace the audio-1 scanline 191 difference and test in-game save/load
@@ -611,3 +612,77 @@ Cartridge RAM, warning decision and controller comparisons, 2026-12-17
   revision, 16 current reproducible builds, 14 limited gameplay paths,
   cart-1 and indirect-2 blocked. All independent checks still fail.
   Fully verified 0 of 2343. See queue.jsonl and clean14/stages.json.
+
+Copied internal RAM code and live play, 2026-12-17
+  3f58b85. See ram15 for red.log, self-red.log, vector-red.log and unit.log.
+  Six new tests. 528 passed in all.log, no skips. Independent Dendy checks
+  in cores.log. Built the CLI and compatibility runner in Release. Generated
+  code compares the full ROM match before each timed operation. Keep the
+  region and matching offset separate from mapped PRG and actual origin.
+  See starting.point.txt and howto.nes-compatibility.txt for limitations.
+
+  Independent observations in ram15/1 through 7, check.log and control.log.
+  In copy-1 a buffered $2007 read supplies $B9 for $0530. First execution
+  at cycle 456406 through $0552 RTS at 456454. Matches CHR $1A930.
+  In copy-2 through 4 the $0650 loader changes banks and streams to $2007.
+  In copy-3 the later $0600 path writes bank 2 at 8504924 then reads
+  $FFFC and $FFFD at 8504928 and 8504929. New $8000 contains $A5.
+  In copy-5 the $0768 status loop returns four times before the $0770
+  interrupt wait at 4786259. In copy-7 the $07F8 routine reads $8010 at
+  105661 then writes zero at 105662. These samples establish transfers.
+  They do not verify every intervening cycle or every bank.
+
+  scan-3f58b85. Resumed the last 448 main paths in remaining.jsonl and
+  included them once in main.jsonl. refresh15.py checked all hashes.
+  No files changed. 2343 NES images, 291 other files. 843 rejected,
+  1500 compiled, 1424 finished boot, 1381 completed both short runs.
+  947 visible responses, 434 unconfirmed. No prior short success lost.
+  114 transfers outside PRG reproduced in diagnostic.jsonl, four JAM
+  stops and one missing entry. 173 write warnings including two newly
+  reached. Of the former 156 outside PRG, 41 now finished both runs,
+  11 changed stop address or error and three more now complete boot
+  before stopping at the same address.
+
+  copy-1 through 41. All 41 standalone builds matched FirstPicture and
+  DifferentFrames on the two 480-frame inputs. See ram15/audit.py and
+  short-final.log. For 21, 25, 29, 31, 34 and 36 the active path reached
+  a second copy at $0300 or $0400. Kept the control-only discovery failures
+  in control15. Traced the active inputs and verified both paths in check15.
+  In copy-1 and 2 the first long attempts failed at $056C and $0620 after
+  1501 and 5634 frames. Kept attempt15. Traced input.txt for 6000 frames.
+  Cases 3 through 7 used 480 control frames. No generated files patched.
+
+  clean15 and play15. All seven new cases matched two fresh external
+  builds and 6000 frames of RAM, pixels, PCM, frame and event logs plus
+  rule coverage. Inspected frames 480, 3000 and 6000. Verified generated
+  source lines in ram-code.tsv. Independent NesHawk 2.11 Dendy, cold
+  start, both pads, no save. All seven matched all RAM frames. Pixel
+  mismatches by case 0, 3, 2, 3, 1, 1, 0. First selected event difference
+  in each is a $2004 DMA write one cycle later. PCM differs in all seven.
+
+  Withheld hold and omit pairs. In copy-2 Right at 1052, in copy-3 and
+  copy-4 Up at 602. Score 300 vs 0. Only 18 score pixels differ at 1080
+  or 630. In copy-5 and 6 Right at 1100 shifts the scene. At 1130 $22
+  is 124 vs 0, rows 200 to 239 match. In copy-1 only title and mode
+  selection observed. In copy-7 Up moves a selector. Both stay blocked.
+  See plan.txt, clean15/stages.json and ram15/evidence.py.
+
+  baseline15.py, ram15/controls.py and regression.py. All previous sixteen
+  rebuilt twice. Full replays, coverage and separate control recordings
+  matched earlier outputs. Verified pads14 reference hashes and reused
+  their comparisons only for identical recordings. Edit checks remain
+  tied to earlier revisions. Tested all 23 play15/command.play.sh launchers
+  under Xvfb with dummy audio for 120 frames.
+
+  ram15/live.sh and live.py. SDL keyboard runs in pilot and copy-3, see
+  clean15/live. Replayed keys.txt with and without the direction. Pilot
+  Down at 306 changed pixels at 308 and sprite Y at 335 was 145 vs 127.
+  Both 395-frame paths matched independent RAM and pixels. In copy-3 Up
+  at 620 scored 300 by 650. Both paths matched all 740 RAM frames and
+  differed from the independent video at frames 7 and 145. Paused and
+  resumed both windows. Audio output on physical hardware untested.
+
+  queue.jsonl. 97 records by revision. 23 current reproducible builds,
+  19 limited gameplay checks passed, four blocked. Across these 23, 22
+  matched all independent RAM frames and 13 matched all base pictures.
+  All 23 independent checks fail. Fully verified 0 of 2343. Task active.
