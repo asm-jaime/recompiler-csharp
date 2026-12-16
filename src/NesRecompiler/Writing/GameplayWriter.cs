@@ -40,6 +40,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
         WriteArithmetic(files);
         WriteWordSums(files);
         WriteSpending(files);
+        WriteCrossings(files);
         files["choices.tsv"] = string.Join(Environment.NewLine, samples);
         if (methods.Count == 0)
         {

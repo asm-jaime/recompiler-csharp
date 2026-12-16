@@ -96,6 +96,14 @@ internal sealed partial class GameplayWriter
                 guide.Add("    Pass a Button for one probe. Probes gives the frames. A tie or missing result leaves the association open.");
                 guide.Add("    Evidence belongs to the recording. It cannot identify a later occupant or establish ownership.");
             }
+            if (files.ContainsKey($"{rules}/Crossing.cs"))
+            {
+                guide.Add($"  {rules}/Crossing.cs");
+                guide.Add("    FellBelow detects a drop from at least Limit to less than Limit.");
+                guide.Add("    Use Adjust in a separate partial class to change the decision after both reads.");
+                guide.Add($"    See {live}/CrossingAdapter.cs for the previous and current fields.");
+                guide.Add("    Already below skips the second read and the call. Timed exits use the original code.");
+            }
             if (files.ContainsKey($"{rules}/Spend.cs"))
             {
                 guide.Add($"  {rules}/Spend.cs");

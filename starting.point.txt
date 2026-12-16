@@ -55,6 +55,12 @@ What to change
   takes a value and cost. Check the decoded floor even on traces that never
   underflow. The adapter preserves borrow, branch timing and the saved value.
 
+  CrossingRecovery follows two different zero-page fields compared with
+  the same immediate limit. Both branches must skip to the same forward
+  exit. Crossing.FellBelow checks a drop from at least Limit to below it.
+  The timed path skips the second read and the call if already below.
+  Check --coverage for these skips as well as calls and interrupted exits.
+
   Work from decoded instructions and traces in src/NesRecompiler/ and the
   analysis passes in src/Recompiler.Core/. Preserve CPU addresses and physical
   bank offsets. Fix the generator so the next clean build repeats the result.
