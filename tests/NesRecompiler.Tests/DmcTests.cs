@@ -20,6 +20,43 @@ public sealed class DmcTests
     }
 
     [Test]
+    public void dmc_rate_change_should_use_the_new_period_through_the_reload_cycle()
+    {
+        // Arrange
+        foreach (var write in new[] { 1017, 1018, 1019, 1020 })
+        {
+            byte[] padding = write switch
+            {
+                1017 => [0xA5, 0, 0xEA, 0xEA],
+                1018 => [0xEA, 0xEA, 0xEA, 0xEA],
+                1019 => [0xA5, 0, 0xEA, 0xEA, 0xEA],
+                _ => [0xEA, 0xEA, 0xEA, 0xEA, 0xEA]
+            };
+            var cartridge = new InstructionFixture().Cartridge([
+                0xA9, 15, 0x8D, 0x10, 0x40, 0xA9, 1, 0x8D, 0x13, 0x40, 0xA9, 16, 0x8D, 0x15, 0x40,
+                0xA2, 195, 0xCA, 0xD0, 0xFD, .. padding,
+                0xA9, 13, 0x8D, 0x10, 0x40, 0x85, 2, 0x4C, (byte)(27 + padding.Length), 0x80]);
+            var console = DendyConsole.PowerOn(cartridge);
+            var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+            var events = new List<long>();
+            console.Cpu.BusAccessed += access =>
+            {
+                if (console.Cycles > 1000 && access.Address is 0x4010 or 0xC001)
+                {
+                    events.Add(console.Cycles);
+                }
+            };
+
+            // Act
+            console.RunFrame(program);
+
+            // Assert
+            var fetch = write switch { 1020 => 1581, _ => 1611 };
+            Assert.That(events, Is.EqualTo(new long[] { write, fetch }), $"Rate write at cycle {write}");
+        }
+    }
+
+    [Test]
     public void dmc_stop_should_cancel_or_finish_the_refill_according_to_the_write_cycle()
     {
         // Arrange

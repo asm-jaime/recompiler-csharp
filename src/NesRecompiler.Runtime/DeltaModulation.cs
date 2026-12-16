@@ -15,6 +15,7 @@ internal sealed class DeltaModulation
     private int divider = FirstDendyTick - ResetCycles;
     private bool silent = true;
     private long cycle = ResetCycles;
+    private long lastTick;
     private long request;
     private long lastTransfer;
     private bool cancelledHalt;
@@ -39,6 +40,11 @@ internal sealed class DeltaModulation
         {
             case 0x4010:
                 control = value;
+                var elapsed = cycle - lastTick;
+                if (elapsed <= 1)
+                {
+                    divider = periods[control & 15] - (int)elapsed;
+                }
                 if ((value & 128) == 0)
                 {
                     Interrupt = false;
@@ -105,6 +111,7 @@ internal sealed class DeltaModulation
         {
             return;
         }
+        lastTick = cycle;
         divider = periods[control & 15];
         if (!silent)
         {

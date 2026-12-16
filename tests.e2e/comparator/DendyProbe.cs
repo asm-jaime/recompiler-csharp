@@ -24,6 +24,7 @@ public sealed class DendyProbe : ICoreFileProvider
         probe.neshawk_dmc_should_match_the_first_five_sample_fetches(args[8]);
         probe.neshawk_dmc_should_preserve_the_first_button_during_a_sample_halt();
         probe.neshawk_dmc_should_distinguish_stops_around_a_refill();
+        probe.neshawk_dmc_should_sample_the_rate_during_reload();
     }
 
     private void dendy_should_repeat_the_write_and_detect_a_changed_marker(string traceFile)
@@ -127,22 +128,55 @@ public sealed class DendyProbe : ICoreFileProvider
         }
     }
 
+    private byte[] SampleProgram(byte initialRate, byte[] loops, int delay, byte value, byte register)
+    {
+        var program = new List<byte> { 0xA9, initialRate, 0x8D, 0x10, 0x40, 0xA9, 1, 0x8D, 0x13, 0x40,
+            0xA9, 16, 0x8D, 0x15, 0x40 };
+        foreach (var count in loops)
+        {
+            program.AddRange(new byte[] { 0xA2, count, 0xCA, 0xD0, 0xFD });
+        }
+        if (delay % 2 == 1)
+        {
+            program.AddRange(new byte[] { 0xA5, 0 });
+            delay -= 3;
+        }
+        program.AddRange(Enumerable.Repeat((byte)0xEA, delay / 2));
+        program.AddRange(new byte[] { 0xA9, value, 0x8D, register, 0x40, 0x85, 2 });
+        program.AddRange(new byte[] { 0x4C, (byte)program.Count, 0x80 });
+        return program.ToArray();
+    }
+
+    private void neshawk_dmc_should_sample_the_rate_during_reload()
+    {
+        for (var write = 1017; write <= 1020; write++)
+        {
+            // Arrange
+            var program = SampleProgram(15, new byte[] { 195 }, write - 1010, 13, 0x10);
+            var fetch = 1610;
+            if (write == 1020)
+            {
+                fetch = 1580;
+            }
+
+            // Act
+            var observed = Observe(13, program, lastCycle: 1620);
+
+            // Assert
+            if (!observed.Trace.Contains($"{write} Write 4010 0D") ||
+                !observed.Trace.Contains($"{fetch} Read C001 0F"))
+            {
+                throw new InvalidOperationException($"NesHawk DMC rate mismatch at {write}");
+            }
+        }
+    }
+
     private void neshawk_dmc_should_distinguish_stops_around_a_refill()
     {
         for (var stop = 1605; stop <= 1608; stop++)
         {
             // Arrange
-            var program = new List<byte> { 0xA9, 13, 0x8D, 0x10, 0x40, 0xA9, 1, 0x8D, 0x13, 0x40,
-                0xA9, 16, 0x8D, 0x15, 0x40, 0xA2, 0, 0xCA, 0xD0, 0xFD, 0xA2, 56, 0xCA, 0xD0, 0xFD };
-            var delay = stop - 1596;
-            if (delay % 2 == 1)
-            {
-                program.AddRange(new byte[] { 0xA5, 0 });
-                delay -= 3;
-            }
-            program.AddRange(Enumerable.Repeat((byte)0xEA, delay / 2));
-            program.AddRange(new byte[] { 0xA9, 0, 0x8D, 0x15, 0x40, 0x85, 2 });
-            program.AddRange(new byte[] { 0x4C, (byte)program.Count, 0x80 });
+            var program = SampleProgram(13, new byte[] { 0, 56 }, stop - 1596, 0, 0x15);
             var expected = new List<string> { $"{stop} Write 4015 00" };
             if (stop >= 1607)
             {
@@ -152,7 +186,7 @@ public sealed class DendyProbe : ICoreFileProvider
             expected.Add($"{marker[stop - 1605]} Write 0002 00");
 
             // Act
-            var observed = Observe(0, program.ToArray(), lastCycle: 1620);
+            var observed = Observe(0, program, lastCycle: 1620);
 
             // Assert
             var events = observed.Trace.Where(line => line.Contains(" Write 4015 00") ||

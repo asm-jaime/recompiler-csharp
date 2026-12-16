@@ -11,7 +11,7 @@ Run the independent Dendy check
 
   Use the extracted Linux x64 release and Mono with mcs and .NET 4.7.2 references.
   The script checks the core DLL hash and builds in a temporary directory. It exercises
-  twenty-one fresh cores. Three check the NROM marker and fixtures/dendy-nrom.txt.
+  twenty-five fresh cores. Three check the NROM marker and fixtures/dendy-nrom.txt.
   A fourth checks the SEI dummy read and the following JMP fetch. A fifth compares
   CLD, LDA immediate and STA absolute against fixtures/dendy-sta-cld.txt. The write
   uses CPU address $1802 and must reach internal RAM byte $0002.
@@ -42,6 +42,8 @@ Run the independent Dendy check
   the next RAM store completes at 1608. At 1606 it completes at 1610 without
   a sample fetch. At 1607 or 1608 the fetch completes and the store moves
   to 1614. The core logs that fetch at 1610, our runtime at 1611.
+  Four more probes change rate 15 to 13. Writes through cycle 1019 give
+  a refill at cycle 1610. A write at 1020 gives a refill at cycle 1580.
   These checks describe this reference profile. Hardware timing, DMC overlap
   with sprite DMA and PCM equivalence require separate evidence.
   dotnet test uses the same five NROM instruction traces to compare the recompiled program after reset.
