@@ -33,10 +33,10 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Check the 348 remaining runtime stops for shared causes. 176 transfers
-     outside PRG, 170 unsupported writes, one JAM, one missing entry.
-     Probe unmapped expansion writes on the supported boards. Distinguish
-     multicart registers from open bus and keep uncertain profiles visible.
+  1. Group the 208 remaining transfers outside PRG by executed bytes and
+     origin. Check the two AxROM writes and $401F in fresh synthetic probes.
+     Keep the 168 unmapped write warnings visible while verifying wiring.
+     See scan-41a546d for the latest reports and clean7 for the four pilots.
   2. For the banked case trace the first stack difference on frame 931 and
      the first scanline after late mask writes at frames 3560 and 3566.
      For the pilot lift movement and fuel updates. Compare PCM and exercise
@@ -268,3 +268,54 @@ Independent audio, 2026-12-17
   the initial length writes. See pulse.py and delayed.py for isolated probes.
   No timing adjustment made. Separate mixer, divider and filtering effects.
   Comparison source https://github.com/TASEmulators/BizHawk/blob/2.11/src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES/APU.cs
+
+Cartridge bus and arithmetic, 2026-12-17
+  3fceb2e first failed on $4020 and $5008. Writes without a target on
+  standard profiles now drive the bus and take a cycle. FirstUnmappedWrite
+  records the first such access on either compatibility run. Preserve the
+  submapper 5 register. See howto.comparator.txt for measured profiles and
+  FCEUX exceptions. 497 tests and 34 independent probes passed. Rechecked
+  the original pilots in clean6. Repeated drive6 and rotation6 controls.
+  Of 168 changed scan outcomes, 133 additional images completed both
+  replays. Thirty-five stopped later. No earlier completion was lost.
+
+  41a546d recovers addition and subtraction between RAM fields. A missing
+  generated sum failed first. Verified bus, flags and resume across eight
+  cuts, including overflow, carry and borrow. 498 tests passed. Full scan
+  repeated the previous outcomes. All 2,343 paths and SHA-256 identities
+  unchanged, 291 other files. 843 rejected, 1,500 compiled, 1,351 booted
+  (1,318 picture and 33 blank), 149 boot failures, 66 replay failures.
+  208 outside PRG, three unsupported writes, three JAM, one missing entry.
+  Of 1,285 replay completions, 882 showed input response, 403 unconfirmed.
+  168 warnings remain. Four gameplay and reproducibility checks passed
+  within their recorded scopes. Independent correctness remains open on
+  all four. No fully verified image.
+
+  Under artifacts/nes-proof see regenerate7.py, batch7.sh, install7.py,
+  stages7.py, refresh.py and scan-41a546d. Pilot, banked, local-1 and
+  write-1 have two clean external generations and 6,000-frame recordings
+  each, with 150, 292, 133 and 138 C# files respectively. All match by
+  source, coverage and five output digests within each case. Inspected early,
+  middle and late frames. See clean7/stages.json and play7/command.play.sh.
+  All four launched for 120 frames under Xvfb. No battery flags or soft
+  reset proof. Pilot turn, banked drive7 and local-1 rotation7 reproduced.
+  Local-1 also executed a recovered sum 1,172 times. Its meaning is open.
+  Three bindings covered 1,140 instructions with adapters during discovery.
+
+  Write-1 used to stop at cycle 25 on $5008. Now the arithmetic exercise
+  accepts digits and signs using B with the pointer on the key. A did not
+  select. both.txt enters 1+2, waits for the board to clear and enters 3-2.
+  The 1,900-frame trace and 6,000-frame replay called AddTerms and
+  SubtractTerms once each. Eight of 15,707,740 traced instructions including
+  adapters. Both expressions belong to one of 56 routines. 30,731 unvisited
+  candidates. Parsing, dispatch, storage and presentation still timed.
+  Independent RAM and pixels matched every frame. Both audio streams silent.
+  1,534,720 DMA writes one cycle late among 1,950,053 selected events.
+  First difference on frame 6 after $FEAB. Expansion wiring unverified.
+  See baseline.log, verify.log, edit-plan.txt and edit7/result.json.
+
+  All 65,536 input pairs passed for each standalone arithmetic method.
+  Edited 1+2 to return 4 instead of 3. RAM $045A changed at frame 381,
+  pixels at 385. The withheld 2+2 and separate 3-2 controls matched all
+  outputs for 600 frames. Skipping equals also stayed identical for 6,000.
+  Removed the edit and reproduced the five original outputs over 6,000.

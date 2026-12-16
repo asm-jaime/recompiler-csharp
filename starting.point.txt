@@ -28,6 +28,12 @@ What to change
   path checks the opcode and reads the current destination on every jump.
   Count those visits separately from recovered gameplay.
 
+  ArithmeticRecovery recognizes fixed RAM sums and differences with explicit
+  carry setup. ArithmeticWriter emits Add or Subtract over byte operands.
+  The methods return full integers. The timed adapter preserves flags, memory
+  access order, byte wrap and interruption points. See decisions.tsv for
+  operand and destination mappings. Check --coverage for actual calls.
+
   Work from decoded instructions and traces in src/NesRecompiler/ and the
   analysis passes in src/Recompiler.Core/. Preserve CPU addresses and physical
   bank offsets. Fix the generator so the next clean build repeats the result.
