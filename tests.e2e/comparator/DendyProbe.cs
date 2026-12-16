@@ -21,6 +21,7 @@ public sealed class DendyProbe : ICoreFileProvider
         probe.dendy_jsr_and_rts_should_return_to_the_caller(args[6]);
         probe.neshawk_uxrom_should_resume_in_the_new_bank();
         probe.neshawk_should_leave_standard_boards_unchanged_on_expansion_writes();
+        probe.neshawk_should_fetch_the_modified_audio_register_from_a_ram_mirror();
         probe.neshawk_oam_should_match_each_dma_phase(args[7]);
         probe.neshawk_dmc_should_match_the_first_five_sample_fetches(args[8]);
         probe.neshawk_dmc_should_preserve_the_first_button_during_a_sample_halt();
@@ -301,6 +302,32 @@ public sealed class DendyProbe : ICoreFileProvider
             {
                 throw new InvalidOperationException("NesHawk OAM DMA phase mismatch");
             }
+        }
+    }
+
+    private void neshawk_should_fetch_the_modified_audio_register_from_a_ram_mirror()
+    {
+        // Arrange
+        var program = new byte[]
+        {
+            0xA9, 0x8D, 0x8D, 0x40, 3, 0xA9, 0x0C, 0x8D, 0x41, 3,
+            0xA9, 0x40, 0x8D, 0x42, 3, 0xA9, 0x60, 0x8D, 0x43, 3,
+            0xA9, 0x37, 0x20, 0x40, 0x0B, 0xA9, 8, 0x8D, 0x41, 3,
+            0xA9, 0x97, 0x20, 0x40, 0x0B, 0x4C, 0x23, 0x80
+        };
+        var expected = new[]
+        {
+            "41 Read 0B41 0C", "43 Write 400C 37", "44 Read 0B43 60", "50 Read 8019 A9",
+            "65 Read 0B41 08", "67 Write 4008 97", "68 Read 0B43 60", "74 Read 8023 4C"
+        };
+
+        // Act
+        var result = RunFrame(Nrom(program), "NROM", 0x97, 0, 74, expectedStack: 0xFD);
+
+        // Assert
+        if (!expected.All(result.Trace.Contains))
+        {
+            throw new InvalidOperationException("Unexpected RAM audio write or return cycle");
         }
     }
 

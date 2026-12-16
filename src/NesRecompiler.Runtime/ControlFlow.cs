@@ -2,6 +2,48 @@ namespace NesRecompiler.Runtime;
 
 public sealed partial class RecompiledMachine
 {
+    public ushort? StepRamRoutine()
+    {
+        var pc = ProgramCounter;
+        if (pc >= 0x2000)
+        {
+            throw MissingInstruction();
+        }
+        if (bus.Peek(pc) == 0x4C)
+        {
+            JumpThroughRam();
+            return null;
+        }
+        if (SoundPort(pc) is { } port)
+        {
+            StoreAccumulatorAbsolute(port);
+            RuleCompleted?.Invoke(new RuleVisit(pc, -1, $"RAM_{pc:X4}_{port:X4}", "RAM audio write"));
+            return port;
+        }
+        if (pc >= 3 && SoundPort((ushort)(pc - 3)) is not null)
+        {
+            ReturnFromSubroutine();
+            RuleCompleted?.Invoke(new RuleVisit(pc, -1, $"RAM_{pc:X4}", "RAM return"));
+            return null;
+        }
+        throw MissingInstruction();
+    }
+
+    private ushort? SoundPort(ushort entry)
+    {
+        if (entry > 0x1FFC || bus.Peek(entry) != 0x8D || bus.Peek((ushort)(entry + 2)) != 0x40 ||
+            bus.Peek((ushort)(entry + 3)) != 0x60)
+        {
+            return null;
+        }
+        var register = bus.Peek((ushort)(entry + 1));
+        return register switch
+        {
+            <= 0x13 or 0x15 or 0x17 => (ushort)(0x4000 | register),
+            _ => null
+        };
+    }
+
     public void JumpThroughRam()
     {
         var origin = ProgramCounter;

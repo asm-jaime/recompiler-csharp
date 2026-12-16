@@ -7,6 +7,15 @@ internal sealed partial class GameplayWriter
 {
     private void WriteRecoveryReport(Dictionary<string, string> files)
     {
+        if (map.RamAudio.Count > 0)
+        {
+            var writes = new List<string> { "RAM\tPort\tVisits" };
+            foreach (var (write, visits) in map.RamAudio.OrderBy(pair => pair.Key))
+            {
+                writes.Add($"{write.Origin:X4}\t{write.Port:X4}\t{visits}");
+            }
+            files["ram-audio.tsv"] = string.Join(Environment.NewLine, writes);
+        }
         if (map.RamJumps.Count > 0)
         {
             var jumps = new List<string> { "RAM\tTargetCPU\tTargetPRG\tVisits" };

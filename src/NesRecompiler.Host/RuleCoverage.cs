@@ -18,7 +18,12 @@ internal sealed class RuleCoverage(string path)
         foreach (var (visit, count) in visits.OrderBy(item => item.Key.Offset).ThenBy(item => item.Key.Pc)
             .ThenBy(item => item.Key.Execution, StringComparer.Ordinal))
         {
-            output.WriteLine($"NES\tDendy\t{DendyConsole.CyclesPerFrame}\t{visit.Pc:X4}\t{visit.Offset:X5}\t{visit.Rule}\t{visit.Execution}\t{count}");
+            var offset = visit.Offset switch
+            {
+                < 0 => "",
+                _ => visit.Offset.ToString("X5")
+            };
+            output.WriteLine($"NES\tDendy\t{DendyConsole.CyclesPerFrame}\t{visit.Pc:X4}\t{offset}\t{visit.Rule}\t{visit.Execution}\t{count}");
         }
     }
 }

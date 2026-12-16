@@ -45,7 +45,7 @@ internal sealed class ProgramWriter
                     }
                     if (machine.ProgramCounter < 0x8000)
                     {
-                        machine.JumpThroughRam();
+                        machine.StepRamRoutine();
                         return;
                     }
 

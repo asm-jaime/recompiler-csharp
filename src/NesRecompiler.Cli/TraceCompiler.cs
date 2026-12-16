@@ -110,7 +110,7 @@ internal sealed class TraceCompiler
             }
             if (machine.ProgramCounter < 0x8000)
             {
-                machine.JumpThroughRam();
+                machine.StepRamRoutine();
                 return;
             }
             var index = cartridge.HasBankedProgram switch
