@@ -20,6 +20,69 @@ public sealed class DmcTests
     }
 
     [Test]
+    public void dmc_halt_should_keep_both_controller_shift_registers_until_the_read_resumes()
+    {
+        // Arrange
+        foreach (var port in new byte[] { 0x16, 0x17 })
+        {
+            var cartridge = new InstructionFixture().Cartridge([
+                0xA9, 1, 0x8D, 0x16, 0x40, 0xA9, 0, 0x8D, 0x16, 0x40, 0xA9, 16, 0x8D, 0x15, 0x40,
+                0xAD, port, 0x40, 0x85, 2, 0xAD, port, 0x40, 0x85, 3, 0x4C, 25, 0x80]);
+            var console = DendyConsole.PowerOn(cartridge);
+            console.PlayerOne = 1;
+            console.PlayerTwo = 1;
+            var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+            var reads = new List<(long Cycle, byte Value)>();
+            console.Cpu.BusAccessed += access =>
+            {
+                if (access.Address == 0x4000 + port && access.Kind == BusAccessKind.Read)
+                {
+                    reads.Add((console.Cycles, access.Value));
+                }
+            };
+
+            // Act
+            console.RunFrame(program);
+
+            // Assert
+            Assert.That(console.Peek(2), Is.EqualTo(0xA1));
+            Assert.That(console.Peek(3), Is.EqualTo(0x40));
+            Assert.That(reads, Is.EqualTo(new (long, byte)[] { (29, 0x40), (30, 0x40), (32, 0xA1), (39, 0x40) }));
+        }
+    }
+
+    [Test]
+    public void dmc_refills_should_follow_the_dendy_power_on_divider_at_multiple_rates()
+    {
+        // Arrange
+        var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "dendy-dmc.txt");
+        foreach (var row in File.ReadLines(path).Skip(1))
+        {
+            var trace = row.Split(' ').Select(int.Parse).ToArray();
+            var cartridge = new InstructionFixture().Cartridge([
+                0xA9, (byte)trace[0], 0x8D, 0x10, 0x40, 0xA9, 1, 0x8D, 0x13, 0x40,
+                0xA9, 16, 0x8D, 0x15, 0x40, 0x4C, 15, 0x80]);
+            var console = DendyConsole.PowerOn(cartridge);
+            var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+            var fetches = new List<(ushort Address, long Cycle)>();
+            console.Cpu.BusAccessed += access =>
+            {
+                if (access.Address is >= 0xC000 and <= 0xC004)
+                {
+                    fetches.Add((access.Address, console.Cycles));
+                }
+            };
+
+            // Act
+            console.RunFrame(program);
+
+            // Assert
+            Assert.That(fetches, Is.EqualTo(trace.Skip(1).Select((cycle, index) =>
+                ((ushort)(0xC000 + index), (long)cycle + 1))), $"DMC rate {trace[0]}");
+        }
+    }
+
+    [Test]
     public void dmc_should_steal_three_cycles_and_latch_irq_at_last_sample_fetch()
     {
         // Arrange

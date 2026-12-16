@@ -10,9 +10,11 @@ internal sealed class DeltaModulation
     private byte? buffer;
     private byte shift;
     private int bits = 8;
-    private int divider;
+    private const int FirstDendyTick = 1018;
+    private const int ResetCycles = 7;
+    private int divider = FirstDendyTick - ResetCycles;
     private bool silent = true;
-    private long cycle = 7;
+    private long cycle = ResetCycles;
     private long request;
 
     public int Output { get; private set; }

@@ -21,6 +21,8 @@ public sealed class DendyProbe : ICoreFileProvider
         probe.dendy_jsr_and_rts_should_return_to_the_caller(args[6]);
         probe.neshawk_uxrom_should_resume_in_the_new_bank();
         probe.neshawk_oam_should_match_each_dma_phase(args[7]);
+        probe.neshawk_dmc_should_match_the_first_five_sample_fetches(args[8]);
+        probe.neshawk_dmc_should_preserve_the_first_button_during_a_sample_halt();
     }
 
     private void dendy_should_repeat_the_write_and_detect_a_changed_marker(string traceFile)
@@ -124,6 +126,46 @@ public sealed class DendyProbe : ICoreFileProvider
         }
     }
 
+    private void neshawk_dmc_should_preserve_the_first_button_during_a_sample_halt()
+    {
+        // Arrange
+        var program = new byte[] { 0xA9, 1, 0x8D, 0x16, 0x40, 0xA9, 0, 0x8D, 0x16, 0x40,
+            0xA9, 16, 0x8D, 0x15, 0x40, 0xAD, 0x16, 0x40, 0x85, 2, 0xAD, 0x16, 0x40,
+            0x85, 3, 0x4C, 25, 0x80 };
+        var expected = new[] { "28 Read 4016 40", "29 Read 4016 40", "32 Read 4016 A1", "39 Read 4016 40" };
+
+        // Act
+        var observed = RunFrame(Nrom(program), "NROM", 0x40, 0xA1, 42, controller: new CartridgeProbe(1));
+
+        // Assert
+        if (!observed.Trace.Where(line => line.Contains(" Read 4016 ")).SequenceEqual(expected))
+        {
+            throw new InvalidOperationException("NesHawk DMC controller halt mismatch");
+        }
+    }
+
+    private void neshawk_dmc_should_match_the_first_five_sample_fetches(string traceFile)
+    {
+        foreach (var row in File.ReadLines(traceFile).Skip(1))
+        {
+            // Arrange
+            var expected = row.Split(' ').Select(int.Parse).ToArray();
+            var program = new byte[] { 0xA9, (byte)expected[0], 0x8D, 0x10, 0x40, 0xA9, 1, 0x8D, 0x13, 0x40,
+                0xA9, 16, 0x8D, 0x15, 0x40, 0x4C, 15, 0x80 };
+            var image = Nrom(program);
+
+            // Act
+            var observed = RunFrame(image, "NROM", 16, 0, expected.Last(), 0, null, 0xC000);
+
+            // Assert
+            var fetches = expected.Skip(1).Select((cycle, index) => $"{cycle} Read {0xC000 + index:X4} {program[index]:X2}");
+            if (!observed.Trace.SequenceEqual(fetches))
+            {
+                throw new InvalidOperationException($"NesHawk DMC rate {expected[0]} fetch mismatch");
+            }
+        }
+    }
+
     private void neshawk_oam_should_match_each_dma_phase(string traceFile)
     {
         // Arrange
@@ -184,16 +226,22 @@ public sealed class DendyProbe : ICoreFileProvider
     private (string State, string[] Trace) Observe(byte marker, byte[] program, int lastCycle = 15,
         byte? expectedX = null, byte resetOffset = 0, byte? expectedStack = null)
     {
+        return RunFrame(Nrom(program, resetOffset), "NROM", marker, marker, lastCycle, expectedX, expectedStack);
+    }
+
+    private byte[] Nrom(byte[] program, byte resetOffset = 0)
+    {
         var image = new byte[16 + 16384 + 8192];
         new byte[] { 0x4E, 0x45, 0x53, 0x1A, 1, 1 }.CopyTo(image, 0);
         program.CopyTo(image, 16 + resetOffset);
         image[16 + 0x3FFC] = resetOffset;
         image[16 + 0x3FFD] = 0x80;
-        return RunFrame(image, "NROM", marker, marker, lastCycle, expectedX, expectedStack);
+        return image;
     }
 
     private (string State, string[] Trace) RunFrame(byte[] image, string board, byte accumulator, byte marker,
-        int lastCycle, byte? expectedX = null, byte? expectedStack = null)
+        int lastCycle, byte? expectedX = null, byte? expectedStack = null, int firstAddress = 0,
+        IController controller = null)
     {
         using (var hash = SHA256.Create())
         {
@@ -213,7 +261,7 @@ public sealed class DendyProbe : ICoreFileProvider
             {
                 core.MemoryCallbacks.Add(new MemoryCallback("System Bus", kind, "trace", (address, value, flags) =>
                 {
-                    if (core.TotalExecutedCycles >= 8 && core.TotalExecutedCycles <= lastCycle)
+                    if (address >= firstAddress && core.TotalExecutedCycles >= 8 && core.TotalExecutedCycles <= lastCycle)
                     {
                         trace.Add($"{core.TotalExecutedCycles} {kind} {address:X4} {value:X2}");
                     }
@@ -225,7 +273,7 @@ public sealed class DendyProbe : ICoreFileProvider
             {
                 throw new InvalidOperationException("Expected zeroed work RAM at power-on");
             }
-            core.FrameAdvance(NullController.Instance, false, false);
+            core.FrameAdvance(controller ?? NullController.Instance, false, false);
             var registers = core.GetCpuFlagsAndRegisters();
             var observed = ram.PeekByte(2);
             var result = $"{core.Region} {core.BoardName} frame={core.Frame} A={registers["A"].Value:X2} X={registers["X"].Value:X2} PC={registers["PC"].Value:X4} RAM[2]={observed:X2} cycles={core.TotalExecutedCycles}";

@@ -9,6 +9,12 @@ public sealed class CartridgeProbe : IController
 {
     private readonly string[] buttons = { "P1 A", "P1 B", "P1 Select", "P1 Start", "P1 Up", "P1 Down", "P1 Left", "P1 Right" };
     private byte held;
+
+    public CartridgeProbe(byte initialButtons = 0)
+    {
+        held = initialButtons;
+    }
+
     public ControllerDefinition Definition { get; private set; }
 
     public static void Main(string[] args)

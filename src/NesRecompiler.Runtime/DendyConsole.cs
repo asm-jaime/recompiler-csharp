@@ -107,6 +107,16 @@ public sealed partial class DendyConsole : IConsoleBus
         return openBus;
     }
 
+    internal byte ReadDuringSampleHalt(ushort address)
+    {
+        if (address is Ports.ControllerOne or Ports.ControllerTwo)
+        {
+            Clock();
+            return openBus;
+        }
+        return Read(address);
+    }
+
     public byte Read(ushort address)
     {
         Clock();

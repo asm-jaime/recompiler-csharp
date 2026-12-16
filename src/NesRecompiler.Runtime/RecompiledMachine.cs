@@ -310,11 +310,10 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
         }
         if (console is DendyConsole { Delta.Ready: true } system)
         {
-            ReadBus(address);
-            ReadBus(address);
-            if ((system.Cycles & 1) != 0)
+            var haltCycles = 2 + (int)(system.Cycles & 1);
+            for (var cycle = 0; cycle < haltCycles; cycle++)
             {
-                ReadBus(address);
+                Record(BusAccessKind.Read, address, system.ReadDuringSampleHalt(address));
             }
             FetchSample(system);
         }
