@@ -36,12 +36,12 @@ Next work, in order
   1. Inspect the 164 remaining transfers outside PRG, including $0650 and
      $7EBF. Check the two AxROM writes and $401F in fresh synthetic probes.
      Keep the 168 unmapped write warnings visible while verifying wiring.
-     See scan-63a07c6 for the latest reports and clean8 for the five pilots.
+     See scan-54597ca for the latest reports and clean9 for the five pilots.
      Trace the audio-1 scanline 191 difference and test in-game save/load
      with XDG_DATA_HOME set to a fresh private directory.
   2. For the banked case trace the first stack difference on frame 931 and
      the first scanline after late mask writes at frames 3560 and 3566.
-     For the pilot lift movement and fuel updates. Compare PCM and exercise
+     For the pilot lift fuel and turn selection. Compare PCM and exercise
      reset and progression. Use the latest private evidence by revision.
   3. Automate the evidence checks and resume queue by image, compiler revision
      and script. Report the first failure per stage and next action. Work through
@@ -362,3 +362,33 @@ RAM audio and fifth standalone build, 2026-12-17
   created a new battery file, moved to private initial-launch.sav. Isolated
   save-check.py preserved a marker across two 8 KiB file replacements.
   No in-game save/load, soft reset or recovered gameplay proof here yet.
+
+Movement rules, 2026-12-17
+  54597ca first failed on the missing WordSum.Add. Covered seven exits,
+  alias rejection, overflow, carry and changes to the high operand. 503 tests
+  and 35 independent probes passed. See scan-54597ca. Main scan stopped at
+  2,573 rows. Replayed the remaining 59 on private copies. Reconciled all
+  2,343 paths and SHA-256 identities and 291 other files. No status or error
+  change from 63a07c6. Twenty-four evidence records, five current. No full
+  verification. diagnose/second.jsonl reproduced all 171 runtime failures.
+  Transfers outside PRG now split into 139 internal, 16 PRG RAM, nine other.
+  For audio-1 subtract FirstFrameCycles before converting to picture dots.
+  The second $2006 write is at line 190 dot 331. $8001 changes at 191 dot 11.
+
+  Under artifacts/nes-proof see batch9.sh, prepare8.py and stages9.py.
+  All five clean9/stages.json document two external 6,000-frame runs and
+  159, 293, 134, 139 and 215 matching C# files respectively. All five
+  recordings and coverage reproduced, play9 launchers ran under Xvfb.
+  Reviewed early, middle and late frames. Repeated banked drive9, local-1
+  rotation9 and write-1 edit9. Independent differences unchanged.
+
+  Pilot identified three in-place updates at $C4D0, $C4DD and $C4EA. Each
+  ran 2,238 times over 6,000 frames. A fourth at $CB23 ran 82 times and
+  remains unnamed. With feedback, five bindings span 13,497 instructions
+  including adapter in three of 63 routines during discovery. Not full
+  routine recovery. See pilot/experiment9/prediction.txt and result.json.
+  Each sum tested on every starting value and ten increments without NES.
+  Added 16 to vertical steps of size 15 on a private copy. RAM diverged
+  at 306 and pixels at 307. At 310 Y changed from 123 to 128 as predicted.
+  X stayed 176, horizontal position and step progress unchanged. No-turn
+  control identical through frame 400, rollback exact over 6,000 frames.

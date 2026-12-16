@@ -37,6 +37,11 @@ What to change
   access order, byte wrap and interruption points. See decisions.tsv for
   operand and destination mappings. Check --coverage for actual calls.
 
+  WordSumRecovery recognizes a pair of adjacent zero-page bytes updated by
+  adding another disjoint pair, low byte first. WordSum.Add returns the full
+  sum. The adapter retains separate stores, carry and instruction exits.
+  Inspect --coverage for interrupted updates or a changed high byte.
+
   Work from decoded instructions and traces in src/NesRecompiler/ and the
   analysis passes in src/Recompiler.Core/. Preserve CPU addresses and physical
   bank offsets. Fix the generator so the next clean build repeats the result.
