@@ -6,6 +6,71 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void copied_indirect_exit_should_read_the_live_internal_pointer_with_page_wrap()
+    {
+        // Arrange
+        var cartridge = PatchedCopy("A9216CFF02", "A9508DFF02A9808D00024C4003");
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+
+        // Assert
+        Assert.That(files["ram-jumps.tsv"], Does.Contain("0342\t8050\t00050\t1"));
+        foreach (var program in new[] { trace, generated })
+        {
+            var console = AtCopiedEntry(cartridge, program);
+            program.Step(console.Cpu);
+            console.Write(0x02FF, 0x54);
+            var reads = new List<ushort>();
+            console.Cpu.BusAccessed += access => reads.Add(access.Address);
+            program.Step(console.Cpu);
+            Assert.That(reads, Is.EqualTo(new ushort[] { 0x0342, 0x0343, 0x0344, 0x02FF, 0x0200 }));
+            Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x8054));
+            var invalid = AtCopiedEntry(cartridge, program);
+            program.Step(invalid.Cpu);
+            invalid.Write(0x0200, 0x20);
+            var cycles = invalid.Cycles;
+            Assert.That(() => program.Step(invalid.Cpu), Throws.InvalidOperationException.With.Message.Contains("$0342"));
+            Assert.That(invalid.Cycles, Is.EqualTo(cycles));
+        }
+    }
+
+    [Test]
+    public void patched_copy_should_call_only_the_observed_prg_target_of_a_placeholder_and_return_to_ram()
+    {
+        // Arrange
+        var cartridge = PatchedCopy("A910200000852260", "A9508D4303A9808D44032040034C5480", "A97760EA4C5480");
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+
+        // Assert
+        Assert.That(files["ram-patches.tsv"], Does.Contain("0342\t00042\t0000\t8050\t0340\tPRG"));
+        foreach (var program in new[] { trace, generated })
+        {
+            var console = DendyConsole.PowerOn(cartridge);
+            console.RunFrame(program);
+            Assert.That(console.Peek(0x22), Is.EqualTo(0x77));
+            Assert.That(console.Cpu.State.StackPointer, Is.EqualTo(0xFD));
+        }
+        var modified = AtCopiedEntry(cartridge, generated);
+        modified.Write(0x0343, 0x51);
+        var cycles = modified.Cycles;
+        Assert.That(() => generated.Step(modified.Cpu), Throws.InvalidOperationException.With.Message.Contains("$0340"));
+        Assert.That(modified.Cycles, Is.EqualTo(cycles));
+    }
+
+    [Test]
     public void patched_copy_should_share_one_mapped_body_across_observed_operands_and_recheck_each_step()
     {
         // Arrange

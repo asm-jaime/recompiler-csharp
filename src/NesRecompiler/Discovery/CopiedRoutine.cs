@@ -30,6 +30,7 @@ public sealed class CopiedRoutine(ushort start, string region, ReadOnlyMemory<by
             patches?.LastOrDefault(item => item.Original.Operation == Operation.JumpAbsolute) is { } jump
             => $"_Video_Jump_{jump.Replacement:X4}",
         _ when videoLoads is { Length: > 0 } => "_Video",
+        _ when region == "WRAM" => $"_Reader_{bytes.Span[1]:X2}",
         { Count: > 0 } => "_Patch_" + Convert.ToHexString(SHA256.HashData(bytes.Span)),
         _ => ""
     };
@@ -106,7 +107,7 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
         var copy = pc switch
         {
             >= 0x6000 and < 0x8000 when known is null ||
-                known.Any(entry => entry.Start == pc && entry.VideoLoads.IsEmpty) => CartridgeTransfer(machine, pc),
+                known.Any(entry => entry.Start == pc && entry.VideoLoads.IsEmpty) => CartridgeRoutine(machine, pc),
             < 0x2000 when known is null => InternalCopy(machine, pc) ?? InternalVideoTransfer(machine, pc),
             < 0x2000 when !known.Any(entry => entry.Region == "RAM") => InternalCopy(machine, pc),
             _ => null
@@ -124,6 +125,23 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
             }
         }
         return copy;
+    }
+
+    private CopiedRoutine? CartridgeRoutine(RecompiledMachine machine, ushort pc)
+    {
+        var ram = machine.VideoBytesFrom(pc);
+        if (ram is not [0xB1, _, 0x60, ..])
+        {
+            return CartridgeTransfer(machine, pc);
+        }
+        var bytes = ram[..3].ToArray();
+        var exit = (ushort)(pc + 2);
+        var instructions = new Dictionary<ushort, Instruction>
+        {
+            [pc] = decoder.DecodeCopy(pc, 0, bytes)!,
+            [exit] = decoder.DecodeCopy(exit, 2, bytes)!
+        };
+        return new CopiedRoutine(pc, "WRAM", bytes, instructions);
     }
 
     private CopiedRoutine? InternalCopy(RecompiledMachine machine, ushort pc)
@@ -243,7 +261,7 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
             }
             if (decoder.DecodeCopy(pc, offset + position, source) is not { } code ||
                 code.Operation == Operation.Break ||
-                code.Operation == Operation.JumpIndirect && code.Operand < 0x8000 ||
+                code.Operation == Operation.JumpIndirect && code.Operand is >= 0x2000 and < 0x8000 ||
                 code.Operation is Operation.JumpToSubroutine or Operation.JumpAbsolute && code.Operand is >= 0x2000 and < 0x8000)
             {
                 return 0;

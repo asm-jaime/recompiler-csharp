@@ -312,7 +312,7 @@ public sealed class ProjectSource
                         var low = pc - template.Start + 1;
                         operand = instruction.Mode switch
                         {
-                            AddressMode.Immediate => $"match.Bytes[{low}]",
+                            AddressMode.Immediate or AddressMode.IndirectIndexed => $"match.Bytes[{low}]",
                             _ => $"(ushort)(match.Bytes[{low}] | match.Bytes[{low + 1}] << 8)"
                         };
                     }

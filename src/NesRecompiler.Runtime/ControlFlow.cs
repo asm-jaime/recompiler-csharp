@@ -17,7 +17,7 @@ public sealed partial class RecompiledMachine
         };
     }
 
-    public bool MatchesCopy(ushort address, ReadOnlySpan<byte> bytes) => InternalRamFrom(address).StartsWith(bytes);
+    public bool MatchesCopy(ushort address, ReadOnlySpan<byte> bytes) => VideoBytesFrom(address).StartsWith(bytes);
 
     public void ReportCopy(ushort pc, string match)
     {

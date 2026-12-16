@@ -37,7 +37,8 @@ What to change
   overlapping instructions. Include skipped data in the byte check without
   decoding it. Transfers to other internal RAM spans require separate
   validation at the destination. Keep the timed stack for nested calls.
-  Permit calls to PRG, indirect exits through PRG and a copied self jump.
+  Permit calls to PRG, indirect exits through internal RAM or PRG pointers
+  to mapped PRG and a copied self jump. Recheck the live indirect target.
   The generated Recompiled/Ram.cs checks the entire sequence before each
   timed instruction. ram-code.tsv lists the CPU address, matching offset
   and region, discovery visits and generated line. Identical bytes can
@@ -55,7 +56,8 @@ What to change
   guarded copy followed by observed writes. Retain the last two distinct
   writes per byte. Allow immediate LDA, absolute or indexed LDA relocated
   into RAM, absolute X-indexed LDA retargeted within PRG and direct JMP
-  to PRG from PRG or the next instruction. Use the current PRG mapping
+  to PRG from PRG or the next instruction. A JSR with original operand
+  $0000 can be patched to an observed PRG target. Use the current PRG mapping
   for indexed reads, including the extra read on a page crossing. Keep
   opcode, branch, store and skipped data bytes exact. The full patched
   span gets a SHA-256 variant. Copies with the same source, destination,
@@ -64,6 +66,12 @@ What to change
   step. Operand values come from the matched copy. ram-patches.tsv
   records original and replacement operands with template offsets. Join
   ram-code.tsv and ram-traces.tsv by variant as well as location.
+
+  In readable cartridge RAM, recognize LDA (zero page),Y followed by
+  RTS. Emit one _Reader variant per observed zero-page operand. WRAM
+  offsets in ram-code.tsv are relative to the entry. Recheck all three
+  bytes before both instructions. Preserve live zero-page pointer wrap,
+  page-crossing reads and the timed return. Count these as RAM copies.
 
   The _Video variant treats selected immediate operands as live
   graphics input. For a verified patched internal copy, require an

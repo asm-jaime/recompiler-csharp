@@ -5,9 +5,9 @@ namespace NesRecompiler.Discovery;
 
 public sealed partial class CopyDiscovery
 {
-    public IEnumerable<Instruction> VideoOperations()
+    public IEnumerable<Instruction> RamOperations()
     {
-        foreach (var opcode in new byte[] { 0xA9, 0xA2, 0xA0, 0xA5, 0xAD, 0x8D, 0x8E, 0x8C, 0x60 })
+        foreach (var opcode in new byte[] { 0xA9, 0xA2, 0xA0, 0xA5, 0xAD, 0x8D, 0x8E, 0x8C, 0x60, 0xB1 })
         {
             yield return decoder.DecodeCopy(0, 0, new byte[] { opcode, 0, 0 })!;
         }

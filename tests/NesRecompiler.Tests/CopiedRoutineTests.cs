@@ -6,6 +6,62 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void cartridge_ram_reader_should_guard_observed_zero_page_pointers_and_preserve_indexed_bus_reads()
+    {
+        // Arrange
+        var image = new NromImage(2);
+        image.Bytes[6] = 0x10;
+        image.Bytes[16 + 0x7FFD] = 0x80;
+        Convert.FromHexString("A9B18DFD7FA9FF8DFE7FA9608DFF7FA9FF85FFA9018500A9048510A9008511" +
+            "A9768D0002A9668505A00120FD7F8521A9108DFE7F20FD7F85224C3980").CopyTo(image.Bytes, 16);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+
+        // Assert
+        Assert.That(files["ram-code.tsv"].Split(Environment.NewLine).Count(row => row.StartsWith("7FFD\t")), Is.EqualTo(2));
+        Assert.That(files.ContainsKey("ram-video.tsv"), Is.False);
+        foreach (var program in new[] { trace, generated })
+        {
+            var console = DendyConsole.PowerOn(cartridge);
+            for (var step = 0; step < 20; step++)
+            {
+                program.Step(console.Cpu);
+            }
+            Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x7FFD));
+            var reads = new List<ushort>();
+            console.Cpu.BusAccessed += access => reads.Add(access.Address);
+            program.Step(console.Cpu);
+            Assert.That(reads, Is.EqualTo(new ushort[] { 0x7FFD, 0x7FFE, 0x00FF, 0x0000, 0x0100, 0x0200 }));
+            Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x7FFF));
+            console.Write(0x7FFD, 0xEA);
+            var cycles = console.Cycles;
+            Assert.That(() => program.Step(console.Cpu), Throws.InvalidOperationException.With.Message.Contains("$7FFF"));
+            Assert.That(console.Cycles, Is.EqualTo(cycles));
+            console.Write(0x7FFD, 0xB1);
+            console.RunFrame(program);
+            Assert.That(console.Peek(0x21), Is.EqualTo(0x76));
+            Assert.That(console.Peek(0x22), Is.EqualTo(0x66));
+            Assert.That(console.Cpu.State.StackPointer, Is.EqualTo(0xFD));
+        }
+        var unknown = DendyConsole.PowerOn(cartridge);
+        for (var step = 0; step < 20; step++)
+        {
+            generated.Step(unknown.Cpu);
+        }
+        unknown.Write(0x7FFE, 0x0F);
+        var before = unknown.Cycles;
+        Assert.That(() => generated.Step(unknown.Cpu), Throws.InvalidOperationException.With.Message.Contains("$7FFD"));
+        Assert.That(unknown.Cycles, Is.EqualTo(before));
+    }
+
+    [Test]
     public void supplemental_ram_trace_should_compile_two_controller_selected_copies_without_changing_primary_visits()
     {
         // Arrange

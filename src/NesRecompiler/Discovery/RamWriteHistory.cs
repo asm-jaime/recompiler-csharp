@@ -185,6 +185,7 @@ internal sealed class RamWriteHistory
     private bool Allowed(Instruction code, ushort operand) => code.Opcode switch
     {
         0xA9 => true,
+        0x20 when code.Operand == 0 => operand >= 0x8000,
         0xBD when code.Operand >= 0x8000 && operand >= 0x8000 => true,
         0xAD or 0xBD or 0xB9 => operand < 0x2000 && (code.Operand >> 8 == operand >> 8 ||
             code.Operand >= 0x8000 && (byte)operand == (byte)code.Operand),

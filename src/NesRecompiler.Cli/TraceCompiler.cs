@@ -17,7 +17,7 @@ internal sealed class TraceCompiler
         AssemblyLoadContext? context = null)
     {
         var copies = new CopyDiscovery(cartridge);
-        var operations = instructions.Concat(copies.CharacterOperations()).Concat(copies.VideoOperations())
+        var operations = instructions.Concat(copies.CharacterOperations()).Concat(copies.RamOperations())
             .DistinctBy(instruction => instruction.Opcode)
             .OrderBy(i => i.Opcode).ToArray();
         var declarations = operations.Select(instruction =>
