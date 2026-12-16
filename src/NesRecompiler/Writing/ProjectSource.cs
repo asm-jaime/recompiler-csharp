@@ -251,28 +251,66 @@ public sealed class ProjectSource
             .OrderBy(copy => copy.Start).ThenBy(copy => copy.Region, StringComparer.Ordinal)
             .ThenBy(copy => copy.Instructions[copy.Start].ProgramOffset).ThenBy(copy => copy.Variant, StringComparer.Ordinal);
         var header = PartialHeader.Count(character => character == '\n') + 1;
-        foreach (var copy in routines)
+        var groups = routines.GroupBy(copy => (copy.Start, copy.Region, copy.Instructions[copy.Start].ProgramOffset, copy.Bytes.Length)).ToArray();
+        if (groups.Any(group => group.Count() > 1))
         {
-            var guard = $"Matches_{copy.Start:X4}_{copy.Region}_{copy.Instructions[copy.Start].ProgramOffset:X5}{copy.Variant}";
-            foreach (var patch in copy.Patches)
+            guards.Add(CopyVariants);
+        }
+        foreach (var group in groups)
+        {
+            var copies = group.ToArray();
+            var template = copies[0];
+            var guard = $"Matches_{template.Start:X4}_{template.Region}_{group.Key.ProgramOffset:X5}";
+            var condition = $"{guard}{template.Variant}(machine)";
+            if (copies.Length == 1)
             {
-                var code = patch.Original;
-                patches.Add($"{code.Address:X4}\t{code.ProgramOffset:X5}\t{code.Operand:X4}\t{patch.Replacement:X4}\t{copy.Start:X4}\t{copy.Region}\t{copy.Variant}");
+                var bytes = string.Join(", ", template.Bytes.ToArray().Select(value => $"0x{value:X2}"));
+                guards.Add($"    private bool {guard}{template.Variant}(RecompiledMachine machine) => machine.MatchesCopy(0x{template.Start:X4}, [{bytes}]);");
             }
-            var bytes = string.Join(", ", copy.Bytes.ToArray().Select(value => $"0x{value:X2}"));
-            guards.Add($"    private bool {guard}(RecompiledMachine machine) => machine.MatchesCopy(0x{copy.Start:X4}, [{bytes}]);");
-            foreach (var (pc, instruction) in copy.Instructions)
+            else
             {
-                lines.Add($"            case 0x{pc:X4} when {guard}(machine):");
+                guard += $"_{group.Key.Length}";
+                condition = $"{guard}.Find(machine) is {{ }} match";
+                WriteVariants(guards, guard, copies);
+            }
+            foreach (var copy in copies)
+            {
+                foreach (var patch in copy.Patches)
+                {
+                    var code = patch.Original;
+                    patches.Add($"{code.Address:X4}\t{code.ProgramOffset:X5}\t{code.Operand:X4}\t{patch.Replacement:X4}\t{copy.Start:X4}\t{copy.Region}\t{copy.Variant}");
+                }
+            }
+            foreach (var (pc, instruction) in template.Instructions)
+            {
+                lines.Add($"            case 0x{pc:X4} when {condition}:");
+                string? operand = null;
+                var name = $"\"{template.Names[pc]}\"";
+                if (copies.Length > 1)
+                {
+                    name = $"\"RAM_{pc:X4}_Match_{template.Region}_{instruction.ProgramOffset:X5}\" + match.Variant";
+                    if (copies.Any(copy => copy.Instructions[pc].Operand != instruction.Operand))
+                    {
+                        var low = pc - template.Start + 1;
+                        operand = instruction.Mode switch
+                        {
+                            AddressMode.Immediate => $"match.Bytes[{low}]",
+                            _ => $"(ushort)(match.Bytes[{low}] | match.Bytes[{low + 1}] << 8)"
+                        };
+                    }
+                }
                 var operation = instruction.Operation switch
                 {
                     Operation.JumpIndirect => "machine.JumpThroughRam();",
-                    _ => operations.Write(instruction)
+                    _ => operations.Write(instruction, operand)
                 };
                 lines.Add($"                {operation}");
-                var visits = map.RamCode.GetValueOrDefault((copy, pc));
-                rows.Add($"{pc:X4}\t{instruction.ProgramOffset:X5}\t{instruction.Operation}\t{copy.Start:X4}\t{visits}\t{copy.Region}\tRecompiled/Ram.cs:{header + lines.Count}{Variant(copy.Variant)}");
-                lines.Add($"                machine.ReportCopy(0x{pc:X4}, \"{copy.Names[pc]}\");");
+                foreach (var copy in copies)
+                {
+                    var visits = map.RamCode.GetValueOrDefault((copy, pc));
+                    rows.Add($"{pc:X4}\t{instruction.ProgramOffset:X5}\t{instruction.Operation}\t{copy.Start:X4}\t{visits}\t{copy.Region}\tRecompiled/Ram.cs:{header + lines.Count}{Variant(copy.Variant)}");
+                }
+                lines.Add($"                machine.ReportCopy(0x{pc:X4}, {name});");
                 lines.Add("                return;");
             }
         }
@@ -298,6 +336,47 @@ public sealed class ProjectSource
             files["ram-traces.tsv"] = string.Join(Environment.NewLine, traces);
         }
     }
+
+    private void WriteVariants(List<string> guards, string guard, CopiedRoutine[] copies)
+    {
+        var template = copies[0];
+        guards.Add($"    private readonly CopyVariants {guard} = new(0x{template.Start:X4}, [");
+        foreach (var copy in copies)
+        {
+            if (copy.Instructions.Count != template.Instructions.Count || template.Instructions.Any(item =>
+                !copy.Instructions.TryGetValue(item.Key, out var code) || item.Value != (code with { Operand = item.Value.Operand })))
+            {
+                throw new InvalidOperationException($"Inconsistent instruction layout for {guard}.");
+            }
+            guards.Add($"        (\"{copy.Variant}\", System.Convert.FromHexString(\"{Convert.ToHexString(copy.Bytes.Span)}\")),");
+        }
+        guards.Add("    ]);");
+    }
+
+    private const string CopyVariants = """
+            private sealed class CopyVariants(ushort start, (string Variant, byte[] Bytes)[] copies)
+            {
+                private int previous;
+
+                public (string Variant, byte[] Bytes)? Find(RecompiledMachine machine)
+                {
+                    var candidate = copies[previous];
+                    if (machine.MatchesCopy(start, candidate.Bytes))
+                    {
+                        return candidate;
+                    }
+                    for (var index = 0; index < copies.Length; index++)
+                    {
+                        if (machine.MatchesCopy(start, copies[index].Bytes))
+                        {
+                            previous = index;
+                            return copies[index];
+                        }
+                    }
+                    return null;
+                }
+            }
+        """;
 
     private const string PartialHeader = """
         using NesRecompiler.Runtime;

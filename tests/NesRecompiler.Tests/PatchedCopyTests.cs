@@ -6,6 +6,53 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void patched_copy_should_share_one_mapped_body_across_observed_operands_and_recheck_each_step()
+    {
+        // Arrange
+        var cartridge = PatchedCopy("A900852160", "A2308E4103204003CAD0F74C5080");
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var loads = files["ram-code.tsv"].Split(Environment.NewLine)
+            .Where(row => row.StartsWith("0340\t")).Select(row => row.Split('\t')).ToArray();
+
+        // Assert
+        Assert.That(loads, Has.Length.EqualTo(48));
+        Assert.That(loads.Select(row => row[6]).Distinct().Count(), Is.EqualTo(1));
+        var generated = CompileGameSources(files);
+        var console = DendyConsole.PowerOn(cartridge);
+        var visits = new List<string>();
+        var writes = new List<byte>();
+        console.Cpu.RuleCompleted += visit =>
+        {
+            if (visit.Pc == 0x0340)
+            {
+                visits.Add(visit.Rule);
+            }
+        };
+        console.Cpu.BusAccessed += access =>
+        {
+            if (access is { Address: 0x21, Kind: BusAccessKind.Write })
+            {
+                writes.Add(access.Value);
+            }
+        };
+        console.RunFrame(generated);
+        Assert.That(writes, Is.EqualTo(Enumerable.Range(1, 48).Reverse().Select(value => (byte)value)));
+        Assert.That(visits, Is.EquivalentTo(loads.Select(row => "RAM_0340_Match_PRG_00040" + row[7])));
+        var interrupted = AtCopiedEntry(cartridge, generated);
+        generated.Step(interrupted.Cpu);
+        interrupted.Write(0x341, 0xFF);
+        var cycles = interrupted.Cycles;
+        Assert.That(() => generated.Step(interrupted.Cpu), Throws.InvalidOperationException.With.Message.Contains("$0342"));
+        Assert.That(interrupted.Cycles, Is.EqualTo(cycles));
+    }
+
+    [Test]
     public void patched_copy_should_validate_many_edits_against_the_body_already_executed_on_this_boot()
     {
         // Arrange

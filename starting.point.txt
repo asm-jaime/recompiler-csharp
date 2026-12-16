@@ -56,8 +56,11 @@ What to change
   writes per byte. Allow immediate LDA, absolute or indexed LDA relocated
   into RAM and direct JMP to PRG from PRG or the next instruction. Keep
   opcode, branch, store and skipped data bytes exact. The full patched
-  span gets a separate guard and SHA-256 variant. ram-patches.tsv records
-  original and replacement operands with their template offsets. Join
+  span gets a SHA-256 variant. Copies with the same source, destination,
+  length and instruction layout share generated code. Even a cached
+  match must pass a byte comparison over the whole span before each
+  step. Operand values come from the matched copy. ram-patches.tsv
+  records original and replacement operands with template offsets. Join
   ram-code.tsv and ram-traces.tsv by variant as well as location. An
   unseen version still requires discovery. These paths remain timed.
 
