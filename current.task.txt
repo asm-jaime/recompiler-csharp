@@ -33,12 +33,11 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-f63bf3f, ram19, clean16 through clean18, clean20 and ram16.
-     Start with the 87 transfers in diagnostic.jsonl and groups.txt.
-     Check repeated writes to $2007 in cartridge RAM at $7F22 and
-     $7E82. See ram19/7F22 and 7E82. Investigate the dynamic $2006
-     and $2007 data in patch-3 and 4 so unseen controls can continue
-     safely through $040F. Keep complete guards on other copies.
+  1. See scan-9ca1920, ram23, video21, clean21, clean22, ram19 and ram16.
+     Start with the 85 transfers in diagnostic.jsonl and groups.txt.
+     Check the unrolled $2007 stores at $0580 and the MMC1 transfers
+     at $7194 and $784C. Keep complete guards on other copies.
+     Check video-1 rendering enable and video-2 scanline zero.
      Check board wiring in ram16/4 and 5 before following BRK
      at $0035. Reproduce the mid-line enable of rendering in patch-3
      on a synthetic fixture and check the first difference on frame 3.
@@ -886,3 +885,70 @@ Shared copy instructions, 2026-12-17
   61830583 and 61898059 visits. No pure rule recovery in these two.
   127 evidence records, 29 reproducible images, 25 limited gameplay
   checks passed, four blocked. Fully verified 0 of 2343.
+
+Guarded video transfers, 2026-12-17
+  b1411af compiled live immediate data for cartridge RAM and verified
+  patched copies. Unseen steering passed $040F then stopped at $0563
+  after 551 and 755 frames in patch-3 and 681 and 849 in patch-4.
+  Exit at $0615 changed from $951E to $97EC, $9C2B or $9FF8.
+  9ca1920 guards each jump separately and remembers live operands
+  on entry. See video21/red*.log, full.log and full2.log. 548 tests
+  passed. Rebuilt CLI and compatibility runner in Release.
+
+  video-1 and video-2, check21 and clean21. Both previously stopped
+  in cartridge RAM. Both 480-frame pairs finished with no visible
+  response. All RAM matched NesHawk 2.11. Pictures matched 479 and
+  480 frames per run. Only the first pair matched PCM (silence).
+  At 6000 frames all RAM matched, 5999 and 5992 pictures matched.
+  First differences at frame 3 (96,155) and frame 4201 (8,0).
+  $C616 at PRG $1C616 wrote $1E to $2001 at cycle 82893. In
+  video21/pixel2 the independent rerun matched the first 4201
+  reference frames. 111 differences on row 0 at frame 4201. See
+  $C6CA and $C766 at PRG $1C6CA and $1C766 writing $18 to $2001
+  at 148942895 and $89 to $2000 at 148943091. All eight differing
+  pictures confined to rows 0 or 224. First selected event differences
+  at $2004 one cycle late, 98439 vs 98440 and 98431 vs 98432.
+  PCM first differs at frames 1280 and 27.
+
+  See plan.txt and clean21/controls.json. Right on frame 1801 changed
+  the picture by 1803. At 1845 $0253 was 77 vs 44, counters unchanged.
+  A on 3520 changed $0200 to 48 vs 112 at 3540, lives unchanged.
+  Both 3800-frame jump runs matched every RAM frame and picture.
+  Inspected 480, 3000 and 6000. First image passed the intro and
+  reached a lower platform. Second progressed from title and dialogue
+  to the first level. 375830 and 384280 RAM video instruction visits.
+  55853322 and 54950768 PRG fallback visits.
+
+  patch-3 and patch-4 clean22. First and idle recordings identical to
+  clean20 and clean21. Preserved interrupted patch-3 clean21 repeat.
+  All 6000 RAM frames matched independent again. 1039 and 1161
+  pictures matched. DMA and PCM still differ. Held-out controls now
+  finish with exact RAM. Up at 490 changes the picture and $0200
+  is 7 vs 4 at 540. Second image stayed paused in first pair.
+  Start at 510 then Up at 610 changes the picture at 611 and $0200
+  is 21 vs 11 at 660. Score unchanged. See controls.json. Original
+  525 and 534 frame bounded pairs unchanged and both 550 frame steer
+  runs now finish with exact RAM. See video21/extra22.py. RAM rows
+  down to 727 and 761. 484192 and 470376 video visits. Unchanged
+  PRG fallback counts. No pure rule recovery in these four images.
+
+  Four new paired external generations and builds matched C#, TSV,
+  coverage and all five recording files. See video21/proof.py,
+  clean21 and clean22 stages.json. Resumed video-2 second generation
+  after interruption using the same CLI and verified inputs. Launched
+  all four for 120 frames under Xvfb with dummy audio. Reset, later
+  progression, save/load where applicable and rule proofs pending.
+  29 prior projects matched regenerated C# and maps in match22.
+
+  scan-9ca1920, refresh22.py. Both complete scans identical, 2343
+  verified images, 291 other files, no path or digest changes. 843
+  rejected, 1500 compiled, 1450 boot, 1410 both runs, 963 visible
+  responses. 175 write warnings. Reran all 87 transfers, 85 remain.
+  461 pending slots. 131 evidence records, 31 reproducible images,
+  27 limited gameplay checks passed, four blocked. Fully verified 0.
+
+  ram23/probes.py. Independent calls $A163 at PRG $08163 to $0580
+  at 129213, 32 stores then RTS at $05E0. $D6D1 at PRG $1D6D1
+  to $7194 at 488514, mixed register stores then RTS at $772F.
+  $C328 at PRG $3C328 to $784C at 949528, zero-page address loads
+  then 64 data loads and stores, RTS at $79D6.
