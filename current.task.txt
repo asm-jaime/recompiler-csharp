@@ -36,12 +36,12 @@ Next work, in order
   1. Inspect the 164 remaining transfers outside PRG, including $0650 and
      $7EBF. Check the two AxROM writes and $401F in fresh synthetic probes.
      Keep the 168 unmapped write warnings visible while verifying wiring.
-     See scan-54597ca for the latest reports and clean9 for the five pilots.
+     See scan-5d9ea63 for the latest reports and clean10 for the five pilots.
      Trace the audio-1 scanline 191 difference and test in-game save/load
      with XDG_DATA_HOME set to a fresh private directory.
   2. For the banked case trace the first stack difference on frame 931 and
      the first scanline after late mask writes at frames 3560 and 3566.
-     For the pilot lift fuel and turn selection. Compare PCM and exercise
+     For the pilot lift turn selection and low fuel checks. Compare PCM and exercise
      reset and progression. Use the latest private evidence by revision.
   3. Automate the evidence checks and resume queue by image, compiler revision
      and script. Report the first failure per stage and next action. Work through
@@ -392,3 +392,24 @@ Movement rules, 2026-12-17
   at 306 and pixels at 307. At 310 Y changed from 123 to 128 as predicted.
   X stayed 176, horizontal position and step progress unchanged. No-turn
   control identical through frame 400, rollback exact over 6,000 frames.
+
+Fuel rule, 2026-12-17
+  5d9ea63 failed first on missing Spend.Remaining and missing source paths
+  for WordSum in the rule guide. Checked 45 resume cases including borrow,
+  clamping and a nonzero replacement for the skipped floor. 506 tests and
+  35 independent probes passed. scan-5d9ea63 resumed the last 36 files from
+  copies after 2,596 main rows. refresh10.py verified no status, path, hash
+  or error changes. 29 records across revisions. Five current, none complete.
+
+  Pilot, banked, local-1, write-1 and audio-1 clean10 each repeated two
+  external builds with 162, 294, 135, 140 and 216 matching C# sources.
+  Coverage and five outputs matched across 6,000 frames in each case.
+  Inspected frames and launched all play10 copies. Repeated experiment10,
+  drive10, rotation10 and edit10. Independent differences unchanged.
+  See pilot/fuel10. Tested all 65,536 value and cost pairs without NES.
+  Changed a single fuel charge at 200 units. Frame 302 stored 167 instead
+  of 199 as predicted. Pixels first differed at 303. At 320 all 32 differing
+  pixels lay within the gauge. Position and progress unchanged. Pausing at
+  280 held fuel at 210. Control exact for 400 frames and rollback for 6,000.
+  ConsumeFuel ran 1,116 times. Six bindings now cover 14,889 traced
+  instructions including adapters in four of 63 routines. Most logic timed.

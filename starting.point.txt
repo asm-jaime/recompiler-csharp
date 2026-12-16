@@ -42,6 +42,11 @@ What to change
   sum. The adapter retains separate stores, carry and instruction exits.
   Inspect --coverage for interrupted updates or a changed high byte.
 
+  SpendRecovery follows a saved previous value, subtraction with carry set,
+  conditional zero floor and store back to the same field. Spend.Remaining
+  takes a value and cost. Check the decoded floor even on traces that never
+  underflow. The adapter preserves borrow, branch timing and the saved value.
+
   Work from decoded instructions and traces in src/NesRecompiler/ and the
   analysis passes in src/Recompiler.Core/. Preserve CPU addresses and physical
   bank offsets. Fix the generator so the next clean build repeats the result.
