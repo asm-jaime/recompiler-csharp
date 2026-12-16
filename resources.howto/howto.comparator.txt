@@ -11,7 +11,7 @@ Run the independent Dendy check
 
   Use the extracted Linux x64 release and Mono with mcs and .NET 4.7.2 references.
   The script checks the core DLL hash and builds in a temporary directory. It exercises
-  thirty-five fresh cores. Three check the NROM marker and fixtures/dendy-nrom.txt.
+  forty-nine fresh cores. Three check the NROM marker and fixtures/dendy-nrom.txt.
   A fourth checks the SEI dummy read and the following JMP fetch. A fifth compares
   CLD, LDA immediate and STA absolute against fixtures/dendy-sta-cld.txt. The write
   uses CPU address $1802 and must reach internal RAM byte $0002.
@@ -54,6 +54,12 @@ Run the independent Dendy check
   marker. This covers standard profiles only. Preserve the submapper 5
   register at $5000. FCEUX includes special KT-008 handling in MMC3 and
   different expansion decoding on ANROM. Keep uncertain boards open.
+  Fourteen probes store $03 at cycle 13. NROM covers $4018 through
+  $401F. AxROM probes $4020, $480D, $4FFF, $5000, $5FFF and $8000.
+  The read at 17 returns the high byte of the address except at $8000
+  where ROM holds $FF. At 24 the $A000 marker changes from $2A to
+  $2D only on the $8000 control. The bus trace in these probes includes
+  expansion accesses omitted from the full game recorder.
   One probe calls the same mirrored RAM routine at $0B40 twice. At cycle
   43 it stores $37 to $400C. After changing the operand, at 67 it stores
   $97 to $4008. Returns finish at 49 and 73. Check the $8023 fetch at 74.

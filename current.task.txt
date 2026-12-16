@@ -34,9 +34,11 @@ Scope and starting evidence
 
 Next work, in order
   1. Inspect the 164 remaining transfers outside PRG, including $0650 and
-     $7EBF. Check the two AxROM writes and $401F in fresh synthetic probes.
-     Keep the 168 unmapped write warnings visible while verifying wiring.
-     See scan-5d9ea63 for the latest reports and clean10 for the five pilots.
+     $7EBF. Seven internal RAM entries use indirect JMP. Check actual pointers
+     and destinations before extending the guarded jump path. Verify keyboard
+     input on ports-1 and ports-2. Trace repeated $4017 reads on all three.
+     Keep the 170 unmapped write warnings visible while verifying wiring.
+     See scan-3428b5f for the latest reports and clean11 for the eight cases.
      Trace the audio-1 scanline 191 difference and test in-game save/load
      with XDG_DATA_HOME set to a fresh private directory.
   2. For the banked case trace the first stack difference on frame 931 and
@@ -413,3 +415,43 @@ Fuel rule, 2026-12-17
   280 held fuel at 210. Control exact for 400 frames and rollback for 6,000.
   ConsumeFuel ran 1,116 times. Six bindings now cover 14,889 traced
   instructions including adapters in four of 63 routines. Most logic timed.
+
+Unused ports and three more builds, 2026-12-17
+  3428b5f first failed at $4018 and $4020. Dendy reports unused I/O and
+  standard AxROM expansion writes while preserving bus value and timing.
+  508 tests and 49 independent probes passed. See howto.comparator.txt.
+  Full scan and refresh10.py verified 2,343 unchanged paths and digests and
+  291 other files. Three more short replay pairs completed and none lost.
+  843 rejected, 1,500 compiled, 1,392 booted (1,358 picture, 34 blank).
+  108 boot failures and 60 replay failures. 164 outside PRG, three JAM,
+  one missing entry. Of 1,332 completed pairs, 908 responded to input
+  and 424 remain unconfirmed. 170 first unmapped write warnings.
+  See private scan-3428b5f/summary.json, differences.jsonl, evidence.jsonl
+  and queue.jsonl. 37 records across revisions. Eight current reproducible
+  builds, six demonstrated gameplay paths, two blocked at keyboard menus.
+  Independent comparison failed on all eight. Fully verified 0 of 2,343.
+
+  Under artifacts/nes-proof, see batch11.sh, prepare10.py, stages11.py,
+  ports.py and ports-stages.py. Clean11 repeated all external builds for
+  pilot, banked, local-1, write-1, audio-1 and ports-1 through ports-3.
+  162, 294, 135, 140, 216, 80, 79 and 149 matching C# files respectively.
+  Coverage and all five outputs matched over 6,000 frames per pair. All
+  play11/command.play.sh launched for 120 frames. Inspected early, middle
+  and late frames. Repeated experiment11, fuel11, rotation11, drive11 and
+  edit11 including earlier controls. Isolate XDG_DATA_HOME during launches.
+  Prior independent differences unchanged. No active edits left in play11.
+
+  The three additional cases previously stopped at $480D twice and $401F.
+  See other-bus/long.sh, controls.sh, compare.sh, left.sh and numbered
+  subdirectories. The private recorder checks AxROM as well as NROM and
+  TxROM. All three match independent RAM and pixels on all 6,000 frames.
+  After known DMA discrepancies, $4017 first reads $41 versus $40 at
+  cycles 242881, 205228 and 20850699. PCM first differs at samples 743,
+  743 and 1200251. The first two menus show function keys. Writes of
+  05, 04, 06 at $4016 and repeated reads of $4017. Gamepad versus idle
+  produces identical RAM and pixels. No keyboard proof.
+
+  For ports-3 see other-bus/3/plan.txt. Left from 1800 through 1829 moved
+  sprite X from 112 to 54 at frame 1830. Y, upper screen and score unchanged.
+  Both withheld and idle paths independently matched RAM and pixels for
+  1,900 frames. No high-level movement rule yet. Check later progression.
