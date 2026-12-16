@@ -208,6 +208,53 @@ public sealed class Mmc3Tests
     }
 
     [Test]
+    public void switching_to_tall_sprites_should_reuse_the_last_visible_scanlines_selected_tiles_for_the_mmc3_irq()
+    {
+        // Arrange
+        var cases = new (byte PreviousControl, byte SpriteByte, long Acknowledged)[]
+        {
+            (0x00, 0xF1, 66935),
+            (0x08, 0xE0, 66935),
+            (0x28, 0xE0, 67049),
+            (0x28, 0xE1, 66935),
+            (0x00, 0x00, 68753)
+        };
+        foreach (var example in cases)
+        {
+            var image = Image();
+            byte[] setup = [0x78, 0xA9, 0x40, 0x8D, 0x17, 0x40, 0xA9, 0, 0x8D, 3, 0x20,
+                0xA2, 0, 0xA9, example.SpriteByte, 0x8D, 4, 0x20, 0xE8, 0xD0, 0xFA,
+                0xA9, example.PreviousControl, 0x8D, 0, 0x20, 0xA9, 8, 0x8D, 1, 0x20,
+                0x2C, 2, 0x20, 0x10, 0xFB, 0x2C, 2, 0x20, 0x10, 0xFB,
+                0xA9, 0x28, 0x8D, 0, 0x20, 0xA9, 0x0F, 0x8D, 0, 0xC0, 0x8D, 1, 0xC0,
+                0x8D, 1, 0xE0, 0x58, 0xEA, 0xEA, 0x4C, 0x3C, 0xE0];
+            setup.CopyTo(image, 16 + 24576);
+            new byte[] { 0x8D, 0, 0xE0, 0x40 }.CopyTo(image, 16 + 24832);
+            image[16 + 32766] = 0;
+            image[16 + 32767] = 0xE1;
+            var cartridge = NromCartridge.FromINes(image);
+            var console = DendyConsole.PowerOn(cartridge);
+            var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+            long acknowledged = 0;
+            console.Cpu.BusAccessed += access =>
+            {
+                if (access is { Address: 0xE000, Kind: BusAccessKind.Write })
+                {
+                    acknowledged = console.Cycles;
+                }
+            };
+
+            // Act
+            console.RunFrame(program);
+            console.RunFrame(program);
+            console.RunFrame(program);
+
+            // Assert
+            Assert.That(acknowledged, Is.EqualTo(example.Acknowledged), example.ToString());
+        }
+    }
+
+    [Test]
     public void tall_sprites_using_only_lower_patterns_should_delay_the_mmc3_irq()
     {
         // Arrange

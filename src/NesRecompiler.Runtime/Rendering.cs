@@ -10,6 +10,12 @@ internal sealed partial class PictureUnit
     private readonly int[] spriteRow = new int[8];
     private int spriteCount;
     private int spriteTables;
+    private int lastVisibleSpriteTables;
+    private int SpriteHeight => (control & 0x20) switch
+    {
+        0 => 8,
+        _ => 16
+    };
 
     private void RenderDot()
     {
@@ -63,6 +69,10 @@ internal sealed partial class PictureUnit
 
     private int SpritePatternTables()
     {
+        if (line == 239)
+        {
+            lastVisibleSpriteTables = SelectedSpriteTables(SpriteHeight);
+        }
         if ((control & 0x20) == 0)
         {
             return (control & 8) switch
@@ -71,16 +81,21 @@ internal sealed partial class PictureUnit
                 _ => 255
             };
         }
-        if (line == 311)
+        if (line is 239 or 311)
         {
-            return spriteTables;
+            return lastVisibleSpriteTables;
         }
+        return SelectedSpriteTables(16);
+    }
+
+    private int SelectedSpriteTables(int height)
+    {
         var upper = 0xFF;
         var slot = 0;
         for (var offset = 0; offset < sprites.Length && slot < 8; offset += 4)
         {
             var row = line - sprites[offset];
-            if (row is >= 0 and < 16)
+            if (row >= 0 && row < height)
             {
                 if ((sprites[offset + 1] & 1) == 0)
                 {
@@ -120,7 +135,7 @@ internal sealed partial class PictureUnit
         {
             return;
         }
-        var height = 8 + ((control >> 2) & 8);
+        var height = SpriteHeight;
         var offset = 0;
         for (; offset < sprites.Length && spriteCount < spriteRow.Length; offset += 4)
         {
