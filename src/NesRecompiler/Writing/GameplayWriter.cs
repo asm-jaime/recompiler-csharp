@@ -35,6 +35,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
         {
             Operations[code] += $" machine.CompleteRule(0x{code.Address:X4}, 0x{code.ProgramOffset:X5}, \"{name}.{member}\");";
         }
+        WriteFeedback(files);
         files["choices.tsv"] = string.Join(Environment.NewLine, samples);
         if (methods.Count == 0)
         {

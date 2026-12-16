@@ -30,6 +30,10 @@ internal sealed partial class GameplayWriter
         {
             return ("Rule", member);
         }
+        if (routineBodies.TryGetValue(code, out var routine))
+        {
+            return ("Adapter", routine);
+        }
         if (Operations.ContainsKey(code))
         {
             return ("Adapter", "Timed rule input");

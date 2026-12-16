@@ -25,7 +25,8 @@ internal sealed partial class GameplayWriter
                 "CanUpdateFromZeroFlag" or "Advance" => "Update",
                 _ => member.Split('.')[0]
             };
-            locations.Add($"        new(0x{code.Address:X4}, 0x{code.ProgramOffset:X5}, \"{name}.{member}\", \"Rules/{name}/{type}.cs\"),");
+            var pc = routineEntries.GetValueOrDefault(code, code.Address);
+            locations.Add($"        new(0x{pc:X4}, 0x{code.ProgramOffset:X5}, \"{name}.{member}\", \"Rules/{name}/{type}.cs\"),");
         }
         files["Recompiled/RuleMap.cs"] = $$"""
             using NesRecompiler.Runtime;
@@ -94,6 +95,14 @@ internal sealed partial class GameplayWriter
                 }
                 guide.Add("    Pass a Button for one probe. Probes gives the frames. A tie or missing result leaves the association open.");
                 guide.Add("    Evidence belongs to the recording. It cannot identify a later occupant or establish ownership.");
+            }
+            if (files.ContainsKey($"{rules}/Feedback.cs"))
+            {
+                guide.Add($"  {rules}/Feedback.cs");
+                guide.Add("    Advance returns the next byte. Implement Adjust in a separate partial class to change it.");
+                guide.Add($"    See {live}/FeedbackAdapter.cs for direct calls and decisions.tsv for callers and exits.");
+                guide.Add("    Debug stepping, instruction hooks and indirect entries use the timed instructions.");
+                guide.Add("    Interrupts and frame boundaries can also resume in the timed routine. Check --coverage.");
             }
             if (files.ContainsKey($"{rules}/Counter.cs"))
             {

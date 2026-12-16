@@ -195,21 +195,32 @@ public sealed partial class DendyConsole : IConsoleBus
         }
     }
 
+    internal bool HasInstructionHooks => instructions.Count != 0 || observers.Count != 0;
+
     public void RunFrame(IRecompiledProgram program)
     {
         var start = Frame;
         audio.BeginFrame();
         StartFrame();
-        while (Frame == start)
+        Cpu.FrameProgram = program;
+        Cpu.RunningFrame = start;
+        try
         {
-            if (instructions.Count == 0 && observers.Count == 0)
+            while (Frame == start)
             {
-                program.Step(Cpu);
+                if (HasInstructionHooks)
+                {
+                    RunWithHooks(program);
+                }
+                else
+                {
+                    program.Step(Cpu);
+                }
             }
-            else
-            {
-                RunWithHooks(program);
-            }
+        }
+        finally
+        {
+            Cpu.FrameProgram = null;
         }
     }
 }
