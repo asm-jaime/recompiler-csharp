@@ -33,9 +33,14 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-39f4ed1, ram27 and clean27. Start with the 79 transfers
-     in diagnostic.jsonl and groups.txt. Check mapper 1 at $0300 and
-     mapper 4 at $6017 and $07BA. Keep complete guards on other copies.
+  1. See scan-83381a4, ram29 and clean29. Start with the 72 transfers
+     in diagnostic.jsonl and groups.txt. See ram29/four. Test JSR to PRG
+     followed by RTS at $001D and $068E, then LDA absolute X and RTS
+     at $0130. Keep both instructions guarded, preserve all timed reads
+     and require observed writes for synthesized code. Check later variants
+     and entry changes from JMP at $0085. Keep all other guards.
+     Check patch-8 DMC halt at $E135 on frame 1977, patch-10 last line
+     and patch-12 frame 2 palette timing. See ram29/diff.log and early2.sh.
      See ram27/moved for a verified MMC3A board discrepancy. Check an
      explicit board profile and $0642 without changing headers. Reproduce
      the remaining dot 260 issue in ram27/phase and the frame 4 $2006
@@ -1196,3 +1201,84 @@ Palette address clocks, 2026-12-17
   All maps and five recordings per image unchanged. 37 reproducible
   across revisions, 33 limited gameplay checks passed and four blocked.
   Fully verified 0. See ram27/packed.log and ram25/restore.sh.
+
+RAM pointers, calls and cartridge readers, 2026-12-17
+  2dd47a3. Three failing tests stopped at $0340, $0340 and $7FFD.
+  See ram28/red3.log. Allowed copied indirect exits through internal
+  RAM to PRG, observed JSR $0000 patches to PRG, exact three-byte
+  LDA (zero page),Y and RTS variants in readable cartridge RAM.
+  Full guard before both steps. 561 tests passed. All seven standalone
+  builds then caught CS0103 in ControlFlow.cs. The CLI omits
+  VideoTransfer.cs when no video transfers were found. Keep check28
+  logs as failures. 83381a4. New failing template test reproduced it
+  without a cartridge. Moved executable RAM access to ControlFlow.cs.
+  See ram28/template-red.log, template-green.log and template-full.log.
+  562 passed, none skipped. Existing Genesis warnings remain.
+
+  ram28/trace.py and ram29/shortchecks.py. At $0300, PRG $38050,
+  JMP ($07FE) at $0343 reached $C100. At $07BA, PRG $1E53A, original
+  JSR $0000 at $07D3 changed to $B35C. At $6017 NesHawk read ($7C),Y
+  at 956730 and returned at $6019. Five observed reader variants,
+  24900 timed visits in the active short run. See patch-7 through 13,
+  check29. Fresh external builds ran both short scripts. All fourteen
+  480-frame RAM recordings match NesHawk. Five pairs match every
+  picture. The PCM match in patch-9 is silence. See report.json
+  for audio, selected events and first differences, verified.json for
+  coverage and maps. 41 new menu slots in patch-7, 10 and 12.
+
+  ram29/early2.sh. In patch-10 first picture difference at frame 20,
+  x10 line 239. Only 38 pictures matched on either script. Both cores
+  wrote $00 then $19 to $2005 at 667202 and 667209 from $0438 and
+  $043D in the $0400 copy matching CHR $01700. In patch-12 the first
+  difference at frame 2 x63 line 139 is immediately after $9E13,
+  PRG $03E13, wrote $10 to $2006 at 45600 to select $3F10. Both
+  traces agree on the write. 469 active and 472 control pictures
+  match. Compare ram27/changed before changing address timing.
+
+  patch-8 clean29 and play29. Interrupted generation saved separately.
+  Two fresh builds with patch25.py agreed on 438 C# sources, TSVs,
+  coverage and all five recordings. Xvfb with dummy audio, inspected
+  frames 480, 1688, 3000 and 6000. See ram29/controls.py. All six
+  held-out replays matched independent RAM and pictures. A at 1660
+  changed only input bytes. Right at 1628 changed pictures at 1666,
+  later than predicted. Confirmation with Right at 1668 changed RAM
+  at 1668 and pictures at 1670. At 1688 sprite attribute $0202 was
+  $00 vs $40 and the wall started at x117 vs x123. Power bar unchanged.
+  Nine PRG call targets in 14 variants. 378 RAM rows reached, 41202
+  copy instructions, 60577189 fallback and 952657 hardware visits
+  in the trace. No reset or editable rule proof.
+
+  All 6000 pictures and 5930 RAM frames match NesHawk. 62 differences
+  at $01F4 and eight at $01FE. See ram29/stack, stack-ref and diff.py.
+  First at frame 1977. BEQ $E135 PRG $1E135 read displacement at
+  70094907. Independent halted on $E136, read sample $DB85 at
+  70094910, saved $32 at 70094916, read $FFFE at 70094918. Generated
+  halted on $E137, read the sample at 70094911, saved $35 at
+  70094920 and read $FFFE at 70094922. First $2004 DMA write late
+  by one at 665778. PCM differs at sample 16932 frame 20.
+
+  scan-83381a4, refresh29.py and ram29/four/register.py. All 2634
+  paths and digests checked. Same short results as scan-2dd47a3.
+  Seven stops cleared since 39f4ed1, no other result changes. 2343 NES,
+  291 other. 843 rejected, 1500 compiled, 1459 boot, 1423 both short
+  replays, 968 responses including menus. 175 warnings, 72 out of
+  PRG and five other stops. 502 pending slots. All 37 prior cases
+  regenerated, built and replayed for 6000 frames each. Of 7731 files,
+  changes confined to four runtime files. Maps and five outputs per
+  case unchanged. 140 records, 38 reproducible across revisions,
+  34 limited gameplay checks, four blocked. Fully verified 0. See
+  ram29/packed.log and ram25/restore.sh for compressed recordings.
+
+  ram29/four/run.py. For 18 stops NesHawk wrote the same four bytes,
+  fetched the opcode at the predicted cycle and reached the predicted
+  next PC. Nine JSR, four indexed LDA, three absolute LDA, one STA
+  and one INC, each followed by RTS in memory. returns.py verified
+  a six-cycle RTS in 16 short paths. At $0501 entry was JMP ($0002)
+  followed by INC $0418 and return to $BA69. See 0076 and 068E long.log
+  for 480 more frames. $0079 returned to $DF2D at 311123. $068E was
+  rewritten from JSR to JMP and back while nested. $0691 returned
+  to $D2B7 at 5193737 after the later JSR $BCC4. Check the live variant
+  at RTS separately from the entry. At $0085 prior JMP executions
+  precede JSR $DA24 at 13369981.
+  See per-address result.json, trace.log and ref/events.log. Do not
+  relax the five-byte PRG or CHR prefix check for arbitrary matches.
