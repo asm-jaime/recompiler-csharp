@@ -80,6 +80,13 @@ What to change
   The timed path skips the second read and the call if already below.
   Check --coverage for these skips as well as calls and interrupted exits.
 
+  ChangeRecovery looks for two distinct zero-page fields and an equality
+  branch around a call, reload and store. Both branch paths and the return
+  to the reload must be observed. Change.ShouldApply takes the requested
+  and current values. The call and later writes remain timed, including a
+  fresh read after the call. Branch entry without the matching comparison
+  falls back to live flags. See decisions.tsv for all six sites.
+
   Work from decoded instructions and traces in src/NesRecompiler/ and the
   analysis passes in src/Recompiler.Core/. Preserve CPU addresses and physical
   bank offsets. Fix the generator so the next clean build repeats the result.

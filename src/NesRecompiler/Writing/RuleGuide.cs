@@ -96,6 +96,13 @@ internal sealed partial class GameplayWriter
                 guide.Add("    Pass a Button for one probe. Probes gives the frames. A tie or missing result leaves the association open.");
                 guide.Add("    Evidence belongs to the recording. It cannot identify a later occupant or establish ownership.");
             }
+            if (files.ContainsKey($"{rules}/Change.cs"))
+            {
+                guide.Add($"  {rules}/Change.cs");
+                guide.Add("    ShouldApply compares the requested and current values. Adjust can veto a change.");
+                guide.Add("    The timed path calls the subroutine and reloads the request before storing it.");
+                guide.Add("    Entering the branch without its comparison uses live flags. Check --coverage.");
+            }
             if (files.ContainsKey($"{rules}/Crossing.cs"))
             {
                 guide.Add($"  {rules}/Crossing.cs");
