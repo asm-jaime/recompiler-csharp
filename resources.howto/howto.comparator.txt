@@ -11,7 +11,7 @@ Run the independent Dendy check
 
   Use the extracted Linux x64 release and Mono with mcs and .NET 4.7.2 references.
   The script checks the core DLL hash and builds in a temporary directory. It exercises
-  twenty-nine fresh cores. Three check the NROM marker and fixtures/dendy-nrom.txt.
+  thirty-five fresh cores. Three check the NROM marker and fixtures/dendy-nrom.txt.
   A fourth checks the SEI dummy read and the following JMP fetch. A fifth compares
   CLD, LDA immediate and STA absolute against fixtures/dendy-sta-cld.txt. The write
   uses CPU address $1802 and must reach internal RAM byte $0002.
@@ -54,6 +54,9 @@ Run the independent Dendy check
   marker. This covers standard profiles only. Preserve the submapper 5
   register at $5000. FCEUX includes special KT-008 handling in MMC3 and
   different expansion decoding on ANROM. Keep uncertain boards open.
+  One probe calls the same mirrored RAM routine at $0B40 twice. At cycle
+  43 it stores $37 to $400C. After changing the operand, at 67 it stores
+  $97 to $4008. Returns finish at 49 and 73. Check the $8023 fetch at 74.
   https://github.com/TASEmulators/fceux/blob/master/src/boards/mmc1.cpp
   https://github.com/TASEmulators/fceux/blob/master/src/boards/mmc3.cpp
   https://github.com/TASEmulators/fceux/blob/master/src/boards/datalatch.cpp

@@ -33,10 +33,12 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Group the 208 remaining transfers outside PRG by executed bytes and
-     origin. Check the two AxROM writes and $401F in fresh synthetic probes.
+  1. Inspect the 164 remaining transfers outside PRG, including $0650 and
+     $7EBF. Check the two AxROM writes and $401F in fresh synthetic probes.
      Keep the 168 unmapped write warnings visible while verifying wiring.
-     See scan-41a546d for the latest reports and clean7 for the four pilots.
+     See scan-63a07c6 for the latest reports and clean8 for the five pilots.
+     Trace the audio-1 scanline 191 difference and test in-game save/load
+     with XDG_DATA_HOME set to a fresh private directory.
   2. For the banked case trace the first stack difference on frame 931 and
      the first scanline after late mask writes at frames 3560 and 3566.
      For the pilot lift movement and fuel updates. Compare PCM and exercise
@@ -319,3 +321,44 @@ Cartridge bus and arithmetic, 2026-12-17
   pixels at 385. The withheld 2+2 and separate 3-2 controls matched all
   outputs for 600 frames. Skipping equals also stayed identical for 6,000.
   Removed the edit and reproduced the five original outputs over 6,000.
+
+RAM audio and fifth standalone build, 2026-12-17
+  diagnose/first.jsonl reproduced 215 stops at 41a546d. Of 208 transfers
+  outside PRG, 183 entered internal RAM, 16 PRG RAM and nine other ranges.
+  63a07c6 first failed at $0B40. Supports a four-byte STA to a live APU
+  address and RTS in internal RAM. See howto.comparator.txt. 500 fast tests
+  and 35 independent probes passed. Of 47 affected images, 44 finished both
+  replays, 26 showed a visible response and three reached another stop at
+  $0650. No earlier completion lost. The $7EBF case remains unsupported.
+  Scan and refresh.py verified the same 2,343 paths and hashes and 291
+  other files. 843 rejected, 1,500 compiled, 1,389 booted (1,355 picture,
+  34 blank), 111 boot failures, 60 replay failures. 164 outside PRG, three
+  unsupported writes, three JAM, one missing entry. Of 1,329 completions,
+  908 responded to input, 421 unconfirmed. 168 warnings. Nineteen evidence
+  rows across revisions. Five current gameplay and reproducibility checks
+  passed within scope. Independent comparison failed for all five. Fully
+  verified 0 of 2,343.
+
+  See artifacts/nes-proof/scan-63a07c6, regenerate8.py, install8.py,
+  stages8.py and each clean8/stages.json. Two clean external builds each
+  matched all C# files (150, 292, 133, 138 and 214), coverage and all five
+  outputs against timed recordings for 6,000 frames. Inspected early,
+  middle and late frames. All play8/command.play.sh launched for 120 frames
+  under Xvfb. Repeated pilot turn, banked drive8, local-1 rotation8 and
+  write-1 edit8 including controls and rollback. Earlier differences remain.
+
+  Audio-1 stopped on frame 3 at cycle 86035 after $9A01 PRG $11A01.
+  The first RAM store at $0191 wrote $08 to $4001 at 86039. Discovery
+  reached 16 ports in 480 frames. All 143 routines timed. In 6,000 frames
+  19,848 RAM audio writes and returns and 10,462 RAM jumps. See exit.txt
+  versus intro2.txt. Down from frame 4500 moved outside. RAM differed at
+  4500, sprite position at 4501 and pixels at 4502. Stats unchanged.
+  Both runs matched independent RAM throughout. Idle pixels matched.
+  Exit first differed at (13,191) on frame 4595. All 8,216 differences on
+  row 191, x11 through 23. See travel.log, idle.log and verify.log. Check
+  $2006 at cycles 162937630 and 162937638. Of 2,314,518 selected events,
+  1,533,952 DMA writes one cycle late from event 95, frame 5 after $F5C1
+  PRG $1F5C1. PCM differs at sample 33400 on frame 39. The first launch
+  created a new battery file, moved to private initial-launch.sav. Isolated
+  save-check.py preserved a marker across two 8 KiB file replacements.
+  No in-game save/load, soft reset or recovered gameplay proof here yet.
