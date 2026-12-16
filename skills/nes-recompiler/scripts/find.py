@@ -32,7 +32,7 @@ def candidates(game, address, cpu):
             for line, text in enumerate(stream, 1):
                 match = token.search(text)
                 if match and int(match[2], 16) == address and cpu in (None, int(match[1], 16)):
-                    yield f"candidate {path.relative_to(game)}:{line} {text.strip()[:220]}"
+                    yield f"candidate {path.relative_to(game).as_posix()}:{line} {text.strip()[:220]}"
 
 
 def rule_files(game, detail):
@@ -45,7 +45,7 @@ def rule_files(game, detail):
             continue
         for line, text in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
             if member.search(text):
-                yield f"{file.relative_to(game)}:{line}"
+                yield f"{file.relative_to(game).as_posix()}:{line}"
 
 
 def values(game, value):
@@ -121,7 +121,7 @@ def sites(game, kind, value, cpu=None):
                     line = content.count("\n", 0, match.start()) + 1
                     items = match[2].split(",")
                     position = number - int(name[6:], 16)
-                    location = f"{source.relative_to(game)}:{line}"
+                    location = f"{source.relative_to(game).as_posix()}:{line}"
                     if 0 <= position < len(items) and items[position].strip():
                         location += f" value={int(items[position], 0):02X}"
                     yield location
