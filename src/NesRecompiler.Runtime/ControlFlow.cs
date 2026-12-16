@@ -2,10 +2,17 @@ namespace NesRecompiler.Runtime;
 
 public sealed partial class RecompiledMachine
 {
+    private bool HasRamBytes(ushort address, int count) => address switch
+    {
+        < 0x2000 => address + count <= 0x2000,
+        >= 0x6000 and < 0x8000 => address + count <= 0x8000 && console is DendyConsole { CanFetchProgramRam: true },
+        _ => false
+    };
+
     public ushort? StepRamRoutine()
     {
         var pc = ProgramCounter;
-        if (pc >= 0x2000)
+        if (!HasRamBytes(pc, 1))
         {
             throw MissingInstruction();
         }
@@ -31,7 +38,7 @@ public sealed partial class RecompiledMachine
 
     private ushort? SoundPort(ushort entry)
     {
-        if (entry > 0x1FFC || bus.Peek(entry) != 0x8D || bus.Peek((ushort)(entry + 2)) != 0x40 ||
+        if (!HasRamBytes(entry, 4) || bus.Peek(entry) != 0x8D || bus.Peek((ushort)(entry + 2)) != 0x40 ||
             bus.Peek((ushort)(entry + 3)) != 0x60)
         {
             return null;
@@ -47,7 +54,7 @@ public sealed partial class RecompiledMachine
     public void JumpThroughRam()
     {
         var origin = ProgramCounter;
-        if (origin > 0x1FFD || bus.Peek(origin) is not (0x4C or 0x6C))
+        if (!HasRamBytes(origin, 3) || bus.Peek(origin) is not (0x4C or 0x6C))
         {
             throw MissingInstruction();
         }

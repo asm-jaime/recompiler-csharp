@@ -523,4 +523,70 @@ public sealed class CartridgeBankTests
         Assert.That(console.ProgramOffset(0xE000), Is.EqualTo(8192));
         Assert.That(console.ProgramOffset(0xC000), Is.Zero);
     }
+
+    [Test]
+    public void cartridge_ram_jump_should_follow_the_selected_bank_and_fetch_each_byte_once()
+    {
+        // Arrange
+        var image = Image(1, 4);
+        image[8] = 2;
+        var console = Start(image);
+        console.Write(0x7FFD, 0x4C);
+        console.Write(0x7FFE, 0x00);
+        console.Write(0x7FFF, 0x80);
+        Serial(console, 0xA000, 8);
+        Serial(console, 0xE000, 2);
+        console.Write(0x7FFD, 0x4C);
+        console.Write(0x7FFE, 0x03);
+        console.Write(0x7FFF, 0x80);
+        var cpu = new RecompiledMachine(console, new CpuState(0x7FFD, 0xFD, 0, 0, 0, 0x24));
+        var reads = new List<BusAccess>();
+        var visits = new List<RuleVisit>();
+        cpu.BusAccessed += reads.Add;
+        cpu.RuleCompleted += visits.Add;
+
+        // Act
+        cpu.StepRamRoutine();
+
+        // Assert
+        Assert.That(cpu.ProgramCounter, Is.EqualTo(0x8003));
+        Assert.That(reads.Select(read => read.Address), Is.EqualTo(new[] { 0x7FFD, 0x7FFE, 0x7FFF }));
+        Assert.That(reads.Select(read => read.Value), Is.EqualTo(new byte[] { 0x4C, 3, 0x80 }));
+        Assert.That(cpu.Cycles, Is.EqualTo(3));
+        Assert.That(visits.Single().Offset, Is.EqualTo(0x8003));
+    }
+
+    [Test]
+    public void cartridge_ram_execution_should_reject_hidden_switchable_or_incomplete_bytes_before_fetch()
+    {
+        // Arrange
+        var image = Image(1, 4);
+        image[8] = 2;
+        var console = Start(image);
+        console.Write(0x7FFD, 0x4C);
+        console.Write(0x7FFE, 0x4C);
+        console.Write(0x7FFF, 0x80);
+        var cpu = new RecompiledMachine(console, new CpuState(0x7FFD, 0xFD, 0, 0, 0, 0x24));
+        var crossing = new RecompiledMachine(console, new CpuState(0x7FFE, 0xFD, 0, 0, 0, 0x24));
+        var absent = Image(1, 2);
+        absent[7] = 8;
+        var unmapped = new RecompiledMachine(Start(absent), new CpuState(0x6000, 0xFD, 0, 0, 0, 0x24));
+
+        // Act
+        var partial = Assert.Throws<InvalidOperationException>(() => crossing.StepRamRoutine());
+        Serial(console, 0xE000, 0x10);
+        var disabled = Assert.Throws<InvalidOperationException>(() => cpu.StepRamRoutine());
+        Serial(console, 0xE000, 0);
+        Serial(console, 0xC000, 8);
+        Serial(console, 0x8000, 0x1C);
+        var unstable = Assert.Throws<InvalidOperationException>(() => cpu.StepRamRoutine());
+        var missing = Assert.Throws<InvalidOperationException>(() => unmapped.StepRamRoutine());
+
+        // Assert
+        Assert.That(partial!.Message, Does.Contain("$7FFE"));
+        Assert.That(disabled!.Message, Does.Contain("$7FFD"));
+        Assert.That(unstable!.Message, Does.Contain("$7FFD"));
+        Assert.That(missing!.Message, Does.Contain("$6000"));
+        Assert.That(cpu.Cycles + crossing.Cycles + unmapped.Cycles, Is.Zero);
+    }
 }

@@ -52,6 +52,8 @@ public sealed partial class DendyConsole : IConsoleBus
     public byte[] ProgramRam { get; }
     public Action<BusAccess>? UnmappedWrite { get; set; }
     private int RamBase => (memory.Mapper?.RamBank ?? 0) * 8192;
+    internal bool CanFetchProgramRam => ProgramRam.Length >= RamBase + 8192 &&
+        memory.Mapper?.RamEnabled != false && memory.Mapper is not Mmc1 { StableRam: false };
     public Action<TileSample>? TileSampled
     {
         get => picture.Sampled;

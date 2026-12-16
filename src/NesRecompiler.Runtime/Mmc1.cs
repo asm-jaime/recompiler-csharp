@@ -25,14 +25,19 @@ internal sealed class Mmc1(NromCartridge cartridge) : CartridgeMapper(cartridge)
         _ => null
     };
 
-    public override bool RamEnabled => (program & 16) == 0 &&
-        (!Cartridge.CharacterRom.IsEmpty || Cartridge.ProgramRom.Length > 262144 ||
-            Cartridge.ProgramRamSize > 8192 || (Pins & 16) == 0);
+    public override bool RamEnabled => Enabled(Pins);
+    public override int RamBank => Bank(Pins);
+    internal bool StableRam => (control & 16) == 0 ||
+        (Enabled(lower) == Enabled(upper) && Bank(lower) == Bank(upper));
 
-    public override int RamBank => Cartridge.ProgramRamSize switch
+    private bool Enabled(int pins) => (program & 16) == 0 &&
+        (!Cartridge.CharacterRom.IsEmpty || Cartridge.ProgramRom.Length > 262144 ||
+            Cartridge.ProgramRamSize > 8192 || (pins & 16) == 0);
+
+    private int Bank(int pins) => Cartridge.ProgramRamSize switch
     {
-        16384 => (Pins >> 3) & 1,
-        32768 => (Pins >> 2) & 3,
+        16384 => (pins >> 3) & 1,
+        32768 => (pins >> 2) & 3,
         _ => 0
     };
 

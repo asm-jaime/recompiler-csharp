@@ -23,7 +23,7 @@ What to change
   TransitionRecovery recognizes counted walks through a fixed PRG table.
   TransitionWriter emits Steps over a state byte, count and read-only table.
   The adapter supplies live data and checks exits between instructions.
-  Use --trace to discover destinations of jumps in internal RAM.
+  Use --trace to discover destinations of jumps in internal or cartridge RAM.
   ram-jumps.tsv records the observed CPU and physical PRG targets. The timed
   path checks the opcode and reads the current destination on every jump.
   For indirect JMP, accept pointers in internal RAM or mapped PRG and
@@ -31,8 +31,13 @@ What to change
   page wrap. Coverage lists RAM indirect jump separately from RAM jump.
   Count those visits separately from recovered gameplay.
   ram-audio.tsv records absolute STA to an APU register followed by RTS in
-  internal RAM. Check the live bytes and destination on each use. The return
+  internal or cartridge RAM. Check the live bytes and destination on each use. The return
   is a separate timed step. Coverage leaves PRG blank for these device writes.
+  Cartridge RAM execution requires a full readable 8 KiB window. Refuse
+  instructions crossing its edge and MMC1 configurations where a PPU A12
+  transition could switch the RAM bank or disable it during a fetch.
+  Reference for serial banking and RAM enable
+  https://raw.githubusercontent.com/TASEmulators/fceux/master/src/boards/mmc1.cpp
 
   ArithmeticRecovery recognizes fixed RAM sums and differences with explicit
   carry setup. ArithmeticWriter emits Add or Subtract over byte operands.
