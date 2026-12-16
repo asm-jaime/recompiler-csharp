@@ -6,6 +6,153 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void internal_video_fill_should_repeat_the_callers_accumulator_and_guard_the_return()
+    {
+        // Arrange
+        var routine = Convert.FromHexString("8D07208D07208D072060");
+
+        // Act
+        var cartridge = VideoProgram(0x0340, routine);
+
+        // Assert
+        CheckFixedTransfer(cartridge, 0x0340, routine, 4, 18, [0x53, 0x53, 0x53]);
+    }
+
+    [Test]
+    public void cartridge_video_fill_should_keep_register_loads_and_stores_in_bus_order()
+    {
+        // Arrange
+        var routine = Convert.FromHexString("A9208D0620A9408D0620A203A0058E07208D07208C072060");
+
+        // Act
+        var cartridge = VideoProgram(0x6100, routine);
+
+        // Assert
+        CheckFixedTransfer(cartridge, 0x6100, routine, 10, 34, [0x20, 0x40, 3, 0x40, 5]);
+    }
+
+    [Test]
+    public void cartridge_video_copy_should_read_live_zero_page_and_cartridge_data_with_fixed_addresses()
+    {
+        // Arrange
+        var routine = Convert.FromHexString("A5118D0620A5128D0620AD40608D0720AD41608D072060");
+
+        // Act
+        var cartridge = VideoProgram(0x6100, routine);
+
+        // Assert
+        CheckFixedTransfer(cartridge, 0x6100, routine, 9, 36, [0x20, 0x44, 0x56, 0x78]);
+    }
+
+    [Test]
+    public void cartridge_video_fill_should_distinguish_rebuilt_sequences_at_the_same_entry()
+    {
+        // Arrange
+        var first = Convert.FromHexString("A9208D0620A9408D0620A2038E07208D072060");
+        var second = Convert.FromHexString("A9218D0620A9428D0620A0058C07208C07208D072060");
+        var cartridge = VideoProgram(0x6100, first, second);
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+        var console = AtVideoEntry(cartridge, generated, 0x6100);
+        var writes = new List<byte>();
+        console.Cpu.BusAccessed += access =>
+        {
+            if (access.Kind == BusAccessKind.Write && access.Address == 0x2007)
+            {
+                writes.Add(access.Value);
+            }
+        };
+        console.RunFrame(generated);
+
+        // Assert
+        Assert.That(writes, Is.EqualTo(new byte[] { 3, 0x40, 5, 5, 0x42 }));
+        var variants = files["ram-code.tsv"].Split(Environment.NewLine)
+            .Where(row => row.StartsWith("6100\t")).Select(row => row.Split('\t')[^1]);
+        Assert.That(variants.Distinct().Count(), Is.EqualTo(2));
+        var invalid = AtVideoEntry(cartridge, generated, 0x6100);
+        invalid.Write(0x6101, 0x21);
+        Assert.That(() => generated.Step(invalid.Cpu), Throws.InvalidOperationException);
+    }
+
+    private NromCartridge VideoProgram(ushort address, params byte[][] routines)
+    {
+        var image = new NromImage(2);
+        image.Bytes[6] = 0x40;
+        image.Bytes[16 + 0x7FFD] = 0x80;
+        var setup = new List<byte>();
+        foreach (var routine in routines)
+        {
+            for (var index = 0; index < routine.Length; index++)
+            {
+                var destination = address + index;
+                setup.AddRange([0xA9, routine[index], 0x8D, (byte)destination, (byte)(destination >> 8)]);
+            }
+            setup.AddRange([0xA9, 0x53, 0x20, (byte)address, (byte)(address >> 8)]);
+        }
+        setup.AddRange([0x4C, (byte)setup.Count, 0x80]);
+        setup.CopyTo(image.Bytes, 16);
+        foreach (var routine in routines)
+        {
+            Assert.That(image.Bytes.AsSpan().IndexOf(routine), Is.EqualTo(-1));
+        }
+        return NromCartridge.FromINes(image.Bytes);
+    }
+
+    private void CheckFixedTransfer(NromCartridge cartridge, ushort address, byte[] routine,
+        int steps, int cycles, byte[] expected)
+    {
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        Assert.That(files["ram-code.tsv"], Does.Contain("_Video_Fixed"));
+        var generated = CompileGameSources(files);
+        foreach (var program in new[] { trace, generated })
+        {
+            var console = AtVideoEntry(cartridge, program, address);
+            console.Write(0x11, 0x20);
+            console.Write(0x12, 0x44);
+            console.Write(0x6040, 0x56);
+            console.Write(0x6041, 0x78);
+            var start = console.Cycles;
+            var visits = new List<RuleVisit>();
+            var writes = new List<byte>();
+            console.Cpu.RuleCompleted += visits.Add;
+            console.Cpu.BusAccessed += access =>
+            {
+                if (access.Kind == BusAccessKind.Write)
+                {
+                    writes.Add(access.Value);
+                }
+            };
+            for (var index = 0; index < steps; index++)
+            {
+                program.Step(console.Cpu);
+            }
+            Assert.That(console.Cycles - start, Is.EqualTo(cycles));
+            Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x8005 + 5 * routine.Length));
+            Assert.That(writes, Is.EqualTo(expected));
+            Assert.That(visits.Select(visit => visit.Execution), Is.EqualTo(Enumerable.Repeat("RAM video transfer", steps)));
+            foreach (var index in new[] { 1, routine.Length - 3, routine.Length - 1 })
+            {
+                var invalid = AtVideoEntry(cartridge, program, address);
+                program.Step(invalid.Cpu);
+                invalid.Write((ushort)(address + index), 0xFF);
+                var before = invalid.Cycles;
+                Assert.That(() => program.Step(invalid.Cpu), Throws.InvalidOperationException);
+                Assert.That(invalid.Cycles, Is.EqualTo(before));
+            }
+        }
+    }
+
+    [Test]
     public void video_transfer_should_keep_each_observed_jump_fixed_across_live_data_changes()
     {
         // Arrange

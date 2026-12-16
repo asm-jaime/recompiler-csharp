@@ -22,8 +22,10 @@ public sealed class CopiedRoutine(ushort start, string region, ReadOnlyMemory<by
     public IReadOnlyDictionary<ushort, Instruction> Instructions { get; } = instructions;
     public IReadOnlyList<OperandPatch> Patches { get; } = patches ?? [];
     public ReadOnlyMemory<ushort> VideoLoads { get; } = videoLoads ?? [];
+    public bool IsVideoTransfer { get; } = videoLoads is not null;
     public string Variant { get; } = patches switch
     {
+        _ when videoLoads is { Length: 0 } => "_Video_Fixed_" + Convert.ToHexString(SHA256.HashData(bytes.Span)),
         _ when videoLoads is { Length: > 0 } &&
             patches?.LastOrDefault(item => item.Original.Operation == Operation.JumpAbsolute) is { } jump
             => $"_Video_Jump_{jump.Replacement:X4}",
@@ -73,7 +75,7 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
     public CopiedRoutine? Find(RecompiledMachine machine)
     {
         var copy = Identify(machine);
-        if (copy is { Start: < 0x2000 } && copy.Start == machine.ProgramCounter && histories.TryGetValue(machine, out var history))
+        if (copy is { Region: "PRG" or "CHR" } && copy.Start == machine.ProgramCounter && histories.TryGetValue(machine, out var history))
         {
             history.Remember(copy, machine);
         }
@@ -87,7 +89,7 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
         {
             foreach (var routine in known)
             {
-                if (!routine.VideoLoads.IsEmpty)
+                if (routine.IsVideoTransfer)
                 {
                     if (machine.MatchesVideoTransfer(routine.Start, routine.Bytes.Span, routine.VideoLoads.Span))
                     {
@@ -103,8 +105,10 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
 
         var copy = pc switch
         {
-            >= 0x6000 and < 0x8000 when known is null => CartridgeTransfer(machine, pc),
-            < 0x2000 => InternalCopy(machine, pc),
+            >= 0x6000 and < 0x8000 when known is null ||
+                known.Any(entry => entry.Start == pc && entry.VideoLoads.IsEmpty) => CartridgeTransfer(machine, pc),
+            < 0x2000 when known is null => InternalCopy(machine, pc) ?? InternalVideoFill(machine, pc),
+            < 0x2000 when !known.Any(entry => entry.Region == "RAM") => InternalCopy(machine, pc),
             _ => null
         };
         if (copy is not null)

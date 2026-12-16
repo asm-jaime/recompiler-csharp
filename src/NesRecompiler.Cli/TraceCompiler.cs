@@ -17,7 +17,8 @@ internal sealed class TraceCompiler
         AssemblyLoadContext? context = null)
     {
         var copies = new CopyDiscovery(cartridge);
-        var operations = instructions.Concat(copies.CharacterOperations()).DistinctBy(instruction => instruction.Opcode)
+        var operations = instructions.Concat(copies.CharacterOperations()).Concat(copies.VideoOperations())
+            .DistinctBy(instruction => instruction.Opcode)
             .OrderBy(i => i.Opcode).ToArray();
         var declarations = operations.Select(instruction =>
         {
@@ -120,14 +121,6 @@ internal sealed class TraceCompiler
             {
                 machine.LoadAccumulatorImmediate(machine.VideoBytesFrom(pc)[1]);
             }
-            else if (copy.Region == "WRAM" && instruction.Operation == Operation.StoreAccumulatorAbsolute)
-            {
-                machine.StoreAccumulatorAbsolute(Ports.PpuData);
-            }
-            else if (copy.Region == "WRAM" && instruction.Operation == Operation.ReturnFromSubroutine)
-            {
-                machine.ReturnFromSubroutine();
-            }
             else if (instruction.Operation == Operation.JumpIndirect)
             {
                 machine.JumpThroughRam();
@@ -136,7 +129,7 @@ internal sealed class TraceCompiler
             {
                 methods[instruction.Opcode](machine, instruction.Operand);
             }
-            if (copy.VideoLoads.IsEmpty)
+            if (!copy.IsVideoTransfer)
             {
                 machine.ReportCopy(pc, copy.Names[pc]);
             }

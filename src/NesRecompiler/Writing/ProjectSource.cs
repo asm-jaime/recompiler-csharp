@@ -253,7 +253,7 @@ public sealed class ProjectSource
             .ThenBy(copy => copy.Instructions[copy.Start].ProgramOffset).ThenBy(copy => copy.Variant, StringComparer.Ordinal);
         var header = PartialHeader.Count(character => character == '\n') + 1;
         var groups = routines.GroupBy(copy => (copy.Start, copy.Region, copy.Instructions[copy.Start].ProgramOffset,
-            copy.Bytes.Length, Video: copy.VideoLoads.IsEmpty switch { true => "", false => copy.Variant })).ToArray();
+            copy.Bytes.Length, Video: copy.IsVideoTransfer switch { true => copy.Variant, false => "" })).ToArray();
         if (groups.Any(group => group.Count() > 1))
         {
             guards.Add(CopyVariants);
@@ -268,7 +268,7 @@ public sealed class ProjectSource
             {
                 var bytes = string.Join(", ", template.Bytes.ToArray().Select(value => $"0x{value:X2}"));
                 var check = $"machine.MatchesCopy(0x{template.Start:X4}, [{bytes}])";
-                if (!template.VideoLoads.IsEmpty)
+                if (template.IsVideoTransfer)
                 {
                     var loads = string.Join(", ", template.VideoLoads.ToArray().Select(pc => $"0x{pc:X4}"));
                     check = $"machine.MatchesVideoTransfer(0x{template.Start:X4}, [{bytes}], [{loads}])";
@@ -324,10 +324,10 @@ public sealed class ProjectSource
                     var visits = map.RamCode.GetValueOrDefault((copy, pc));
                     rows.Add($"{pc:X4}\t{instruction.ProgramOffset:X5}\t{instruction.Operation}\t{copy.Start:X4}\t{visits}\t{copy.Region}\tRecompiled/Ram.cs:{header + lines.Count}{Variant(copy.Variant)}");
                 }
-                var report = template.VideoLoads.IsEmpty switch
+                var report = template.IsVideoTransfer switch
                 {
-                    true => "ReportCopy",
-                    false => "ReportVideoTransfer"
+                    true => "ReportVideoTransfer",
+                    false => "ReportCopy"
                 };
                 lines.Add($"                machine.{report}(0x{pc:X4}, {name});");
                 lines.Add("                return;");
@@ -338,7 +338,7 @@ public sealed class ProjectSource
         lines.Add("    }");
         files["Recompiled/Ram.cs"] = Partial(lines.Concat(guards));
         files["ram-code.tsv"] = string.Join(Environment.NewLine, rows);
-        if (video.Count > 1)
+        if (groups.Any(group => group.First().IsVideoTransfer))
         {
             files["ram-video.tsv"] = string.Join(Environment.NewLine, video);
         }

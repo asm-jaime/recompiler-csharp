@@ -5,9 +5,40 @@ namespace NesRecompiler.Discovery;
 
 public sealed partial class CopyDiscovery
 {
+    public IEnumerable<Instruction> VideoOperations()
+    {
+        foreach (var opcode in new byte[] { 0xA9, 0xA2, 0xA0, 0xA5, 0xAD, 0x8D, 0x8E, 0x8C, 0x60 })
+        {
+            yield return decoder.DecodeCopy(0, 0, new byte[] { opcode, 0, 0 })!;
+        }
+    }
+
+    private CopiedRoutine? InternalVideoFill(RecompiledMachine machine, ushort start)
+    {
+        var ram = machine.InternalRamFrom(start);
+        var end = 0;
+        while (ram[end..] is [0x8D, 0x07, 0x20, ..])
+        {
+            end += 3;
+        }
+        if (end < 6 || ram[end..] is not [0x60, ..])
+        {
+            return null;
+        }
+        return DecodeTransfer(start, "RAM", ram[..(end + 1)]);
+    }
+
     private CopiedRoutine? CartridgeTransfer(RecompiledMachine machine, ushort start)
     {
         var ram = machine.VideoBytesFrom(start);
+        if (ram is [0xA9, _, 0x8D, 0x06, 0x20, 0xA9, _, 0x8D, 0x06, 0x20, ..])
+        {
+            return RegisterFill(start, ram);
+        }
+        if (ram is [0xA5, _, 0x8D, 0x06, 0x20, 0xA5, _, 0x8D, 0x06, 0x20, ..])
+        {
+            return BufferTransfer(start, ram);
+        }
         var end = 0;
         while (ram[end..] is [0xA9, _, 0x8D, 0x07, 0x20, ..])
         {
@@ -17,7 +48,50 @@ public sealed partial class CopyDiscovery
         {
             return null;
         }
-        var bytes = ram[..(end + 1)].ToArray();
+        return VideoTransfer(DecodeTransfer(start, "WRAM", ram[..(end + 1)]));
+    }
+
+    private CopiedRoutine? RegisterFill(ushort start, ReadOnlySpan<byte> ram)
+    {
+        var end = 10;
+        var stores = 0;
+        while (end < ram.Length)
+        {
+            switch (ram[end..])
+            {
+                case [0xA9 or 0xA2 or 0xA0, _, ..]:
+                    end += 2;
+                    break;
+                case [0x8D or 0x8E or 0x8C, 0x07, 0x20, ..]:
+                    end += 3;
+                    stores++;
+                    break;
+                case [0x60, ..] when stores >= 2:
+                    return DecodeTransfer(start, "WRAM", ram[..(end + 1)]);
+                default:
+                    return null;
+            }
+        }
+        return null;
+    }
+
+    private CopiedRoutine? BufferTransfer(ushort start, ReadOnlySpan<byte> ram)
+    {
+        var end = 10;
+        while (ram[end..] is [0xAD, _, >= 0x60 and < 0x80, 0x8D, 0x07, 0x20, ..])
+        {
+            end += 6;
+        }
+        if (end < 22 || ram[end..] is not [0x60, ..])
+        {
+            return null;
+        }
+        return DecodeTransfer(start, "WRAM", ram[..(end + 1)]);
+    }
+
+    private CopiedRoutine DecodeTransfer(ushort start, string region, ReadOnlySpan<byte> transfer)
+    {
+        var bytes = transfer.ToArray();
         var instructions = new Dictionary<ushort, Instruction>();
         for (var index = 0; index < bytes.Length;)
         {
@@ -26,7 +100,7 @@ public sealed partial class CopyDiscovery
             instructions.Add(address, instruction);
             index = instruction.NextAddress - start;
         }
-        return VideoTransfer(new CopiedRoutine(start, "WRAM", bytes, instructions));
+        return new CopiedRoutine(start, region, bytes, instructions, videoLoads: []);
     }
 
     private CopiedRoutine VideoTransfer(CopiedRoutine routine)

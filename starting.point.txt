@@ -70,13 +70,23 @@ What to change
   $2006 or $2007 may vary within a guard. Give each verified final JMP
   patch its own fixed guard. Keep $2000 values fixed. When checking
   later changes use the live bytes saved at the last entry. For readable
-  cartridge RAM accept only two or more immediate LDA and STA $2007
-  pairs ending in RTS. WRAM offsets are relative to that entry and
-  imply no PRG source. Check the entire span except these data bytes
+  cartridge RAM allow live data in two or more immediate LDA and
+  STA $2007 pairs ending in RTS. Check the entire span except these data bytes
   before each step, including the exit. See ram-video.tsv for live
   operands and generated lines. ram-patches.tsv records the initial
   substitution where available. Count RAM video transfer coverage as
   timed execution. Other unseen versions still require discovery.
+
+  _Video_Fixed variants require an exact byte match through RTS before
+  each instruction. Internal RAM fills repeat STA $2007. Cartridge RAM
+  fills set $2006 twice with immediate loads then use immediate loads
+  and stores from A, X or Y. Buffer transfers set $2006 twice using
+  zero-page loads then read cartridge RAM at fixed absolute addresses.
+  Require at least two data stores to $2007. At a rebuilt cartridge RAM
+  entry give each observed sequence its own SHA-256 variant. For these
+  RAM and WRAM rows in ram-code.tsv use offsets relative to the entry.
+  There is no implied ROM source. ram-video.tsv has only its header if
+  no immediate operands are live.
 
   ram-audio.tsv records absolute STA to an APU register followed by RTS in
   internal or cartridge RAM. Check the live bytes and destination on each use. The return
