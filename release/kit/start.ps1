@@ -1,5 +1,10 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+if ($PSVersionTable.PSEdition -eq 'Desktop') {
+    $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
+}
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 Set-Location -LiteralPath $PSScriptRoot
 $tools = Join-Path $PSScriptRoot 'tools'
 
@@ -9,7 +14,7 @@ function Update-SessionPath {
 }
 
 function Get-Download($url, $file) {
-    Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing
+    (New-Object System.Net.WebClient).DownloadFile($url, $file)
 }
 
 function Find-Python {
@@ -19,7 +24,10 @@ function Find-Python {
         if ($null -eq $command) {
             continue
         }
-        $extra = @($parts | Select-Object -Skip 1)
+        $extra = @()
+        if ($parts.Count -gt 1) {
+            $extra = @($parts[1..($parts.Count - 1)])
+        }
         & $command.Source @extra -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>$null
         if ($LASTEXITCODE -eq 0) {
             return ,(@($command.Source) + $extra)
@@ -33,7 +41,8 @@ function Test-Sdk {
     if ($null -eq $command) {
         return $false
     }
-    return [bool](& $command.Source --list-sdks 2>$null | Select-String -Pattern '^10\.')
+    $sdks = @(& $command.Source --list-sdks 2>$null)
+    return @($sdks -match '^10\.').Count -gt 0
 }
 
 $python = Find-Python
@@ -76,7 +85,10 @@ if (-not (Test-Path $sdl)) {
     $archive = Join-Path $env:TEMP 'SDL2-win32-x64.zip'
     $folder = Join-Path $env:TEMP 'SDL2-win32-x64'
     Get-Download 'https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10-win32-x64.zip' $archive
-    Expand-Archive -Path $archive -DestinationPath $folder -Force
+    if (Test-Path $folder) {
+        Remove-Item $folder -Recurse -Force
+    }
+    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $folder)
     Copy-Item (Join-Path $folder 'SDL2.dll') $sdl
     Remove-Item $archive
     Remove-Item $folder -Recurse
@@ -85,6 +97,9 @@ if (-not (Test-Path $sdl)) {
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
 $env:NES_KIT_START = 'powershell -ExecutionPolicy Bypass -File start.ps1'
-$extra = @($python | Select-Object -Skip 1)
+$extra = @()
+if ($python.Count -gt 1) {
+    $extra = @($python[1..($python.Count - 1)])
+}
 & $python[0] @extra (Join-Path $tools 'kit.py') @args
 exit $LASTEXITCODE
