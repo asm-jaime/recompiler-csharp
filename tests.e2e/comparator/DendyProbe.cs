@@ -20,6 +20,7 @@ public sealed class DendyProbe : ICoreFileProvider
         probe.dendy_txs_and_bpl_should_match_all_branch_timings(args[5]);
         probe.dendy_jsr_and_rts_should_return_to_the_caller(args[6]);
         probe.neshawk_uxrom_should_resume_in_the_new_bank();
+        probe.neshawk_oam_should_match_each_dma_phase(args[7]);
     }
 
     private void dendy_should_repeat_the_write_and_detect_a_changed_marker(string traceFile)
@@ -120,6 +121,30 @@ public sealed class DendyProbe : ICoreFileProvider
         if (!observed.Trace.SequenceEqual(expected))
         {
             throw new InvalidOperationException("Dendy JSR and RTS trace mismatch");
+        }
+    }
+
+    private void neshawk_oam_should_match_each_dma_phase(string traceFile)
+    {
+        // Arrange
+        var rows = File.ReadLines(traceFile).Skip(1).ToArray();
+        var loads = new byte[] { 0xA9, 0xA5 };
+        for (var index = 0; index < loads.Length; index++)
+        {
+            var phase = rows[index].Split(' ').Select(int.Parse).ToArray();
+            var program = new byte[] { loads[index], 0, 0x8D, 0x14, 0x40, 0x4C, 5, 0x80 };
+
+            // Act
+            var trace = Observe(0, program, phase[3]).Trace;
+            var writes = trace.Where(line => line.Contains(" Write 2004 ")).ToArray();
+
+            // Assert
+            if (!trace.Contains($"{phase[0]} Write 4014 00") ||
+                !writes.SequenceEqual(Enumerable.Range(0, 256).Select(slot => $"{phase[1] + 2 * slot} Write 2004 00")) ||
+                writes.Last() != $"{phase[2]} Write 2004 00" || trace.Last() != $"{phase[3]} Read 8005 4C")
+            {
+                throw new InvalidOperationException("NesHawk OAM DMA phase mismatch");
+            }
         }
     }
 

@@ -153,6 +153,38 @@ public sealed class DendyConsoleTests
     }
 
     [Test]
+    public void oam_dma_should_compare_both_write_phases_and_resume_cycles_with_neshawk()
+    {
+        // Arrange
+        var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "dendy-oam.txt");
+        var phases = File.ReadLines(path).Skip(1).Select(line => line.Split(' ').Select(long.Parse).ToArray());
+        foreach (var phase in phases)
+        {
+            var load = phase[0] switch { 13 => (byte)0xA9, 14 => (byte)0xA5, _ => throw new InvalidDataException() };
+            var cartridge = new InstructionFixture().Cartridge([load, 0, 0x8D, 0x14, 0x40, 0x4C, 5, 0x80]);
+            var console = new DendyConsole(cartridge);
+            var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+            var trace = new List<BusAccess>();
+            console.Cpu.BusAccessed += access => trace.Add(access with { Cycle = console.Cycles });
+
+            // Act
+            program.Step(console.Cpu);
+            program.Step(console.Cpu);
+            program.Step(console.Cpu);
+            var writes = trace.Where(access => access.Address == 0x2004).ToArray();
+
+            // Assert
+            Assert.That(trace.Single(access => access.Address == 0x4014).Cycle, Is.EqualTo(phase[0]));
+            Assert.That(writes, Has.Length.EqualTo(256));
+            Assert.That(trace[(int)phase[0] - 7], Is.EqualTo(new BusAccess(phase[0] + 1, BusAccessKind.Read, 0x8005, 0x4C)));
+            var referenceCycles = Enumerable.Range(0, 256).Select(index => phase[1] + 2 * index);
+            Assert.That(writes.Select(write => write.Cycle - 1), Is.EqualTo(referenceCycles));
+            Assert.That(writes[^1].Cycle, Is.EqualTo(phase[2] + 1));
+            Assert.That(trace[^3], Is.EqualTo(new BusAccess(phase[3], BusAccessKind.Read, 0x8005, 0x4C)));
+        }
+    }
+
+    [Test]
     public void oam_dma_should_wait_for_a_read_and_copy_all_256_bytes_with_wrapping()
     {
         // Arrange

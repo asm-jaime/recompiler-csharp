@@ -11,7 +11,7 @@ Run the independent Dendy check
 
   Use the extracted Linux x64 release and Mono with mcs and .NET 4.7.2 references.
   The script checks the core DLL hash and builds in a temporary directory. It exercises
-  nine fresh cores. Three check the NROM marker and fixtures/dendy-nrom.txt.
+  eleven fresh cores. Three check the NROM marker and fixtures/dendy-nrom.txt.
   A fourth checks the SEI dummy read and the following JMP fetch. A fifth compares
   CLD, LDA immediate and STA absolute against fixtures/dendy-sta-cld.txt. The write
   uses CPU address $1802 and must reach internal RAM byte $0002.
@@ -24,7 +24,13 @@ Run the independent Dendy check
   A ninth checks the UxROM JSR, bank change and RTS sequence. This last probe measures the
   external core only. Do not reuse its JSR cycle 3 as a CPU vector. See
   resources.history/task.sei.txt for the disagreement.
-  dotnet test uses the same five NROM traces to compare the recompiled program after reset.
+  Two more probes check fixtures/dendy-oam.txt on odd and even $4014 writes.
+  Each trace starts with LDA #0 or LDA $00, STA $4014 and JMP $8005.
+  NesHawk reports the first DMA read one or two cycles after the trigger and
+  leaves a gap after the last write. Our CPU reads the halted PC first. All
+  256 writes occur one cycle later. The following opcode fetch matches.
+  Keep raw cycles when comparing games. This discrepancy remains visible.
+  dotnet test uses the same five NROM instruction traces to compare the recompiled program after reset.
   Investigate discrepancies before changing the file. See recommendation.nes-recompiler.txt.
 
 C# reference

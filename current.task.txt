@@ -134,3 +134,18 @@ Pilot evidence, 2026-12-17
   Frame 900 showed different positions and progress. This establishes a
   reproducible baseline. Independent comparison, targeted gameplay proof,
   recovery and later content remain open. Fully verified images 0 of 2,343.
+
+Independent comparison, 2026-12-17
+  Set BIZHAWK=$PWD/artifacts/nes-proof/bizhawk-2.11 and export it.
+  tests.e2e/comparator/check-dendy.sh passed all eleven fresh cores.
+  P=artifacts/nes-proof/pilot
+  tests.e2e/comparator/record-dendy.sh "$P/input.nes" "$P/reference" 6000 $(cat "$P/input.txt")
+  python3 tests.e2e/comparator/compare.py "$P/reference" "$P/original" 6000
+  Use fresh output paths for repeats. Zero initial CPU RAM, cold reset, no save.
+  Matched RAM and 256 x 240 base palette indices for 6,000 frames. Of 1,941,104
+  selected events, 471,920 matched exactly including 54,462 APU accesses.
+  All 1,469,184 DMA writes were one cycle later. First difference at event
+  2,062 in frame 3. See pilot/dma for synthetic traces of both bus phases.
+  Fast regression first failed at cycle 16 vs 15. Both cores resume on the
+  same cycle. Preserved halt reads and tested both observed schedules. 476
+  tests passed. No exact DMA agreement, independent PCM or emphasis proof.

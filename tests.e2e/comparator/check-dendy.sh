@@ -12,4 +12,5 @@ mono "$work/Probe.exe" "$BIZHAWK/gamedb" "$work" "$(dirname "$0")/../../fixtures
     "$(dirname "$0")/../../fixtures/dendy-sta-cld.txt" \
     "$(dirname "$0")/../../fixtures/dendy-ldx-lda.txt" \
     "$(dirname "$0")/../../fixtures/dendy-txs-bpl.txt" \
-    "$(dirname "$0")/../../fixtures/dendy-jsr-rts.txt"
+    "$(dirname "$0")/../../fixtures/dendy-jsr-rts.txt" \
+    "$(dirname "$0")/../../fixtures/dendy-oam.txt"
