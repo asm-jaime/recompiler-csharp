@@ -22,5 +22,11 @@ python3 S/inspect_game.py scan RUN/before RUN/changed FIRST LAST --output NEW.js
 python3 S/inspect_game.py compare RUN/before RUN/restored --expect same
 ```
 
+Recheck any pair without building
+
+    python3 S/proof.py compare RUN/before RUN/changed --change pixels --keep audio --ram FRAME:ADDR:OLD:NEW
+    python3 S/proof.py events RUN/changed FIRST LAST LOW HIGH
+
+Frame decimal. Address range and bytes hex. Use full recordings from frame 1.
 Use `--no-mods` to bypass DLLs. `--original` also skips external art and data edits.
 Both run compiled source. Keep clean build.

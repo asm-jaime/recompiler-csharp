@@ -184,6 +184,46 @@ def skill_example_should_build_change_pixels_and_restore_all_recordings(work, sk
         assert sorted(archive.namelist()) == ["Extra.dll", "Extra.json"]
 
 
+def example_actor_window_should_keep_current_input_and_ignore_future_changes(work, skill, cli):
+    example = work / "window"
+    example.mkdir()
+    subprocess.run([sys.executable, skill / "scripts/make_fixture.py"], cwd=example, check=True)
+    game = example / "Game"
+    run(cli, example / "pulse.nes", game, "--trace", "6")
+    shutil.copy(example / "pulse.nes", game / "rom.nes")
+    pads = game / "gameplay-input.txt"
+    pads.write_text("1=80,00\n5=00,00\n")
+    record = example / "sample"
+    tool = (sys.executable, skill / "scripts/actors.py", game, record, "1", "4", "X")
+    run(*tool, success=False)
+    run(*tool, "--approve-test")
+    frames = (record / "frames.log").read_text().splitlines()
+    assert len(frames) == 4 and frames[-1].endswith(" 80")
+    assert pads.read_text() == "1=80,00\n5=00,00\n"
+
+
+def example_table_edit_should_change_live_data_and_restore_clean_replay(work, skill, cli):
+    game, edited, out = work / "PulseTable", work / "Edited", work / "Proof"
+    rom = work / "table.nes"
+    code = bytes.fromhex("78 d8 a2 ff 9a a9 80 8d 00 20 4c 0a 80 e6 51 a6 51 bd 00 81 85 50 40")
+    program = code.ljust(256, b"\0") + bytes(range(1, 10))
+    rom.write_bytes(b"NES\x1a\x01\x01" + bytes(10) + program.ljust(16378, b"\0")
+                    + bytes.fromhex("0d 80 00 80 0d 80") + bytes(8192))
+    run(cli, rom, game, "--trace", "6")
+    shutil.copy(rom, game / "rom.nes")
+    scripts = skill / "scripts"
+    run(sys.executable, scripts / "edit.py", "copy", game, edited, "--table", "00101:02:44")
+    check = (sys.executable, scripts / "check.py", game, edited, out, "--frames", "6",
+             "--change", "ram", "--keep", "audio", "pixels", "--ram", "2:50:02:44", "2:51:01:01")
+    run(*check, success=False)
+    assert not out.exists()
+    assert "undo OK" in run(*check, "--approve-test")
+    for name in ("ram.bin", "pixels.bin", "events.log", "frames.log", "audio.pcm"):
+        assert (out / "before" / name).read_bytes() == (out / "restored" / name).read_bytes()
+    assert not (game / "bin").exists() and not (edited / "bin").exists()
+    run(*check, "--approve-test", success=False)
+
+
 def typed_mod_should_use_only_offered_targets_and_test_in_a_fresh_copy(work, skill, cli):
     example = work / "typed"
     example.mkdir()
@@ -408,11 +448,14 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temporary:
         scratch = Path(temporary).resolve()
         bundle = release_should_ship_two_clis_and_a_portable_skill(folder, scratch)
+        subprocess.run([sys.executable, Path(__file__).with_name("skill_checks.py"), bundle], check=True)
         tool = installer_should_reject_damage_and_overwrites(folder, scratch, bundle)
         ram_lookup_should_find_indexed_and_indirect_sites(scratch, bundle)
         scan_should_find_a_transient_actor_change_missed_by_a_single_frame_diff(scratch, bundle)
         compare_should_locate_first_differences_and_require_exact_undo(scratch, bundle)
         if sys.platform.startswith("linux"):
+            example_actor_window_should_keep_current_input_and_ignore_future_changes(scratch, bundle, tool)
+            example_table_edit_should_change_live_data_and_restore_clean_replay(scratch, bundle, tool)
             typed_mod_should_use_only_offered_targets_and_test_in_a_fresh_copy(scratch, bundle, tool)
             action_table_should_show_both_inputs_for_observed_positions(scratch, bundle, tool)
             action_list_should_show_sample_and_build_one_method_from_command(scratch, bundle, tool)

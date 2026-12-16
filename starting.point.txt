@@ -328,7 +328,13 @@ Working baseline
   The portable nes-recompiler skill includes the installer and the independent
   Decision and Follow examples. In scripts/ use mod.py list and new for typed
   DLLs, trial.py for an approved test copy, inspect_game.py scan and compare
-  for replay differences. See references/example.md and howto.release.txt.
+  for replay differences. Use find.py to link RAM, rules, code, tables
+  and graphics, actors.py to match moving sprite slots to candidate RAM,
+  flow.py to find nearby inputs and tables for traced writers,
+  edit.py copy for isolated projects and checked byte or tile edits,
+  check.py to replay clean, edited and clean builds and proof.py for
+  exact RAM checks and event ranges. Tile edits require Python Pillow.
+  See references/example.md and howto.release.txt.
 
 Layout (including planned layers)
   resources.games.nes/               Private NES images, one default per archive, extras in variants/

@@ -1,31 +1,39 @@
 ---
 name: nes-recompiler
-description: Turn a supplied NES, Famicom or Dendy image into a C# game. Build and test DLL mods. Find rules. Edit tiles or colors.
+description: Recompile a supplied NES, Famicom or Dendy image. Trace game code and data. Mod players, enemies, bosses, rules, music, colors or tiles. Test changes and undo.
 ---
 
 # NES mod
 
-Keep ROM private. Game stays clean.
-S = skill scripts folder. Use real paths. Empty mod folder.
+Keep ROM private. Keep game clean. S = this skill's scripts folder.
+ROM only → [generate](references/generate.md). Have game → `python3 S/find.py game`.
 
-## Pick one
+## Find
 
-| Request | First command | Next |
+Pick one event and one case to keep. Use short queries. Avoid whole TSV files.
+Motion → with test approval run [slot search](references/investigate.md). Pick moving frames. X or Y.
+
+    python3 S/actors.py game scratch/base FIRST LAST Y --approve-test
+    python3 S/flow.py game RAM
+
+Check live writer. A rule name alone cannot identify an actor.
+Use `python3 S/find.py game QUERY`. Hex bytes and addresses. Decimal frames and slots.
+
+| Want | QUERY | Follow |
 |---|---|---|
-| Move or turn | `python3 S/mod.py move game mod` | Copy printed command. Fill DIRECTION and CONDITION. |
-| Number | `python3 S/mod.py list game mod` | `python3 S/mod.py new game mod ID --value N` |
+| Actor or motion | button Right · slot N · ram HEX | [trace](references/investigate.md) |
+| Data or logic | value HEX · table PRG · code PRG | [map](references/map.md) |
+| Sound | sound | [music](references/music.md) |
+| Art or color | tile SOURCE | [graphics](references/graphics.md) |
 
-Predict two rows. `frame / slot / old / want / next write`. One change. One keep.
-Run next command. Script writes code. Skip manual edits.
-Other rule → [fields](references/rules.md). No match → [trace](references/investigate.md).
+## Change one thing
 
-## Test
+- Separate DLL → `python3 S/mod.py list game`. Offered ID → [rules](references/rules.md). Other hook → [mods](references/mods.md).
+- Source, data, art → [copy and check](references/copy.md). Build only reviewed code.
+- Before edit write two rows. `frame / actor / old → wanted`. One change. One keep.
 
-Review Gameplay.cs and JSON. DLL has full access. Need test approval.
-`python3 S/trial.py game mod scratch/run1 --approve-test`
+## Prove
 
-Script builds ZIP. Runs clean, mod, undo. Checks 5 files.
-Error or wrong row → fail. Fix. Retry in run2.
-Report ZIP, first change, kept case, undo. Disable → move DLL + JSON out of mods/. Restart.
-
-[Results](references/verification.md) · [Example](references/example.md) · [ROM only](references/generate.md) · [Art](references/graphics.md)
+Replay same input. Check both rows. Replay clean again.
+Report file, first effect, control, undo and gaps. Missing evidence → say unverified.
+[Proof](references/verification.md) · [DLL example](references/example.md)

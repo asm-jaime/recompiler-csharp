@@ -1,5 +1,17 @@
 # Typed rules
 
+New sibling mod folder. Choose from printed targets.
+
+    python3 S/mod.py list game mod
+    python3 S/mod.py new game mod ID --value N
+
+Horizontal choice → `python3 S/mod.py move game mod`. Fill printed command.
+Review source and JSON. With approval run
+
+    python3 S/trial.py game mod scratch/run --approve-test
+
+[Check](verification.md) · [Package and undo](mods.md)
+
 | ID starts with | Change | Keep |
 |---|---|---|
 | amount | add or subtract step | original |
