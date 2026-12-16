@@ -33,13 +33,16 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-3f58b85, clean15 and ram15. All 114 remaining transfers
-     outside PRG reproduced. Start with diagnostic.jsonl and groups.txt.
-     Trace five $0400 entries starting with SEI and four $0200 entries
-     starting with LDX. Check write origins, bank switches and exits.
+  1. See scan-96fd7c9, clean16, clean17 and ram16. All 93 remaining
+     transfers outside PRG reproduced under 3425036. Start with
+     diagnostic.jsonl and groups.txt. Check the patched $0300 transfers
+     in ram16/4 and 5 against board wiring. Check the two $0600 loops
+     starting with LDY and the two $0400 entries starting with BIT.
+     Verify menu slots separately in subgames.jsonl. Trace the frame
+     513 video divergence in flow-9. Keep the interrupted paths.
      Check copy-1 after mode selection and copy-7 after cursor movement.
      Verify the first differing pixel on frame 7 in copy-3 and copy-4.
-     Keep all 173 unmapped write warnings visible while verifying wiring.
+     Keep all 175 unmapped write warnings visible while verifying wiring.
      Trace the ports-1 buffered PPU read on cycle 382732. Check indirect-2
      controller reads before the first strobe and cart-1 peripheral input.
      Trace the audio-1 scanline 191 difference and test in-game save/load
@@ -686,3 +689,58 @@ Copied internal RAM code and live play, 2026-12-17
   19 limited gameplay checks passed, four blocked. Across these 23, 22
   matched all independent RAM frames and 13 matched all base pictures.
   All 23 independent checks fail. Fully verified 0 of 2343. Task active.
+
+Guarded control flow and multiple boot scripts, 2026-12-17
+  3425036 follows both reachable branches past early returns and jumps
+  inside guarded copies, including direct calls. Still checks embedded
+  data and rejects overlapping instructions. 96fd7c9 merges copies from
+  independent --ram-trace boots. See ram16/red*.log, all.log, alt-all.log
+  and cores.log. 534 fast tests passed. Release CLI and scanner built.
+
+  Independent traces in ram16/1 through 9. The first and third loaders
+  matched PRG at $15600. First read $9600 at 27460, write $0400 at
+  27465, $A001 at 40252, then $936D to $0400 at 40262. Second from
+  $BD00. Fourth and fifth from CHR via $2007. Both now reach 126 frames
+  before patched code at $0300. In 4, $301, $306 and $30B..C change
+  at 4480741..4480771. Writes $8800 and $8000 then JMP $C1A2. Board
+  unresolved. In 6, CHR $05018 via $2007 at 11307096, $0200 at
+  11307102, serial write $B000 at 11315214, $D7B0 to $0200 at
+  11315257, RTS $031E to $865D at 11367014. Seventh from $B0FF.
+  Eighth and ninth from CHR. No changes to headers or generated files.
+
+  refresh16.py. Both scans 2343 distinct NES files and 291 others.
+  Only elapsed times differ between revisions. 843 load failures,
+  1500 compiled, 1411 pictures and 34 blank boots, 1402 completed
+  pairs including 958 responses and 444 unconfirmed. 93 transfers,
+  four JAM and one missing entry remain. 175 unmapped write warnings.
+  21 more pairs finished, 11 other stop results changed, no earlier
+  short success lost. 46 observed menu slots across eight images pending.
+
+  flow-1 through 21 check16 except flow-20 check17. All 21 matched
+  both 480-frame scan metrics externally. Independent NesHawk 2.11
+  Dendy on both pads from power on. 42 of 42 matched RAM, 27 pictures,
+  five PCM comparisons, zero exact selected event logs. See report.json.
+  In 20 either script alone missed a $0300 copy on the other path after
+  frame 242. CHR $3A810 visited only on supplemental trace 1. In flow-9
+  idle stopped at $0327 after 565 frames. Kept clean16. Added idle and
+  control traces in clean17. Previous travel replay unchanged.
+
+  flow-4, 12 and 13 clean16 and flow-9 clean17. Two matching external
+  generations and 6000-frame recordings each. Checked three snapshots,
+  idle, independent recordings and Xvfb launch for 120 frames. RAM exact
+  in all four, pixel mismatches 0, 5, 0 and 530 respectively. First
+  selected difference $2004 one cycle late. PCM differs in all four.
+  Withheld Right at 530 in 4 and 13. At 545, $50 132 vs 120 and $207
+  40 vs 35 respectively. In 9 and 12 first attempts stayed paused.
+  Resumed at 510 then Right at 900. In 9 at 915, $CC 62 vs 32.
+  In 12 the predicted 15-frame response failed. First change at 934.
+  At 950, $213 115 vs 97. See plan.txt and ram16/flow-proof.py.
+
+  Under 3425036 all previous 23 rebuilt twice and matched earlier
+  outputs, coverage and controls. See baseline16.py and ram16/old-proof.py.
+  Verified earlier launcher and independent evidence against matching
+  digests. Under 96fd7c9 regenerated all 26 once for source and TSV
+  comparison. All identical. See match17/same.json. Kept the tested
+  revision distinct in queue.jsonl. 124 evidence records, 27 reproducible
+  builds, 23 limited gameplay checks passed, four blocked. All 27 fail
+  independent checks. Fully verified 0 of 2343. Task active.
