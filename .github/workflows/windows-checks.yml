@@ -22,4 +22,9 @@ jobs:
       - name: Run each Windows release check and report failures as annotations
         shell: bash
         run: python tests.e2e/windows_checks.py artifacts/release
-      - run: python tests.e2e/verify-release.py artifacts/release
+      - name: Run the full release verifier and report its output on failure
+        shell: bash
+        run: |
+          python tests.e2e/verify-release.py artifacts/release > verify.log 2>&1 && exit 0
+          tail -c 6000 verify.log | python -c "import sys; t=sys.stdin.read(); print('::error title=verify-release::' + t.replace('%', '%25').replace('\r', '').replace('\n', '%0A'))"
+          exit 1
