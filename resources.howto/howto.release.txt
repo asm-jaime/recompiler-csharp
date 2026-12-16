@@ -16,8 +16,9 @@ each check separately and reports every failure as a public annotation.
 Tagged workflow logs need a login, but annotations do not. Then run the
 full verifier there too.
 
-The two nes-modkit ZIPs are the starting point for users. They hold the
-CLI, the skill and the files in release/kit: START.txt, AGENTS.md (also
+The release has one ZIP per system, nes-recompiler-linux-x64.zip and
+nes-recompiler-win-x64.zip, plus checksums.txt. Each holds the CLI in cli/,
+the skill in skills/nes-recompiler/ and the files in release/kit: START.txt, AGENTS.md (also
 shipped as a CLAUDE.md link on Linux and an @AGENTS.md import on Windows),
 start.sh or start.ps1, tools/kit.py and an empty rom folder. The start
 scripts install the .NET 10 SDK, Python and SDL2 when missing. Keep
@@ -35,11 +36,12 @@ Linux also runs the extracted skill's number, data table and enemy motion
 examples in fresh folders with Bash, zip, Python 3 and the SDK. It checks
 the typed DLL, visible changes and exact replay restoration after undo.
 Separate tests check movement choices and compile a rule to call it with
-both directions. Inspect all three archives for ROMs, recordings, saves,
+both directions. Inspect both archives for ROMs, recordings, saves,
 transcripts, trust files and other private game data before tagging.
 
-For a local agent test, extract nes-recompiler-skill.zip into a fresh
-skills folder. From nes-recompiler/ run scripts/install.py with Python.
+For a local agent test, extract a release ZIP and use its
+skills/nes-recompiler folder. scripts/install.py installs only the cli/
+folder of the matching release ZIP.
 Without arguments it prints the expected per-user executable path. Use
 --from-dir with the absolute path of the release and --destination with
 a new folder to test offline installation. Keep the whole extracted CLI
@@ -48,8 +50,8 @@ directory intact. The Windows executable uses the .exe extension.
 The tag workflow publishes only after both operating systems pass.
 Check the intended commit, clean working tree, tag and authorization
 before pushing main and then the annotated tag. Follow the NES release
-workflow through the package, windows and publish jobs. Download all six
-assets into an empty folder. Run sha256sum --check checksums.txt there.
+workflow through the package, windows and publish jobs. Download both ZIPs and
+checksums.txt into an empty folder. Run sha256sum --check checksums.txt there.
 Extract the Linux archive and check that ./nes-recompile --version prints
 2.2.0 before reporting successful publication.
 Keep generated games separate. Their command.release.sh includes the ROM.

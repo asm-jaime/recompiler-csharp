@@ -17,3 +17,9 @@ The skill no longer needs bash or zip: trial.py builds and zips the mod in
 Python. Skill scripts find dotnet in the per-user folders when it is not on
 PATH. A fresh-user run on Linux without dotnet installed SDK 10.0.405,
 converted Lode Runner and built it in 80 seconds.
+
+The user then asked for one ZIP per system only. The release now holds
+nes-recompiler-linux-x64.zip and nes-recompiler-win-x64.zip with the kit
+in a nes-recompiler folder, plus checksums.txt. The CLI-only and
+skill-only archives are gone. install.py installs the cli/ folder of the
+matching release ZIP, so the unchanged installer test still passes.

@@ -19,8 +19,8 @@ dotnet run -c Release --project /path/to/genesis -- /path/to/input.bin
 
 ## Release 2.2.0
 
-**Quick start: mod an NES game with an AI agent.** Download `nes-modkit-linux-x64.zip`
-or `nes-modkit-win-x64.zip` from the
+**Quick start: mod an NES game with an AI agent.** Download `nes-recompiler-linux-x64.zip`
+or `nes-recompiler-win-x64.zip` from the
 [latest release](https://github.com/asm-jaime/recompiler-csharp/releases/latest) and extract it.
 Put your `.nes` file in its `rom` folder and run `./start.sh` (Windows: `powershell -ExecutionPolicy Bypass -File start.ps1`).
 It installs whatever is missing on the first run.
@@ -86,12 +86,10 @@ or PowerShell `Get-FileHash`. Extract the entire archive into a new directory.
 
 | Archive | Contents |
 | --- | --- |
-| `nes-modkit-linux-x64.zip`, `nes-modkit-win-x64.zip` | Everything in one folder: CLI, skill, start guide and start script. Start here. |
-| `nes-recompiler-linux-x64.zip` | This archive includes the self-contained `nes-recompile` command and project templates. |
-| `nes-recompiler-win-x64.zip` | This archive includes the self-contained `nes-recompile.exe` command and project templates. |
-| `nes-recompiler-skill.zip` | The NES skill includes the CLI installer, tracing and replay tools, mod templates and runnable examples. |
+| `nes-recompiler-linux-x64.zip` | `start.sh`, `rom/`, the `nes-recompile` command in `cli/` and the skill in `skills/`. |
+| `nes-recompiler-win-x64.zip` | `start.ps1`, `rom/`, the `nes-recompile.exe` command in `cli/` and the skill in `skills/`. |
 
-From the extracted CLI folder on Linux, run the commands below. On Windows
+From the extracted `cli` folder on Linux, run the commands below. On Windows
 use `.\nes-recompile.exe` in PowerShell. Keep the output outside the extracted
 folder. Choose a fresh directory for each generation.
 

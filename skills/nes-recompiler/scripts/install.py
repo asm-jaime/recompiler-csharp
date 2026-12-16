@@ -36,9 +36,14 @@ def install(target, executable, runtime, version, source):
                 path = PureWindowsPath(member)
                 if path.anchor or ".." in path.parts or ":" in member:
                     raise SystemExit("Invalid archive path")
-            package.extractall(staged)
+            prefix = "nes-recompiler/cli/"
+            for member in package.infolist():
+                if member.filename.startswith(prefix) and not member.is_dir():
+                    path = staged / member.filename[len(prefix):]
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(package.read(member))
         if not (staged / executable).is_file() or not (staged / "Templates").is_dir():
-            raise SystemExit("Incomplete CLI archive")
+            raise SystemExit("Incomplete release archive")
         (staged / executable).chmod(0o755)
         staged.rename(target)
 

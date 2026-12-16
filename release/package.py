@@ -48,7 +48,7 @@ def add(archive, name, data, mode=0o644, link=False):
 
 def package_kit(folder, runtime, published):
     kit = root / "release/kit"
-    top = Path("nes-modkit")
+    top = Path("nes-recompiler")
     if runtime == "win-x64":
         values = dict(start="powershell -ExecutionPolicy Bypass -File start.ps1", python="python", asks="",
                       dotnet="%LOCALAPPDATA%\\Microsoft\\dotnet", needs=".NET 10, Python 3 and SDL2")
@@ -57,7 +57,7 @@ def package_kit(folder, runtime, published):
         values = dict(start="./start.sh", python="python3", asks="It may ask for your password.\n   ",
                       dotnet="~/.dotnet", needs=".NET 10, Python 3 and SDL2")
         script = "start.sh"
-    with zipfile.ZipFile(folder / f"nes-modkit-{runtime}.zip", "x", zipfile.ZIP_DEFLATED) as archive:
+    with zipfile.ZipFile(folder / f"nes-recompiler-{runtime}.zip", "x", zipfile.ZIP_DEFLATED) as archive:
         for name in ("START.txt", "AGENTS.md"):
             add(archive, top / name, (kit / name).read_text(encoding="utf-8").format(**values))
         if runtime == "win-x64":
@@ -77,14 +77,11 @@ def package_cli(folder, runtime):
         subprocess.run(["dotnet", "publish", root / "src/NesRecompiler.Cli", "-c", "Release",
                         "-r", runtime, "--self-contained", "true", "-p:DebugType=None",
                         "-o", temporary], check=True)
-        published = Path(temporary)
-        with zipfile.ZipFile(folder / f"nes-recompiler-{runtime}.zip", "x", zipfile.ZIP_DEFLATED) as archive:
-            write_cli(archive, published, Path())
-        package_kit(folder, runtime, published)
+        package_kit(folder, runtime, Path(temporary))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build standalone NES CLI, skill and mod kit archives.")
+    parser = argparse.ArgumentParser(description="Build one NES modding archive per system with the CLI and the skill.")
     parser.add_argument("destination", type=Path)
     parser.add_argument("--tag", help="Check a vX.Y.Z tag against the skill and CLI version")
     args = parser.parse_args()
@@ -100,7 +97,6 @@ def main():
         staged.mkdir()
         for runtime in ("linux-x64", "win-x64"):
             package_cli(staged, runtime)
-        package_skill(staged)
         with (staged / "checksums.txt").open("x", encoding="ascii", newline="\n") as sums:
             for path in sorted(staged.glob("*.zip")):
                 print(hashlib.sha256(path.read_bytes()).hexdigest(), path.name, sep="  ", file=sums)

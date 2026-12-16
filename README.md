@@ -13,8 +13,8 @@ original ROM at launch and leaves it untouched.
 
 ## Recompile and play
 
-**Quick start: mod an NES game with an AI agent.** Download `nes-modkit-linux-x64.zip`
-or `nes-modkit-win-x64.zip` from the
+**Quick start: mod an NES game with an AI agent.** Download `nes-recompiler-linux-x64.zip`
+or `nes-recompiler-win-x64.zip` from the
 [latest release](https://github.com/asm-jaime/recompiler-csharp/releases/latest) and extract it.
 Put your `.nes` file in its `rom` folder and run `./start.sh` (Windows: `powershell -ExecutionPolicy Bypass -File start.ps1`).
 It installs whatever is missing on the first run.

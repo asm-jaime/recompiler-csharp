@@ -23,15 +23,14 @@ def cli_should_ship_both_no_mods_launchers(entries):
         assert launcher in entries, f"Missing {launcher}"
 
 
-def cli_should_include_instructions_for_the_extracted_archive(archive):
-    guide = archive.read("README.md").decode("utf-8")
+def cli_should_include_instructions_for_the_extracted_archive(archive, prefix=""):
+    guide = archive.read(prefix + "README.md").decode("utf-8")
     assert "./nes-recompile " in guide
     assert "nes-recompile.exe" in guide
 
 
 def release_should_ship_two_clis_and_a_portable_skill(release, work):
-    names = {f"nes-recompiler-{suffix}.zip" for suffix in ("linux-x64", "win-x64", "skill")}
-    names |= {f"nes-modkit-{runtime}.zip" for runtime in ("linux-x64", "win-x64")}
+    names = {f"nes-recompiler-{runtime}.zip" for runtime in ("linux-x64", "win-x64")}
     assert {p.name for p in release.iterdir()} == names | {"checksums.txt"}
     lines = (release / "checksums.txt").read_text().splitlines()
     assert len(lines) == len(names)
@@ -43,40 +42,40 @@ def release_should_ship_two_clis_and_a_portable_skill(release, work):
         with zipfile.ZipFile(path) as archive:
             assert archive.testzip() is None
             entries = archive.namelist()
+            assert all(item.startswith("nes-recompiler/") for item in entries)
             assert not any(item.lower().endswith((".nes", ".sav", ".pcm", ".bin", ".pdb", "trusted-mods.txt",
                                                   "command.release.settings")) for item in entries)
-            if name.startswith("nes-modkit-"):
-                assert all(item.startswith("nes-modkit/") for item in entries)
-            elif name.endswith("skill.zip"):
-                assert all(item.startswith("nes-recompiler/") for item in entries)
-                assert not any(item.endswith((".dll", ".exe")) for item in entries)
-                archive.extractall(work)
-                assert "nes-recompiler/templates/command.release.sh" in entries
-                for reference in ("investigate", "mods", "graphics", "verification"):
-                    assert f"nes-recompiler/references/{reference}.md" in entries
+            skill = [item for item in entries if item.startswith("nes-recompiler/skills/nes-recompiler/")]
+            assert not any(item.endswith((".dll", ".exe")) for item in skill)
+            assert "nes-recompiler/skills/nes-recompiler/templates/command.release.sh" in entries
+            for reference in ("investigate", "mods", "graphics", "verification"):
+                assert f"nes-recompiler/skills/nes-recompiler/references/{reference}.md" in entries
+            prefix = "nes-recompiler/cli/"
+            cli = [item[len(prefix):] for item in entries if item.startswith(prefix)]
+            assert {"genesis-recompile.dll", "Recompiler.Core.dll", "Retro.Modding.dll"} <= set(cli)
+            cli_should_ship_both_no_mods_launchers(cli)
+            cli_should_include_instructions_for_the_extracted_archive(archive, prefix)
+            assert "Templates/Host/GameMods.cs" in cli and "Templates/Runtime/GameplayHooks.cs" in cli
+            assert {"LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT", "Roslyn-ThirdPartyNotices.rtf"} <= set(cli)
+            if name.endswith("win-x64.zip"):
+                assert archive.read(prefix + "nes-recompile.exe").startswith(b"MZ")
+                assert "coreclr.dll" in cli
             else:
-                assert {"genesis-recompile.dll", "Recompiler.Core.dll", "Retro.Modding.dll"} <= set(entries)
-                cli_should_ship_both_no_mods_launchers(entries)
-                cli_should_include_instructions_for_the_extracted_archive(archive)
-                assert "Templates/Host/GameMods.cs" in entries and "Templates/Runtime/GameplayHooks.cs" in entries
-                assert {"LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT", "Roslyn-ThirdPartyNotices.rtf"} <= set(entries)
-                if name.endswith("win-x64.zip"):
-                    assert archive.read("nes-recompile.exe").startswith(b"MZ")
-                    assert "coreclr.dll" in entries
-                else:
-                    assert archive.read("nes-recompile").startswith(b"\x7fELF")
-                    assert "libcoreclr.so" in entries
-    return work / "nes-recompiler"
+                assert archive.read(prefix + "nes-recompile").startswith(b"\x7fELF")
+                assert "libcoreclr.so" in cli
+                for item in skill:
+                    archive.extract(item, work / "skill download")
+    return work / "skill download/nes-recompiler/skills/nes-recompiler"
 
 
 def kit_should_turn_the_rom_in_its_folder_into_a_ready_game_and_point_agents_to_the_skill(release, work):
     # Arrange
     windows = os.name == "nt"
     runtime = "win-x64" if windows else "linux-x64"
-    package = release / f"nes-modkit-{runtime}.zip"
+    package = release / f"nes-recompiler-{runtime}.zip"
     with zipfile.ZipFile(package) as archive:
         entries = archive.namelist()
-        claude = archive.getinfo("nes-modkit/CLAUDE.md")
+        claude = archive.getinfo("nes-recompiler/CLAUDE.md")
         claude_text = archive.read(claude).decode()
     target = work / "kit download"
     target.mkdir()
@@ -85,14 +84,14 @@ def kit_should_turn_the_rom_in_its_folder_into_a_ready_game_and_point_agents_to_
             archive.extractall(target)
     else:
         subprocess.run(["unzip", "-q", package, "-d", target], check=True)
-    kit = target / "nes-modkit"
+    kit = target / "nes-recompiler"
     executable = "cli/nes-recompile.exe" if windows else "cli/nes-recompile"
     script, other = ("start.ps1", "start.sh") if windows else ("start.sh", "start.ps1")
     for entry in ("START.txt", "AGENTS.md", "CLAUDE.md", script, "tools/kit.py", "rom/PUT-YOUR-NES-FILE-HERE.txt",
                   executable, "skills/nes-recompiler/SKILL.md", "skills/nes-recompiler/scripts/speed.py"):
-        assert f"nes-modkit/{entry}" in entries, entry
-    assert f"nes-modkit/{other}" not in entries and "nes-modkit/start.py" not in entries
-    assert all(entry.startswith("nes-modkit/") for entry in entries)
+        assert f"nes-recompiler/{entry}" in entries, entry
+    assert f"nes-recompiler/{other}" not in entries and "nes-recompiler/start.py" not in entries
+    assert all(entry.startswith("nes-recompiler/") for entry in entries)
     if windows:
         assert claude_text == "@AGENTS.md\n"
         start = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(kit / "start.ps1")]
