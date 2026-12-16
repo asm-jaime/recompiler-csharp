@@ -33,10 +33,13 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-6792205, ram26 and clean26. Start with the 79 transfers
+  1. See scan-39f4ed1, ram27 and clean27. Start with the 79 transfers
      in diagnostic.jsonl and groups.txt. Check mapper 1 at $0300 and
-     $6017 and mapper 4 at $07BA. Keep complete guards on other copies.
-     Check video-7 palette address clocks and video-6 frame 9543 after the sample read.
+     mapper 4 at $6017 and $07BA. Keep complete guards on other copies.
+     See ram27/moved for a verified MMC3A board discrepancy. Check an
+     explicit board profile and $0642 without changing headers. Reproduce
+     the remaining dot 260 issue in ram27/phase and the frame 4 $2006
+     delay in ram27/changed. Check video-6 frame 9543 after the sample read.
      Check video-1 rendering enable and video-2 scanline zero.
      Check board wiring in ram16/4 and 5 before following BRK
      at $0035. Reproduce the mid-line enable of rendering in patch-3
@@ -1134,3 +1137,62 @@ Sprite mode change, 2026-12-17
   $F7 through $F9 changed vs omission. Boundary calls $C518 and $C53E
   to $CA90 started at 356 and 391 respectively. Lift and test those
   predicates separately. The probe used instruction hooks for discovery.
+
+Palette address clocks, 2026-12-17
+  39f4ed1. Failing test caught an extra interrupt on internal palette
+  selection. Kept MMC3 A12 unchanged on palette selection and increment.
+  Tested high and low initial line levels and following external addresses.
+  558 passed, none skipped. ram27/phase/check.txt. Replayed 53 synthetic
+  sequences of register writes. 51 assert 7 to 9 CPU cycles before the
+  independent IRQ vector read. Disabling at dot 260 in two cases still
+  asserts 106 cycles after that read. Keep that timing issue separate.
+
+  video-7 check27 and clean27. Two external builds matched all 266
+  sources, maps, coverage and recordings. Xvfb launch and inspection
+  at 480, 3000 and 6000. All 6000 RAM and base palette frames matched
+  NesHawk, up from 4182 in clean25 and 4186 in clean26. Short 480 and
+  withheld 900 frame pairs also matched. ram27/irq/generated.log.
+  Vector reads now at 26793600 and 26793828, saved $4D at 26793826.
+  Of 3190945 selected events, 1658785 exact, remaining 1532160 were
+  $2004 DMA writes one cycle late. PCM differs at sample 179782 on
+  frame 205. Nine RAM rows visited, 200484 video visits, 65613874
+  fallback visits. No pure rule, reset or later progression proof.
+
+  video-7 clean27/live and live2. Ran play27 via Xvfb with dummy audio.
+  See ram27/window2.sh, live2.py and launcher.log. Recorded five Start
+  presses and Right through SDL. Paused and resumed. First attempt
+  caught Get Ready. Delayed Right until 751, released at 788. Against
+  omission, pictures first differed at 752. At 776 sprite X at $0203
+  was 49 vs 17. 548 pixels changed on lines 89 through 127. Lives
+  display unchanged. Both 930-frame pairs matched independent RAM
+  and pictures. See live/first.json, live2/result.json and view.png.
+  Verified command.play.sh --no-terminal 120 exited successfully.
+
+  ram27/changed. Earlier check26 used the retained ram26 CLI. See
+  compare.json for source verification by revision. First picture
+  moved from 6 to 4, matching independent. In both 480-frame paths,
+  RAM matches rose from 3 to 480. Pictures rose from 425 and 475 to
+  479 each. Frame 4 differs at x34 through 36 on line 92. See early-ref.
+  $A060 at PRG $14060 writes $2006 at 111176, second byte of $2000
+  while rendering disabled. Still warns about $5001 at 99052.
+
+  ram27/moved. Default stop moved from $0000 to $55A1 on frame 266.
+  First RAM difference at 188, $01F4. $CA04 at PRG $3CA04 writes $E002
+  at 6626990 on an extra interrupt. Indirect vector $F9F7 through
+  $07F4. See early-ref, trace.log, zero.py and profile/verification.json.
+  Independent database selects MMC3A. Header has no revision. Diagnostic
+  only, selected existing submapper 4 behavior in memory after parsing
+  the same unchanged bytes. All 265 RAM and picture frames then match.
+  Next fetch $0642 at 9410863 via $EEFE as in independent. Production
+  still uses the original header. Keep this image blocked.
+
+  scan-39f4ed1 and refresh27.py. All 2634 paths and digests checked.
+  Two short results changed, counts stable. 2343 images and 291 others.
+  843 rejected, 1500 compiled, 1454 boot, 1416 both, 964 visible responses.
+  175 write warnings, 79 outside PRG and five other runtime stops.
+  461 pending slots. 139 records. 36 other projects regenerated, built
+  and replayed for 6000 frames each. Of 7465 C# files only Rendering.cs
+  and PictureUnit.cs changed per project since the two-build evidence.
+  All maps and five recordings per image unchanged. 37 reproducible
+  across revisions, 33 limited gameplay checks passed and four blocked.
+  Fully verified 0. See ram27/packed.log and ram25/restore.sh.
