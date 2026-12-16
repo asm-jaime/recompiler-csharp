@@ -133,4 +133,92 @@ public sealed partial class GameMapTests
         }
         Assert.That(files["ram-jumps.tsv"], Does.Contain("0840\t8014\t00014\t1").And.Contain("0840\t801B\t0001B\t2"));
     }
+
+    private NromImage IndirectJumpImage(byte pointerPage)
+    {
+        var image = RamJumpImage();
+        Convert.FromHexString("A96C8540A9FF8541A9028542A9208DFF02A9808D00028D00204C1980").CopyTo(image.Bytes, 16);
+        image.Bytes[16 + 9] = pointerPage;
+        Convert.FromHexString("E620A9288DFF0240E62140").CopyTo(image.Bytes, 16 + 0x20);
+        image.Bytes[16 + 0x2FF] = 0x28;
+        image.Bytes[16 + 0x200] = 0x80;
+        return image;
+    }
+
+    [Test]
+    public void indirect_ram_jump_should_fetch_both_pointer_bytes_with_page_wrap_and_follow_changes()
+    {
+        // Arrange
+        var cartridge = NromCartridge.FromINes(IndirectJumpImage(2).Bytes);
+        var compilation = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, compilation.Instructions);
+        var map = new ExecutionMap(cartridge, compilation.Instructions);
+
+        // Act
+        map.Run(trace, 4, []);
+        var files = new ProjectSource().Write(compilation, cartridge, map);
+        var generated = CompileGameSources(files);
+
+        // Assert
+        Assert.That(files["ram-jumps.tsv"], Does.Contain("0840\t8020\t00020\t1").And.Contain("0840\t8028\t00028\t2"));
+        foreach (var program in new[] { trace, generated })
+        {
+            var console = DendyConsole.PowerOn(cartridge);
+            var reads = new List<BusAccess>();
+            var visits = new List<RuleVisit>();
+            console.Cpu.RuleCompleted += visits.Add;
+            console.Cpu.BusAccessed += access =>
+            {
+                if (access.Address is 0x0840 or 0x0841 or 0x0842 or 0x02FF or 0x0200 && access.Kind == BusAccessKind.Read)
+                {
+                    reads.Add(access);
+                }
+            };
+            for (var frame = 0; frame < 4; frame++)
+            {
+                console.RunFrame(program);
+            }
+            Assert.That(console.Peek(0x20), Is.EqualTo(1));
+            Assert.That(console.Peek(0x21), Is.EqualTo(2));
+            Assert.That(reads, Has.Count.EqualTo(15));
+            foreach (var fetch in reads.Chunk(5))
+            {
+                Assert.That(fetch.Select(read => read.Address), Is.EqualTo(new[] { 0x0840, 0x0841, 0x0842, 0x02FF, 0x0200 }));
+                Assert.That(fetch[^1].Cycle - fetch[0].Cycle, Is.EqualTo(4));
+            }
+            Assert.That(visits.Where(visit => visit.Execution == "RAM indirect jump").Select(visit => visit.Offset),
+                Is.EqualTo(new[] { 0x20, 0x28, 0x28 }));
+        }
+    }
+
+    [Test]
+    public void indirect_ram_jump_should_accept_mapped_prg_pointers_and_reject_io_and_unmapped_targets()
+    {
+        // Arrange
+        foreach (var page in new byte[] { 0x82, 0x20, 0x40, 0x60, 0x03 })
+        {
+            var cartridge = NromCartridge.FromINes(IndirectJumpImage(page).Bytes);
+            var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+            var program = new SourceCompiler().Compile(game.Source);
+            var console = DendyConsole.PowerOn(cartridge);
+            console.RunFrame(program);
+
+            // Act
+            if (page == 0x82)
+            {
+                console.RunFrame(program);
+            }
+
+            // Assert
+            if (page == 0x82)
+            {
+                Assert.That(console.Peek(0x21), Is.EqualTo(1));
+            }
+            else
+            {
+                var failure = Assert.Throws<InvalidOperationException>(() => console.RunFrame(program));
+                Assert.That(failure!.Message, Does.Contain("outside PRG at CPU $0840"));
+            }
+        }
+    }
 }

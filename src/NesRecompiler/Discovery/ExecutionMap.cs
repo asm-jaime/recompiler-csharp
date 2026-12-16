@@ -348,7 +348,7 @@ public sealed partial class ExecutionMap
                     var write = (pc, port);
                     map.RamAudio[write] = map.RamAudio.GetValueOrDefault(write) + 1;
                 }
-                else if (map.console.Peek(pc) == 0x4C)
+                else if (map.console.Peek(pc) is 0x4C or 0x6C)
                 {
                     var jump = (pc, machine.ProgramCounter, machine.ProgramOffset(0));
                     map.RamJumps[jump] = map.RamJumps.GetValueOrDefault(jump) + 1;

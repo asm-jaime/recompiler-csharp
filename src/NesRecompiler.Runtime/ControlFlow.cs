@@ -9,7 +9,7 @@ public sealed partial class RecompiledMachine
         {
             throw MissingInstruction();
         }
-        if (bus.Peek(pc) == 0x4C)
+        if (bus.Peek(pc) is 0x4C or 0x6C)
         {
             JumpThroughRam();
             return null;
@@ -47,17 +47,27 @@ public sealed partial class RecompiledMachine
     public void JumpThroughRam()
     {
         var origin = ProgramCounter;
-        if (origin > 0x1FFD || bus.Peek(origin) != 0x4C)
+        if (origin > 0x1FFD || bus.Peek(origin) is not (0x4C or 0x6C))
         {
             throw MissingInstruction();
         }
-        var target = (ushort)(bus.Peek((ushort)(origin + 1)) | (bus.Peek((ushort)(origin + 2)) << 8));
-        if (target < 0x8000)
+        var operand = (ushort)(bus.Peek((ushort)(origin + 1)) | (bus.Peek((ushort)(origin + 2)) << 8));
+        if (bus.Peek(origin) == 0x6C)
+        {
+            if (operand is >= 0x2000 and < 0x8000 || bus.Peek(IndirectHighAddress(operand)) < 0x80)
+            {
+                throw MissingInstruction();
+            }
+            JumpIndirect(operand);
+            RuleCompleted?.Invoke(new RuleVisit(ProgramCounter, ProgramOffset(0), $"RAM_{origin:X4}", "RAM indirect jump"));
+            return;
+        }
+        if (operand < 0x8000)
         {
             throw MissingInstruction();
         }
-        JumpAbsolute(target);
-        RuleCompleted?.Invoke(new RuleVisit(target, ProgramOffset(0), $"RAM_{origin:X4}", "RAM jump"));
+        JumpAbsolute(operand);
+        RuleCompleted?.Invoke(new RuleVisit(operand, ProgramOffset(0), $"RAM_{origin:X4}", "RAM jump"));
     }
 
     public void BranchIfPositive(byte offset) => Branch(0x10, offset, !Negative);
@@ -71,12 +81,14 @@ public sealed partial class RecompiledMachine
     public void BranchIfEqual(byte offset) => Branch(0xF0, offset, Zero);
     public void BranchIfEqual(byte offset, bool taken) => Branch(0xF0, offset, taken);
 
+    private ushort IndirectHighAddress(ushort pointer) => (ushort)((pointer & 0xFF00) | (byte)(pointer + 1));
+
     public void JumpIndirect(ushort pointer)
     {
         Absolute(0x6C, pointer);
         var low = ReadData(pointer);
         PollIrq();
-        var high = ReadData((ushort)((pointer & 0xFF00) | (byte)(pointer + 1)));
+        var high = ReadData(IndirectHighAddress(pointer));
         State = State with { ProgramCounter = (ushort)((high << 8) | low) };
     }
 

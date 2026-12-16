@@ -23,9 +23,12 @@ What to change
   TransitionRecovery recognizes counted walks through a fixed PRG table.
   TransitionWriter emits Steps over a state byte, count and read-only table.
   The adapter supplies live data and checks exits between instructions.
-  Use --trace to discover destinations of absolute jumps in internal RAM.
+  Use --trace to discover destinations of jumps in internal RAM.
   ram-jumps.tsv records the observed CPU and physical PRG targets. The timed
   path checks the opcode and reads the current destination on every jump.
+  For indirect JMP, accept pointers in internal RAM or mapped PRG and
+  require a target in mapped PRG. Keep both timed pointer reads including
+  page wrap. Coverage lists RAM indirect jump separately from RAM jump.
   Count those visits separately from recovered gameplay.
   ram-audio.tsv records absolute STA to an APU register followed by RTS in
   internal RAM. Check the live bytes and destination on each use. The return
