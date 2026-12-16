@@ -28,3 +28,13 @@ jobs:
           python tests.e2e/verify-release.py artifacts/release > verify.log 2>&1 && exit 0
           tail -c 6000 verify.log | python -c "import sys; t=sys.stdin.read(); print('::error title=verify-release::' + t.replace('%', '%25').replace('\r', '').replace('\n', '%0A'))"
           exit 1
+      - name: Run the full release verifier from pwsh like the release job
+        if: always()
+        run: |
+          python tests.e2e/verify-release.py artifacts/release *> verify-pwsh.log
+          if ($LASTEXITCODE -ne 0) {
+            $text = (Get-Content verify-pwsh.log -Raw)
+            $text = $text.Substring([Math]::Max(0, $text.Length - 6000)).Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+            Write-Output "::error title=verify-release-pwsh::$text"
+            exit 1
+          }
