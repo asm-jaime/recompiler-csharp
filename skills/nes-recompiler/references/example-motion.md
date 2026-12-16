@@ -1,10 +1,15 @@
-# Make one kind of enemy rise twice as fast.
+# Make one kind of enemy rise twice as fast
 
 > Make the second kind of floating enemy rise twice as fast. Keep the other enemy and the player unchanged.
 
-Start in an empty folder in Bash. Set `skill` to the absolute path of the skill folder and `cli` to the absolute path of the `nes-recompile` executable. Review the generated projects before running commands with `--approve-test`.
+Use this example for any request about how fast an actor moves: rise, fall, walk, fly, faster or slower.
+There are only two search steps. `actors.py` finds the RAM byte that holds each actor's position.
+`speed.py` then tries every data byte that feeds those positions, one at a time, in a private copy.
+It measures how fast each actor really moves and ranks the edits. You do not need to read code.
 
-The fixture uses slot 0 for the player and slots 1 and 2 for the two enemy types. The player’s X coordinate is at `0010` and the frame timer is at `0051`. Each `--ram` check uses `FRAME:ADDRESS:OLD:NEW`. The frame number is decimal and the other three values are hexadecimal.
+Start in an empty folder in Bash. Set `skill` to the absolute path of the skill folder and `cli` to the
+absolute path of the `nes-recompile` executable. In your own task, the game folder already exists, so
+skip the first three commands and use your game folder and its `gameplay-input.txt`.
 
 ```sh
 S="$skill/scripts"
@@ -15,18 +20,17 @@ python3 "$S/make_motion_fixture.py"
 The fixture is ready in motion.nes.
 ```
 
-Trace `motion.nes` for nine frames with `1=80` so the player holds Right during all eight movement updates.
+Trace the image for nine frames while the player holds Right (`1=80`).
 
 ```sh
 "$cli" motion.nes motion --trace 9 1=80
 ```
 
 ```text
-NES Dendy | 35464 CPU cycles/frame | 27392 first frame
 Tracing generated C# for 9 Dendy frames
 ```
 
-Copy the image into `motion` and save `1=80` so every replay uses the same image and input.
+Copy the image into the game folder and save the same input, so every replay uses it.
 
 ```sh
 cp motion.nes motion/rom.nes && printf '1=80\n' | tee motion/gameplay-input.txt
@@ -36,60 +40,55 @@ cp motion.nes motion/rom.nes && printf '1=80\n' | tee motion/gameplay-input.txt
 1=80
 ```
 
-Record frames 1 through 9 and search the Y coordinates because a rising sprite moves to smaller Y values.
+## 1. Find each actor's position byte
+
+Record frames 1 to 9 and list the actors whose Y position changes. Rising and falling change Y.
+Walking left or right changes X, so use `X` instead of `Y` for those requests.
+In a real game, use the frame range of the scene, for example `1 520`.
 
 ```sh
-python3 "$S/actors.py" motion sample 1 9 Y --approve-test | awk '/^slot=/ {print $1, $2, $6, $7, $8, $9}'
+python3 "$S/actors.py" motion sample 1 9 Y --approve-test | sed -n '/^Actors by RAM/,/^Details/p'
 ```
 
 ```text
-slot=1 Y ram 0300 group 0300+0
-slot=2 Y ram 0301 group 0300+1
+ram 0300 group 0300+0 Y 160->152 sprite slots 1 writers 0001B 00097
+ram 0301 group 0300+1 Y 192->176 sprite slots 2 writers 00020 00097
 ```
 
-Follow RAM `0301` because slot 2 matches the second entry in the enemy position array at `0300`.
+There is one line per actor. Many sprite slots can draw one actor; that is normal.
+Two enemies rise: RAM `0300` moves from 160 to 152 and RAM `0301` from 192 to 176.
+The second enemy is `0301`. Actors of the same kind usually sit next to each other,
+such as `009C`, `009D` and `009E`. Pass all of them when the request names all of them.
+
+## 2. Measure every candidate edit
+
+Pass the RAM bytes to change, `--faster` or `--slower`, and the number of frames to replay.
+Use `--keep` for RAM that must not change at all, such as the other actors and the player.
+The output folder must be new, or the same folder from the same command.
 
 ```sh
-python3 "$S/flow.py" motion 0301
+python3 "$S/speed.py" motion speed 0301 --faster --keep 0300 0010 --frames 9 --approve-test
 ```
 
 ```text
-00097 Recompiled/Interrupts.cs:27 X=01? reader 00094 Table_00100 LoadY 0311 Increment 0010
+00101:02:04 Table_00100 faster speed x2.00 other actors - other RAM bytes 0
+00101:02:01 Table_00100 slower speed x0.50 other actors - other RAM bytes 0
+00100:01:02 Table_00100 other change speed x1.00 keep changed on 8 frames (0300 0010) other actors 0300 other RAM bytes 1
+00100:01:00 Table_00100 other change speed x1.00 keep changed on 8 frames (0300 0010) other actors 0300 other RAM bytes 1
+Best 00101:02:04 Table_00100 speed x2.00 other actors -
 ```
 
-Writer `00097` uses the result of reader `00094`, so check the type byte at `0311` that `LoadY` uses to index `Table_00100`.
+Each line is one edit `PRG:OLD:NEW`. `speed x2.00` means the actor moved twice as fast as in the clean game.
+`other actors -` means no other actor's position changed. Edits that break `--keep` are listed last.
+The `Best` line is the edit to use. Here it doubles the second enemy's step from 2 to 4.
 
-```sh
-python3 - <<'PY'
-from pathlib import Path
-ram = Path("sample/ram.bin").read_bytes()
-for address in (0x0310, 0x0311, 0x0300, 0x0301, 0x0010, 0x0051):
-    print(f"{address:04X}", ram[address::2048].hex(" "))
-PY
-```
+On a real game the search takes a few minutes. When it prints `Not finished`, run the same command
+again. It keeps its earlier measurements and continues. When it prints no `Best` line, no single byte
+worked. Try a different frame window, fewer RAM addresses or [investigate](investigate.md).
 
-```text
-0310 00 00 00 00 00 00 00 00 00
-0311 01 01 01 01 01 01 01 01 01
-0300 a0 9f 9e 9d 9c 9b 9a 99 98
-0301 c0 be bc ba b8 b6 b4 b2 b0
-0010 20 21 22 23 24 25 26 27 28
-0051 00 01 02 03 04 05 06 07 08
-```
+## 3. Make the private copy and test it
 
-The second enemy has type `01` throughout, so add `01` to the table’s PRG offset `00100` and look up `00101`.
-
-```sh
-python3 "$S/find.py" motion table 00101
-```
-
-```text
-Table_00100 PRG=00101 also instruction=False
-Recompiled/Data/Rom_00.cs:8 value=02
-reader PRG=00094 CPU=8094 SubtractWithCarry AbsoluteY 8100 Recompiled/Interrupts.cs:26
-```
-
-Reader `00094` subtracts `02` from the Y coordinate, so change just that byte to `04` in a separate copy.
+Make a separate copy of the game with just the best edit.
 
 ```sh
 python3 "$S/edit.py" copy motion faster --table 00101:02:04
@@ -99,7 +98,8 @@ python3 "$S/edit.py" copy motion faster --table 00101:02:04
 00101:02:04 Table_00100 readers 00094
 ```
 
-After eight updates from `C0`, expect the second enemy to reach `A0` instead of `B0` while the first enemy, the player and the timer still read `98`, `28` and `08`.
+Test the copy against the clean game. `--ram FRAME:ADDRESS:OLD:NEW` checks single values. Here the
+second enemy reaches `A0` instead of `B0` on frame 9, while the first enemy, the player X and the timer stay the same.
 
 ```sh
 python3 "$S/check.py" motion faster check --frames 9 --change pixels ram --keep audio frames \
@@ -107,7 +107,6 @@ python3 "$S/check.py" motion faster check --frames 9 --change pixels ram --keep 
 ```
 
 ```text
-First difference {'ram.bin': 2, 'pixels.bin': 2, 'frames.log': None, 'events.log': 285, 'audio.pcm': None}
 RAM OK 1:0301:C0:C0
 RAM OK 2:0301:BE:BC
 RAM OK 9:0301:B0:A0
@@ -115,9 +114,14 @@ RAM OK 9:0300:98:98
 RAM OK 9:0010:28:28
 RAM OK 9:0051:08:08
 Selected checks passed.
+RESULT: changed. Undo exact.
 ```
 
-RAM and pixels first change on frame 2, so return to `motion` and compare the clean replay that `check.py` saved in `restored` with `before`.
+`RESULT: changed. Undo exact.` means the edit works and the clean game still plays exactly as before.
+Stop editing here and write the report: the edit, the measured speed, what stayed the same, and that
+undo means playing the original game folder instead of the copy.
+
+You can also compare the clean replays yourself.
 
 ```sh
 cd motion && python3 "$S/inspect_game.py" compare ../check/before ../check/restored --expect same
@@ -126,14 +130,4 @@ cd motion && python3 "$S/inspect_game.py" compare ../check/before ../check/resto
 ```text
 {
   "equal": true,
-  "first": {
-    "ram.bin": null,
-    "pixels.bin": null,
-    "frames.log": null,
-    "events.log": null,
-    "audio.pcm": null
-  }
-}
 ```
-
-The result `"equal": true` confirms that all five files match, so you can keep using `motion` for the original speeds.

@@ -16,7 +16,7 @@ def package_skill(folder):
              "scripts/make_fixture.py", "scripts/make_motion_fixture.py",
              "scripts/mod.py", "scripts/trial.py", "scripts/actions.py",
              "scripts/find.py", "scripts/actors.py", "scripts/edit.py", "scripts/tiles.py", "scripts/check.py",
-             "scripts/proof.py", "scripts/flow.py",
+             "scripts/proof.py", "scripts/flow.py", "scripts/speed.py",
              "templates/command.release.sh", "templates/Actions.cs"]
     files.extend(path.relative_to(skill) for path in sorted((skill / "references").glob("*.md")))
     for name in ("Decision", "Follow"):
