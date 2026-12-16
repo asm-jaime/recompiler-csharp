@@ -261,7 +261,8 @@ public sealed partial class ExecutionMap
         }
     }
 
-    public void Run(IRecompiledProgram program, int frames, Dictionary<int, byte> buttons, Dictionary<int, byte>? second = null, int? probeFrame = null)
+    public void Run(IRecompiledProgram program, int frames, Dictionary<int, byte> buttons, Dictionary<int, byte>? second = null,
+        int? probeFrame = null, IReadOnlyDictionary<int, SuborKeys>? keyboard = null)
     {
         ProbeStart = probeFrame ?? Math.Max(1, frames - 59);
         if (ProbeStart < 1 || ProbeStart > frames)
@@ -276,8 +277,9 @@ public sealed partial class ExecutionMap
             {
                 console.PlayerOne = next;
                 console.PlayerTwo = second?.GetValueOrDefault(frame) ?? 0;
+                console.Keys = keyboard?.GetValueOrDefault(frame) ?? default;
             }
-            Script.Add((console.PlayerOne, console.PlayerTwo));
+            Script.Add((console.PlayerOne, console.PlayerTwo, console.Keys));
             if (frame == frames || frame == 60 || frame % interval == 0)
             {
                 scene = new Scene();
@@ -303,6 +305,7 @@ public sealed partial class ExecutionMap
             {
                 replay.PlayerOne = pads.First;
                 replay.PlayerTwo = pads.Second;
+                replay.Keys = pads.Keys;
                 replay.RunFrame(movement);
             }
         }

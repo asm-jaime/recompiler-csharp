@@ -87,6 +87,7 @@ public sealed class FactRun : IRecompiledProgram
             {
                 first = value;
                 second = replay.Second[frame];
+                console.Keys = replay.Keyboard.GetValueOrDefault(frame);
             }
             if (frame >= pressFrom)
             {

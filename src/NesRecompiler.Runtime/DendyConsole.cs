@@ -15,6 +15,9 @@ public sealed partial class DendyConsole : IConsoleBus
     private byte[]? data;
     private readonly AudioUnit audio = new();
     private bool strobe;
+    private int keyboardRow;
+    private bool keyboardUpper;
+    public SuborKeys Keys { get; set; }
     private byte firstShift;
     private byte secondShift;
     private byte openBus;
@@ -134,7 +137,7 @@ public sealed partial class DendyConsole : IConsoleBus
             < 0x4000 => picture.ReadRegister(address & 7),
             0x4015 => audio.ReadStatus(),
             0x4016 => ReadPad(PlayerOne, ref firstShift),
-            0x4017 => ReadPad(PlayerTwo, ref secondShift),
+            0x4017 => (byte)(ReadPad(PlayerTwo, ref secondShift) | Keys.Read(keyboardRow, keyboardUpper)),
             _ => openBus
         };
         return openBus;
@@ -158,9 +161,15 @@ public sealed partial class DendyConsole : IConsoleBus
             case 0x4016:
                 if (strobe && (value & 1) == 0)
                 {
+                    keyboardRow = 0;
                     firstShift = PlayerOne;
                     secondShift = PlayerTwo;
                 }
+                else if ((value & 7) == 4 && keyboardUpper)
+                {
+                    keyboardRow = (keyboardRow + 1) % 13;
+                }
+                keyboardUpper = (value & 2) != 0;
                 strobe = (value & 1) != 0;
                 break;
             case <= 0x4017:

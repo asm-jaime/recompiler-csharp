@@ -11,7 +11,7 @@ public sealed class GameHost(string? instructionMap = null)
         args = args.Where(arg => arg is not ("--original" or "--no-mods")).ToArray();
         if (args.Length == 0)
         {
-            Console.Error.WriteLine("Usage: Game image.nes [--pack-cartridge OUTPUT | --play [frames] [--input-log FILE] | --record directory frames [--input FILE] [frame=buttons ...] [--coverage FILE] [debug options]] [--no-mods | --original]");
+            Console.Error.WriteLine("Usage: Game image.nes [--pack-cartridge OUTPUT | --play [--subor] [frames] [--input-log FILE] | --record directory frames [--input FILE] [frame=buttons ...] [--coverage FILE] [debug options]] [--no-mods | --original]");
             return 2;
         }
         try
@@ -53,6 +53,11 @@ public sealed class GameHost(string? instructionMap = null)
             {
                 var limit = int.MaxValue;
                 var index = 2;
+                if (index < args.Length && args[index] == "--subor")
+                {
+                    console.Keys = SuborKeys.Parse("-");
+                    index++;
+                }
                 if (index < args.Length && args[index] != "--input-log")
                 {
                     limit = FrameCount(args[index++]);
@@ -61,7 +66,7 @@ public sealed class GameHost(string? instructionMap = null)
                 {
                     [] => null,
                     ["--input-log", var path] => path,
-                    _ => throw new FormatException("Expected --play [frames] [--input-log FILE].")
+                    _ => throw new FormatException("Expected --play [--subor] [frames] [--input-log FILE].")
                 };
                 using var output = log switch { null => null, _ => File.CreateText(log) };
                 Play(console, program, cartridge, limit, output);
@@ -72,7 +77,7 @@ public sealed class GameHost(string? instructionMap = null)
             }
             else
             {
-                throw new FormatException("Expected --play [frames] or --record directory frames [frame=buttons ...].");
+                throw new FormatException("Expected --play [--subor] [frames] or --record directory frames [frame=buttons ...].");
             }
             Console.WriteLine($"Dendy frame={console.Frame} PC={console.Cpu.ProgramCounter:X4} cycles={console.Cycles} RAM[2]={console.Peek(2):X2}");
             return 0;
@@ -144,6 +149,7 @@ public sealed class GameHost(string? instructionMap = null)
             {
                 held = buttons;
                 second = replay.Input.Second[number];
+                console.Keys = replay.Input.Keyboard.GetValueOrDefault(number);
             }
             console.PlayerOne = held;
             console.PlayerTwo = second;

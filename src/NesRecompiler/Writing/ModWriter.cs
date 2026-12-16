@@ -106,7 +106,7 @@ internal sealed partial class GameplayWriter
             """;
         var input = map.Script.Select((pads, index) => (pads, index))
             .Where(item => item.index == 0 || item.pads != map.Script[item.index - 1])
-            .Select(item => $"{item.index + 1}={item.pads.First:X2},{item.pads.Second:X2}");
+            .Select(item => $"{item.index + 1}={item.pads.First:X2},{item.pads.Second:X2}{item.pads.Keys.InputSuffix}");
         files["gameplay-input.txt"] = string.Join(Environment.NewLine, input);
         files["Gameplay/README.txt"] = $$"""
             Dendy | observed decisions

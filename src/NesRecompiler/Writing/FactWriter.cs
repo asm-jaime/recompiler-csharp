@@ -26,7 +26,7 @@ internal sealed partial class GameGuide
             var pads = map.Script[index];
             if (index == 0 || pads != map.Script[index - 1])
             {
-                changes.Add($"\"{index + 1}={pads.First:X2},{pads.Second:X2}\"");
+                changes.Add($"\"{index + 1}={pads.First:X2},{pads.Second:X2}{pads.Keys.InputSuffix}\"");
             }
         }
         var statements = new List<string>();

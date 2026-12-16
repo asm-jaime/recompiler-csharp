@@ -92,6 +92,7 @@ internal sealed class ReplayDebug : IRecompiledProgram
             {
                 Input.Changes.Add(key, buttons);
                 Input.Second.Add(key, saved.Second[key]);
+                Input.Keyboard.Add(key, saved.Keyboard.GetValueOrDefault(key));
             }
         }
         if (savePath != null && saveFrame <= ResumeFrame)
@@ -246,7 +247,7 @@ internal sealed class ReplayDebug : IRecompiledProgram
             {
                 if (key <= frame)
                 {
-                    output.WriteLine($"{key}={value:X2},{Input.Second[key]:X2}");
+                    output.WriteLine($"{key}={value:X2},{Input.Second[key]:X2}{Input.Keyboard.GetValueOrDefault(key).InputSuffix}");
                 }
             }
         }

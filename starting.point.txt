@@ -66,3 +66,17 @@ What counts as proof
   3. Track compatibility, demonstrated gameplay and recovery separately for
      every image and variant. Report untested paths and hardware dependencies.
      Claim full recovery only for paths with zero gameplay fallback.
+
+Keyboard input
+  The standalone game accepts --play --subor before the frame limit.
+  Use F1 through F8, letters, digits, arrows, Enter, Space and Esc in game.
+  Pause pauses, F10 toggles sound, F12 quits. Physical gamepads remain active.
+  Without --subor the computer keyboard maps to gamepads as before.
+  --input-log FILE records keyboard changes for --trace and --record.
+  For example, use 1=00,00,- 180=00,00,F2 195=00,00,- to attach, press
+  and release. Join simultaneous keys with +. A missing third field detaches.
+  SuborKeys models nine base rows on bits 1 through 4 of the second port.
+  Extended keys and numpad rows remain unimplemented. See the reference
+  matrix and SDL2 scan codes at
+  https://raw.githubusercontent.com/TASEmulators/fceux/master/src/input/suborkb.cpp
+  https://raw.githubusercontent.com/libsdl-org/SDL/SDL2/include/SDL_scancode.h

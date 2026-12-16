@@ -8,7 +8,7 @@ public sealed partial class ExecutionMap
 {
     private bool ReadController { get; set; }
     public int ProbeStart { get; private set; }
-    public List<(byte First, byte Second)> Script { get; } = [];
+    public List<(byte First, byte Second, SuborKeys Keys)> Script { get; } = [];
     public List<InputResponse> Responses { get; } = [];
     public List<string> IncompleteProbes { get; } = [];
 
@@ -33,6 +33,7 @@ public sealed partial class ExecutionMap
                 {
                     probe.PlayerOne = pads.First;
                     probe.PlayerTwo = pads.Second;
+                    probe.Keys = pads.Keys;
                     if (probe.Frame + 1 >= ProbeStart)
                     {
                         probe.PlayerOne |= mask;

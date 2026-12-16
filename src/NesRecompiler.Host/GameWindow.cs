@@ -37,6 +37,15 @@ internal sealed partial class GameWindow : IDisposable
 
     public void Play(DendyConsole console, IRecompiledProgram program, int limit, TextWriter? output)
     {
+        var subor = console.Keys != default;
+        var title = subor switch
+        {
+            true => "Dendy  |  Subor keyboard   Pause to pause   F10 Sound   F12 Quit",
+            false => Title
+        };
+        var quitKey = subor switch { true => 69, false => 41 };
+        var pauseKey = subor switch { true => 72, false => 44 };
+        var resume = subor switch { true => "Pause", false => "Space" };
         var log = output switch { null => null, _ => new InputLog(output) };
         Check(SDL_Init(0x20));
         SDL_SetHint("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "1");
@@ -49,7 +58,7 @@ internal sealed partial class GameWindow : IDisposable
             Console.Error.WriteLine($"Gamepads disabled. {Error()}");
         }
         const int centered = 0x2FFF0000;
-        window = Check(SDL_CreateWindow(Title, centered, centered, 768, 720, 0x24));
+        window = Check(SDL_CreateWindow(title, centered, centered, 768, 720, 0x24));
         renderer = Check(SDL_CreateRenderer(window, -1, 0));
         Check(SDL_RenderSetLogicalSize(renderer, 256, 240));
         texture = Check(SDL_CreateTexture(renderer, 0x16362004, 1, 256, 240));
@@ -80,17 +89,17 @@ internal sealed partial class GameWindow : IDisposable
                 {
                     RefreshControllers();
                 }
-                if (input.Type == 0x100 || (input.Type == 0x300 && input.ScanCode == 41))
+                if (input.Type == 0x100 || (input.Type == 0x300 && input.ScanCode == quitKey))
                 {
                     return;
                 }
                 if (input.Type == 0x300 && input.Repeat == 0)
                 {
                     pressedThisFrame.Add(input.ScanCode);
-                    if (input.ScanCode == 44)
+                    if (input.ScanCode == pauseKey)
                     {
                         paused = !paused;
-                        SDL_SetWindowTitle(window, paused switch { true => "Dendy  |  Paused  |  Space to resume", _ => Title });
+                        SDL_SetWindowTitle(window, paused switch { true => $"Dendy  |  Paused  |  {resume} to resume", _ => title });
                     }
                     if (input.ScanCode == MuteScanCode)
                     {
@@ -110,16 +119,25 @@ internal sealed partial class GameWindow : IDisposable
             }
 
             var keys = SDL_GetKeyboardState(0);
-            console.PlayerOne = Buttons(keys, [29, 27, 16, 40, 82, 81, 80, 79]);
-            if (KeyDown(keys, 225) || KeyDown(keys, 229))
+            if (subor)
             {
-                console.PlayerOne |= 4;
+                console.PlayerOne = 0;
+                console.PlayerTwo = 0;
+                console.Keys = ReadKeyboard(keys);
             }
-            if (KeyDown(keys, KeypadEnterScanCode))
+            else
             {
-                console.PlayerOne |= 8;
+                console.PlayerOne = Buttons(keys, [29, 27, 16, 40, 82, 81, 80, 79]);
+                if (KeyDown(keys, 225) || KeyDown(keys, 229))
+                {
+                    console.PlayerOne |= 4;
+                }
+                if (KeyDown(keys, KeypadEnterScanCode))
+                {
+                    console.PlayerOne |= 8;
+                }
+                console.PlayerTwo = Buttons(keys, [14, 13, 24, 12, 26, 22, 4, 7]);
             }
-            console.PlayerTwo = Buttons(keys, [14, 13, 24, 12, 26, 22, 4, 7]);
             console.PlayerOne |= ReadController(controllers[0]);
             console.PlayerTwo |= ReadController(controllers[1]);
             log?.Capture(console);
@@ -153,6 +171,43 @@ internal sealed partial class GameWindow : IDisposable
                 deadline = timer.Elapsed.TotalSeconds;
             }
         }
+    }
+
+    private readonly (int ScanCode, string Name)[] keyboardKeys =
+    [
+        (4, "A"), (5, "B"), (6, "C"), (7, "D"), (8, "E"), (9, "F"), (10, "G"),
+        (11, "H"), (12, "I"), (13, "J"), (14, "K"), (15, "L"), (16, "M"), (17, "N"),
+        (18, "O"), (19, "P"), (20, "Q"), (21, "R"), (22, "S"), (23, "T"), (24, "U"),
+        (25, "V"), (26, "W"), (27, "X"), (28, "Y"), (29, "Z"),
+        (30, "1"), (31, "2"), (32, "3"), (33, "4"), (34, "5"),
+        (35, "6"), (36, "7"), (37, "8"), (38, "9"), (39, "0"),
+        (40, "Enter"), (41, "Esc"), (42, "Backspace"), (43, "Tab"), (44, "Space"),
+        (45, "Minus"), (46, "Equals"), (47, "LeftBracket"), (48, "RightBracket"),
+        (49, "Backslash"), (51, "Semicolon"), (52, "Quote"), (54, "Comma"),
+        (55, "Period"), (56, "Slash"), (57, "CapsLock"),
+        (58, "F1"), (59, "F2"), (60, "F3"), (61, "F4"),
+        (62, "F5"), (63, "F6"), (64, "F7"), (65, "F8"),
+        (73, "Insert"), (74, "Home"), (75, "PageUp"), (76, "Delete"),
+        (77, "End"), (78, "PageDown"), (79, "Right"), (80, "Left"),
+        (81, "Down"), (82, "Up"), (KeypadEnterScanCode, "Enter"),
+        (224, "Ctrl"), (225, "Shift"), (228, "Ctrl"), (229, "Shift")
+    ];
+
+    private SuborKeys ReadKeyboard(nint keys)
+    {
+        var held = new List<string>();
+        foreach (var key in keyboardKeys)
+        {
+            if (KeyDown(keys, key.ScanCode) && !held.Contains(key.Name))
+            {
+                held.Add(key.Name);
+            }
+        }
+        if (held.Count == 0)
+        {
+            return SuborKeys.Parse("-");
+        }
+        return SuborKeys.Parse(string.Join('+', held));
     }
 
     private bool KeyDown(nint keys, int scanCode)

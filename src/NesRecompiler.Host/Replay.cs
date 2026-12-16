@@ -4,6 +4,7 @@ namespace NesRecompiler.Host;
 
 public sealed record Replay(int Frames, Dictionary<int, byte> Changes)
 {
+    public Dictionary<int, SuborKeys> Keyboard { get; } = [];
     public Dictionary<int, byte> Second { get; } = [];
 
     public static Replay Parse(string count, IEnumerable<string> changes)
@@ -43,24 +44,28 @@ public sealed record Replay(int Frames, Dictionary<int, byte> Changes)
             throw new FormatException($"Invalid input change {item}");
         }
         var pads = pair[1].Split(',');
-        if (pads.Length > 2 || !Changes.TryAdd(frame, Convert.ToByte(pads[0], 16)))
+        if (pads.Length > 3 || !Changes.TryAdd(frame, Convert.ToByte(pads[0], 16)))
         {
             throw new FormatException($"Invalid input change {item}");
         }
-        Second[frame] = pads.Length switch { 2 => Convert.ToByte(pads[1], 16), _ => 0 };
+        Second[frame] = pads.Length switch { >= 2 => Convert.ToByte(pads[1], 16), _ => 0 };
+        if (pads.Length == 3)
+        {
+            Keyboard[frame] = SuborKeys.Parse(pads[2]);
+        }
     }
 }
 
 public sealed class InputLog(TextWriter output)
 {
-    private (byte, byte)? previous;
+    private (byte, byte, SuborKeys)? previous;
 
     public void Capture(DendyConsole console)
     {
-        var pads = (console.PlayerOne, console.PlayerTwo);
+        var pads = (console.PlayerOne, console.PlayerTwo, console.Keys);
         if (previous != pads)
         {
-            output.WriteLine($"{console.Frame + 1}={pads.PlayerOne:X2},{pads.PlayerTwo:X2}");
+            output.WriteLine($"{console.Frame + 1}={pads.PlayerOne:X2},{pads.PlayerTwo:X2}{pads.Keys.InputSuffix}");
             previous = pads;
         }
     }

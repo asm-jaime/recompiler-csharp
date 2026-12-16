@@ -87,7 +87,7 @@ try
     else
     {
         Console.WriteLine($"Tracing generated C# for {replay.Frames} Dendy frames");
-        map.Run(new TraceCompiler().Compile(cartridge, compilation.Instructions), replay.Frames, replay.Changes, replay.Second, probeFrame);
+        map.Run(new TraceCompiler().Compile(cartridge, compilation.Instructions), replay.Frames, replay.Changes, replay.Second, probeFrame, replay.Keyboard);
         foreach (var failure in map.IncompleteProbes)
         {
             Console.Error.WriteLine($"Input experiment incomplete: {failure}");
@@ -183,6 +183,8 @@ try
         From this directory, build with dotnet build Game.csproj -c Release.
         Use dotnet bin/Release/net10.0/Game.dll rom.nes followed by one of these examples.
           --play --input-log pads.txt
+          --play --subor --input-log keys.txt
+          --record keyboard 480 1=00,00,- 180=00,00,F2 195=00,00,-
           --record before 200 --input pads.txt --no-mods
           --record watch 200 --input pads.txt --frames 50-60 --watch-write 0311
           --record stop 200 --input pads.txt --frames 50-60 --break 00049 --ram 0300-0311
@@ -190,6 +192,10 @@ try
           --record rest 200 --load-state checkpoint.txt 140=80 150=00
         Substitute your image, final frame and addresses. Input lines are frame=P1 or
         frame=P1,P2 in hex button masks. Pass --input pads.txt to --trace FRAMES too.
+        For a Subor keyboard use frame=P1,P2,F2+C for simultaneous keys or
+        frame=P1,P2,- to release all keys. Omitting the third field disconnects it.
+        --play --subor redirects the keyboard to the base nine rows, including F1-F8.
+        Physical gamepads still work. Use Pause to pause, F10 for sound and F12 to quit.
         Use --trace FRAMES --probe-frame N to add each P1 button from N in separate runs.
         By default probes start at the first of the last 60 frames if P1 was read.
         --frames N or --frames N-M limits debug output and breaks. --ram dumps at
