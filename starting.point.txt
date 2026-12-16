@@ -73,6 +73,17 @@ What to change
   bytes before both instructions. Preserve live zero-page pointer wrap,
   page-crossing reads and the timed return. Count these as RAM copies.
 
+  Four-byte _Written routines in RAM and WRAM require CPU writes to
+  every byte on the discovery boot. Track mirrored internal addresses
+  and writable cartridge bank offsets. Accept a call to PRG, an absolute
+  or X-indexed load from internal RAM or PRG, or an absolute store or
+  increment in internal RAM outside the routine, followed by RTS. Keep
+  the five-byte minimum for general ROM matching. Record each observed
+  sequence separately, with offsets relative to the entry. Generated
+  code compares all four live bytes at entry and again at RTS. A nested
+  call may have selected another observed variant. Group operands only
+  within the same opcode. These are timed RAM copies.
+
   The _Video variant treats selected immediate operands as live
   graphics input. For a verified patched internal copy, require an
   initial sequence of immediate LDA and absolute STA pairs to $2000,

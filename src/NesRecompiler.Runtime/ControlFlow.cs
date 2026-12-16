@@ -2,6 +2,15 @@ namespace NesRecompiler.Runtime;
 
 public sealed partial class DendyConsole
 {
+    internal int WritableRamOffset(ushort address)
+    {
+        if (CanFetchProgramRam && memory.Mapper?.RamWritable != false && memory.Mapper is not Mmc3 { InternalRam: true })
+        {
+            return RamBase + address - 0x6000;
+        }
+        return -1;
+    }
+
     internal ReadOnlySpan<byte> ExecutableRam => CanFetchProgramRam switch
     {
         true => ProgramRam.AsSpan(RamBase, 8192),
@@ -11,6 +20,12 @@ public sealed partial class DendyConsole
 
 public sealed partial class RecompiledMachine
 {
+    public int WritableProgramRamOffset(ushort address) => console switch
+    {
+        DendyConsole system when address is >= 0x6000 and < 0x8000 => system.WritableRamOffset(address),
+        _ => -1
+    };
+
     public ReadOnlySpan<byte> InternalRamFrom(ushort address)
     {
         if (address >= 0x2000)

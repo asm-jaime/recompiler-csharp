@@ -253,7 +253,12 @@ public sealed class ProjectSource
             .ThenBy(copy => copy.Instructions[copy.Start].ProgramOffset).ThenBy(copy => copy.Variant, StringComparer.Ordinal);
         var header = PartialHeader.Count(character => character == '\n') + 1;
         var groups = routines.GroupBy(copy => (copy.Start, copy.Region, copy.Instructions[copy.Start].ProgramOffset,
-            copy.Bytes.Length, Video: copy.IsVideoTransfer switch { true => copy.Variant, false => "" })).ToArray();
+            copy.Bytes.Length, Layout: copy switch
+            {
+                { IsVideoTransfer: true } => copy.Variant,
+                { IsFourByteRoutine: true } => $"_{copy.Bytes.Span[0]:X2}",
+                _ => ""
+            })).ToArray();
         if (groups.Any(group => group.Count() > 1))
         {
             guards.Add(CopyVariants);
@@ -277,7 +282,7 @@ public sealed class ProjectSource
             }
             else
             {
-                guard += $"_{group.Key.Length}";
+                guard += $"_{group.Key.Length}{group.Key.Layout}";
                 condition = $"{guard}.Find(machine) is {{ }} match";
                 WriteVariants(guards, guard, copies);
             }

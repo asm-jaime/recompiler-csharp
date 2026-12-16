@@ -9,10 +9,13 @@ internal sealed class RamWriteHistory
 
     private readonly Write[] previous = new Write[2048];
     private readonly Write[] latest = new Write[2048];
+    private readonly Dictionary<int, byte> cartridgeWrites = [];
+    private readonly RecompiledMachine machine;
     private readonly Dictionary<ushort, (CopiedRoutine Routine, long Cycle, ReadOnlyMemory<byte> Bytes)> entries = [];
 
     public RamWriteHistory(RecompiledMachine machine)
     {
+        this.machine = machine;
         machine.BusAccessed += Record;
     }
 
@@ -30,6 +33,14 @@ internal sealed class RamWriteHistory
 
     private void Record(BusAccess access)
     {
+        if (access is { Kind: BusAccessKind.Write, Address: >= 0x6000 and < 0x8000 })
+        {
+            var offset = machine.WritableProgramRamOffset(access.Address);
+            if (offset >= 0)
+            {
+                cartridgeWrites[offset] = access.Value;
+            }
+        }
         if (access is { Kind: BusAccessKind.Write, Address: < 0x2000 })
         {
             var index = access.Address & 0x7FF;
@@ -39,6 +50,27 @@ internal sealed class RamWriteHistory
                 latest[index] = new Write(access.Cycle, access.Value);
             }
         }
+    }
+
+    public bool WasWritten(ushort start, ReadOnlySpan<byte> bytes)
+    {
+        var offset = machine.WritableProgramRamOffset(start);
+        for (var index = 0; index < bytes.Length; index++)
+        {
+            if (start < 0x2000)
+            {
+                var write = latest[(start & 0x7FF) + index];
+                if (write.Cycle == 0 || write.Value != bytes[index])
+                {
+                    return false;
+                }
+            }
+            else if (offset < 0 || !cartridgeWrites.TryGetValue(offset + index, out var value) || value != bytes[index])
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private Write Before(int index, long cycle)

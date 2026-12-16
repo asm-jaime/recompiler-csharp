@@ -23,6 +23,7 @@ public sealed class CopiedRoutine(ushort start, string region, ReadOnlyMemory<by
     public IReadOnlyList<OperandPatch> Patches { get; } = patches ?? [];
     public ReadOnlyMemory<ushort> VideoLoads { get; } = videoLoads ?? [];
     public bool IsVideoTransfer { get; } = videoLoads is not null;
+    public bool IsFourByteRoutine { get; } = region is "RAM" or "WRAM" && bytes.Length == 4;
     public string Variant { get; } = patches switch
     {
         _ when videoLoads is { Length: 0 } => "_Video_Fixed_" + Convert.ToHexString(SHA256.HashData(bytes.Span)),
@@ -30,6 +31,7 @@ public sealed class CopiedRoutine(ushort start, string region, ReadOnlyMemory<by
             patches?.LastOrDefault(item => item.Original.Operation == Operation.JumpAbsolute) is { } jump
             => $"_Video_Jump_{jump.Replacement:X4}",
         _ when videoLoads is { Length: > 0 } => "_Video",
+        _ when region is "RAM" or "WRAM" && bytes.Length == 4 => "_Written_" + Convert.ToHexString(bytes.Span),
         _ when region == "WRAM" => $"_Reader_{bytes.Span[1]:X2}",
         { Count: > 0 } => "_Patch_" + Convert.ToHexString(SHA256.HashData(bytes.Span)),
         _ => ""
@@ -97,7 +99,8 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
                         return routine;
                     }
                 }
-                else if (machine.MatchesCopy(routine.Start, routine.Bytes.Span))
+                else if (machine.MatchesCopy(routine.Start, routine.Bytes.Span) &&
+                    (!routine.IsFourByteRoutine || WasWritten(machine, routine.Start, routine.Bytes.Span)))
                 {
                     return routine;
                 }
@@ -112,6 +115,7 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
             < 0x2000 when !known.Any(entry => entry.Region == "RAM") => InternalCopy(machine, pc),
             _ => null
         };
+        copy ??= FourByteRoutine(machine, pc);
         if (copy is not null)
         {
             foreach (var address in copy.Instructions.Keys)
@@ -127,6 +131,34 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
         return copy;
     }
 
+    private bool WasWritten(RecompiledMachine machine, ushort start, ReadOnlySpan<byte> bytes) =>
+        histories.TryGetValue(machine, out var history) && history.WasWritten(start, bytes);
+
+    private CopiedRoutine? FourByteRoutine(RecompiledMachine machine, ushort start)
+    {
+        var ram = machine.ExecutableRamFrom(start);
+        if (ram is not [var opcode, var low, var high, 0x60, ..])
+        {
+            return null;
+        }
+        var operand = low | high << 8;
+        var allowed = opcode switch
+        {
+            0x20 => operand >= 0x8000,
+            0xAD => operand is < 0x2000 or >= 0x8000,
+            0xBD => operand is <= 0x1F00 or >= 0x8000,
+            0x8D or 0xEE => operand < 0x2000 && (start >= 0x6000 ||
+                (operand & 0x7FF) - (start & 0x7FF) is < 0 or >= 4),
+            _ => false
+        };
+        if (!allowed || !WasWritten(machine, start, ram[..4]))
+        {
+            return null;
+        }
+        var region = start switch { < 0x2000 => "RAM", _ => "WRAM" };
+        return DecodeWithReturn(start, region, ram[..4]);
+    }
+
     private CopiedRoutine? CartridgeRoutine(RecompiledMachine machine, ushort pc)
     {
         var ram = machine.ExecutableRamFrom(pc);
@@ -134,14 +166,20 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
         {
             return CartridgeTransfer(machine, pc);
         }
-        var bytes = ram[..3].ToArray();
-        var exit = (ushort)(pc + 2);
+        return DecodeWithReturn(pc, "WRAM", ram[..3]);
+    }
+
+    private CopiedRoutine DecodeWithReturn(ushort pc, string region, ReadOnlySpan<byte> routine)
+    {
+        var bytes = routine.ToArray();
+        var offset = bytes.Length - 1;
+        var exit = (ushort)(pc + offset);
         var instructions = new Dictionary<ushort, Instruction>
         {
             [pc] = decoder.DecodeCopy(pc, 0, bytes)!,
-            [exit] = decoder.DecodeCopy(exit, 2, bytes)!
+            [exit] = decoder.DecodeCopy(exit, offset, bytes)!
         };
-        return new CopiedRoutine(pc, "WRAM", bytes, instructions);
+        return new CopiedRoutine(pc, region, bytes, instructions);
     }
 
     private CopiedRoutine? InternalCopy(RecompiledMachine machine, ushort pc)
