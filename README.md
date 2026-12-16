@@ -13,11 +13,11 @@ original ROM at launch and leaves it untouched.
 
 ## Recompile and play
 
-Download [NES Recompiler 2.0.0](https://github.com/asm-jaime/recompiler-csharp/releases/tag/v2.0.0)
+Download [NES Recompiler 2.0.1](https://github.com/asm-jaime/recompiler-csharp/releases/tag/v2.0.1)
 for Linux or Windows x64. Extract the entire archive and keep `Templates/`
 beside the executable. Use the .NET 10 SDK to build games and SDL2 for windowed play.
 
-Version 2.0.0 brings both consoles to one command. `nes-recompile`
+Version 2.0 brings both consoles to one command. `nes-recompile`
 detects iNES and SEGA headers. Put `--target nes`
 or `--target genesis` first if the header is ambiguous. Run
 `nes-recompile --target genesis --help` for inspection commands.
@@ -69,7 +69,6 @@ now pairs each request with a first command and a runnable example. Start with
 [enemy speed](skills/nes-recompiler/references/example-motion.md).
 Both `trial.py` and `check.py` verify undo and report a `RESULT` line.
 
-In [independent trials](NES.md#release-200), local Qwen4 passed all six
-starting lives and backdrop color runs. It passed none of the three enemy
-rise speed runs on a real game. Use a stronger agent or investigate speed
-changes manually.
+In [independent trials](NES.md#release-201), local Qwen4 passed all
+starting lives, backdrop color and enemy rise speed runs and five of six
+guard behavior runs. Check every result against your request.

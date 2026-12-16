@@ -1,0 +1,18 @@
+TASK  Ship NES Recompiler v2.0.1
+STATUS  In progress 2026-12-16
+
+v2.0.0 was tagged on d4bd6e45 but never published. Its Windows job failed
+because find.py printed generated source paths with backslashes, and the
+new skill checks expect forward slashes. The tag stays as it is. The user
+chose to publish 2.0.1 instead of moving the tag.
+
+Fix: find.py prints relative source paths with as_posix(). A new workflow,
+windows-checks.yml, runs on the windows-check branch. It packages on
+windows-latest, runs each release check separately with failures reported
+as annotations, then runs the full verifier. Both passed on 9e34712.
+
+2.0.1 also adds speed.py and rewrites example-motion.md around it. On the
+real game it ranked the expert's byte 02679:B0:80 first among 44 edits in
+163 seconds. With the R6 skill, local Qwen4 passed the independent motion
+judge in 3 of 3 runs, up from 0 of 3 with R4 and R5. One run wrote a final
+report in 46 steps; two kept testing the correct copy until step 80.

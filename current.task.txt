@@ -1,6 +1,7 @@
 TASK  General NES modding with local Qwen4
-STATUS  2026-12-16. Windows verification blocked publication of v2.0.0.
-  The annotated tag is on origin. See the final step below.
+STATUS  2026-12-16. v2.0.0 tag on origin was never published (Windows check failed).
+  The user chose v2.0.1 with the Windows fix and speed.py.
+  See resources.history/task.release-2.0.1.txt.
   The old G task below is history. User requested broader discovery and changes.
   Qwen4 can complete some basic mods. General independent discovery remains open.
   Six expert changes and a known patch replay are different tests from blind Qwen4 runs.
@@ -49,7 +50,18 @@ Review and fixed sandbox, 2026-12-16 evening
   is slower. The fixture example has one hop and an unsigned step. Likely next tool:
   a speed search that tries each candidate table byte in a private copy, measures the
   target's position change over the window and keeps edits that speed up only the
-  requested actors. R5 (actors summary only) motion x3 is running.
+  requested actors.
+  R5 (actors summary only): motion 0 of 3. Runs got past actors.py but looped
+  in flow.py and find.py.
+  R6 adds speed.py (commit de9e6cc): it collects table bytes that flow reaches from
+  the actors' RAM, tries a doubled and a halved value of each in one private build,
+  replays and ranks by measured speed, keep checks and other actors' changes.
+  It stops at a 75 second budget and resumes. Real game: expert byte 02679:B0:80
+  ranked first of 44 in 163 seconds; the motion judge passed it.
+  R6 motion: 3 of 3 judge passes, all with 02679:B0:80. M6R2 reported in 46
+  steps. M6R1 and M6R3 kept rerunning trial.py or check.py on the correct copy
+  until step 80 without a final report. Next: stop instruction after check.py
+  when the speed edit came from speed.py, and a combined check for keep bytes.
 
 Open this skill attempt
   codex://threads/01a27ba4-24ed-7581-a5c7-532d9a6a0c5b
