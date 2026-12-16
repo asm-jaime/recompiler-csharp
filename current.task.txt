@@ -1,5 +1,5 @@
 TASK  General NES modding with local Qwen4
-STATUS  2026-12-16. v2.1.0 published and verified (mod kit). v2.0.1 added the Windows fix and speed.py.
+STATUS  2026-12-17. v2.2.1 published: one ZIP per system with self-installing start scripts.
   v2.0.0 tag on origin was never published. See resources.history/task.release-2.0.1.txt.
   The old G task below is history. User requested broader discovery and changes.
   Qwen4 can complete some basic mods. General independent discovery remains open.

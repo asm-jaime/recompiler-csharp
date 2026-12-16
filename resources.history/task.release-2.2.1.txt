@@ -1,5 +1,5 @@
 TASK  Ship NES Recompiler v2.2.1 with self-installing start scripts
-STATUS  Publishing 2026-12-17
+STATUS  Done 2026-12-17
 
 User review of the 2.1.0 kit: no duplicated agent files, a start script per
 system instead of start.py, and the script installs what is missing instead
@@ -32,3 +32,9 @@ windows-check workflow reproduced it with a pwsh step. start.ps1 now
 resets PSModulePath and uses .NET to download and extract. All three
 Windows verifier runs passed on c80f1c8. The release job now reports
 Windows verifier output as an annotation. The fixed release is v2.2.1.
+
+Published: https://github.com/asm-jaime/recompiler-csharp/releases/tag/v2.2.1
+Tag v2.2.1 on e8527f4. Release run 49824327938 passed package, windows and
+publish. The release has nes-recompiler-linux-x64.zip,
+nes-recompiler-win-x64.zip and checksums.txt. The downloads match
+checksums.txt and the Linux CLI reports 2.2.1.
