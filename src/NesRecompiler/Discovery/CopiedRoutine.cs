@@ -110,42 +110,67 @@ public sealed class CopyDiscovery(NromCartridge cartridge)
     private int Recover(ushort start, ReadOnlySpan<byte> ram, ReadOnlyMemory<byte> source, int offset,
         Dictionary<ushort, Instruction> body)
     {
-        var targets = new List<int>();
+        var pending = new Stack<int>();
+        pending.Push(0);
+        var destinations = new SortedSet<int>();
+        var occupied = new bool[ram.Length];
         var length = 0;
-        while (length < ram.Length && offset + length < source.Length)
+        while (pending.Count > 0 || destinations.Count > 0 && destinations.Min < length)
         {
-            var pc = (ushort)(start + length);
-            if (decoder.DecodeCopy(pc, offset + length, source) is not { } code)
+            if (!pending.TryPop(out var position))
+            {
+                position = destinations.Min;
+                destinations.Remove(position);
+            }
+            if (position < 0 || position >= ram.Length || position >= source.Length - offset)
             {
                 return 0;
             }
-            var size = code.NextAddress - pc;
-            if (length + size > ram.Length || !ram.Slice(length, size).SequenceEqual(source.Span.Slice(offset + length, size)))
+            var pc = (ushort)(start + position);
+            if (body.ContainsKey(pc))
             {
-                return 0;
+                continue;
             }
-            body.Add(pc, code);
-            length += size;
-            if (code.Mode == AddressMode.Relative)
-            {
-                targets.Add(start + length + (sbyte)code.Operand);
-            }
-            if (code.Operation == Operation.Break ||
+            if (decoder.DecodeCopy(pc, offset + position, source) is not { } code ||
+                code.Operation == Operation.Break ||
                 code.Operation == Operation.JumpIndirect && code.Operand < 0x8000 ||
-                code.Operation == Operation.JumpToSubroutine && code.Operand < 0x8000 ||
-                code.Operation == Operation.JumpAbsolute && code.Operand < 0x8000 && code.Operand != pc)
+                code.Operation is Operation.JumpToSubroutine or Operation.JumpAbsolute && code.Operand is >= 0x2000 and < 0x8000)
             {
                 return 0;
             }
-            if (code.Operation is Operation.ReturnFromSubroutine or Operation.ReturnFromInterrupt or Operation.JumpAbsolute or Operation.JumpIndirect)
+            var next = code.NextAddress - start;
+            if (next > ram.Length)
             {
-                if (targets.Any(target => !body.ContainsKey((ushort)target)))
+                return 0;
+            }
+            for (var index = position; index < next; index++)
+            {
+                if (occupied[index] || ram[index] != source.Span[offset + index])
                 {
                     return 0;
                 }
-                return length;
+                occupied[index] = true;
+            }
+            body.Add(pc, code);
+            length = Math.Max(length, next);
+            if (code.Mode == AddressMode.Relative)
+            {
+                pending.Push(next + (sbyte)code.Operand);
+            }
+            if (code.Operation is Operation.JumpToSubroutine or Operation.JumpAbsolute &&
+                code.Operand >= start && code.Operand < start + ram.Length)
+            {
+                destinations.Add(code.Operand - start);
+            }
+            if (code.Operation is not (Operation.ReturnFromSubroutine or Operation.ReturnFromInterrupt or Operation.JumpAbsolute or Operation.JumpIndirect))
+            {
+                pending.Push(next);
             }
         }
-        return 0;
+        if (!ram[..length].SequenceEqual(source.Span.Slice(offset, length)))
+        {
+            return 0;
+        }
+        return length;
     }
 }

@@ -32,8 +32,11 @@ What to change
   Count those visits separately from recovered gameplay.
 
   CopyDiscovery compares live internal RAM with PRG and CHR bytes during
-  --trace. Follow contiguous decoded instructions through a return or jump.
-  Require branch destinations at instruction boundaries within the copy.
+  --trace. Follow both sides of relative branches through returns and jumps.
+  Decode direct call and jump targets inside the matched span. Reject
+  overlapping instructions. Include skipped data in the byte check without
+  decoding it. Transfers to other internal RAM spans require separate
+  validation at the destination. Keep the timed stack for nested calls.
   Permit calls to PRG, indirect exits through PRG and a copied self jump.
   The generated Recompiled/Ram.cs checks the entire sequence before each
   timed instruction. ram-code.tsv lists the CPU address, matching offset

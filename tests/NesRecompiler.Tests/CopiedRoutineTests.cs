@@ -6,6 +6,156 @@ namespace NesRecompiler.Tests;
 public sealed partial class GameMapTests
 {
     [Test]
+    public void copied_branch_should_reject_a_target_inside_an_operand_before_fetching_the_entry()
+    {
+        // Arrange
+        var cartridge = new InstructionFixture().Cartridge(Convert.FromHexString(
+            "A206BD11809D4003CA10F72040034C0E80A521F001A96060"));
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var console = DendyConsole.PowerOn(cartridge);
+        for (var step = 0; step < 30; step++)
+        {
+            trace.Step(console.Cpu);
+        }
+        var cycles = console.Cycles;
+
+        // Act
+        Action enter = () => trace.Step(console.Cpu);
+
+        // Assert
+        Assert.That(enter, Throws.InvalidOperationException.With.Message.Contains("$0340"));
+        Assert.That(console.Cycles, Is.EqualTo(cycles));
+        Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x0340));
+    }
+
+    [Test]
+    public void copied_jump_should_reach_a_block_that_only_the_jump_targets_inside_a_branch()
+    {
+        // Arrange
+        var cartridge = new InstructionFixture().Cartridge(Convert.FromHexString(
+            "A20DBD11809D4003CA10F72040034C0E80A521F0074C480302A91160A92260"));
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+
+        // Assert
+        Assert.That(files["ram-code.tsv"], Does.Contain("0348\t00019\tLoadAccumulatorImmediate\t0340\t0"));
+        foreach (var program in new[] { trace, generated })
+        {
+            var console = DendyConsole.PowerOn(cartridge);
+            console.Write(0x21, 1);
+            console.RunFrame(program);
+            Assert.That(console.Cpu.State.Accumulator, Is.EqualTo(0x11));
+            Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x800E));
+        }
+    }
+
+    [Test]
+    public void copied_branch_should_skip_embedded_data_between_two_return_paths()
+    {
+        // Arrange
+        var cartridge = new InstructionFixture().Cartridge(Convert.FromHexString(
+            "A20ABD11809D4003CA10F72040034C0E80A521F004A9226002A94460"));
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+
+        // Assert
+        Assert.That(files["ram-code.tsv"], Does.Not.Contain("0347\t").And.Contain("0348\t00019\tLoadAccumulatorImmediate"));
+        foreach (var program in new[] { trace, generated })
+        {
+            var console = DendyConsole.PowerOn(cartridge);
+            console.RunFrame(program);
+            Assert.That(console.Cpu.State.Accumulator, Is.EqualTo(0x44));
+            var other = DendyConsole.PowerOn(cartridge);
+            other.Write(0x21, 1);
+            other.RunFrame(program);
+            Assert.That(other.Cpu.State.Accumulator, Is.EqualTo(0x22));
+        }
+    }
+
+    [Test]
+    public void copied_branch_should_follow_both_paths_past_an_internal_jump_and_rejoin()
+    {
+        // Arrange
+        var cartridge = new InstructionFixture().Cartridge(Convert.FromHexString(
+            "A20DBD11809D4003CA10F72040034C0E80A521F005A9224C4B03A944852260"));
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+
+        // Assert
+        Assert.That(files["ram-code.tsv"], Does.Contain("0346\t00017\tJumpAbsolute\t0340\t0"));
+        foreach (var program in new[] { trace, generated })
+        {
+            var console = DendyConsole.PowerOn(cartridge);
+            console.RunFrame(program);
+            Assert.That(console.Peek(0x22), Is.EqualTo(0x44));
+            var other = DendyConsole.PowerOn(cartridge);
+            other.Write(0x21, 1);
+            other.RunFrame(program);
+            Assert.That(other.Peek(0x22), Is.EqualTo(0x22));
+            Assert.That(other.Cpu.ProgramCounter, Is.EqualTo(0x800E));
+            Assert.That(other.Cpu.State.StackPointer, Is.EqualTo(0xFD));
+        }
+    }
+
+    [Test]
+    public void copied_call_should_preserve_the_return_stack_across_a_tail_jump_to_another_copy()
+    {
+        // Arrange
+        var cartridge = new InstructionFixture().Cartridge(Convert.FromHexString(
+            "A20FBD11809D4003CA10F72040034C0E80A9032046036085214C4B03A946852260"));
+        var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
+        var trace = new Cli.TraceCompiler().Compile(cartridge, game.Instructions);
+        var map = new ExecutionMap(cartridge, game.Instructions);
+
+        // Act
+        map.Run(trace, 1, []);
+        var files = new ProjectSource().Write(game, cartridge, map);
+        var generated = CompileGameSources(files);
+
+        // Assert
+        Assert.That(files["ram-code.tsv"], Does.Contain("0342\t00013\tJumpToSubroutine")
+            .And.Contain("0348\t00019\tJumpAbsolute").And.Contain("034B\t0001C\tLoadAccumulatorImmediate"));
+        Assert.That(files.ContainsKey("ram-jumps.tsv"), Is.False);
+        foreach (var program in new[] { trace, generated })
+        {
+            var console = DendyConsole.PowerOn(cartridge);
+            var returns = new List<byte>();
+            console.Cpu.BusAccessed += access =>
+            {
+                if (access.Kind == BusAccessKind.Read && access.Address is >= 0x01FA and <= 0x01FD)
+                {
+                    returns.Add(access.Value);
+                }
+            };
+            console.RunFrame(program);
+            Assert.That(console.Peek(0x21), Is.EqualTo(3));
+            Assert.That(console.Peek(0x22), Is.EqualTo(0x46));
+            Assert.That(console.Cpu.State.StackPointer, Is.EqualTo(0xFD));
+            Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x800E));
+            Assert.That(returns, Is.EqualTo(new byte[] { 0, 0, 0x44, 0x03, 0x03, 0x0D, 0x80 }));
+        }
+    }
+
+    [Test]
     public void copied_chr_code_should_compile_the_buffered_ppu_bytes_and_report_the_character_offset()
     {
         // Arrange
