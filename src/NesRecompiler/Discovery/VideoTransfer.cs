@@ -33,6 +33,10 @@ public sealed partial class CopyDiscovery
         var ram = machine.VideoBytesFrom(start);
         if (ram is [0xA9, _, 0x8D, 0x06, 0x20, 0xA9, _, 0x8D, 0x06, 0x20, ..])
         {
+            if (ram[10..] is [0xAD, ..])
+            {
+                return BufferTransfer(start, ram);
+            }
             return RegisterFill(start, ram);
         }
         if (ram is [0xA5, _, 0x8D, 0x06, 0x20, 0xA5, _, 0x8D, 0x06, 0x20, ..])
@@ -77,12 +81,22 @@ public sealed partial class CopyDiscovery
 
     private CopiedRoutine? BufferTransfer(ushort start, ReadOnlySpan<byte> ram)
     {
-        var end = 10;
-        while (ram[end..] is [0xAD, _, >= 0x60 and < 0x80, 0x8D, 0x07, 0x20, ..])
+        var end = 0;
+        do
         {
-            end += 6;
+            end += 10;
+            var data = end;
+            while (ram[end..] is [0xAD, _, >= 0x60 and < 0x80, 0x8D, 0x07, 0x20, ..])
+            {
+                end += 6;
+            }
+            if (end - data < 12)
+            {
+                return null;
+            }
         }
-        if (end < 22 || ram[end..] is not [0x60, ..])
+        while (ram[end..] is [0xA9, _, 0x8D, 0x06, 0x20, 0xA9, _, 0x8D, 0x06, 0x20, ..]);
+        if (ram[end..] is not [0x60, ..])
         {
             return null;
         }

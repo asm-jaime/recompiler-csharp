@@ -80,9 +80,10 @@ What to change
   _Video_Fixed variants require an exact byte match through RTS before
   each instruction. Internal RAM fills repeat STA $2007. Cartridge RAM
   fills set $2006 twice with immediate loads then use immediate loads
-  and stores from A, X or Y. Buffer transfers set $2006 twice using
-  zero-page loads then read cartridge RAM at fixed absolute addresses.
-  Require at least two data stores to $2007. At a rebuilt cartridge RAM
+  and stores from A, X or Y. Buffered rows set $2006 twice using
+  immediate loads or, on the first row, zero-page loads. Each row then
+  reads cartridge RAM at fixed absolute addresses and writes at least
+  two bytes to $2007. Guard all rows together. At a rebuilt cartridge RAM
   entry give each observed sequence its own SHA-256 variant. For these
   RAM and WRAM rows in ram-code.tsv use offsets relative to the entry.
   There is no implied ROM source. ram-video.tsv has only its header if

@@ -45,6 +45,20 @@ public sealed partial class GameMapTests
     }
 
     [Test]
+    public void cartridge_video_copy_should_guard_multiple_buffered_rows_through_the_final_return()
+    {
+        // Arrange
+        var routine = Convert.FromHexString("A9208D0620A9448D0620AD40608D0720AD41608D0720" +
+            "A9208D0620A9648D0620AD41608D0720AD40608D072060");
+
+        // Act
+        var cartridge = VideoProgram(0x6100, routine);
+
+        // Assert
+        CheckFixedTransfer(cartridge, 0x6100, routine, 17, 62, [0x20, 0x44, 0x56, 0x78, 0x20, 0x64, 0x78, 0x56]);
+    }
+
+    [Test]
     public void cartridge_video_fill_should_distinguish_rebuilt_sequences_at_the_same_entry()
     {
         // Arrange
