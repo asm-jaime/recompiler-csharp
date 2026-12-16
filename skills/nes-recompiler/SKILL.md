@@ -10,6 +10,8 @@ ROM only → [generate](references/generate.md). Have game → `python3 S/find.p
 
 ## Find
 
+Follow [the motion example](references/example-motion.md) to make one enemy type rise twice as fast.
+
 Pick one event and one case to keep. Use short queries. Avoid whole TSV files.
 Motion → with test approval run [slot search](references/investigate.md). Pick moving frames. X or Y.
 
