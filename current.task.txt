@@ -1,0 +1,136 @@
+TASK  Recover readable C# gameplay and prove it for every NES image
+STATUS  Active. Started 2026-12-17 on nes-readable-proof.
+
+Goal
+  Generate standalone C# games whose gameplay runs as functions over ordinary
+  values and state. Prove the generated game calls those functions. A reader
+  must be able to change a rule and test it without simulating a NES.
+  Move graphics, audio and input behind explicit interfaces. Track any remaining
+  CPU dispatch, memory mapped devices, mapper and cycle dependencies separately.
+  Keep the timed path as a verification baseline and a visible fallback while
+  work remains. A game using that fallback for gameplay is only partly recovered.
+
+Scope and starting evidence
+  Visit every .nes recursively under resources.games.nes and resources.games.local.
+  Include variants, broken headers, multicarts and failures. Retain a row per path
+  and an identity per SHA-256. Reconcile additions, changes and removals each run.
+  Record subgames separately where present. Keep the 291 other format files from
+  the previous scan accounted for separately from the .nes denominator.
+
+  Private inventory in artifacts/nes-proof/queue.jsonl. Rebuild from the JSONL
+  scans described in resources.howto/howto.nes-compatibility.txt for both roots.
+  Check each path and SHA-256 against disk. Preserve prior evidence by digest and
+  compiler revision. Keep all game names, hashes, scripts, generated code, saves
+  and recordings out of Git. Work on copies in fresh private directories.
+
+  2026-12-17. Verified 2,343 paths and 2,343 distinct images. Main set 1,971,
+  variants 370, local 2. Short Dendy trace results from e84babc and ef59bb8
+    843 rejected at load, 1,500 compiled, 1,143 finished boot, 1,079 finished
+    both replays, 741 showed a visible response which can include menus.
+    Of 421 runtime stops, 250 left PRG, 169 hit unsupported writes, one hit JAM
+  and one lacked a compiled entry. Diagnose each from its trace.
+  No image has passed every check below. Never infer a pass from its mapper,
+  another revision, a successful trace, menu response or the absence of a crash.
+
+Next work, in order
+  1. Start with artifacts/nes-proof/pilot. Pin an independent Dendy reference
+     and compare the same reset, RAM seed, save and input. Use the first mismatch
+     to write a synthetic regression. See resources.howto/howto.comparator.txt.
+     Establish a reproducible comparison before optimizing the selected path.
+  2. Select one executed RAM-only gameplay routine in that pilot. Record the
+     routine's effects, live inputs, outputs, callers and actual visit counts.
+     Write a failing generation test for a whole function with no CPU dependency.
+     Generate it, link it to the live game, prove equivalence and verify a reversible
+     rule change. Repeat on a banked image. Keep both as private regression cases.
+  3. Automate the evidence checks and resume queue by image, compiler revision
+     and script. Report the first failure per stage and next action. Work through
+     every image, including all short-scan successes. Group common failures for
+     fixes, rerun affected images and repeat the entire inventory after each batch.
+     A blocked image stays open while work continues on the others.
+
+Make each game run
+  Build the CLI from source in Release. Use the root nes-to-csharp SKILL.md
+  workflow with this checkout as the source. The packaged modding skill is
+  useful for controlled changes. Recheck capabilities against current source.
+  Example from the repository root with a private input copy and fresh GAME
+  and RUN paths. Adapt controller inputs to the game. Use the same input for
+  tracing and replay when discovery needs the longer path.
+
+    dotnet build -c Release src/NesRecompiler.Cli
+    src/NesRecompiler.Cli/bin/Release/net10.0/nes-recompile IMAGE GAME --trace 1320 100=08 110=00
+    dotnet build GAME/Game.csproj -c Release
+    dotnet GAME/bin/Release/net10.0/Game.dll IMAGE --record RUN 6000 --input INPUT --original
+    dotnet GAME/bin/Release/net10.0/Game.dll IMAGE --play
+
+  Diagnose failures from actual transfers, mapped bytes, bus operations and
+  timing. Check RAM execution and self-modification, mapper and submapper wiring,
+  headers, interrupts, saves, PPU and APU behavior. Use FCEUX board implementations
+  as a reference alongside independent observations. Keep the project independent.
+  Never change headers to force acceptance. Never hand-fix generated game files.
+  Keep the reference interpreter in reference/ for tests only.
+
+  Follow AGENTS.md. For each general fix, observe a named failing NUnit test on
+  an in-memory fixture, make the smallest fix, run dotnet test, then regenerate
+  and replay in fresh directories. Keep collection tests separate. Preserve
+  unmodified inputs and prior results. Do not publish games or push changes.
+
+Recover readable logic
+  Inspect existing recovery passes and generated rules first. Work on decoded
+  instructions, control flow and trace evidence. Keep CPU addresses, physical
+  bank offsets and source mappings. Never parse or rewrite C# text as a pass.
+    1. Form methods from safe regions and turn proven calls into method calls.
+    2. Remove only flag writes proven dead across all exits and interrupts.
+    3. Turn register traffic into locals, typed state and expressions.
+    4. Structure branches into conditions and loops with explicit exits.
+  Preserve byte and zero-page wrap, aliasing, flags, stack and observable timing.
+  Leave unresolved transfers, stack tricks and timing-sensitive operations on the
+  timed path until proven safe. Report each reason. Compare before and after each
+  pass on identical inputs. Reject a transformation on any unexplained difference.
+
+  After equivalence, infer names from behavior. Keep a private names file keyed
+  by RAM address or routine address and physical offset. Extend --names where
+  needed. Reject duplicates and invalid identifiers. Leave weak guesses unnamed.
+  Regenerate, build and compare again. Keep redesigns and mods separate.
+
+Evidence required per image
+  Record each stage independently as pending, passed, failed or blocked, with
+  commands, evidence paths, limits and the first divergence or missing check.
+  - Standalone. Build outside the checkout and launch with the verified image.
+    Record at least 6,000 frames. Inspect early, middle and late frames. Extend
+    the session as needed. Exercise actual play, progression, reset, and save/load
+    where applicable. Document unvisited levels, modes and hardware.
+  - Gameplay. Predict an observable action and an unchanged control. Replay
+    matched inputs with and without that action. Verify state and screen evidence
+    beyond menus or demos. Include a second input path withheld from discovery.
+  - Independent correctness. Compare against a separate core with documented
+    timing. Check RAM, frame pixels, audio and relevant bus events. Record any
+    unavailable signals. Investigate the first difference by frame, cycle, PC,
+    bank and device. The host's --original flag disables edits and mods. It still
+    runs the generated program. It cannot establish independent correctness.
+  - Recovery. Compile and test extracted gameplay without the NES runtime.
+    Prove live use via source mappings, visits and a controlled change followed
+    by exact rollback. Report unique routines and dynamic work recovered versus
+    total observed, fallback counts and unvisited paths. Separate device work
+    from gameplay. Require zero gameplay fallback on verified paths for full
+    recovery of those paths. List all residual hardware dependencies explicitly.
+  - Reproducibility. Save ROM digest, commit, SDK, reference version, timing,
+    reset state, exact inputs, names file, sorted generated C# path and content
+    hashes, output digests and play command. Regenerate twice in clean folders.
+    Verify matching C# and replay evidence. Restrict claims to tested scenarios.
+
+Completion
+  Publish only aggregate counts in the task history. Keep the per-image matrix
+  private. Account for every file and every unresolved path. Report damaged or
+  unverifiable inputs separately. Never count blocked or partial results as
+  successes. Keep this task active while any required proof remains open.
+
+Pilot evidence, 2026-12-17
+  See artifacts/nes-proof/pilot/manifest.json. Built ef59bb8 from source using
+  SDK 10.0.301. Two 1,320-frame generations produced 145 identical C# files.
+  The second project built outside this checkout. All three 6,000-frame runs
+  (default, --original and the separate build with --original) matched byte for
+  byte in RAM, pixels, audio, frame logs and event logs. Inspected six frames.
+  A Start-only control differed on 628 of 900 frames starting at frame 273.
+  Frame 900 showed different positions and progress. This establishes a
+  reproducible baseline. Independent comparison, targeted gameplay proof,
+  recovery and later content remain open. Fully verified images 0 of 2,343.
