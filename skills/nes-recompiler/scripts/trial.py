@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 import zipfile
 
 from actions import show
@@ -20,8 +21,15 @@ def package(folder, digest):
     if len(projects) != 1:
         raise SystemExit("Expected one mod project.")
     name = projects[0].stem
-    run("bash", folder / "command.release.sh", "package")
-    path = folder / "artifacts" / f"{name}.zip"
+    artifacts = folder / "artifacts"
+    artifacts.mkdir(exist_ok=True)
+    path = artifacts / f"{name}.zip"
+    with tempfile.TemporaryDirectory(dir=artifacts, prefix="build.") as work:
+        run("dotnet", "build", folder / f"{name}.csproj", "-c", "Release", "-warnaserror", "-o", work, "-v", "quiet")
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.write(Path(work) / f"{name}.dll", f"{name}.dll")
+            archive.write(folder / f"{name}.json", f"{name}.json")
+    print("package:", path)
     with zipfile.ZipFile(path) as archive:
         if sorted(archive.namelist()) != [name + ".dll", name + ".json"]:
             raise SystemExit("Expected only the DLL and matching JSON.")

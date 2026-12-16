@@ -8,9 +8,9 @@ import sys
 import zipfile
 
 
-kit = Path(__file__).resolve().parent
+kit = Path(__file__).resolve().parents[1]
 game = kit / "game"
-python = "py -3" if os.name == "nt" else "python3"
+start = os.environ.get("NES_KIT_START", "./start.sh")
 
 
 def converter():
@@ -25,14 +25,14 @@ def cartridge():
     folder = kit / "rom"
     found = [path for path in sorted(folder.iterdir()) if path.suffix.lower() == ".nes"]
     if len(found) != 1:
-        raise SystemExit(f"Put exactly one .nes file in {folder}, then run {python} start.py again. "
+        raise SystemExit(f"Put exactly one .nes file in {folder}, then run {start} again. "
                          f"Found {len(found)}.")
     return found[0]
 
 
 def dotnet():
     if shutil.which("dotnet") is None:
-        raise SystemExit("Install the .NET 10 SDK from https://dotnet.microsoft.com/download, then run again.")
+        raise SystemExit(f"The .NET SDK is missing. Run {start} to install it.")
 
 
 def player(folder):
@@ -45,16 +45,19 @@ def build(folder):
                             capture_output=True, text=True)
     if result.returncode:
         raise SystemExit(result.stdout + result.stderr)
+    library = kit / "tools/SDL2.dll"
+    if os.name == "nt" and library.is_file():
+        shutil.copy(library, player(folder).parent / "SDL2.dll")
 
 
 def guide():
     print()
     print("Ready. Your game is in", game)
-    print(f"  Play it:   {python} start.py play")
+    print(f"  Play it:   {start} play")
     print("  Mod it:    open your AI agent in this folder and ask in plain words,")
     print('             for example "Start with 7 lives instead of 5."')
     print("             The agent reads AGENTS.md and uses skills/nes-recompiler.")
-    print(f"  Install a tested mod ZIP: {python} start.py install PATH/TO/MOD.zip")
+    print(f"  Install a tested mod ZIP: {start} install PATH/TO/MOD.zip")
 
 
 def prepare(args):
@@ -83,7 +86,7 @@ def prepare(args):
 def play(args):
     folder = (args.folder or game).resolve()
     if not (folder / "Game.csproj").is_file():
-        raise SystemExit(f"No game in {folder}. Run {python} start.py first.")
+        raise SystemExit(f"No game in {folder}. Run {start} first.")
     command = ["dotnet", str(player(folder)), str(folder / "rom.nes"), "--play"]
     if args.no_mods:
         command.append("--no-mods")
@@ -97,7 +100,7 @@ def play(args):
 
 def install(args):
     if not player(game).is_file():
-        raise SystemExit(f"No built game. Run {python} start.py first.")
+        raise SystemExit(f"No built game. Run {start} first.")
     with zipfile.ZipFile(args.zip) as archive:
         names = archive.namelist()
         libraries = [name for name in names if name.endswith(".dll") and "/" not in name]
@@ -121,8 +124,8 @@ def install(args):
         with trusted.open("a", encoding="utf-8") as stream:
             stream.write(digest + "\n")
     name = libraries[0][:-4]
-    print(f"Installed {name}. Play: {python} start.py play")
-    print(f"Play without mods: {python} start.py play --no-mods")
+    print(f"Installed {name}. Play: {start} play")
+    print(f"Play without mods: {start} play --no-mods")
     print(f"Remove it: move {name}.dll and {name}.json from {mods} to mods-disabled beside it.")
 
 

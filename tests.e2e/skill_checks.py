@@ -1,7 +1,9 @@
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 
 def run(*command, success=True):
@@ -177,6 +179,56 @@ def actor_search_should_summarize_many_sprite_slots_by_ram_address(root, scripts
     assert len(summary.splitlines()) <= 6, result
 
 
+def package_should_zip_the_built_dll_and_profile_without_bash_or_zip(root, scripts):
+    # Arrange
+    if os.name == "nt":
+        return
+    tools = root / "only dotnet"
+    tools.mkdir()
+    fake = tools / "dotnet"
+    fake.write_text('#!/bin/sh\nwhile [ "$1" != "-o" ]; do shift; done\nprintf built > "$2/Step.dll"\n')
+    fake.chmod(0o755)
+    mod = root / "packaged mod"
+    mod.mkdir()
+    (mod / "Step.csproj").write_text("<Project />")
+    (mod / "Step.json").write_text('{"profiles": {"abc": {"targets": {}}}}')
+    code = f"import sys; sys.path.insert(0, {str(scripts)!r}); import trial; print(trial.package(__import__('pathlib').Path({str(mod)!r}), 'abc')[0])"
+
+    # Act
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                            env=dict(os.environ, PATH=str(tools)))
+
+    # Assert
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Step" in result.stdout
+    with zipfile.ZipFile(mod / "artifacts/Step.zip") as archive:
+        assert sorted(archive.namelist()) == ["Step.dll", "Step.json"]
+        assert archive.read("Step.dll") == b"built"
+
+
+def scripts_should_find_dotnet_in_the_user_folder_when_it_is_not_on_path(root, scripts):
+    # Arrange
+    home = root / "home with dotnet"
+    folder = home / ".dotnet"
+    folder.mkdir(parents=True)
+    name = "dotnet.exe" if os.name == "nt" else "dotnet"
+    (folder / name).write_text("")
+    (folder / name).chmod(0o755)
+    empty = root / "empty path"
+    empty.mkdir()
+    code = (f"import sys, shutil, os; sys.path.insert(0, {str(scripts)!r}); import inspect_game; "
+            "print(shutil.which('dotnet')); print(os.environ['DOTNET_ROOT'])")
+    environment = dict(os.environ, PATH=str(empty), HOME=str(home), USERPROFILE=str(home), LOCALAPPDATA=str(empty))
+
+    # Act
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=environment)
+
+    # Assert
+    assert result.returncode == 0, result.stdout + result.stderr
+    found, root_folder = result.stdout.splitlines()
+    assert Path(found).parent == folder and Path(root_folder) == folder, result.stdout
+
+
 def tiles_should_require_exact_layer_offsets_and_eight_rows_of_four_inks(root, scripts):
     spec = root / "tiles.txt"
     key = "sprites chr-003+020"
@@ -253,6 +305,8 @@ if __name__ == "__main__":
                       actor_search_should_join_moving_slots_to_ram_without_counting_copies_or_idle_slots,
                       actor_search_should_ignore_hidden_sprite_frames_and_report_support,
                       actor_search_should_summarize_many_sprite_slots_by_ram_address,
+                      package_should_zip_the_built_dll_and_profile_without_bash_or_zip,
+                      scripts_should_find_dotnet_in_the_user_folder_when_it_is_not_on_path,
                       tiles_should_require_exact_layer_offsets_and_eight_rows_of_four_inks,
                       replay_should_locate_events_and_reject_false_effect_or_broken_controls,
                       copy_should_guard_table_bytes_and_keep_original_and_local_state_separate):

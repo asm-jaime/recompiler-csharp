@@ -4,6 +4,8 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from inspect_game import find_dotnet
+
 
 def sample(game):
     groups = {}
@@ -42,6 +44,7 @@ def show(game, dll, out, settings=""):
   </ItemGroup>
 </Project>
 """, encoding="utf-8")
+    find_dotnet()
     subprocess.run(["dotnet", "run", "--project", project, "--", str((out / "Selected.dll").resolve()),
                     settings, *points], check=True)
 

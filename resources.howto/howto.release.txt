@@ -7,8 +7,8 @@ nes.gameplay/1 and retro.gameplay/1 independent of the release number.
 
 With Python 3.9+ and the .NET 10 SDK, use a fresh destination.
   dotnet test -c Release
-  python3 release/package.py artifacts/v2.1.0 --tag v2.1.0
-  python3 tests.e2e/verify-release.py artifacts/v2.1.0
+  python3 release/package.py artifacts/v2.2.0 --tag v2.2.0
+  python3 tests.e2e/verify-release.py artifacts/v2.2.0
 
 Before tagging, push the candidate commit to the windows-check branch.
 The Windows release checks workflow packages it on windows-latest, runs
@@ -18,8 +18,10 @@ full verifier there too.
 
 The two nes-modkit ZIPs are the starting point for users. They hold the
 CLI, the skill and the files in release/kit: START.txt, AGENTS.md (also
-shipped as CLAUDE.md), start.py and an empty rom folder. Keep START.txt
-short and test start.py through the verifier.
+shipped as a CLAUDE.md link on Linux and an @AGENTS.md import on Windows),
+start.sh or start.ps1, tools/kit.py and an empty rom folder. The start
+scripts install the .NET 10 SDK, Python and SDL2 when missing. Keep
+START.txt short and test the start scripts through the verifier.
 
 Run the verifier on both Windows x64 and Linux x64. It checks all ZIPs,
 installs the host CLI offline, tests refusal to overwrite and refusal of
@@ -49,5 +51,5 @@ before pushing main and then the annotated tag. Follow the NES release
 workflow through the package, windows and publish jobs. Download all six
 assets into an empty folder. Run sha256sum --check checksums.txt there.
 Extract the Linux archive and check that ./nes-recompile --version prints
-2.1.0 before reporting successful publication.
+2.2.0 before reporting successful publication.
 Keep generated games separate. Their command.release.sh includes the ROM.

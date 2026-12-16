@@ -2,7 +2,26 @@ import argparse
 import csv
 import json
 from itertools import zip_longest
+import os
 from pathlib import Path
+import shutil
+
+
+def find_dotnet():
+    if shutil.which("dotnet"):
+        return
+    name = "dotnet.exe" if os.name == "nt" else "dotnet"
+    folders = [Path.home() / ".dotnet"]
+    if os.environ.get("LOCALAPPDATA"):
+        folders.append(Path(os.environ["LOCALAPPDATA"]) / "Microsoft/dotnet")
+    for folder in folders:
+        if (folder / name).is_file():
+            os.environ["PATH"] = str(folder) + os.pathsep + os.environ.get("PATH", "")
+            os.environ["DOTNET_ROOT"] = str(folder)
+            return
+
+
+find_dotnet()
 
 
 def rows(game, name):

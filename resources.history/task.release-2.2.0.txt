@@ -1,0 +1,19 @@
+TASK  Ship NES Recompiler v2.2.0 with self-installing start scripts
+STATUS  Prepared 2026-12-17
+
+User review of the 2.1.0 kit: no duplicated agent files, a start script per
+system instead of start.py, and the script installs what is missing instead
+of telling people what to install.
+
+The Linux kit has start.sh and CLAUDE.md as a link to AGENTS.md. The Windows
+kit has start.ps1 and CLAUDE.md with the @AGENTS.md import. Each start
+script installs the .NET 10 SDK per user (~/.dotnet or
+%LOCALAPPDATA%\Microsoft\dotnet) with the official dotnet-install script.
+Linux installs Python 3 and SDL2 with the system package manager and sudo.
+Windows installs Python 3.12 per user from python.org and downloads
+SDL2.dll 2.32.10 into tools/. The shared logic moved to tools/kit.py.
+
+The skill no longer needs bash or zip: trial.py builds and zips the mod in
+Python. Skill scripts find dotnet in the per-user folders when it is not on
+PATH. A fresh-user run on Linux without dotnet installed SDK 10.0.405,
+converted Lode Runner and built it in 80 seconds.

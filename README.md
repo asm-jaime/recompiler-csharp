@@ -16,11 +16,12 @@ original ROM at launch and leaves it untouched.
 **Quick start: mod an NES game with an AI agent.** Download `nes-modkit-linux-x64.zip`
 or `nes-modkit-win-x64.zip` from the
 [latest release](https://github.com/asm-jaime/recompiler-csharp/releases/latest) and extract it.
-Put your `.nes` file in its `rom` folder and run `python3 start.py` (Windows: `py -3 start.py`).
+Put your `.nes` file in its `rom` folder and run `./start.sh` (Windows: `powershell -ExecutionPolicy Bypass -File start.ps1`).
+It installs whatever is missing on the first run.
 Then open any AI agent in that folder and ask for a change in plain words.
 `START.txt` in the kit explains each step.
 
-For the command alone, download [NES Recompiler 2.1.0](https://github.com/asm-jaime/recompiler-csharp/releases/tag/v2.1.0)
+For the command alone, download [NES Recompiler 2.2.0](https://github.com/asm-jaime/recompiler-csharp/releases/tag/v2.2.0)
 for Linux or Windows x64. Extract the entire archive and keep `Templates/`
 beside the executable. Use the .NET 10 SDK to build games and SDL2 for windowed play.
 

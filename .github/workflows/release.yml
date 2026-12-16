@@ -64,12 +64,12 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
             --title "NES Recompiler $GITHUB_REF_NAME" *.zip checksums.txt --notes-file - <<EOF
           Start here: download nes-modkit for your system and extract it. Put your .nes file in rom/,
-          run python3 start.py (Windows: py -3 start.py), then ask any AI agent in that folder for a change.
+          run ./start.sh (Windows: powershell -ExecutionPolicy Bypass -File start.ps1), then ask any AI agent
+          in that folder for a change. The start script installs whatever is missing.
           START.txt has the details.
 
           - nes-modkit-linux-x64.zip, nes-modkit-win-x64.zip: everything in one folder
           - nes-recompiler-linux-x64.zip, nes-recompiler-win-x64.zip: the CLI only
           - nes-recompiler-skill.zip: the AI agent skill only
 
-          Needs the .NET 10 SDK and Python 3.9+. Windowed play needs SDL2.
           EOF
