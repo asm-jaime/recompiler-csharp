@@ -33,10 +33,10 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-9ca1920, ram23, video21, clean21, clean22, ram19 and ram16.
-     Start with the 85 transfers in diagnostic.jsonl and groups.txt.
-     Check the unrolled $2007 stores at $0580 and the MMC1 transfers
-     at $7194 and $784C. Keep complete guards on other copies.
+  1. See scan-1611946, ram24, ram23, video21, clean21 through clean24.
+     Start with the 82 transfers in diagnostic.jsonl and groups.txt.
+     Check the internal data source at $72D7 in ram23/72D7. Check
+     $0300 and $0780 separately. Keep complete guards on other copies.
      Check video-1 rendering enable and video-2 scanline zero.
      Check board wiring in ram16/4 and 5 before following BRK
      at $0035. Reproduce the mid-line enable of rendering in patch-3
@@ -952,3 +952,86 @@ Guarded video transfers, 2026-12-17
   to $7194 at 488514, mixed register stores then RTS at $772F.
   $C328 at PRG $3C328 to $784C at 949528, zero-page address loads
   then 64 data loads and stores, RTS at $79D6.
+
+Fixed fills and buffered writes, 2026-12-17
+  92ca74d. See ram23/red.log, full.log, red-variant.log, full2.log.
+  Single fixed sequence passed $7194 on frame 15 but failed at the
+  same entry at cycle 523978 on frame 16. New variant per rebuilt
+  sequence, 552 tests passed. 1611946 followed an independent JSR
+  $C2F6 to $79D7 at 94504059, returning to $C2F9 at 94505801.
+  14 rows of 14 writes, RTS at $7EFB. See ram23/extended/probe,
+  red-rows.log, green-rows.log and ram24/full.log. 553 passed.
+
+  video-3, 4 and 5 check23. Generated outside checkout. All three
+  completed both short 480-frame runs, no picture response. First
+  visible frames 138, 85 and 11. All RAM matched NesHawk 2.11. Base
+  palette frames matched 480, 480 and 477 per run. Only the middle
+  case matched PCM. All differed on $2004 transfers. See report.json.
+
+  video-3 and 5 clean23. Two fresh builds matched C#, TSV, coverage
+  and all five recordings. The video-3 second run was interrupted
+  during recording. Repeated from frame one with the same second
+  binary after verifying sources, maps and inputs via replay23.py.
+  Launched both 120 frames under Xvfb with dummy audio. Inspected
+  480, 1200, 3000 and 6000. First moved from street to underground,
+  second advanced from 2 to 4 points on both sides. All 6000 RAM
+  frames matched independent. First matched all pictures and second
+  matched 5977. First video difference at frame 11 (226,170), 9 vs
+  20 after $D4A1 at PRG $1D4A1 wrote $1E to $2001 at 368379.
+  See ram23/early-3 and early-5. $E12C at PRG $1E12C and $D4BE at
+  PRG $1D4BE wrote $4014 at 169292 and 368416. First $2004 writes
+  one cycle late at 169296 and 368420. PCM differs at 135 and 8.
+
+  Withheld controls. Right at 1020 first changed picture at 1022.
+  At 1060 sprite X $022B was 120 vs 112, health unchanged. Second
+  A at 1380 first changed picture at 1386. At 1550 orange score
+  $05E9 was 3 vs 2, blue score stayed 2. Both pairs matched all RAM
+  in 1140 and 1550 frames. See plan.txt and clean23/controls.json.
+  Live coverage 33 of 194 and 7759 of 7759 RAM rows, 99 and 24457
+  video visits. PRG fallback 62937584 and 74194409. No pure gameplay
+  recovery, reset, later progression or applicable save proof.
+
+  scan-92ca74d, refresh23.py. 2343 images, 291 others, all paths
+  and digests checked. 843 rejected, 1500 compiled, 1453 boot, 1413
+  both, 963 visible responses. 175 unmapped write warnings. 82 stops
+  outside PRG and five other runtime stops. 461 pending slots.
+  match23 repeated 31 earlier generations. 133 records, 33 reproducible,
+  29 limited gameplay checks passed, four blocked. Fully verified 0.
+
+  ram23/72D7. Independent JSR $C3AB at PRG $1C3AB, fetch 275766,
+  RTS $7461, resumed $C3AE at 276298. Data starts in internal RAM
+  at $056C. Guard currently accepts only cartridge buffer sources.
+
+Multi-row transfers, 2026-12-17
+  video-4 clean23 stopped while tracing $79D7. See clean24 for
+  1611946. Two new generations and external builds, 236 identical
+  C# files. Maps, coverage and all five 6000-frame recordings matched.
+  Launched for 120 frames under Xvfb and dummy audio. Credits at 480,
+  court dialogue at 3000 and 6000. Exact RAM and pictures against
+  NesHawk. See ram24/early-4. $C389 at PRG $3C389 wrote $4014 at
+  2687256. First selected event difference one cycle late on $2004
+  at 2687260. PCM first differs frame 570. $C2F6 at PRG $3C2F6
+  calls the buffered transfer. 582 of 582 RAM rows visited, 128013
+  video visits, 69942020 PRG fallback. No claim of rule recovery.
+
+  clean24/controls.json. Down at 7350 changed class from Fighter
+  to Knight, strength $04A4 19 vs 17 at 7520. Both 9700-frame
+  recordings matched independent RAM and pictures. Character creation
+  alone was insufficient. Added a party member, checked all 11500
+  frames in guild2. Selected guild exit, reached street facing east
+  at 10300. See plan-road.txt, ram24/guild.py and road-proof.py.
+  Right at 10400 changed RAM that frame and the picture at 10401.
+  Compass south vs east at 10500, $02A7 2 vs 1. All 6772 differing
+  pixels inside the street view, party health 27/27 unchanged. Forward
+  reached castle dialogue in the east path by 10700 and after turning
+  back in the other by 11300. Both 11300-frame paths matched every
+  independent RAM frame and picture. PCM and DMA still differ. Reset,
+  later play, save/load and editable gameplay proof remain open.
+
+  scan-1611946, refresh24.py. Main scan interrupted after 2044 rows.
+  Finished the 588 remaining paths with the same binary. See resume.txt.
+  Verified every digest and all 2634 file results against 92ca74d.
+  33 prior generations matched all 6707 C# sources and TSV maps.
+  134 evidence records, 34 reproducible images, 30 limited gameplay
+  checks passed, four blocked. Fully verified 0 of 2343. Keep track
+  of free space before new long runs, 15 GiB available after clean24.
