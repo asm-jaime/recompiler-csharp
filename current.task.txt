@@ -33,10 +33,10 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-33d2969, ram25 and clean25. Start with the 79 transfers
+  1. See scan-6792205, ram26 and clean26. Start with the 79 transfers
      in diagnostic.jsonl and groups.txt. Check mapper 1 at $0300 and
      $6017 and mapper 4 at $07BA. Keep complete guards on other copies.
-     Check video-7 IRQ timing and video-6 frame 9543 after the sample read.
+     Check video-7 palette address clocks and video-6 frame 9543 after the sample read.
      Check video-1 rendering enable and video-2 scanline zero.
      Check board wiring in ram16/4 and 5 before following BRK
      at $0035. Reproduce the mid-line enable of rendering in patch-3
@@ -1090,3 +1090,47 @@ Guarded video and indexed loads, 2026-12-17
   ram25/packed*.log. Run bash ram25/restore.sh DIR before reading raw
   recordings. pack.py verified SHA-256 after decompression. Kept all
   first runs raw. Reset, later play, saves and rule recovery remain.
+
+Sprite mode change, 2026-12-17
+  6792205. Synthetic size switch after line 239. NesHawk acknowledged
+  IRQ at 66935 vs 67049, then all five cases passed. See ram25/tall.py,
+  other.py, ram26/failed.log and full.log. 557 passed, no skips.
+  video-7 check26. Both short runs matched RAM and pictures including
+  frame 404. ram26/irq.log confirms all five IRQ vector read cycles and
+  the write of $4C at 14310384. Both 900-frame controls now match RAM
+  and pictures throughout. Right still moved the player at 720.
+
+  clean26. Two fresh builds matched 266 sources, maps, coverage and five
+  recordings. Xvfb launch, inspected 480, 3000, 6000. All pictures match
+  independent. Fixed RAM at frames 432 to 435. 4186 of 6000 now exact.
+  PCM and DMA differences unchanged. 200484 RAM video visits, 65613656
+  fallback visits. Frame 756 first remaining RAM mismatch. See ram26/late
+  and counter/clocks.log. IRQ at 26793489 vs 26793600. Saved $4B instead
+  of $4D at $01F8. Line 176 rendering off at dot 266, line 177 $2006
+  selects $3F01 at 26789846 and decrements counter from 28 to 27.
+  Independent synthetic cases in ram26/phase. off.py, low.py, addr10,
+  addr30, addr3E and store.py distinguish palette selection from pattern
+  and nametable addresses. See edges.txt for corrected enable-only run.
+  Keep the separate dot 260 discrepancy visible.
+
+  scan-6792205 via refresh26.py. Every result and digest matched the
+  previous full scan. 87 diagnostics identical. 138 evidence records.
+  ram26/rescan.py and match26/replay.json. Retried 12 jobs after an
+  integer argument stopped the private wrapper before replay. All 36
+  other images generated, built externally and replayed 6000 frames.
+  Of 7465 files only Runtime/Rendering.cs changed per game. Every TSV
+  and all five recordings unchanged. Two-build and control evidence
+  retained by original revision. 37 reproducible across revisions.
+  Fully verified 0. Restore compressed runs with ram25/restore.sh.
+
+  Pilot, ram26/turn. Probed play18, script boundary.sh. Sample RAM at
+  the exact frame boundary. Sampling at instruction return changed three
+  snapshots. With boundary capture, 6000 frames match clean18. Down,
+  Up and no action match prior RAM and pictures. See plan.txt, edges.sh
+  and verify.py. Three extra 400-frame paths match NesHawk. Right at
+  292 reached $C3D3 23 times. At 370, column $EA equalled $C9 (14)
+  and Right never reached the store. Down at 292 reached $C3F9 23
+  times. At 396, row $E8 was 13 and Down skipped the store. Only
+  $F7 through $F9 changed vs omission. Boundary calls $C518 and $C53E
+  to $CA90 started at 356 and 391 respectively. Lift and test those
+  predicates separately. The probe used instruction hooks for discovery.
