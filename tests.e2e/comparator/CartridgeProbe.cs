@@ -7,8 +7,12 @@ using BizHawk.Emulation.Cores.Nintendo.NES;
 
 public sealed class CartridgeProbe : IController
 {
-    private readonly string[] buttons = { "P1 A", "P1 B", "P1 Select", "P1 Start", "P1 Up", "P1 Down", "P1 Left", "P1 Right" };
-    private byte held;
+    private readonly string[] buttons =
+    {
+        "P1 A", "P1 B", "P1 Select", "P1 Start", "P1 Up", "P1 Down", "P1 Left", "P1 Right",
+        "P2 A", "P2 B", "P2 Select", "P2 Start", "P2 Up", "P2 Down", "P2 Left", "P2 Right"
+    };
+    private int held;
 
     public CartridgeProbe(byte initialButtons = 0)
     {
@@ -24,14 +28,18 @@ public sealed class CartridgeProbe : IController
         new CartridgeProbe().Record(File.ReadAllBytes(args[2]), args[3], int.Parse(args[4]), args.Skip(5));
     }
 
-    private void Record(byte[] image, string directory, int frames, IEnumerable<string> input)
+    internal void Record(byte[] image, string directory, int frames, IEnumerable<string> input)
     {
-        var script = input.Select(arg => arg.Split('=')).ToDictionary(parts => int.Parse(parts[0]), parts => Convert.ToByte(parts[1], 16));
+        var profile = new CartridgeProfile();
+        var expectedBoard = profile.Board(image);
+        var script = input.Select(arg => arg.Split('=')).ToDictionary(parts => int.Parse(parts[0]), parts => profile.Buttons(parts[1]));
         var settings = new NES.NESSyncSettings
         {
             RegionOverride = NES.NESSyncSettings.Region.Dendy,
             InitialWRamStatePattern = new byte[] { 0 }
         };
+        settings.Controls.NesLeftPort = "ControllerNES";
+        settings.Controls.NesRightPort = "ControllerNES";
         var palette = new byte[512, 3];
         for (var row = 0; row < 512; row++)
         {
@@ -60,10 +68,9 @@ public sealed class CartridgeProbe : IController
             var sound = core.ServiceProvider.GetService<ISoundProvider>();
             Definition = core.ControllerDefinition;
             Console.WriteLine(string.Join(" ", Definition.BoolButtons));
-            var expectedBoard = "NROM";
-            if (((image[6] >> 4) | (image[7] & 0xF0)) == 4)
+            if (!buttons.All(Definition.BoolButtons.Contains))
             {
-                expectedBoard = "TxROM";
+                throw new InvalidOperationException("Expected two connected NES controllers.");
             }
             if (core.Region != DisplayType.Dendy || core.BoardName != expectedBoard ||
                 video.BufferWidth != 256 || video.BufferHeight != 240)
@@ -87,10 +94,9 @@ public sealed class CartridgeProbe : IController
             var work = new byte[2048];
             for (var frame = 1; frame <= frames; frame++)
             {
-                byte next;
-                if (script.TryGetValue(frame, out next))
+                if (script.TryGetValue(frame, out var next))
                 {
-                    held = next;
+                    held = next.First | (next.Second << 8);
                 }
                 core.FrameAdvance(this, true, true);
                 short[] samples;
@@ -113,7 +119,7 @@ public sealed class CartridgeProbe : IController
                 }
                 memory.Write(work, 0, work.Length);
                 var registers = core.GetCpuFlagsAndRegisters();
-                states.WriteLine($"{frame} {core.TotalExecutedCycles} {registers["PC"].Value:X4} {registers["A"].Value:X2} {registers["X"].Value:X2} {registers["Y"].Value:X2} {registers["S"].Value:X2} {held:X2}");
+                states.WriteLine($"{frame} {core.TotalExecutedCycles} {registers["PC"].Value:X4} {registers["A"].Value:X2} {registers["X"].Value:X2} {registers["Y"].Value:X2} {registers["S"].Value:X2} {(byte)held:X2}");
             }
         }
     }

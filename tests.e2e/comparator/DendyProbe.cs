@@ -13,6 +13,8 @@ public sealed class DendyProbe : ICoreFileProvider
         Database.InitializeDatabase(args[0], args[1], true);
         BootGodDb.Initialize(args[0]);
         var probe = new DendyProbe();
+        probe.cartridge_recording_should_shift_in_ones_after_eight_idle_pad_reads(args[1]);
+        probe.cartridge_recording_should_keep_gamepad_buttons_separate(args[1]);
         probe.dendy_should_repeat_the_write_and_detect_a_changed_marker(args[2]);
         probe.dendy_sei_should_read_the_next_opcode_twice();
         probe.dendy_cld_and_sta_should_write_through_a_ram_mirror(args[3]);
@@ -29,6 +31,50 @@ public sealed class DendyProbe : ICoreFileProvider
         probe.neshawk_dmc_should_distinguish_stops_around_a_refill();
         probe.neshawk_dmc_should_sample_the_rate_during_reload();
         probe.neshawk_mask_disable_should_shift_oam_writes_during_sprite_evaluation();
+    }
+
+    private void cartridge_recording_should_shift_in_ones_after_eight_idle_pad_reads(string directory)
+    {
+        // Arrange
+        var program = new byte[] { 0xA9, 1, 0x8D, 0x16, 0x40, 0xA9, 0, 0x8D, 0x16, 0x40,
+            0xA2, 10, 0xAD, 0x17, 0x40, 0xCA, 0xD0, 0xFA, 0x4C, 18, 0x80 };
+        var recording = Path.Combine(directory, "idle");
+        var expected = Enumerable.Repeat("40", 8).Concat(new[] { "41", "41" });
+
+        // Act
+        new CartridgeProbe().Record(Nrom(program), recording, 1, Array.Empty<string>());
+
+        // Assert
+        var values = File.ReadLines(Path.Combine(recording, "events.log"))
+            .Where(line => line.Contains(" Read 4017 ")).Select(line => line.Split(' ')[3]).ToArray();
+        if (!values.SequenceEqual(expected))
+        {
+            throw new InvalidOperationException($"Unexpected second controller reads {string.Join(" ", values)}");
+        }
+    }
+
+    private void cartridge_recording_should_keep_gamepad_buttons_separate(string directory)
+    {
+        // Arrange
+        var program = new byte[] { 0xA9, 1, 0x8D, 0x16, 0x40, 0xA9, 0, 0x8D, 0x16, 0x40,
+            0xAD, 0x16, 0x40, 0xAD, 0x17, 0x40, 0xAD, 0x16, 0x40, 0xAD, 0x17, 0x40, 0x4C, 22, 0x80 };
+        var recording = Path.Combine(directory, "both");
+        var expected = new[] { "4016 41", "4017 40", "4016 40", "4017 41" };
+
+        // Act
+        new CartridgeProbe().Record(Nrom(program), recording, 1, new[] { "1=01,02" });
+
+        // Assert
+        var reads = File.ReadLines(Path.Combine(recording, "events.log")).Where(line => line.Contains(" Read 401"))
+            .Select(line => line.Substring(line.Length - 7));
+        if (!reads.SequenceEqual(expected))
+        {
+            throw new InvalidOperationException("Expected A on controller one and B on controller two");
+        }
+        if (File.ReadLines(Path.Combine(recording, "frames.log")).Single().Split(' ').Last() != "01")
+        {
+            throw new InvalidOperationException("Expected only controller one in the frame log button column");
+        }
     }
 
     private void dendy_should_repeat_the_write_and_detect_a_changed_marker(string traceFile)

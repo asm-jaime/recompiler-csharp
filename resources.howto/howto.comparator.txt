@@ -96,16 +96,25 @@ Comparator design
   Save a short report and the first mismatching frame with both pictures and a difference image.
   A frame match alone cannot establish correct bus timing. Keep instruction tests independent.
 
-Full NROM or MMC3 cartridge replay
+Full cartridge replay
   BIZHAWK=/path/to/BizHawk-2.11-linux-x64 tests.e2e/comparator/compare-game.sh \
     input.nes /tmp/nes-project/bin/Release/net10.0/Game.dll 360 \
     100=08 108=00 180=08 188=00 220=80 268=20 300=01 309=00
 
-  The script uses temporary files. Both sides use the same input bytes, Dendy
-  timing and zeroed CPU RAM. Frame numbers start at one. Player 1 button state
-  persists until the next change. Hex bits from low to high are A, B, Select,
-  Start, Up, Down, Left and Right. Use record-dendy.sh image.nes directory frames
-  or Game.dll image.nes --record directory frames to keep one side locally.
+  The script uses temporary files. Check the detected board against the iNES
+  mapper. The recorder accepts NROM, SxROM, UxROM, CNROM, TxROM and AxROM.
+  Database overrides can select another board. Investigate any disagreement.
+  Both sides use Dendy timing, zeroed CPU RAM and two connected NES gamepads.
+  An idle gamepad shifts in ones after eight reads. An unplugged port in
+  NesHawk reads zero on bit 0 even after the eighth read.
+
+  Frame numbers start at one. Use 100=08,02 for Start on player one and B
+  on player two. Both states persist until the next change. A single byte
+  sets player one and releases player two. Hex bits from low to high are
+  A, B, Select, Start, Up, Down, Left and Right. The frame log button column
+  shows player one only. Keep the full script. The recorder rejects keyboard
+  input. Use record-dendy.sh image.nes directory frames or Game.dll image.nes
+  --record directory frames to keep one side locally.
 
   Compare 2 KiB RAM and full 256 x 240 palette indices on every frame. The
   diagnostic NesHawk palette encodes each base color as its index in every RGB
