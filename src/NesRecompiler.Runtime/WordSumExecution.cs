@@ -13,12 +13,12 @@ public sealed partial class RecompiledMachine
         }
 
         LoadAccumulator(ReadOperand(ZeroPage(0xA5, field)));
-        if (!Continue())
+        if (!ContinueRule(program, pc, offset, rule))
         {
             return;
         }
         ClearCarry();
-        if (!Continue())
+        if (!ContinueRule(program, pc, offset, rule))
         {
             return;
         }
@@ -29,17 +29,17 @@ public sealed partial class RecompiledMachine
         var amount = (ushort)(lowAmount | (PeekZeroPage(highIncrement) << 8));
         var result = add(value, amount);
         ApplySum(lowAmount, (result & 255) | ((Accumulator + lowAmount) & 256));
-        if (!Continue())
+        if (!ContinueRule(program, pc, offset, rule))
         {
             return;
         }
         StoreAccumulatorZeroPage(field);
-        if (!Continue())
+        if (!ContinueRule(program, pc, offset, rule))
         {
             return;
         }
         LoadAccumulator(ReadOperand(ZeroPage(0xA5, highField)));
-        if (!Continue())
+        if (!ContinueRule(program, pc, offset, rule))
         {
             return;
         }
@@ -57,22 +57,6 @@ public sealed partial class RecompiledMachine
         if (CanContinue(program))
         {
             StoreAccumulatorZeroPage(highField);
-        }
-
-        bool Continue()
-        {
-            if (CanContinue(program))
-            {
-                return true;
-            }
-            var reason = console switch
-            {
-                _ when InterruptPending => "Interrupt",
-                DendyConsole { HasInstructionHooks: true } => "Instruction hook",
-                _ => "Frame boundary"
-            };
-            RuleCompleted?.Invoke(new RuleVisit(pc, offset, rule, reason));
-            return false;
         }
     }
 }

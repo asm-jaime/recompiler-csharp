@@ -9,6 +9,22 @@ public sealed partial class RecompiledMachine
         ReferenceEquals(FrameProgram, program) && !InterruptPending &&
         console is DendyConsole system && system.Frame == RunningFrame && !system.HasInstructionHooks;
 
+    private bool ContinueRule(IRecompiledProgram program, ushort pc, int offset, string rule)
+    {
+        if (CanContinue(program))
+        {
+            return true;
+        }
+        var reason = console switch
+        {
+            _ when InterruptPending => "Interrupt",
+            DendyConsole { HasInstructionHooks: true } => "Instruction hook",
+            _ => "Frame boundary"
+        };
+        RuleCompleted?.Invoke(new RuleVisit(pc, offset, rule, reason));
+        return false;
+    }
+
     public void ReportTimedEntry(IRecompiledProgram program, int offset, string rule)
     {
         var reason = console switch

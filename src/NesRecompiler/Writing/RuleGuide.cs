@@ -96,6 +96,21 @@ internal sealed partial class GameplayWriter
                 guide.Add("    Pass a Button for one probe. Probes gives the frames. A tie or missing result leaves the association open.");
                 guide.Add("    Evidence belongs to the recording. It cannot identify a later occupant or establish ownership.");
             }
+            if (files.ContainsKey($"{rules}/Spend.cs"))
+            {
+                guide.Add($"  {rules}/Spend.cs");
+                guide.Add("    Remaining subtracts a cost and stops at zero. Use Adjust in a separate partial class to change it.");
+                guide.Add($"    See {live}/SpendAdapter.cs for the value, saved previous value and cost.");
+                guide.Add("    Hooks, stepping and interrupted updates can use timed code. Check --coverage.");
+            }
+            if (files.ContainsKey($"{rules}/WordSum.cs"))
+            {
+                guide.Add($"  {rules}/WordSum.cs");
+                guide.Add("    Add returns the full sum of two unsigned 16-bit inputs. The game stores the low 16 bits.");
+                guide.Add($"    Use Adjust in a separate partial class. See {live}/WordSumAdapter.cs for both fields.");
+                guide.Add("    Each byte is written separately. An interrupt or frame boundary can split the update.");
+                guide.Add("    Check --coverage for timed exits and changed high bytes. Hooks and steps use timed code.");
+            }
             if (files.ContainsKey($"{rules}/Arithmetic.cs"))
             {
                 guide.Add($"  {rules}/Arithmetic.cs");
