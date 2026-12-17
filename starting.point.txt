@@ -183,6 +183,14 @@ What to change
   The timed path skips the second read and the call if already below.
   Check --coverage for these skips as well as calls and interrupted exits.
 
+  RequestRecovery follows a single masked input bit, a position compared
+  to a constant or zero-page field and a conditional constant store.
+  Require distinct fields and two branches to the same exit. Request.Choose
+  returns a byte or null to keep the pending value. Inactive input skips
+  both the position read and the call. The timed adapter preserves flags,
+  short-circuit reads and instruction exits. Check --coverage for skipped
+  and interrupted requests. Use Adjust to veto or replace an active request.
+
   ChangeRecovery looks for two distinct zero-page fields and an equality
   branch around a call, reload and store. Both branch paths and the return
   to the reload must be observed. Change.ShouldApply takes the requested

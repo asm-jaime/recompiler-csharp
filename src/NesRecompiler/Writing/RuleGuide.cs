@@ -96,6 +96,14 @@ internal sealed partial class GameplayWriter
                 guide.Add("    Pass a Button for one probe. Probes gives the frames. A tie or missing result leaves the association open.");
                 guide.Add("    Evidence belongs to the recording. It cannot identify a later occupant or establish ownership.");
             }
+            if (files.ContainsKey($"{rules}/Request.cs"))
+            {
+                guide.Add($"  {rules}/Request.cs");
+                guide.Add("    Choose returns a new request when the selected bit is set and position differs from boundary.");
+                guide.Add("    Null leaves the previous request in place. Adjust can veto or replace a request.");
+                guide.Add("    Inactive input skips the position and boundary reads. See --coverage for timed exits.");
+                guide.Add($"    See {live}/RequestAdapter.cs and decisions.tsv for the input, boundary and destination.");
+            }
             if (files.ContainsKey($"{rules}/Change.cs"))
             {
                 guide.Add($"  {rules}/Change.cs");
