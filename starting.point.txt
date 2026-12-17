@@ -161,6 +161,16 @@ What to change
   tiles. This preserves table selection across a mid-line write.
   CHR bank mapping, pattern bytes and mapper A12 are separate.
 
+  A second $2006 write during rendering can split the background
+  within a scanline. Keep the name location, attribute location and
+  pattern row separately for each of 33 tiles, including the two
+  prefetched on the preceding line. Apply the new position only to
+  fetches still pending. Preserve previous splits and index with fine X.
+  At dots 254 through 256 check the vertical increment separately.
+  Keep CPU register writes and mapper signals on their original cycles.
+  This tracks address selection. CHR and nametable bytes are still
+  read at pixel time. Test rendering enable and $2007 separately.
+
   ArithmeticRecovery recognizes fixed RAM sums and differences with explicit
   carry setup. ArithmeticWriter emits Add or Subtract over byte operands.
   The methods return full integers. The timed adapter preserves flags, memory

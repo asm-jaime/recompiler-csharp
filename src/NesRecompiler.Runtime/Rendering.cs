@@ -8,6 +8,12 @@ internal sealed partial class PictureUnit
     public Action<TileSample>? Sampled { get; set; }
     public GraphicsOverrides Graphics { get; } = new();
     private readonly int[] backgroundTables = new int[33];
+    private readonly BackgroundFetch[] splitTiles = new BackgroundFetch[33];
+    private bool splitBackground;
+    private int? pendingRow;
+
+    private readonly record struct BackgroundFetch(int Name, int Attribute, int Row);
+
     private readonly int[] spriteRow = new int[8];
     private int spriteCount;
     private bool spritesVisible;
@@ -21,6 +27,11 @@ internal sealed partial class PictureUnit
 
     private void RenderDot()
     {
+        if (dot == 257)
+        {
+            splitBackground = false;
+            pendingRow = null;
+        }
         if ((dot & 7) == 5)
         {
             if (dot is 325 or 333)
@@ -54,7 +65,7 @@ internal sealed partial class PictureUnit
         }
         if (dot == 256)
         {
-            AdvanceRow();
+            address = pendingRow ?? AdvanceRow(address);
         }
         if (dot == 258)
         {
@@ -120,25 +131,23 @@ internal sealed partial class PictureUnit
         return upper;
     }
 
-    private void AdvanceRow()
+    private int AdvanceRow(int current)
     {
-        if ((address & 0x7000) != 0x7000)
+        if ((current & 0x7000) != 0x7000)
         {
-            address += 0x1000;
-            return;
+            return current + 0x1000;
         }
-        address &= 0x0FFF;
-        var row = (address >> 5) & 31;
+        var row = (current >> 5) & 31;
         if (row == 29)
         {
             row = 0;
-            address ^= 0x800;
+            current ^= 0x800;
         }
         else
         {
             row = (row + 1) & 31;
         }
-        address = (address & 0x0C1F) | (row << 5);
+        return (current & 0x0C1F) | (row << 5);
     }
 
     private void SelectSprites()
@@ -197,16 +206,99 @@ internal sealed partial class PictureUnit
         return color;
     }
 
-    private int Background(int x, out bool opaque)
+    private int BackgroundLocation(int origin, int column)
     {
-        var horizontal = ((address & 31) << 3) + fineX + x;
-        var location = (address & 0x0FE0) | ((horizontal >> 3) & 31);
-        if (horizontal >= 256)
+        var horizontal = (origin & 31) + column;
+        var location = (origin & 0x0FE0) | (horizontal & 31);
+        if (horizontal >= 32)
         {
             location ^= 0x400;
         }
-        var tile = names[NameIndex(location)];
-        var pattern = backgroundTables[(fineX + x) >> 3] + tile * 16 + (address >> 12);
+        return location;
+    }
+
+    private BackgroundFetch BackgroundTile(int column)
+    {
+        if (splitBackground)
+        {
+            return splitTiles[column];
+        }
+        var location = BackgroundLocation(address, column);
+        return new BackgroundFetch(location, location, address >> 12);
+    }
+
+    private void SplitBackground(int nextAddress)
+    {
+        if (line is >= 240 and < 311 || (mask & 0x18) == 0)
+        {
+            splitBackground = false;
+            return;
+        }
+
+        if (dot is >= 319 and <= 334)
+        {
+            SplitTiles(nextAddress, dot - 311, 1);
+        }
+        else if (dot is >= 335 and <= 339)
+        {
+            SplitTiles(nextAddress, 20, 0);
+        }
+        else if (dot == 340)
+        {
+            SplitTiles(nextAddress, 24, 1);
+        }
+        else if (line < 240 && dot <= 256)
+        {
+            SplitTiles(nextAddress, dot + 25, 1);
+            if (dot == 254)
+            {
+                pendingRow = AdvanceRow(address) & nextAddress;
+            }
+            else if (dot is 255 or 256)
+            {
+                pendingRow = nextAddress;
+            }
+        }
+    }
+
+    private void SplitTiles(int nextAddress, int namePhase, int firstColumn)
+    {
+        var firstName = namePhase >> 3;
+        var firstAttribute = (namePhase - 2) >> 3;
+        var patternDelay = 4;
+        if (line == 311 && dot is >= 319 and <= 334)
+        {
+            patternDelay = 5;
+        }
+        var firstRow = (namePhase - patternDelay) >> 3;
+        for (var column = 0; column < splitTiles.Length; column++)
+        {
+            var fetch = BackgroundTile(column);
+            if (column >= firstRow)
+            {
+                fetch = fetch with { Row = nextAddress >> 12 };
+            }
+            if (column >= firstAttribute)
+            {
+                var location = BackgroundLocation(nextAddress, column - firstName + firstColumn);
+                fetch = fetch with { Attribute = location };
+                if (column >= firstName)
+                {
+                    fetch = fetch with { Name = location };
+                }
+            }
+            splitTiles[column] = fetch;
+        }
+        splitBackground = true;
+    }
+
+    private int Background(int x, out bool opaque)
+    {
+        var horizontal = fineX + x;
+        var column = horizontal >> 3;
+        var fetch = BackgroundTile(column);
+        var tile = names[NameIndex(fetch.Name)];
+        var pattern = backgroundTables[column] + tile * 16 + fetch.Row;
         var bit = 7 - (horizontal & 7);
         var color = Texel(Graphics.Backgrounds ?? patterns, pattern, bit);
         opaque = color != 0;
@@ -218,6 +310,7 @@ internal sealed partial class PictureUnit
         {
             return 0;
         }
+        var location = fetch.Attribute;
         var attribute = (location & 0xC00) | 0x3C0 | ((location >> 4) & 0x38) | ((location >> 2) & 7);
         var shift = ((location >> 4) & 4) | (location & 2);
         var group = (names[NameIndex(attribute)] >> shift) & 3;

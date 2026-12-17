@@ -221,6 +221,7 @@ internal sealed partial class PictureUnit
                 else
                 {
                     temporary = (temporary & 0x7F00) | value;
+                    SplitBackground(temporary);
                     address = temporary;
                     DriveAddress();
                 }
