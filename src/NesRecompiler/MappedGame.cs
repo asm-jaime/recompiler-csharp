@@ -7,6 +7,31 @@ internal sealed class MappedGame(NromCartridge cartridge)
     public CartridgeMapper CreateMapper() => CartridgeMapper.Create(cartridge)
         ?? throw new InvalidDataException("This game selection requires a banked cartridge.");
 
+    public byte[][] Launch(IReadOnlyList<(ushort Address, byte Value, ushort Entry)> records,
+        ReadOnlySpan<byte> menu = default)
+    {
+        var games = new List<byte[]>();
+        foreach (var (address, value, entry) in records)
+        {
+            if (address < 0x8000)
+            {
+                throw new InvalidDataException("Invalid game bank register.");
+            }
+            var mapper = CreateMapper();
+            mapper.Write(address, value, 0);
+            var game = new RamLaunch().Prepare(Extract(mapper, entry), menu);
+            if (!games.Any(previous => previous.AsSpan().SequenceEqual(game)))
+            {
+                games.Add(game);
+            }
+        }
+        if (games.Count < 2)
+        {
+            throw new InvalidDataException("Expected multiple independent games.");
+        }
+        return games.ToArray();
+    }
+
     public byte[] Extract(CartridgeMapper mapper, int? entry = null, int characterPages = 1)
     {
         var lower = mapper.ProgramOffset(0x8000);

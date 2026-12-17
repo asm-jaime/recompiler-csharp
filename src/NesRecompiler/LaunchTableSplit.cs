@@ -66,7 +66,7 @@ internal sealed class LaunchTableSplit(NromCartridge cartridge)
             {
                 target = null;
             }
-            var game = selection.Extract(mapper, target);
+            var game = new RamLaunch().Prepare(selection.Extract(mapper, target), menu);
             if (!games.Any(previous => previous.AsSpan().SequenceEqual(game)))
             {
                 games.Add(game);

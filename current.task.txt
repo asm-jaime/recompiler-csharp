@@ -378,6 +378,53 @@ Step 7, automatic splitting and standalone builds
     Ten new tests failed before implementation and passed after.
     Root dotnet test passed all 969 tests with none skipped.
 
+    select-standalone measured all 119 of those extra projects.
+    All built and showed pictures by frame 120. Two stopped on
+    frame 33 at the same jump from missing internal RAM code.
+    The menu had copied a subroutine the game calls at runtime.
+    The splitter now finds a bounded copy loop and checks for a
+    call along decoded instruction paths before keeping the loop
+    and its data in an iNES trainer. No changes to the input.
+    Rebuilt both affected slots in copy-standalone. Both ran 120
+    frames and still showed their first pictures on frame 33.
+    All 296 extracted games built and ran. 292 showed pictures by
+    frame 120 and 293 by 900. Of 217 distinct images, 214 showed
+    pictures. No other previously measured slot changed.
+
+  More launch tables and MMC3 outer banks
+    Read fixed-size routines on 200.1, immediate and indexed game
+    starts on 203 and parallel tables on 58 and 212. For 45, 52
+    and FK23C (176), apply the register writes through the board
+    to find PRG and CHR groups. Resolve direct and indirect entry
+    points, including reset stubs shared with a menu. Indexed
+    launch records take precedence over older embedded routines.
+    Keep repeated graphics pages when the board forces inner
+    address bits. Corrected the two high CHR bits and write
+    protection on mapper 52 from Mesen2 MMC3_52.h.
+
+    inventory-groups.jsonl measured the following new splits.
+    These are extracted images that passed the loader.
+    mapper      parents     games   distinct within board
+        58            6        43       37
+       200            2         8        8
+       203            7        28       24
+       212            6        35       16
+        45           28       184      165
+        52            8        33       29
+       176           25       112      103
+       new           82       443      376
+       all          117       739      589
+
+    One more input stops at split. A 128 KiB mapper 45 image has
+    a 20-record table referencing banks outside the image and
+    invalid reset entries when wrapped. The unsplit board loads.
+    Keep it separate from the 12 loader failures. 2330 originals
+    currently pass either a split with all children loaded or the
+    unsplit loader. This includes unresolved collections. No project
+    credit for an unsplit collection.
+    All 25 new tests failed before their fixes and now pass.
+    Root dotnet test passed all 994 tests with none skipped.
+
   Single-game checks in progress
     single-initial-standalone checked 92 inputs with the frozen
     fixed-init-cli. All 92 loaded, generated, built in Release and
@@ -390,6 +437,18 @@ Step 7, automatic splitting and standalone builds
     480, none added through 900. Across 133 singles and the first
     177 children, 310 loaded, generated, built and ran. 297 pictures
     by 120, 303 by 480 and 304 by 900.
+    With new-standalone extended to 88 inputs the combined totals
+    after rebuilding both RAM slots are as follows.
+
+    group             load generate build run picture120 by480 by900
+    180 singles        180      180   180 178        168   176   176
+    296 children       296      296   296 296        292   292   293
+    all                476      476   476 474        460   468   469
+    distinct           397      397   397 395        381   389   390
+
+    Next measure the 443 new children from inventory-groups-new
+    with groups-cli, continue single-game builds, then resolve
+    remaining collections from their banking and launch code.
 
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.

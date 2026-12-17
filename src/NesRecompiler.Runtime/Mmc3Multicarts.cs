@@ -39,7 +39,7 @@ internal sealed class Mapper052(NromCartridge cartridge) : Mmc3(cartridge)
 
     public override bool WriteLow(ushort address, byte value)
     {
-        if (address < 0x6000 || locked)
+        if (address < 0x6000 || locked || !RamWritable)
         {
             return false;
         }
@@ -50,7 +50,7 @@ internal sealed class Mapper052(NromCartridge cartridge) : Mmc3(cartridge)
 
     protected override int OuterProgram(int bank, ushort address)
     {
-        var high = ((outer & 2) << 4) | ((outer & 1) << 4) | ((outer & 4) << 4);
+        var high = (outer & 7) << 4;
         return (outer & 8) switch
         {
             0 => (bank & 0x1F) | (high & 0x60),
@@ -60,7 +60,7 @@ internal sealed class Mapper052(NromCartridge cartridge) : Mmc3(cartridge)
 
     protected override int OuterCharacter(int bank)
     {
-        var high = ((outer & 0x10) << 3) | ((outer & 4) << 6) | ((outer & 0x20) << 4);
+        var high = ((outer & 0x30) << 3) | ((outer & 4) << 7);
         return (outer & 0x40) switch
         {
             0 => (bank & 0xFF) | (high & 0x300),

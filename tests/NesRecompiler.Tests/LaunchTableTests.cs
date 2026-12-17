@@ -86,6 +86,48 @@ public sealed class LaunchTableTests : BoardFixture
     }
 
     [Test]
+    public void game_calling_a_menu_copied_ram_routine_should_receive_the_routine_before_entry()
+    {
+        // Arrange
+        var image = Menu(204, 0, [0, 0, 0, 0xF0, 1, 0xC0, 0x20, 1, 0, 0, 0, 0xF0, 2, 0xC0, 0x21, 2,
+            0, 0, 0, 0xF0, 3, 0xC0, 0x22, 3, 0, 0, 0, 0xF0, 4, 0xC0, 0x30, 4]);
+        byte[] copy = [0xA0, 0, 0xB9, 0x80, 0xDA, 0x99, 0x52, 1, 0xC8, 0xC0, 3, 0x90, 0xF5, 0xA9, 0, 0x60];
+        copy.CopyTo(image, 16 + 0x1A40);
+        new byte[] { 0xA9, 0x26, 0x60 }.CopyTo(image, 16 + 0x1A80);
+        new byte[] { 0x20, 0x52, 1, 0x85, 0x34 }.CopyTo(image, 16 + 16384 + 32);
+
+        // Act
+        var games = new CartridgeSplitter().Split(image).Select(game => NromCartridge.FromINes(game)).ToArray();
+        var console = DendyConsole.PowerOn(games[0]);
+
+        // Assert
+        Assert.That(games[0].ResetVector, Is.EqualTo(0x7000));
+        Assert.That(console.Peek(0x7000), Is.EqualTo(0xA0));
+        Assert.That(games[0].Trainer.Span.Slice(5, 3).ToArray(), Is.EqualTo(new byte[] { 0x99, 0x52, 1 }));
+        Assert.That(games[0].Trainer.Span.Slice(13, 6).ToArray(), Is.EqualTo(new byte[] { 0x4C, 0x20, 0xC0, 0xA9, 0x26, 0x60 }));
+        Assert.That(games.Skip(1).All(game => game.Trainer.IsEmpty), Is.True);
+    }
+
+    [Test]
+    public void unused_data_matching_a_ram_call_should_leave_the_game_reset_unchanged()
+    {
+        // Arrange
+        var image = Menu(204, 0, [0, 0, 0, 0xF0, 1, 0xC0, 0x20, 1, 0, 0, 0, 0xF0, 2, 0xC0, 0x21, 2,
+            0, 0, 0, 0xF0, 3, 0xC0, 0x22, 3, 0, 0, 0, 0xF0, 4, 0xC0, 0x30, 4]);
+        byte[] copy = [0xA0, 0, 0xB9, 0x80, 0xDA, 0x99, 0x52, 1, 0xC8, 0xC0, 3, 0x90, 0xF5, 0xA9, 0, 0x60];
+        copy.CopyTo(image, 16 + 0x1A40);
+        new byte[] { 0xA9, 0x26, 0x60 }.CopyTo(image, 16 + 0x1A80);
+        new byte[] { 0x4C, 0x20, 0xC0, 0x60, 0, 0x20, 0x52, 1, 0x21, 0x53, 2 }.CopyTo(image, 16 + 16384 + 32);
+
+        // Act
+        var games = new CartridgeSplitter().Split(image).Select(game => NromCartridge.FromINes(game)).ToArray();
+
+        // Assert
+        Assert.That(games[0].ResetVector, Is.EqualTo(0xC020));
+        Assert.That(games[0].Trainer.IsEmpty, Is.True);
+    }
+
+    [Test]
     public void selected_invalid_launch_record_should_stop_before_writing_a_partial_split()
     {
         // Arrange

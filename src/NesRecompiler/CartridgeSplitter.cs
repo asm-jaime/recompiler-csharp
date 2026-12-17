@@ -34,6 +34,10 @@ public sealed class CartridgeSplitter
         {
             return [];
         }
+        if (layout.Mapper is 45 or 52 or 176 && (layout.Flags & 14) != 0)
+        {
+            return [];
+        }
         if (layout.HeaderSize is not (0 or 16) || layout.FooterSize < 0 || layout.ProgramSize <= 0 ||
             layout.CharacterSize < 0 || (layout.Flags & 14) != 0 ||
             (long)layout.HeaderSize + layout.ProgramSize + layout.CharacterSize + layout.FooterSize != image.Length)
@@ -46,6 +50,11 @@ public sealed class CartridgeSplitter
         return layout.Mapper switch
         {
             41 when layout.Submapper == 0 => new SelectorSplit(NromCartridge.FromImage(image, layout)).Caltron(),
+            45 or 52 or 176 => new OuterBankSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            58 or 212 when !characters.IsEmpty => new ParallelLaunchSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            200 when layout.Submapper == 1 && !characters.IsEmpty =>
+                new InlineSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            203 when !characters.IsEmpty => new InlineSplit(NromCartridge.FromImage(image, layout)).Extract(),
             57 or 59 or 200 or 204 or 236 or 288 or 338 when !characters.IsEmpty =>
                 new LaunchTableSplit(NromCartridge.FromImage(image, layout)).Extract(),
             57 or 236 => [],
@@ -63,7 +72,8 @@ public sealed class CartridgeSplitter
     private bool Collection(int mapper, int size) => mapper switch
     {
         41 or 175 => size > 32768,
-        57 or 59 or 200 or 204 or 236 or 288 or 338 => size > 16384,
+        45 or 52 or 176 => size >= 65536,
+        57 or 58 or 59 or 200 or 203 or 204 or 212 or 236 or 288 or 338 => size > 16384,
         60 => size is 65536 or 524288,
         71 => size > 262144,
         104 or 232 => true,
