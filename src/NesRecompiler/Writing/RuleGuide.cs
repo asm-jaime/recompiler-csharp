@@ -99,7 +99,15 @@ internal sealed partial class GameplayWriter
             if (files.ContainsKey($"{rules}/Request.cs"))
             {
                 guide.Add($"  {rules}/Request.cs");
-                guide.Add("    Choose returns a new request when the selected bit is set and position differs from boundary.");
+                if (sites.Any(site => site.Name == name && site.Role == "Bypass"))
+                {
+                    guide.Add("    Choose skips the boundary check when current equals Bypass. Adjust receives null for position.");
+                    guide.Add("    Vetoing that request takes the position read path and skips the store.");
+                }
+                else
+                {
+                    guide.Add("    Choose returns a new request when the selected bit is set and position differs from boundary.");
+                }
                 guide.Add("    Null leaves the previous request in place. Adjust can veto or replace a request.");
                 guide.Add("    Inactive input skips the position and boundary reads. See --coverage for timed exits.");
                 guide.Add($"    See {live}/RequestAdapter.cs and decisions.tsv for the input, boundary and destination.");

@@ -191,6 +191,15 @@ What to change
   short-circuit reads and instruction exits. Check --coverage for skipped
   and interrupted requests. Use Adjust to veto or replace an active request.
 
+  A request can also test the current value against a constant before
+  reading position. Require observed paths both through the comparison
+  with the boundary and around it. The paths must join at the same
+  assignment, optionally preceded by a reload of the current field.
+  Request.Choose takes a nullable position for these rules. A bypass
+  passes null and skips the read. Vetoing a bypass takes the position
+  read path and skips the store. Check the original and edited paths
+  separately. A timed exit resumes at the next original instruction.
+
   ChangeRecovery looks for two distinct zero-page fields and an equality
   branch around a call, reload and store. Both branch paths and the return
   to the reload must be observed. Change.ShouldApply takes the requested
