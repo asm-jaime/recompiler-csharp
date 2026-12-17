@@ -33,16 +33,14 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-0103d2c, ram31 and clean31. Reproduce the two-dot
-     background enable and disable delay in ram31/mask first. Check
-     patch-23 frame 2338. Keep grayscale, sprite timing, mapper A12,
-     OAM and scroll updates separate. Verify changed pixels against
-     independent recordings. See ram31/review.py and short.py.
-     Then check the 58 transfers in diagnostic.jsonl and groups.txt.
-     See ram30/moved for the four
-     that reached later code. Verify direct calls to a written RTS at
-     $06A1 alternating with JMP. Keep guard on the return byte. Check
-     $015C unwritten operands without assuming initial zeroes were CPU
+  1. See scan-67ed82b and ram33. Check flow-12 at frame 2552.
+     Compare the $2000 pattern table change with background fetch
+     before blanking. See ram32/bus-flow-12 and match32/pixels.json.
+     Check patch-30 frame 6 and patch-31 frame 174. See check33.
+     Verify the controller matrix in ram33/probe-32. Check the
+     53 remaining transfers in diagnostic.jsonl and groups.txt.
+     See ram30/moved. Check $015C unwritten operands without
+     assuming initial zeroes were CPU
      writes. Trace changes to scroll code at $071B and nested calls at
      $056B. Check ram30/bus-19, 21, 23 and 27 before timing changes.
      Check patch-8 DMC halt at $E135 on frame 1977, patch-10 last line
@@ -1432,3 +1430,67 @@ Layer timing, 2026-12-17
   18836 timed RAM instructions. Reset and later progression open.
   143 records, 39 reproducible across revisions, 35 limited gameplay
   checks, four blocked. 502 pending slots. Fully verified 0.
+
+Written returns and inline data, 2026-12-17
+  67ed82b. Six new NUnit tests. Reproduced each missing path before
+  changing support. All 576 tests passed. See ram33. The trace at
+  $06A1 replaced JMP with a written RTS. Accepting a direct call then
+  reached $006B. Independent stack writes moved the return from $006D
+  to $006F. The next RTS was at $0070. A later low data byte was $60.
+  A separate case at $0019 changed an inline pointer from PRG to $0500.
+  See ram30/moved/06A1, ram33/moved/006B, inline/trace.log and
+  inline/ref32.log. Keep this on the timed path.
+
+  Current inventory scan-67ed82b/plus. Both roots reconciled by digest,
+  2343 images and 291 other paths. 843 rejected, 1500 compiled,
+  1469 boot, 1442 both short replays, 980 visible responses including
+  menus. Five cases advanced, no other short results changed. 31
+  boot stops, 27 later stops. 53 outside PRG, five others. Still
+  175 write warnings and 502 pending slots. All 87 diagnostic runs
+  agree with the full scan. See ram33/ram, refresh33.py and plus33.py.
+
+  Rebuilt 39 prior long cases in fresh external directories. All 6000
+  frames and all output hashes, maps and coverage unchanged from
+  f0fea45. Only RecompiledMachine.cs changed in the generated sources.
+  See match33 and ram33/replays.log. Repeated the 14 previous short
+  pairs with identical coverage and outputs. See check33/replay.json.
+
+  Added five fresh external builds, patch-28 through 32. All ten
+  480-frame RAM runs exact against independent core. Six picture runs
+  exact. First picture differences at patch-30 frame 6 x161 y166 and
+  patch-31 frame 174 x59 y122. Audio and selected bus events differ
+  in all ten. See check33/report.json, verified.json and ram33/check.py.
+  ram33/probe-32. Short discovery stopped after 605 frames. Extending
+  to 1350 found 11 more variants and matched every RAM and picture
+  frame. Eight standard controller scripts at 870 separately matched
+  through 1020 with no response. Reads from $4016 stopped. Writes of
+  06, 03 and 05 to $4016 followed by $4017 reads. Verify hardware
+  before inferring gameplay. See controls-verified.json and signals.json.
+
+  Patch-29 clean33 and ram33/probe-29. The short build played 1350
+  frames but stopped after 4363 on a longer path. Two clean external
+  6000-frame builds matched all 246 C# sources, TSVs, coverage and five
+  output files. Two new RAM variants. Inspected early, middle and late
+  frames. Verified launcher under Xvfb with dummy audio. From checkout
+    bash artifacts/nes-proof/patch-29/long33/command.play.sh --no-terminal
+  Live test with play33. Enter at 136, 256, 377 and 525. Right at 1005
+  through 1064. Space paused and resumed. Window RGB matched frame 1108.
+  Keyboard and neutral control matched independent RAM and pictures
+  through 1190. Repeated these inputs on long33 code. Withheld Right at
+  1015 through 1054 versus neutral changed RAM at 1015 and pictures at
+  1046. At 1120 and 1150 sprite positions and ring pixels changed,
+  timer unchanged. See plan.txt, heldout.json and window/result.json.
+
+  Long run matched all RAM and 5999 pictures. Frame 2097 differs at
+  30 pixels on line zero. Inspect bank write $FE6E at 74326817 and
+  $FD06 PRG $1FD06 writing $B0 to $2000 at 74326847 before the first
+  row. See pc/generated.log, frame2097.json and long.json. OAM DMA at
+  133854 vs 133853. PCM differs at sample 17652, frame 21. Timed
+  fallback 68801293, hardware 407660, RAM calls and returns 10.
+  ram33/save.sh moved temporary recordings to probe-29/recordings
+  and patch-29/travel-ref after compression and digest verification.
+  Use ram25/restore.sh before reading packed recordings. See saved.log.
+  For next scan use clean33/proof.json as baseline for patch-29.
+  Its external project folder is game. Use match33 for the prior 39.
+  144 records. 40 reproducible across revisions. 36 limited gameplay
+  checks, four blocked. No fully verified images. Task stays active.
