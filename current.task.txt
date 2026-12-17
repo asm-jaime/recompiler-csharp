@@ -33,13 +33,11 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-5ca285f, bank40 and dmc41. For slots-1 use play41,
-     dmc41/bounds and predict.py. Recover the paired movement routines
-     from $8711 and $8714 with both position and edge paths. Trace
-     through the edge before generating. Keep input latches separate.
-     Verify wrap, live calls, a controlled change and exact rollback.
-     Withhold new controls. Check PCM at frame 164, later progression
-     and reset. Check patch-36 line 154 on frame 25 at $2001 cycle
+  1. See scan-c05e452 and motion42. For slots-1 use play42.
+     Recover the later boundary checks at $8FCB, $8FF1, $8FE1
+     and $9007. See late-flow. Check the alternate callers, reset
+     and later progression. Keep the pulse discrepancy separate.
+     Check patch-36 line 154 on frame 25 at $2001 cycle
      863022 and frames 143 and 284. Use address37/enable.py.
      Check the extra IRQ on frame 6 in bank40 and the case differing
      on frame 374. See bank40/change-*/report.json.
@@ -2076,9 +2074,91 @@ Movement recovery, 2026-12-17
   nine times. In attempt1 the right edge shifts them thirteen times.
   Traced each from power-on. Keep the input latches and sprite
   copies timed. See generate.sh for the two-trace command.
-  Long1 through long3 did not establish a reset.
+  long1 through long3 did not establish a reset.
 
   Added the boundary and object loop pass. See starting.point.txt.
   See red.log, red3.log, guide-red.log, tests.log in motion42.
   Next verify both fresh builds on held-out inputs and the long run,
   then compare the controlled change and rollback against each.
+
+Movement proof on c05e452, 2026-12-17
+  All 603 tests passed, none skipped. Repeated the inventory under
+  scan-c05e452 with refresh42.py. All 2343 NES paths and digests
+  and 291 other files accounted for. No result changes. All 41
+  builds and 6000-frame replays match match41 in all five outputs,
+  coverage and TSVs. Same for the 24 shorter pairs against check41.
+  Verified 87 transfer probes and 12 power-on cases. No image fully
+  verified. 175 write warnings and 48 exits outside PRG remain.
+
+  Private motion42/proof.json and evidence.py. Run
+    bash artifacts/nes-proof/slots-1/play42/command.play-no-mods.sh --no-terminal
+  Enter Start, Z A, arrows move. See window/manifest.json. Launched
+  in Xvfb with SDL dummy audio, paused, resumed and exited at 480.
+  The window keys replayed with exact independent RAM and pictures.
+  31 left and 23 right calls. Physical sound not checked.
+
+  Two clean generations with names, 225 identical C# files and 16
+  identical TSVs. Generated the same rules with default names too.
+  proof.sh, plain.sh, controls.py, pure.sh, predict.py and pack.py.
+  Two independent directions in Rules/MoveLeft and Rules/MoveRight.
+  Checked all positions against all first object values and both wrap
+  cases, 131072 standalone checks. Primary 640-frame trace saw 160
+  routine files and 2675 instruction sites. Two rule entries had
+  280 visits, 24 adapter sites had 1610, 156 device sites 983573
+  and 2493 fallback sites 5862665. Entry visits include inactive
+  input. No fallback recorded for either movement binding on seven
+  scripts. Most of the game still runs individual instructions.
+
+  Quiet, west, east and taps withheld. All 1280 independent frames
+  exact in RAM and pictures. Verified 5760 predicted bytes in those
+  frames. West had 92 left and 12 right calls, east 10 and 92.
+  Objects moved 11 and -12 relative to quiet. Added Change.cs from
+  outside the generated tree to double the left step. West position
+  changed at 189, sprite X at 190 and pixels at 191. Same 24 by 8
+  crop at X=80 instead of 100 at 210. All quiet outputs unchanged.
+  Removed the extra compile item, rebuilt and verified the same DLL
+  and five exact outputs for all seven scripts including extended.
+  See packed.json for compressed copies keyed by digest.
+
+  later.sh and later.json. Extended to 12000 from cold boot. Both
+  builds agree. All independent RAM and pictures match. Scanner
+  visible at 7500, score 5440 then 9280 at 12000. The two bindings
+  ran only in the opening mode. 714477 selected bus events exact,
+  2948352 OAM writes one cycle late. PCM differs from sample
+  144310 on frame 164 after linear resampling.
+
+  See pulse/report.json. Same pulse 2 register writes at cycles
+  5797524 through 5797542, last STA at $DF89 PRG $05F89.
+  Generated pulse output first nonzero at 5803361. NesHawk 2.11
+  envelope reached 15 at 5803364 but sweep mute remained set until
+  5810820, output first nonzero at 5811457. Eight synthetic cases
+  isolated delayed output after an idle timer. Preloading the low
+  timer byte before a half frame removes the long gap. FCEUX
+  11a99d9 sound.cpp lines 197, 605 and 687 checks the current
+  period and target directly. Do not infer hardware behavior from
+  this mismatch. Verify sequencer phase and mixing separately.
+
+  sparse.py reclaimed 590008320 bytes in 136 private first and
+  second PCM recordings with long silent spans. Preserved every
+  byte, checked sizes and manifest hashes before and after, and
+  restored timestamps. See sparse.json. Keep builds under /dev/shm.
+
+  Late modes. See motion42/late-flow/run.sh, check.py and
+  report.json. All six 780-frame replays match independent RAM
+  and pictures. From the extended prefix, hold one direction at
+  358. From 360, $8DEA and $8DED reach $8FCB and $8FF1. Request
+  fields, position and bounds match the opening mode. Left from
+  361 reaches 39 at 441 then decrements $030B wrapping 0 to 255
+  at 442. Right reaches 200 at 440 then increments $030B at 441.
+  Neutral keeps 120 and 0. At 508 the edge values are 189 and 68.
+  The other candidate callers at PRG $025BE and $025C1 remain
+  unobserved. Do not bind them from byte matches alone.
+
+  Hold at 590 on the extended prefix. Calls from $A100 and $A103
+  reach $8FE1 and $9007. Movement begins at 594, left reaches 39
+  at 674 and right reaches 200 at 673. Both stop, no store at the
+  boundary. Neutral stays at 120. Do not assume $0207 always holds
+  the craft in this mode. At 675 all three scripts have 115 there.
+  Check actual sprite assignments. For all four routines require
+  active, inactive and edge traces. Verify delayed turns and changed
+  steps. Use new input scripts for validation.
