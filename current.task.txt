@@ -34,9 +34,12 @@ Scope and starting evidence
 
 Next work, in order
   1. Focus on slots-1, using requests47 and palette46. See scan-8e05fdd.
-     Trace the consumers of the action request at $042B, including
-     every writer that clears it before a held button is released.
-     Confirm callers, modes and exits before lifting further rules.
+     Use play47. Recover the two-slot action at $8BE9. See
+     requests47/action/report.json and proof.json. Use a synthetic
+     fixture with different addresses, stride, offsets and state.
+     Exercise both occupied with a held request and release. Retain
+     the timed $4015 write and prove the two earlier choices, caller
+     mapping, register state, interruptions and live edits.
      Investigate pulse timing and sprite DMA separately. See
      motion42/pulse/report.json and pilot/dma/trace. Preserve both
      observed DMA phases. Check the remaining video-2 pixels on
@@ -2519,3 +2522,30 @@ Input selection, 2026-12-17
   and 16 right. Reverting restored all five outputs and coverage.
   The primary trace shows a consumer at $8BE9 and clear at $8C21.
   Verify indexed accesses and other modes before recovery.
+
+Action consumers on 7ec606d, 2026-12-17
+  Launch bash artifacts/nes-proof/slots-1/play47/command.play-no-mods.sh
+  from the repository root. The private player uses PlayerInput.
+  See requests47/proof.json, window/manifest.json and packed.json.
+  The window input with F11 at 221 matched all 480 RAM and pixel
+  frames and called the new rule 47 times. Extended playback from
+  play47 matched both clean builds. Kept verified compressed copies.
+
+  See requests47/action/measure.sh, check.py and report.json.
+  Across 6705 visits, observed $8BE9 called from $8717, $8DF6,
+  $A106, $A5CA and $B5DD. Checked every write through $8C2E.
+  If $042B is zero, return. Else use first free slot at $0342
+  or $034A with $FF status. If both occupied, retain the request.
+  On success set X to 8 or 16, store status 2, horizontal +8,
+  vertical -8, clear the per-slot byte at $033C,X and the request,
+  write $0F to $4015 then 1 to $0494. Observed the initialization
+  access to $042B at PRG $07169 and the two input writes above.
+
+  In rapid3 and hold3 the slots were full on 51 and 67 calls.
+  Held requests later succeeded on 189, 204, 214, 239, 264 and
+  279 without another press. Both runs had six first and five
+  second selections. See action/replay.sh, verify.py, proof.json
+  and packed.json. Both 360-frame play47 replays matched independent
+  RAM and pixels, PCM still differs. Check the busy branch using
+  the additional input trace. It was absent from the primary trace.
+  Inventory revision remains 8e05fdd. Repeat after this batch.
