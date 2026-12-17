@@ -4,9 +4,26 @@ internal sealed partial class OuterBankSplit
 {
     private List<Launch> RamSelectors(ReadOnlySpan<byte> program)
     {
+        var patterns = cartridge.CharacterRom.Span;
+        if (!patterns.IsEmpty)
+        {
+            var copied = PatternLauncher(program, patterns);
+            if (copied.Count >= 2)
+            {
+                return copied;
+            }
+        }
         for (var offset = 0; offset + 16 <= program.Length; offset++)
         {
             var code = program[offset..];
+            if (code[0] is 0xAD or 0x8D)
+            {
+                var handlers = CopiedHandlers(code);
+                if (handlers.Count >= 2)
+                {
+                    return handlers;
+                }
+            }
             if (code is [0xA2, >= 0x80, 0x4C, _, < 8, ..])
             {
                 var selectors = RamBranches(code);

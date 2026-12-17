@@ -47,7 +47,7 @@ internal sealed class ChipLaunch(NromCartridge cartridge)
         RequireRoutine(primary, setup.Length);
         RequireRoutine(secondary, setup.Length);
         var resources = new ChipResources(cartridge, register);
-        var shared = resources.NeedsBanks(selected);
+        var shared = resources.NeedsBanks(selected, setup[(primary - 0xC000)..]);
         var mode = (byte)((register >> 8) & 0xA4);
         byte bank = 1;
         if (shared)
@@ -66,6 +66,7 @@ internal sealed class ChipLaunch(NromCartridge cartridge)
             0xA2, 5, 0xBD, 0x0A, 0xB0, 0x9D, 0xC0, 1, 0xCA, 0x10, 0xF7]);
         var flag = option switch { 2 => (byte)0x5A, _ => (byte)0 };
         code.AddRange([0xA9, flag, 0x8D, 0xC5, 1, 0xA9, (byte)choice, 0x85, 2, 0xA9, (byte)offset, 0x85, 8]);
+        RestoreHelpers(selected, bank, mode);
         Span<byte> launch = [0x8D, bank, mode, 0x6C, (byte)vector, (byte)(vector >> 8)];
         launch.CopyTo(program.AsSpan(0x3100));
         code.AddRange([0xA2, 5, 0xBD, 0, 0xB1, 0x9D, 0xEA, 1, 0xCA, 0x10, 0xF7, 0xA9, mode,
@@ -84,6 +85,60 @@ internal sealed class ChipLaunch(NromCartridge cartridge)
             return new GameImage().Create(235, mapper.Vertical, isolated, [], 0xF000);
         }
         return new GameImage().Create(235, mapper.Vertical, program, [], 0xF000);
+    }
+
+    private void RestoreHelpers(ReadOnlySpan<byte> game, byte bank, byte mode)
+    {
+        ReadOnlySpan<byte> clear = [0x20, 0xD0, 1];
+        ReadOnlySpan<byte> call = [0x20, 0xA0, 1];
+        var aliases = UsesAliases(game);
+        if (!aliases && game.IndexOf(clear) < 0 && game.IndexOf(call) < 0)
+        {
+            return;
+        }
+        var source = cartridge.ProgramRom.Span[..32768];
+        for (var offset = 0; offset + 17 <= source.Length; offset++)
+        {
+            if (source[offset..] is not [0xA0, 32, 0xB9, _, >= 0x80, 0x99, 0x9F, 1,
+                0xB9, _, >= 0x80, 0x99, 0xCF, 1, 0x88, 0xD0, 0xF1, ..])
+            {
+                continue;
+            }
+            var first = (Word(source, offset + 3) & 32767) + 1;
+            var second = (Word(source, offset + 9) & 32767) + 1;
+            if (first + 32 > source.Length || second + 32 > source.Length)
+            {
+                continue;
+            }
+            var block = program.AsSpan(0x3200, 64);
+            source.Slice(first, 32).CopyTo(block);
+            source.Slice(second, 32).CopyTo(block[32..]);
+            block[13] = bank;
+            block[14] = mode;
+            block[26] = bank;
+            block[27] = mode;
+            code.AddRange([0xA0, 32, 0xB9, 0xFF, 0xB1, 0x99, 0x9F, 1,
+                0xB9, 0x1F, 0xB2, 0x99, 0xCF, 1, 0x88, 0xD0, 0xF1]);
+            byte[] copies = [0xA0, 0x30, 0xB9, 0x9F, 1, 0x99, 0x6F, 1, 0x99, 0x3F, 1, 0x99, 0x0F, 1,
+                0x88, 0xD0, 0xF1];
+            if (aliases && source.IndexOf(copies) >= 0)
+            {
+                code.AddRange(copies);
+            }
+            return;
+        }
+    }
+
+    private bool UsesAliases(ReadOnlySpan<byte> game)
+    {
+        for (var index = 0; index + 3 <= game.Length; index++)
+        {
+            if (game[index..] is [0x20 or 0x4C, 0x10 or 0x16 or 0x40 or 0x46 or 0x70 or 0x76, 1, ..])
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void CopyTransferRoutine(ReadOnlySpan<byte> setup)

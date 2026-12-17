@@ -41,6 +41,7 @@ internal sealed class Mmc3Game(NromCartridge cartridge)
         var board = (program.Length, characters.Length) switch
         {
             (<= 32768, <= 8192) => 0,
+            (<= 32768, <= 32768) when cartridge.MapperNumber == 176 => 3,
             _ => 4
         };
         return new GameImage().Create(board, mapper.Vertical, program, characters, entry);

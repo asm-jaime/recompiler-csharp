@@ -10,8 +10,62 @@ internal sealed class ChipResources(NromCartridge cartridge, ushort register)
     private int Outer => ((register >> 8) & 3) * 32;
     private int Selected => Outer | (register & 31);
 
-    public bool NeedsBanks(ReadOnlySpan<byte> game) =>
-        UsesDecoder(game) || HasPair(game);
+    private readonly HashSet<int> companions = [];
+    private bool setupDecoder;
+
+    public bool NeedsBanks(ReadOnlySpan<byte> game, ReadOnlySpan<byte> setup)
+    {
+        if (Selected == 0)
+        {
+            return false;
+        }
+        if (HasPair(game))
+        {
+            companions.Add(Selected ^ 1);
+        }
+        CompanionBanks(game, setup);
+        setupDecoder = Outer != 0 && Selected != Outer &&
+            game.IndexOf((ReadOnlySpan<byte>)[0x20, 0x16, 1]) >= 0 &&
+            setup[..Math.Min(64, setup.Length)].IndexOf((ReadOnlySpan<byte>)[0xAD, 0x1E, 1, 0x29, 0xF7, 0x8D, 0x18, 1, 0x8D, 9, 1]) >= 0 &&
+            setup.IndexOf((ReadOnlySpan<byte>)[0x8D, 0, 0x80, 0x20, 0xF0, 0xFF, 0x8D, 0, 0x80, 0x60]) >= 0;
+        return setupDecoder || UsesDecoder(game) || companions.Count > 0;
+    }
+
+    private void CompanionBanks(ReadOnlySpan<byte> game, ReadOnlySpan<byte> setup)
+    {
+        for (var offset = 0; offset + 10 <= game.Length; offset++)
+        {
+            var code = game[offset..];
+            if (code is [0x8D, > 0 and < 32, 0x80 or 0xA0, 0x20, _, >= 0x80, 0x8D, var target, 0x80 or 0xA0, 0x60, ..] &&
+                target == (register & 31) && code[1] != Selected)
+            {
+                companions.Add(code[1]);
+            }
+            if (code is [0xA9, _, 0x8D, 5, 1, 0xA9, >= 0x80, 0x8D, 6, 1, 0xA9, > 0 and < 32, 0x8D, 2, 1,
+                0xBA, 0x8E, 11, 1, 0xA2, 0xFF, 0x9A, 0x20, 1, 1, ..] && code[11] != (register & 31))
+            {
+                companions.Add(Outer | code[11]);
+            }
+        }
+        for (var index = 0; index < 48 && index < setup.Length; index++)
+        {
+            var code = setup[index..];
+            if (code[0] == 0x60)
+            {
+                break;
+            }
+            if (code is [0xA9, > 0 and < 32, 0x8D, var address, 1, 0xA9, _, 0x8D, var low, 1,
+                0xA9, >= 0x80, 0x8D, var high, 1, ..] && low == address + 3 && high == low + 1 &&
+                code[1] != (register & 31))
+            {
+                ReadOnlySpan<byte> call = [0x20, (byte)(address - 1), 1];
+                if (game.IndexOf(call) >= 0)
+                {
+                    companions.Add(Outer | code[1]);
+                }
+            }
+        }
+    }
 
     private bool HasPair(ReadOnlySpan<byte> game)
     {
@@ -23,21 +77,60 @@ internal sealed class ChipResources(NromCartridge cartridge, ushort register)
     private bool UsesDecoder(ReadOnlySpan<byte> game) =>
         game.Length == BankSize && (register & 31) != 0 &&
         (game.IndexOf((ReadOnlySpan<byte>)[0x8D, 0, 0x80, 0x20, 0xF0, 0xFF, 0x8D]) >= 0 ||
-        game.IndexOf((ReadOnlySpan<byte>)[0x8D, 0, 0x80, 0x20, 0x59, 0xDF, 0x8D]) >= 0);
+        game.IndexOf((ReadOnlySpan<byte>)[0x8D, 0, 0x80, 0x20, 0x59, 0xDF, 0x8D]) >= 0 ||
+        PatchesDecoder(game));
+
+    private bool PatchesDecoder(ReadOnlySpan<byte> game)
+    {
+        for (var index = 0; index + 8 < game.Length; index++)
+        {
+            if (game[index..] is [0xA9, 0xF0 or 0xF3, 0x8D, 0x1A or 0x4A or 0x7A or 0xAA, 1, ..])
+            {
+                ReadOnlySpan<byte> call = [0x20, (byte)(game[index + 3] - 4), 1];
+                if (game.Slice(index, Math.Min(64, game.Length - index)).IndexOf(call) >= 0)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 
     public byte[] Pack(ReadOnlySpan<byte> startup, ReadOnlySpan<byte> game)
     {
         banks.Add(0, startup.ToArray());
-        banks.Add(Selected, game.ToArray());
+        var selected = new byte[BankSize];
+        var half = (register & 0x1800) switch { 0x1800 => 16384, _ => 0 };
+        game.CopyTo(selected.AsSpan(half));
+        banks.Add(Selected, selected);
         var mapper = new MappedGame(cartridge).CreateMapper();
         mapper.Write((ushort)(register & 0x8300), 0, 0);
         var chip = cartridge.ProgramRom.Slice(mapper.ProgramOffset(0x8000), BankSize * 32);
-        if (HasPair(game))
+        foreach (var partner in companions)
         {
-            var partner = Selected ^ 1;
-            banks.Add(partner, chip.Slice((partner & 31) * BankSize, BankSize).ToArray());
+            var source = chip;
+            if (partner < 32)
+            {
+                source = cartridge.ProgramRom;
+            }
+            banks.Add(partner, source.Slice((partner & 31) * BankSize, BankSize).ToArray());
         }
-        if (UsesDecoder(game))
+        if (setupDecoder)
+        {
+            banks.Add(Outer, new byte[BankSize]);
+            startup[0x4000..0x5000].CopyTo(banks[Outer].AsSpan(0x4000));
+            CopyPatterns(startup[0x4000..0x5000], chip);
+        }
+        var decoder = setupDecoder || UsesDecoder(game);
+        foreach (var partner in companions)
+        {
+            if (UsesDecoder(banks[partner]))
+            {
+                decoder = true;
+                CopyPatterns(banks[partner], chip);
+            }
+        }
+        if (decoder)
         {
             CopyDecoder(banks[0]);
             CopyPatterns(game, chip);

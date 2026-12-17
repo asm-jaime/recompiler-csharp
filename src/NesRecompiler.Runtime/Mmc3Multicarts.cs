@@ -144,13 +144,13 @@ internal sealed class Mapper044(NromCartridge cartridge) : Mmc3(cartridge)
 
     protected override int OuterProgram(int bank, ushort address) => block switch
     {
-        7 => (bank & 0x0F) | 0x60,
+        6 or 7 => (bank & 0x1F) | 0x60,
         _ => (bank & 0x0F) | (block << 4)
     };
 
     protected override int OuterCharacter(int bank) => block switch
     {
-        7 => (bank & 0x7F) | 0x300,
+        6 or 7 => (bank & 0xFF) | 0x300,
         _ => (bank & 0x7F) | (block << 7)
     };
 }

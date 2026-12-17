@@ -13,7 +13,8 @@ Mesen2 by Sour and contributors
   Core/NES/Mappers/Nintendo/MMC5.h at b9fa69ddc6d0a331fb103fdb5eef6904305703c2.
   Other ports at the same revision use the following mapper files.
     Mapper116.cs uses Unlicensed/Mapper116.h.
-    Mmc3Multicarts.cs uses Mmc3Variants/MMC3_52.h for mapper 52.
+    Mmc3Multicarts.cs uses Mmc3Variants/MMC3_44.h and MMC3_52.h
+      for mappers 44 and 52.
     Mmc3Variants.cs uses Nintendo/TxSRom.h and Mmc3Variants/
       MMC3_ChrRam.h, MMC3_187.h and MMC3_215.h.
     CounterBoards.cs uses Unlicensed/FrontFareast.h, Unlicensed/Mapper83.h

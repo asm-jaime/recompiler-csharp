@@ -31,6 +31,14 @@ public sealed class ChipDirectorySplitTests : BoardFixture
     private NromCartridge[] Games(byte[] image) =>
         new CartridgeSplitter().Split(image).Select(game => NromCartridge.FromINes(game)).ToArray();
 
+    private void InstallDecoder(byte[] image)
+    {
+        new byte[] { 0x4C, 0x59, 0xDF, 0x4C, 0xCB, 0xE4 }.CopyTo(image, 16 + 0x7FF0);
+        new byte[] { 0x60, 7, 3, 15, 4, 255, 8, 0x60, 0xA2, 0, 0xC6, 0x11 }.CopyTo(image, 16 + 0x5D12);
+        new byte[] { 0x48, 0x8A, 0x48, 0x98, 0x48, 0xBA }.CopyTo(image, 16 + 0x5F59);
+        new byte[] { 0x68, 0xA8, 0x68, 0xAA, 0x68, 0x60 }.CopyTo(image, 16 + 0x65FA);
+    }
+
     [Test]
     public void mapper_235_should_follow_the_available_chip_directory_and_isolate_each_program()
     {
@@ -51,14 +59,65 @@ public sealed class ChipDirectorySplitTests : BoardFixture
     }
 
     [Test]
+    public void mapper_235_should_copy_the_shared_stack_page_subroutine_before_entering_a_game()
+    {
+        // Arrange
+        var image = Collection();
+        byte[] install = [0xA0, 0x20, 0xB9, 0xFF, 0xDC, 0x99, 0x9F, 1, 0xB9, 0x1F, 0xDD, 0x99, 0xCF, 1,
+            0x88, 0xD0, 0xF1];
+        byte[] routine = [0xA9, 0x74, 0x85, 0x2A, 0x60];
+        byte[] game = [0x20, 0xD0, 1, 0xA9, 0x55, 0x85, 0x2B, 0x4C, 0x27, 0xE0];
+        install.CopyTo(image, 16 + 0x5C00);
+        routine.CopyTo(image, 16 + 0x5D20);
+        game.CopyTo(image, 16 + 2 * 32768 + 0x6020);
+        var cartridge = Games(image)[0];
+        var console = DendyConsole.PowerOn(cartridge);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileFullGame(cartridge));
+
+        // Act
+        while (console.Cpu.Cycles < 110000 && console.Peek(0x2B) != 0x55)
+        {
+            program.Step(console.Cpu);
+        }
+
+        // Assert
+        Assert.That(console.Peek(0x2A), Is.EqualTo(0x74));
+        Assert.That(console.Peek(0x2B), Is.EqualTo(0x55));
+    }
+
+    [Test]
+    public void mapper_235_should_make_the_duplicated_ram_helpers_available_at_all_three_aliases()
+    {
+        // Arrange
+        var image = Collection();
+        byte[] install = [0xA0, 0x20, 0xB9, 0xFF, 0xDC, 0x99, 0x9F, 1, 0xB9, 0x1F, 0xDD, 0x99, 0xCF, 1,
+            0x88, 0xD0, 0xF1];
+        byte[] aliases = [0xA0, 0x30, 0xB9, 0x9F, 1, 0x99, 0x6F, 1, 0x99, 0x3F, 1, 0x99, 0x0F, 1, 0x88, 0xD0, 0xF1];
+        byte[] game = [0x20, 0x16, 1, 0x20, 0x46, 1, 0x20, 0x76, 1, 0x4C, 0x29, 0xE0];
+        install.CopyTo(image, 16 + 0x5C00);
+        aliases.CopyTo(image, 16 + 0x5C80);
+        new byte[] { 0xE6, 0x2B, 0x60 }.CopyTo(image, 16 + 0x5D06);
+        game.CopyTo(image, 16 + 2 * 32768 + 0x6020);
+        var cartridge = Games(image)[0];
+        var console = DendyConsole.PowerOn(cartridge);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileFullGame(cartridge));
+
+        // Act
+        while (console.Cpu.Cycles < 110000 && console.Peek(0x2B) < 3)
+        {
+            program.Step(console.Cpu);
+        }
+
+        // Assert
+        Assert.That(console.Peek(0x2B), Is.EqualTo(3));
+    }
+
+    [Test]
     public void mapper_235_should_keep_the_shared_decoder_and_only_referenced_compressed_data()
     {
         // Arrange
         var image = Collection();
-        new byte[] { 0x4C, 0x59, 0xDF, 0x4C, 0xCB, 0xE4 }.CopyTo(image, 16 + 0x7FF0);
-        new byte[] { 0x60, 7, 3, 15, 4, 255, 8, 0x60, 0xA2, 0, 0xC6, 0x11 }.CopyTo(image, 16 + 0x5D12);
-        new byte[] { 0x48, 0x8A, 0x48, 0x98, 0x48, 0xBA }.CopyTo(image, 16 + 0x5F59);
-        new byte[] { 0x68, 0xA8, 0x68, 0xAA, 0x68, 0x60 }.CopyTo(image, 16 + 0x65FA);
+        InstallDecoder(image);
         new byte[] { 0x8D, 0, 0x80, 0x20, 0xF0, 0xFF, 0x8D, 2, 0x80, 0x60 }.CopyTo(image, 16 + 2 * 32768 + 16);
         new byte[] { 0, 0x81, 4, 0, 0 }.CopyTo(image, 16 + 2 * 32768 + 40);
         byte[] solid = [1, 0, 1, 0, 2, 0, 0, 0, 16, 0, 0, 0, 0x3F, 0xF0];
@@ -78,6 +137,166 @@ public sealed class ChipDirectorySplitTests : BoardFixture
         Assert.That(console.Read(0x810D), Is.EqualTo(0xF0));
         Assert.That(console.Read(0x810E), Is.Zero);
         Assert.That(games[1].ProgramRom.Span[0x7FF0], Is.Zero);
+    }
+
+    [Test]
+    public void mapper_235_should_preserve_a_bank_called_and_restored_by_absolute_stores()
+    {
+        // Arrange
+        var image = Collection();
+        byte[] swap = [0x8D, 3, 0x80, 0x20, 0, 0xFE, 0x8D, 2, 0xA0, 0x60];
+        swap.CopyTo(image, 16 + 2 * 32768 + 0x7100);
+        image[16 + 3 * 32768 + 0x7E00] = 0xAA;
+
+        // Act
+        var console = DendyConsole.PowerOn(Games(image)[0]);
+        console.Write(0x8003, 0);
+        var partner = console.Read(0xFE00);
+        console.Write(0xA002, 0);
+
+        // Assert
+        Assert.That(partner, Is.EqualTo(0xAA));
+        Assert.That(console.Read(0xF100), Is.EqualTo(0x8D));
+    }
+
+    [Test]
+    public void mapper_235_should_keep_the_page_selected_by_the_startup_routine_for_a_ram_call()
+    {
+        // Arrange
+        var image = Collection();
+        byte[] setup = [0xA9, 5, 0x8D, 0x77, 1, 0xA9, 0, 0x8D, 0x7A, 1, 0xA9, 0xBF, 0x8D, 0x7B, 1, 0x60];
+        setup.CopyTo(image, 16 + 0x4050);
+        new byte[] { 0x20, 0x76, 1, 0x60 }.CopyTo(image, 16 + 2 * 32768 + 256);
+        image[16 + 5 * 32768 + 0x3F00] = 0x31;
+
+        // Act
+        var console = DendyConsole.PowerOn(Games(image)[0]);
+        console.Write(0x8005, 0);
+
+        // Assert
+        Assert.That(console.Read(0xBF00), Is.EqualTo(0x31));
+    }
+
+    [Test]
+    public void mapper_235_should_follow_a_game_that_rewrites_the_bank_and_call_in_a_ram_stub()
+    {
+        // Arrange
+        var image = Collection();
+        byte[] setup = [0xA0, 10, 0xB9, 0x6F, 0xC0, 0x99, 0, 1, 0x88, 0xD0, 0xF7, 0x60];
+        byte[] stub = [0x8D, 0, 0x80, 0x20, 0, 0xF4, 0x8D, 2, 0x80, 0x60];
+        byte[] patch = [0xA9, 0x28, 0x8D, 5, 1, 0xA9, 0xFE, 0x8D, 6, 1, 0xA9, 6, 0x8D, 2, 1,
+            0xBA, 0x8E, 11, 1, 0xA2, 0xFF, 0x9A, 0x20, 1, 1];
+        setup.CopyTo(image, 16 + 0x4050);
+        stub.CopyTo(image, 16 + 0x4070);
+        patch.CopyTo(image, 16 + 2 * 32768 + 120);
+        image[16 + 6 * 32768 + 0x7E28] = 0x71;
+
+        // Act
+        var console = DendyConsole.PowerOn(Games(image)[0]);
+        console.Write(0x8006, 0);
+
+        // Assert
+        Assert.That(console.Read(0xFE28), Is.EqualTo(0x71));
+    }
+
+    [Test]
+    public void mapper_235_should_resolve_decoder_calls_patched_into_an_alias()
+    {
+        // Arrange
+        var image = Collection();
+        InstallDecoder(image);
+        byte[] patch = [0xA9, 0xF3, 0x8D, 0x4A, 1, 0xA2, 2, 0x20, 0x46, 1];
+        patch.CopyTo(image, 16 + 2 * 32768 + 30);
+
+        // Act
+        var console = DendyConsole.PowerOn(Games(image)[0]);
+
+        // Assert
+        Assert.That(console.Read(0xFFF3), Is.EqualTo(0x4C));
+        Assert.That(console.Read(0xDF59), Is.EqualTo(0x48));
+    }
+
+    [Test]
+    public void mapper_235_should_keep_a_program_in_the_startup_bank_separate_from_other_bank_stubs()
+    {
+        // Arrange
+        var image = Collection();
+        image[Record + 19] = 0;
+        new byte[] { 0x20, 0xE0 }.CopyTo(image, 16 + 32768 - 4);
+        byte[] stub = [0x8D, 3, 0x80, 0x20, 0, 0xFE, 0x8D, 0, 0x80, 0x60];
+        stub.CopyTo(image, 16 + 0x7100);
+
+        // Act
+        var game = Games(image)[0];
+
+        // Assert
+        Assert.That(game.ProgramRom.Span[32768 + 0x7100], Is.EqualTo(0x8D));
+    }
+
+    [Test]
+    public void mapper_235_should_keep_a_decoder_called_through_setup_code_on_another_chip()
+    {
+        // Arrange
+        var image = Collection();
+        image[Record + Chip + 20] = 0;
+        InstallDecoder(image);
+        byte[] setup = [0xA0, 10, 0xB9, 0x8F, 0xC0, 0x99, 0, 1, 0x88, 0xD0, 0xF7, 0xAD, 0x1E, 1,
+            0x29, 0xF7, 0x8D, 0x18, 1, 0x8D, 9, 1, 0xA9, 0x80, 0x8D, 0x1A, 1, 0xA9, 0xC0, 0x8D, 0x1B, 1, 0x60];
+        setup.CopyTo(image, 16 + Chip + 0x4050);
+        new byte[] { 0x20, 1, 1, 0x60 }.CopyTo(image, 16 + Chip + 0x4080);
+        new byte[] { 0x8D, 0, 0x80, 0x20, 0xF0, 0xFF, 0x8D, 0, 0x80, 0x60 }.CopyTo(image, 16 + Chip + 0x4090);
+        new byte[] { 0x20, 0x16, 1 }.CopyTo(image, 16 + Chip + 2 * 32768 + 250);
+
+        // Act
+        var console = DendyConsole.PowerOn(Games(image)[1]);
+        var decoder = console.Read(0xFFF0);
+        console.Write(0x8200, 0);
+
+        // Assert
+        Assert.That(decoder, Is.EqualTo(0x4C));
+        Assert.That(console.Read(0xC080), Is.EqualTo(0x20));
+    }
+
+    [Test]
+    public void mapper_235_should_follow_a_decoder_request_from_a_companion_bank()
+    {
+        // Arrange
+        var image = Collection();
+        InstallDecoder(image);
+        byte[] first = [0x8D, 3, 0x80, 0x20, 0, 0xFE, 0x8D, 2, 0xA0, 0x60];
+        byte[] second = [0x8D, 0, 0x80, 0x20, 0xF0, 0xFF, 0x8D, 3, 0x80, 0x60];
+        first.CopyTo(image, 16 + 2 * 32768 + 0x7100);
+        second.CopyTo(image, 16 + 3 * 32768 + 0x7E90);
+
+        // Act
+        var console = DendyConsole.PowerOn(Games(image)[0]);
+
+        // Assert
+        Assert.That(console.Read(0xFFF0), Is.EqualTo(0x4C));
+        Assert.That(console.Read(0xDF59), Is.EqualTo(0x48));
+    }
+
+    [Test]
+    public void mapper_235_should_keep_a_fixed_service_bank_for_a_mirrored_program()
+    {
+        // Arrange
+        var image = Collection();
+        image[Record + Chip + 19] = 0;
+        image[Record + Chip + 20] = 8;
+        new byte[] { 0, 0xA0 }.CopyTo(image, 16 + Chip + 16384 - 4);
+        new byte[] { 0x8D, 24, 0x80, 0x20, 0xF0, 0xFF, 0x8D, 0, 0x80, 0x60 }.CopyTo(image, 16 + Chip + 250);
+        image[16 + 24 * 32768 + 0x7FF0] = 0x4C;
+
+        // Act
+        var console = DendyConsole.PowerOn(Games(image)[1]);
+        console.Write(0x8018, 0);
+        var call = console.Read(0xFFF0);
+        console.Write(0x8A00, 0);
+
+        // Assert
+        Assert.That(call, Is.EqualTo(0x4C));
+        Assert.That(console.Read(0x80FA), Is.EqualTo(0x8D));
+        Assert.That(console.Read(0xC0FA), Is.EqualTo(0x8D));
     }
 
     [Test]

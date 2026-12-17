@@ -41,7 +41,8 @@ public sealed class CartridgeSplitter
         {
             return [];
         }
-        if (layout.Mapper is 15 or 45 or 52 or 141 or 176 or 221 or 226 or 233 && (layout.Flags & 14) != 0)
+        if (layout.Mapper is 15 or 37 or 44 or 45 or 47 or 52 or 141 or 176 or 215 or 221 or 226 or 233 &&
+            (layout.Flags & 14) != 0)
         {
             return [];
         }
@@ -58,12 +59,14 @@ public sealed class CartridgeSplitter
         {
             15 when characters.IsEmpty => new GraphicsTableSplit(NromCartridge.FromImage(image, layout)).Extract(),
             15 => [],
+            37 or 44 or 47 => new GroupedMmc3Split(NromCartridge.FromImage(image, layout)).Extract(),
             41 when layout.Submapper == 0 => new SelectorSplit(NromCartridge.FromImage(image, layout)).Caltron(),
             45 or 52 or 176 => new OuterBankSplit(NromCartridge.FromImage(image, layout)).Extract(),
             58 or 212 when !characters.IsEmpty => new ParallelLaunchSplit(NromCartridge.FromImage(image, layout)).Extract(),
             200 when layout.Submapper == 1 && !characters.IsEmpty =>
                 new InlineSplit(NromCartridge.FromImage(image, layout)).Extract(),
             203 when !characters.IsEmpty => new InlineSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            215 => new WiredMmc3Split(NromCartridge.FromImage(image, layout)).Extract(),
             221 when characters.IsEmpty => new IndexedVariantSplit(NromCartridge.FromImage(image, layout)).Extract(),
             221 => [],
             225 or 228 or 255 when !characters.IsEmpty =>
@@ -91,11 +94,13 @@ public sealed class CartridgeSplitter
     private bool Collection(int mapper, int size) => mapper switch
     {
         15 or 41 or 141 or 175 or 221 or 225 or 226 or 228 or 233 or 255 => size > 32768,
+        37 or 44 or 47 => size >= 262144,
         45 or 52 or 176 => size >= 65536,
         57 or 58 or 59 or 200 or 203 or 204 or 212 or 236 or 288 or 338 => size > 16384,
         60 => size is 65536 or 524288,
         71 => size > 262144,
         104 or 232 => true,
+        215 => size >= 524288,
         234 => size > 65536,
         235 => size is 2097152 or 4194304,
         _ => false

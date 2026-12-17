@@ -569,6 +569,34 @@ Step 7, automatic splitting and standalone builds
     Root suite passed 1072, none skipped. Next finish measuring these
     layouts and inspect grouped MMC3 selectors on 37, 44, 47 and 52.
 
+  Bank groups, wired MMC3 boards and shared mapper 235 subroutines
+    inventory-mt5 accepted 2331 of 2343 inputs. 209 split into 8215
+    loadable games, 3499 distinct. 11 inputs failed to load and one
+    failed to split. These totals still include unresolved collections.
+    Mapper 44 can select the larger final group. New table and handler
+    support on 37, 44, 47, 52, 176 and 215 yielded 121 more games from
+    27 inputs. All 121 built, 118 ran, 120 showed a picture. Two 215
+    games halted after the picture, one halted at $E002 before it.
+    Mapper 235 now preserves stack helpers, calls into additional
+    banks and nested graphics requests. The first 150-game collection
+    went from 136 runs and 109 pictures to 150 of each. mt-retry
+    rebuilt the 78 changed slots and matched the other 72 by SHA-256.
+
+    Private batch driver uses a sequential MSBuild wrapper invoking
+    Restore and Build for each generated Game.csproj in Release. Same
+    options as above. No parallel builds or shared compiler. Three
+    comparisons to individual builds matched DLL, RAM and pixel hashes.
+    Through mt-standalone
+    group             load generate build run picture120 by480 by900
+    301 singles        301      301   301 297        284   293   293
+    1317 children     1317     1317  1317 1314      1297  1307  1308
+    all               1618     1618  1618 1611      1581  1600  1601
+    distinct          1507     1507  1507 1501      1470  1489  1490
+
+    Root suite passed 1103, none skipped. Next check the program
+    selection routines on 178 and 241 and the remaining MMC3 boards.
+    Continue standalone measurement from the remaining inventory.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

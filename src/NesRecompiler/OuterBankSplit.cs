@@ -15,7 +15,7 @@ internal sealed partial class OuterBankSplit(NromCartridge cartridge)
         {
             52 => RamSelectors(program),
             45 => RegisterTables(program),
-            176 => Routines(program),
+            176 => FkLaunches(program),
             _ => throw new InvalidDataException("Unsupported outer bank layout.")
         };
         var games = new List<byte[]>();
