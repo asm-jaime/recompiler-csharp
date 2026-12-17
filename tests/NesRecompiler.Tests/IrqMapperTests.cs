@@ -320,6 +320,88 @@ public sealed class IrqMapperTests
     }
 
     [Test]
+    public void mapper83_should_change_bank_sizes_and_fire_its_down_counter_once()
+    {
+        // Arrange
+        var console = Start(Image(83, 32, 32));
+        console.Write(0x5102, 17);
+        console.Write(0x8000, 0x12);
+        console.Write(0x8310, 4);
+
+        // Act
+        var paired = Video(console, 0x0400);
+        var large = Banks(console);
+        console.Write(0x8301, 7);
+        console.Write(0x8313, 9);
+        console.Write(0x8100, 0x80);
+        console.Write(0x8200, 3);
+        console.Write(0x8201, 0);
+        var edge = Edge(console, 2);
+        console.Write(0x8200, 0);
+
+        // Assert
+        Assert.That(console.Read(0x5102), Is.EqualTo(17));
+        Assert.That(paired, Is.EqualTo(9));
+        Assert.That(large, Is.EqualTo(new[] { 36, 37, 62, 63 }));
+        Assert.That(Bank(console, 0xA000), Is.EqualTo(7));
+        Assert.That(Video(console, 0x0C00), Is.EqualTo(9));
+        Assert.That(edge, Is.EqualTo((false, true)));
+        Assert.That(console.IrqAsserted, Is.False);
+    }
+
+    [Test]
+    public void rambo1_should_rotate_three_program_banks_and_clock_irq_every_four_cycles()
+    {
+        // Arrange
+        var console = Start(Image(64, 8, 8));
+        console.Write(0x8000, 6);
+        console.Write(0x8001, 3);
+        console.Write(0x8000, 7);
+        console.Write(0x8001, 4);
+
+        // Act
+        console.Write(0x8000, 0x4F);
+        console.Write(0x8001, 9);
+        console.Write(0x8000, 0x68);
+        console.Write(0x8001, 13);
+        console.Write(0xC000, 1);
+        console.Write(0xE001, 0);
+        console.Write(0xC001, 1);
+        var edge = Edge(console, 8);
+        console.Write(0xE000, 0);
+
+        // Assert
+        Assert.That(Banks(console), Is.EqualTo(new[] { 9, 3, 4, 15 }));
+        Assert.That(Video(console, 0x0400), Is.EqualTo(13));
+        Assert.That(edge, Is.EqualTo((false, true)));
+        Assert.That(console.IrqAsserted, Is.False);
+    }
+
+    [Test]
+    public void front_fareast_should_switch_both_banks_and_interrupt_on_counter_overflow()
+    {
+        // Arrange
+        var console = Start(Image(6, 16, 8));
+
+        // Act
+        console.Write(0x8000, 0x16);
+        var combined = Video(console, 0);
+        console.Write(0x42FE, 0x90);
+        console.Write(0x8000, 5);
+        console.Write(0x4502, 0xFE);
+        console.Write(0x4503, 0xFF);
+        var edge = Edge(console, 1);
+        console.Write(0x4501, 0);
+
+        // Assert
+        Assert.That(combined, Is.EqualTo(16));
+        Assert.That(Banks(console), Is.EqualTo(new[] { 10, 11, 14, 15 }));
+        Assert.That(Video(console, 0), Is.EqualTo(40));
+        Assert.That(edge, Is.EqualTo((false, true)));
+        Assert.That(console.IrqAsserted, Is.False);
+    }
+
+    [Test]
     public void mapper74_should_keep_two_writable_pattern_pages_separate_from_rom()
     {
         // Arrange

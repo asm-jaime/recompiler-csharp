@@ -21,7 +21,12 @@ internal abstract class BankedMapper : CartridgeMapper
     protected BankedMapper(NromCartridge cartridge) : base(cartridge)
     {
         programCount = Math.Max(1, cartridge.ProgramRom.Length / 8192);
-        characterCount = Math.Max(8192, cartridge.CharacterRom.Length) / 1024;
+        characterCount = cartridge.CharacterRom.Length switch
+        {
+            0 when cartridge.MapperNumber == 6 => 32,
+            0 => 8,
+            _ => cartridge.CharacterRom.Length / 1024
+        };
     }
 
     protected Mirroring Mirroring { get; set; } = Mirroring.Header;

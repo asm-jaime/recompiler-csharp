@@ -40,6 +40,7 @@ internal sealed partial class PictureUnit
         var characterRamLength = mapper switch
         {
             Mapper074 when characterRomLength > 0 => 2048,
+            FrontFareast when characterRomLength == 0 => 32768,
             _ when characterRomLength == 0 => 8192,
             _ => 0
         };

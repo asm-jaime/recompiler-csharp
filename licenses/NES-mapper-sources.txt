@@ -15,6 +15,8 @@ Mesen2 by Sour and contributors
     Mapper116.cs uses Unlicensed/Mapper116.h.
     Mmc3Variants.cs uses Nintendo/TxSRom.h and Mmc3Variants/
       MMC3_ChrRam.h, MMC3_187.h and MMC3_215.h.
+    CounterBoards.cs uses Unlicensed/FrontFareast.h, Unlicensed/Mapper83.h
+      and Tengen/Rambo1.h.
 
 BizHawk NesHawk by the BizHawk team
   https://github.com/TASEmulators/BizHawk
