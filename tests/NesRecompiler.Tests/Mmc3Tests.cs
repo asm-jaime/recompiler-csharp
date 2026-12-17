@@ -98,6 +98,60 @@ public sealed class Mmc3Tests
     }
 
     [Test]
+    public void power_on_should_map_chr_rom_pages_in_order_until_inverted()
+    {
+        // Arrange
+        var console = DendyConsole.PowerOn(NromCartridge.FromINes(Image()));
+
+        // Act
+        var initial = ReadPatternPages(console);
+        console.Write(0x8000, 0x86);
+        var inverted = ReadPatternPages(console);
+
+        // Assert
+        Assert.That(initial, Is.EqualTo(new byte[] { 0, 1, 2, 3, 4, 5, 6, 7 }));
+        Assert.That(inverted, Is.EqualTo(new byte[] { 4, 5, 6, 7, 0, 1, 2, 3 }));
+    }
+
+    [Test]
+    public void power_on_should_keep_chr_ram_pages_distinct_before_bank_selection()
+    {
+        // Arrange
+        var image = Image()[..(16 + 32768)];
+        image[5] = 0;
+        var console = DendyConsole.PowerOn(NromCartridge.FromINes(image));
+
+        // Act
+        for (var page = 0; page < 8; page++)
+        {
+            console.Write(0x2006, (byte)(page * 4));
+            console.Write(0x2006, 0);
+            console.Write(0x2007, (byte)(0x20 + page));
+        }
+        var initial = ReadPatternPages(console);
+        console.Write(0x8000, 2);
+        console.Write(0x8001, 7);
+        var switched = ReadPatternPages(console);
+
+        // Assert
+        Assert.That(initial, Is.EqualTo(new byte[] { 32, 33, 34, 35, 36, 37, 38, 39 }));
+        Assert.That(switched, Is.EqualTo(new byte[] { 32, 33, 34, 35, 39, 37, 38, 39 }));
+    }
+
+    private byte[] ReadPatternPages(DendyConsole console)
+    {
+        var values = new byte[8];
+        for (var page = 0; page < values.Length; page++)
+        {
+            console.Write(0x2006, (byte)(page * 4));
+            console.Write(0x2006, 0);
+            console.Read(0x2007);
+            values[page] = console.Read(0x2007);
+        }
+        return values;
+    }
+
+    [Test]
     public void bank_modes_should_swap_fixed_prg_and_invert_paired_chr_pages()
     {
         // Arrange
