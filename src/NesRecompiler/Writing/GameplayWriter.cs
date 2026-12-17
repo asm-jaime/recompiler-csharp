@@ -46,6 +46,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
         WriteArithmetic(files);
         WriteWordSums(files);
         WriteSpending(files);
+        WriteDecimalAwards(files);
         WriteBoundedCounters(files);
         WriteCrossings(files);
         WriteRequests(files);

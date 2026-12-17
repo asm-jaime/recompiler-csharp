@@ -2994,3 +2994,14 @@ Two-slot actions, 2026-12-17
   those prior cases. Track the first separate cartridge on its own
   slot row. queue.jsonl matches the refreshed inventory. No input
   passes every required stage.
+
+2026-12-17  Decimal award recovery
+  See award55/red-all.log, green.log and suite.log. Four expected
+  failures before implementation. Five focused tests and all 664
+  tests passed. DecimalAwardRecovery checks decoded carry and bonus
+  paths and a mapped call. DecimalAward.Apply is independent. Test
+  byte wrap, odd and even digits, equality at the life limit,
+  disabled mode, edit, page crossing, interrupt, hooks, stepping,
+  bank switch and frame cuts. Sound control returns to timed code.
+  First unnamed generation finds caller $9CBD and entry $F379.
+  Compare replays and verify actual calls before crediting this slot.

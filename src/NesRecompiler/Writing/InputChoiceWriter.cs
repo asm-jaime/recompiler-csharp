@@ -71,6 +71,7 @@ internal sealed partial class GameplayWriter
         var operation = entry.Code.Opcode switch
         {
             0xA9 => $"machine.LoadAccumulatorImmediate(0x{entry.Code.Operand:X2});",
+            0xAC => $"machine.LoadY(machine.ReadOperand(machine.Absolute(0xAC, 0x{entry.Code.Operand:X4})));",
             0xAD => $"machine.LoadAccumulatorAbsolute(0x{entry.Code.Operand:X4});",
             0xEE => $"machine.ModifyMemory(machine.Absolute(0xEE, 0x{entry.Code.Operand:X4}), machine.Increment);",
             _ => throw new InvalidOperationException()

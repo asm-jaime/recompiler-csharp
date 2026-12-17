@@ -128,6 +128,15 @@ internal sealed partial class GameplayWriter
                 guide.Add($"    See {live}/CrossingAdapter.cs for the previous and current fields.");
                 guide.Add("    Already below skips the second read and the call. Timed exits use the original code.");
             }
+            if (files.ContainsKey($"{rules}/DecimalAward.cs"))
+            {
+                guide.Add($"  {rules}/DecimalAward.cs");
+                guide.Add("    Apply updates digits from the selected digit back toward the most significant digit.");
+                guide.Add("    Pass digits most significant first, ending at the selected digit, then amount, mode and lives.");
+                guide.Add("    A bonus transfers to the timed sound call. Remaining digits then use the timed path.");
+                guide.Add($"    See {live}/DecimalAwardAdapter.cs for fields and the sound call.");
+                guide.Add("");
+            }
             if (files.ContainsKey($"{rules}/BoundedCounter.cs"))
             {
                 guide.Add($"  {rules}/BoundedCounter.cs");
@@ -382,7 +391,7 @@ internal sealed partial class GameplayWriter
             }
             foreach (var binding in bindings.Where(binding => binding.Name == name))
             {
-                if (binding.Member is "Movement.Move" or "InputChoice.Select" or "SlotAction.Start" or "SlotMotion.Advance" or "Contact.Test")
+                if (binding.Member is "DecimalAward.Apply" or "Movement.Move" or "InputChoice.Select" or "SlotAction.Start" or "SlotMotion.Advance" or "Contact.Test")
                 {
                     guide.Add($"  Game calls {binding.Member} through {live}/{binding.Member.Split('.')[0]}Adapter.cs");
                     foreach (var caller in sites.Where(item => item.Name == name && item.Role == "Caller"))

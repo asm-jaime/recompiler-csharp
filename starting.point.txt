@@ -60,6 +60,19 @@ What to change
   leaves that field unchanged. The timed adapter preserves page crossing
   reads, read-modify-write cycles and the original routine exits.
 
+  DecimalAwardRecovery requires a traced direct call, carry loop and
+  normal exit in one bank. It checks the decoded bonus path even when
+  unvisited. DecimalAward.Apply takes digits most significant first
+  through the selected digit, an amount, mode and lives. It wraps
+  the sum to one byte before comparing with ten. It tests the prior
+  bonus digit for an odd value and checks lives for exact
+  equality with the limit. The adapter keeps the original reads,
+  writes and flags. Bonus call in coverage means the rule issued
+  the life increment and handed execution to the timed subroutine.
+  The rest of that award runs on the timed path. Partial entries,
+  hooks, interrupts, mapping changes and frame cuts also use the
+  timed instructions. See decisions.tsv for unvisited source lines.
+
   BoundedCounterRecovery recognizes a mapped absolute load, comparison
   against a byte limit and carry branch over a one-step increment and
   store to the same internal RAM field. The trace must show the write
