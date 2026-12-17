@@ -16,6 +16,8 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
     public virtual bool RamWritable => RamEnabled;
     public virtual int RamBank => 0;
     public virtual int? LowProgramBank => null;
+    public virtual bool MapsProgram(ushort address) => true;
+    public virtual byte ReadHigh(ushort address, byte openBus) => openBus;
     public abstract int ProgramOffset(ushort address);
     public virtual int CharacterOffset(int address) => address;
     public virtual void DriveA12(bool high) { }
@@ -28,6 +30,7 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
 
     public static IReadOnlySet<int> Ported { get; } = new HashSet<int>
     {
+        51, 53, 59, 63, 235, 236, 260, 261, 265, 283, 285, 286, 287, 288, 289, 290, 300, 314, 331, 348, 366,
         104, 521,
         5, 6, 10, 64, 68, 74, 83, 116, 118, 156, 162, 164, 185, 187, 215,
         15, 37, 44, 45, 47, 49, 52, 58, 66, 70, 79, 113, 115, 137, 138, 139, 141, 146, 152, 163, 176, 203, 205, 212, 225, 227, 241, 243, 255,
@@ -113,6 +116,24 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
         65 => new IremH3001(cartridge),
         104 => new GoldenFive(cartridge),
         521 => new DreamTech(cartridge),
+        59 => new D1038(cartridge),
+        235 => new Bmc235(cartridge),
+        265 => new T262(cartridge),
+        286 => new Bs5(cartridge),
+        236 => new Bmc236(cartridge),
+        63 => new Bmc63(cartridge),
+        261 or 288 or 290 or 300 => new CollectionLatch(cartridge),
+        51 => new Bmc51(cartridge),
+        53 => new Supervision(cartridge),
+        283 => new Gs2004(cartridge),
+        285 => new A65As(cartridge),
+        289 => new Bmc289(cartridge),
+        314 => new Bmc314(cartridge),
+        331 => new Bmc331(cartridge),
+        260 => new HpMulticart(cartridge),
+        287 => new Bmc287(cartridge),
+        348 => new Bmc348(cartridge),
+        366 => new Gn45(cartridge),
         _ => throw new NotSupportedException($"Unsupported iNES mapper {cartridge.MapperNumber}.")
     };
 }

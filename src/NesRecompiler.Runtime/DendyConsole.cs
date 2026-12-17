@@ -104,6 +104,7 @@ public sealed partial class DendyConsole : IConsoleBus
         < 0x2000 => memory.Peek(address),
         >= 0x8000 when memory.Mapper is Mmc5 banks && banks.HighRamOffset(address) is int offset => ProgramRam[offset],
         _ when IsProgramRom(address) => memory.Peek(address),
+        >= 0x8000 when memory.Mapper is not null => memory.Mapper.ReadHigh(address, openBus),
         >= 0x4020 when memory.Mapper?.ReadLow(address) is byte register => register,
         >= 0x6000 when memory.Mapper is Mmc3 { InternalRam: true } internalRam =>
             internalRam.ReadInternal(address, ProgramRam, openBus),

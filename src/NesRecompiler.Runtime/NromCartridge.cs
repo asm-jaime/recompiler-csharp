@@ -110,7 +110,8 @@ public sealed class NromCartridge
                 2 or 3 or 7 => submapper <= 2,
                 4 => submapper <= 5,
                 0 or 1 or 5 or 104 or 521 => submapper == 0,
-                71 => submapper <= 1,
+                71 or 285 => submapper <= 1,
+                >= 256 => submapper == 0 && CartridgeMapper.Ported.Contains(mapper),
                 _ => false
             };
             if (!valid || (image[7] & 3) != 0 || image[9] != 0)

@@ -240,6 +240,23 @@ Step 6, headers and boards
     than step 4. The remaining 132 failed both ways. These are input
     counts only, before identifying more multicarts.
 
+  Collection board controllers
+    Added 51, 53, 59, 63, 235, 236, 260, 261, 265, 283, 285, 286,
+    287, 288, 289, 290, 300, 314, 331, 348 and 366. Mesen2 register
+    sources in licenses/NES-mapper-sources.txt. Default DIP switches
+    are zero. Supervision EPROM order uses vector plausibility and
+    defaults to the last 32 KiB. Some boards have soft-reset modes
+    that have not been implemented. A controller alone is insufficient
+    to count a successful split.
+    All 21 tests failed on the missing mappers before implementation.
+    All 21 passed after adding the boards and declaring the GN45 RAM
+    in its fixture. inventory-collection.jsonl tried the same 2343
+    inputs. All 42 inputs identified on these 21 boards loaded from
+    at least one layout. 33 were previously rejected. 2177 loaded
+    directly, two split and 65 more loaded with metadata. 2244 total,
+    99 rejected. No standalone results inferred from a loader check.
+    Root dotnet test passed all 848 tests, none skipped.
+
 Step 7, automatic splitting and standalone builds
   Preliminary RAM trial on edc9e92, before the multicart correction
     47 inputs loaded, 47 generated, 47 Release builds, 45 runs completed
