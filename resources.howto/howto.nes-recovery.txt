@@ -13,6 +13,15 @@ Multicart extraction
   Each slot gets OUT/01/Game.csproj, OUT/01/rom.nes and so on. Use the
   child image when launching. A single game keeps the original path.
 
+  Mapper 60 pairs each reset position with its own 16 KiB program
+  and 8 KiB character page. Mapper 232 selects four 64 KiB groups
+  using a common entry or a table of selectors and jump addresses.
+  Each group becomes a separate mapper 71 cartridge. Mapper 234
+  resolves the menu records and read latches to 32 or 64 KiB groups.
+  Extracted mapper 234 games keep the inner latch and start with the
+  selected mirroring. Reading a latch switches banks after the read.
+  A debugger peek has no effect.
+
   Use IMAGE OUT --split-camerica GROUP[@RESET] ... for verified
   independent 256 KiB groups with CHR RAM.
   The CLI writes numbered mapper 71 cartridges in the supplied order.

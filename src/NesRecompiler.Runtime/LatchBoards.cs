@@ -643,9 +643,33 @@ internal sealed class Mapper234 : BankedMapper
 {
     private readonly byte[] registers = new byte[2];
 
-    public Mapper234(NromCartridge cartridge) : base(cartridge) => Update();
+    public Mapper234(NromCartridge cartridge) : base(cartridge)
+    {
+        if (cartridge.ProgramRom.Length is 32768 or 65536)
+        {
+            registers[0] = cartridge.ProgramRom.Length switch { 32768 => 1, _ => 0x42 };
+            if (!cartridge.VerticalMirroring)
+            {
+                registers[0] |= 0x80;
+            }
+        }
+        Update();
+    }
+
+    public override void ProgramRead(ushort address, byte value)
+    {
+        if (address is >= 0xFF80 and <= 0xFF9F or >= 0xFFE8 and <= 0xFFF7)
+        {
+            Latch(address, value);
+        }
+    }
 
     public override void Write(ushort address, byte value, long cycle)
+    {
+        Latch(address, (byte)(value & Cartridge.ProgramRom.Span[ProgramOffset(address)]));
+    }
+
+    private void Latch(ushort address, byte value)
     {
         if (address is >= 0xFF80 and <= 0xFF9F)
         {
@@ -654,7 +678,7 @@ internal sealed class Mapper234 : BankedMapper
                 registers[0] = value;
             }
         }
-        else if (address is >= 0xFFE8 and <= 0xFFF8)
+        else if (address is >= 0xFFE8 and <= 0xFFF7)
         {
             registers[1] = (byte)(value & 0x71);
         }

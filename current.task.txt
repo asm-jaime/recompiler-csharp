@@ -286,7 +286,41 @@ Step 7, automatic splitting and standalone builds
     Private evidence in artifacts/nes-proof/full-2026-12-18/
     ram-standalone/standalone.jsonl and camera-standalone/standalone.jsonl.
     Generated projects and captures were removed after each check.
-    Continue board support, splitting and per-game measurement.
+    The following results include these ten game occurrences.
+
+  Fixed groups and reset collections
+    Added automatic extraction for mapper 60 (4 or 32 positions),
+    232 (both BF9096 wirings) and 234 (single and paired blocks).
+    BF9096 can infer swapped lines when the game entry addresses
+    match the alternate wiring's reset stubs. It copies the two menu
+    initialization stores into the removed reset path when present.
+    Mapper 234 keeps its read latches, and a game sharing a menu page
+    skips an identified wait for a menu interrupt counter on cold boot.
+
+    Each game gets a fresh Release build and 120 recorded frames.
+    A blank run repeats to 480 with controller input. Blank retries
+    extended to 900 frames are shown separately. Use the latest check
+    of each slot, retaining earlier results only for unchanged images.
+    Private evidence under artifacts/nes-proof/full-2026-12-18/
+    includes fixed-standalone and fixed-init-standalone. Use
+    python3 artifacts/nes-proof/full-2026-12-18/combined.py --manifest standalones.txt
+    for the running totals.
+
+    board       parents split games load generate build run picture120 by900
+    71 and 104        2     2    10   10       10    10  10         10    10
+    60                5     5    76   76       76    76  76         74    75
+    232               4     4    16   16       16    16  16         14    14
+    234               5     5    75   75       75    75  75         75    75
+    all              16    16   177  177      177   177 177        173   174
+    unique images               122  122      122   122 122        118   119
+
+    Before the startup fixes, 163 showed pictures by frame 120 and
+    165 by frame 480. Rebuilt 16 slots. No additional pictures between
+    frames 121 and 480 in the combined result. One picture on frame
+    556. Two BF9096 games repeat a video interval check even with
+    initial RAM and bank selection restored. One reset game stays
+    blank through 900 frames. No game-specific fixes applied.
+    Root dotnet test passed all 859 tests, none skipped.
 
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.

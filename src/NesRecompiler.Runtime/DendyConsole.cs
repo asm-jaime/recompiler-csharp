@@ -162,6 +162,10 @@ public sealed partial class DendyConsole : IConsoleBus
             >= 0x4020 when memory.Mapper?.ReadLow(address) is byte register => register,
             _ => openBus
         };
+        if (address >= 0x8000)
+        {
+            memory.Mapper?.ProgramRead(address, openBus);
+        }
         return openBus;
     }
 

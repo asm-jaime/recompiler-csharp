@@ -22,7 +22,12 @@ internal sealed class NromBus(NromCartridge cartridge) : ICpuBus
     public byte Read(ushort address)
     {
         cycles++;
-        return Peek(address);
+        var value = Peek(address);
+        if (address >= 0x8000)
+        {
+            Mapper?.ProgramRead(address, value);
+        }
+        return value;
     }
 
     public byte Peek(ushort address) => address switch

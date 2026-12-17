@@ -13,31 +13,70 @@ public sealed class CartridgeSplitter
                 return [];
             }
             var mapper = (image[6] >> 4) | (image[7] & 0xF0);
+            var submapper = 0;
             if ((image[7] & 12) == 8)
             {
                 mapper |= (image[8] & 15) << 8;
+                submapper = image[8] >> 4;
             }
-            if (mapper is not (71 or 104) || mapper == 71 && image[4] <= 16)
+            if (!Collection(mapper, image[4] * 16384))
             {
                 return [];
             }
-            if ((image[7] & 15) is not (0 or 8) || (image[7] & 8) != 0 && (image[8] | image[9]) != 0)
+            if ((image[7] & 15) is not (0 or 8) || (image[7] & 8) != 0 && image[9] != 0)
             {
-                throw new InvalidDataException("Unsupported Camerica collection header.");
+                throw new InvalidDataException("Unsupported collection header.");
             }
-            layout = new CartridgeLayout(16, image[4] * 16384, image[5] * 8192, mapper, 0, 0, 8192, image[6],
+            layout = new CartridgeLayout(16, image[4] * 16384, image[5] * 8192, mapper, submapper, 0, 0, image[6],
                 image.Length - 16 - image[4] * 16384 - image[5] * 8192);
         }
-        if (layout.Mapper == 104 || layout.Mapper == 71 && layout.ProgramSize > 262144)
+        if (!Collection(layout.Mapper, layout.ProgramSize))
         {
-            if (layout.HeaderSize is not (0 or 16) || layout.FooterSize < 0 ||
-                (long)layout.HeaderSize + layout.ProgramSize + layout.FooterSize != image.Length ||
-                layout.CharacterSize != 0 || layout.Submapper != 0 || (layout.Flags & 14) != 0)
-            {
-                throw new InvalidDataException("Invalid Camerica collection layout.");
-            }
-            return new CamericaSplit().Discover(image.Slice(layout.HeaderSize, layout.ProgramSize), layout.Flags);
+            return [];
         }
-        return [];
+        if (layout.HeaderSize is not (0 or 16) || layout.FooterSize < 0 || layout.ProgramSize <= 0 ||
+            layout.CharacterSize < 0 || (layout.Flags & 14) != 0 ||
+            (long)layout.HeaderSize + layout.ProgramSize + layout.CharacterSize + layout.FooterSize != image.Length)
+        {
+            throw new InvalidDataException("Invalid collection layout.");
+        }
+        var program = image.Slice(layout.HeaderSize, layout.ProgramSize);
+        var characters = image.Slice(layout.HeaderSize + layout.ProgramSize, layout.CharacterSize);
+        var vertical = (layout.Flags & 1) != 0;
+        return layout.Mapper switch
+        {
+            60 when layout.Submapper == 0 => ResetGames(program, characters, vertical),
+            71 or 104 when characters.IsEmpty && layout.Submapper == 0 =>
+                new CamericaSplit().Discover(program, layout.Flags),
+            232 when characters.IsEmpty && layout.Submapper is 0 or 1 =>
+                new Bf9096Split().Extract(program, vertical, layout.Submapper),
+            234 when layout.Submapper == 0 => new MaxiSplit().Extract(program, characters),
+            _ => throw new InvalidDataException($"Unsupported collection on mapper {layout.Mapper}.{layout.Submapper}.")
+        };
+    }
+
+    private bool Collection(int mapper, int size) => mapper switch
+    {
+        60 => size is 65536 or 524288,
+        71 => size > 262144,
+        104 or 232 => true,
+        234 => size > 65536,
+        _ => false
+    };
+
+    private byte[][] ResetGames(ReadOnlySpan<byte> program, ReadOnlySpan<byte> characters, bool vertical)
+    {
+        var count = program.Length / 16384;
+        if (characters.Length != count * 8192)
+        {
+            throw new InvalidDataException("Expected one CHR page per reset position.");
+        }
+        var games = new byte[count][];
+        for (var index = 0; index < count; index++)
+        {
+            games[index] = new GameImage().Create(0, vertical, program.Slice(index * 16384, 16384),
+                characters.Slice(index * 8192, 8192));
+        }
+        return games;
     }
 }

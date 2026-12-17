@@ -16,6 +16,7 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
     public virtual bool RamWritable => RamEnabled;
     public virtual int RamBank => 0;
     public virtual int? LowProgramBank => null;
+    public virtual void ProgramRead(ushort address, byte value) { }
     public virtual bool MapsProgram(ushort address) => true;
     public virtual byte ReadHigh(ushort address, byte openBus) => openBus;
     public abstract int ProgramOffset(ushort address);

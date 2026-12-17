@@ -33,6 +33,15 @@ Mesen2 by Sour and contributors
       The menu EPROM position uses vector checks instead of a known CRC.
     Mmc3CollectionBoards.cs uses Mmc3Variants/BmcHpxx.h,
       MMC3_Bmc411120C.h, Bmc830118C.h and BmcGn45.h.
+    CartridgeSplitter.cs, Bf9096Split.cs, MaxiSplit.cs and LatchBoards.cs
+      use the bank layouts in Unlicensed/Mapper60.h, Codemasters/BF9096.h
+      and Unlicensed/Mapper234.h. Selection and entry discovery use the
+      program in the supplied cartridge.
+
+NESdev Wiki
+  https://www.nesdev.org/wiki/INES_Mapper_234
+  Mapper 234 register read effects, bus conflicts, 32 and 64 KiB groups
+  and the $FFE8-$FFF7 inner bank range.
 
 BizHawk NesHawk by the BizHawk team
   https://github.com/TASEmulators/BizHawk
