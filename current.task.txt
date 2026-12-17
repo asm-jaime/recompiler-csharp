@@ -33,20 +33,27 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Use scan-db47ea9. Continue one cartridge at a time.
-     For five51 card 2 use award55/second-card. Test horizontal
-     advances at the two background prefetches before forced
-     blanking. Check the late $2006 load at dots 327 and 328.
-     Preserve the existing fetch origin for visible drawing,
-     mapper and scroll behavior. Verify wrap and address changes.
-     Check frame 272 at (173,108) and both routes independently.
+  1. Use scan-b123f66. Continue one cartridge at a time.
+     For five51 card 2 start with reload58/steering. Recover
+     the turn and wrap rule automatically. Check both directions,
+     priority, wrap, carry, interim writes, player indices, mapping
+     and timing. The original drive trace missed the steering
+     branches. Add a turning route and hold out other controls.
+     Keep the manual example separate until the compiler emits
+     the rule and the generated coverage counts its calls.
+     For the eight missing background pixels on frame 815 use
+     reload58/restart. Dot 321 reproduced the same error with
+     synthetic data. Test the first two tile fetches separately
+     with and without fine X. Check line 238 independently.
+     Preserve all 6000 RAM frames, both short picture runs
+     and the dot 258 horizontal scroll sample on card 1.
      Card 1 has a live counter and score rule. Its bonus still
      transfers to timed sound code. Check the differing sample and
      stack reads. See award55/award. The second controller was
      checked with a third source in award55/ports. Resolve the
      model disagreement before changing the halt. Preserve tests.
-     For card 3 build a synthetic
-     background restart test, including pixels already in flight.
+     For card 3 extend the visible restart probes in
+     reload58/restart, including pixels already in flight.
      See five51/edge/report.json. Keep the five proof rows separate.
      For slots-1 resume from contact50 and flight49/contact.
      Trace the award at $A994, the digit loop at $A9CC and
@@ -3142,3 +3149,70 @@ Horizontal reload, 2026-12-17
   while sampling scroll for drawing at its original time.
   Both 6000 frame replays now match their own prior best outputs.
   See indexed57/scroll-test.log. Regenerate from reload58.
+
+Five projects and two-player race, 2026-12-17
+  reload58 at b123f66. All 674 tests passed with none skipped.
+  Rechecked 1236 independent reads and 286 addresses, see io.log.
+  split.log and zip.log cover a new split and the archive. The
+  five files are identical to five51/five-cards.zip. Extract
+  reload58/csharp.zip in a new directory. See readme.txt there.
+  All five windows ran for 520 frames. Reran the packaged games
+  and compared recordings and coverage to the original builds.
+  See package.log, windows.log, outputs.log and bundle.json.
+  Packed 24 primary runs and 24 additional recordings after
+  verifying their hashes. See packed.json and race/packed/index.json.
+  Keep the reference archives in prefetch56/race and indexed57/race.
+  See storage.txt and duplicate-recordings.json for the read-only
+  storage check. Earlier evidence includes repeated data at paths
+  still referenced by verification scripts.
+
+  Card 1 kept the two automatically called rules, the 6000 frame
+  run, 2990 frame keyboard and reset run, resume and four controls.
+  Card 2 improved by 20418 active and 70467 idle pixels. All
+  1120 frames on each route now match independent RAM and video.
+  Cards 3 through 5 kept all prior outputs. Only 385 active and
+  455 idle pictures match for card 3. Both short routes match all
+  RAM and picture frames on 4 and 5. See canonical.json.
+  These checks do not prove completion, PCM or all bus timings.
+
+  Card 2 now runs the race instead of stopping at frame 1298.
+  Two clean builds of the extended route agree. The bundled 02
+  is the longer trace. See race/verified.json, race/transfers.json,
+  race/review.log and the earlier indexed57/race/drive-pixels.json.
+  Observed 12 guarded variants, 437 entries and 11751 RAM steps.
+  The recorded path uses 62904467 fallback and 7024438 hardware
+  visits. No automatic steering rule yet. The full replay returns
+  to the title after a win. RAM matches for 6000 frames, pictures
+  for 5791. The first selected bus difference is a one-cycle shift
+  at an OAM write. PCM still differs. A restart at dot 321 changes
+  eight pixels at the left edge of line 49 on frames 815 to 1010.
+  The 13 other picture differences occur near the bottom.
+  Three 2150 frame controls match all RAM frames. First picture
+  changes against drive are 1647 for coast, 1646 for player two,
+  1683 for steering. Check these against the reference again
+  after any RAM discovery or banked code change.
+
+  steering/verified.json covers a separate manual prototype on a
+  copy of 02. No changes to the generated base. Verified both
+  directions at 64 headings without a console. Matched 179 turns
+  on four routes. Both directions together chose left on the
+  observed route. Doubling the step changed RAM at 1680, then
+  pictures at 1681 on right and 1683 on left. Restored the
+  original code and reproduced the first recording and call log.
+  The adapter only covers two arithmetic sites and a wrap. It
+  still depends on timed input, flags, banking and other code.
+
+  Reconciled scan-b123f66 against disk and scan-db47ea9.
+  2343 distinct NES images, 291 other files, 507 known slots.
+  1506 compiled, 1480 booted, 1453 finished both short runs,
+  987 showed a visible response including menus. 837 rejected
+  at load, 26 boot failures, 27 later stops. All 87 diagnostics
+  agree, including 48 outside PRG. No complete gameplay proofs.
+  One response count changed from 321 to 322. Compared both
+  builds with independent recordings. Frame 242 now agrees on
+  all 2132 changed pixels across both inputs. See reload58/diff.
+  All 48 short checks kept identical output. All 41 long checks
+  kept maps and coverage. Only video-2 pictures changed, 5998
+  matching frames instead of 5996. All 47 changed pixels now
+  match. See video-2/match58/pixels.json and differences.jsonl
+  in scan-b123f66. Verified the promoted queue byte for byte.
