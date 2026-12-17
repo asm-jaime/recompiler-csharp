@@ -266,7 +266,12 @@ Keyboard input
   Use F1 through F8, letters, digits, arrows, Enter, Space and Esc in game.
   Pause pauses, F10 toggles sound, F12 quits. Physical gamepads remain active.
   Without --subor the computer keyboard maps to gamepads as before.
-  --input-log FILE records keyboard changes for --trace and --record.
+  With either layout, F11 requests a soft reset after the current frame.
+  --input-log FILE records keyboard changes and reset presses for --trace
+  and --record. A separate line such as 945=reset can share its frame with
+  a pad change. Held input continues. The following frame starts with the
+  reset reads and uses startup timing. Checkpoints include these presses.
+  Use LastFrameCycle for the actual frame boundary after resets.
   For example, use 1=00,00,- 180=00,00,F2 195=00,00,- to attach, press
   and release. Join simultaneous keys with +. A missing third field detaches.
   SuborKeys models nine base rows on bits 1 through 4 of the second port.

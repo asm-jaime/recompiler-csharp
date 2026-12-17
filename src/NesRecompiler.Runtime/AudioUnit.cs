@@ -33,6 +33,14 @@ internal sealed class AudioUnit
 
     public void BeginFrame() => sampleCount = 0;
 
+    public void SoftReset()
+    {
+        Write(0x4015, 0);
+        frameInterrupt = false;
+        sequence = 0;
+        Delta.SoftReset();
+    }
+
     public void Write(ushort address, byte value)
     {
         switch (address)

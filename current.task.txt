@@ -34,10 +34,9 @@ Scope and starting evidence
 
 Next work, in order
   1. See scan-5a72706 and routes44. For slots-1 use play44.
-     Implement soft reset. See routes44/synthetic/report.json and
-     routes44/reset/report.json. Start with the stack wrap test.
-     Verify RAM, timing, palette, audio, controller and mapper
-     state. Check pulse timing separately. See motion42/pulse/report.json.
+     Finish the reset45 replays and inventory. See the soft reset
+     timing checks below. Verify the $2006 palette display delay in
+     forced blanking. Check pulse timing separately. See motion42/pulse/report.json.
      Check patch-36 line 154 on frame 25 at $2001 cycle
      863022 and frames 143 and 284. Use address37/enable.py.
      Check the extra IRQ on frame 6 in bank40 and the case differing
@@ -2369,3 +2368,31 @@ Soft reset fixture, 2026-12-17
   that explicitly. Include a replay checkpoint taken on the
   reset input frame. Keep ordinary power-on and input scripts
   unchanged.
+
+Soft reset timing, 2026-12-17
+  Added F11 and frame=reset. See reset45/red.log, red-all.log,
+  red-facts.log, red-phase.log and focused.log. Nine focused
+  tests cover the stack wrap, retained CPU and RAM state, controller,
+  pending interrupts, a cut between writes, checkpoints, banked
+  vector, discovery, generated facts and repeated reset timing.
+  A reset clips the interrupted instruction on the input frame.
+  The next frame starts with seven reads. It uses startup timing.
+  The mapper retains its bank. Verify specific boards independently.
+
+  Compared the short diagnostic programs in reset45/dots.sh and
+  ink.sh against NesHawk 2.11. See repeat/run.log for presses every
+  third frame. At frames 1, 4, 7 and 10 the cumulative CPU cycle
+  counts were 27392, 125712, 224033 and 322353. At frames 2, 5,
+  8 and 11 the first palette data transition appeared at x positions
+  17, 16, 15 and 17. Carry the fractional dot phase across resets.
+  The separate palette address transition after the second $2006
+  write was three dots later than generated, even on cold boot.
+  Check that delay separately from $2007 writes and active rendering.
+
+  See reset45/pre-report.json. Before carrying the phase, two
+  pictures differed per route on frames 6 and 13 after reset.
+  After the fix the preliminary generated runs matched every RAM
+  and picture frame at 1124 and 2629 frames. See phase-report.json.
+  PCM still differs from frame 164, and the first $2004 DMA write
+  differs by one cycle. Both differences precede the button press.
+  Full suite passed 617 tests with zero skipped. See reset45/tests.log.

@@ -263,14 +263,14 @@ public sealed partial class ExecutionMap
     }
 
     public void Run(IRecompiledProgram program, int frames, Dictionary<int, byte> buttons, Dictionary<int, byte>? second = null,
-        int? probeFrame = null, IReadOnlyDictionary<int, SuborKeys>? keyboard = null)
+        int? probeFrame = null, IReadOnlyDictionary<int, SuborKeys>? keyboard = null, IReadOnlySet<int>? resets = null)
     {
         ProbeStart = probeFrame ?? Math.Max(1, frames - 59);
         if (ProbeStart < 1 || ProbeStart > frames)
         {
             throw new ArgumentOutOfRangeException(nameof(probeFrame));
         }
-        TraceFrames(program, frames, buttons, second, keyboard);
+        TraceFrames(program, frames, buttons, second, keyboard, resets);
         foreach (var storage in Actors.Find(this))
         {
             ActorTables.Add(storage);
@@ -281,7 +281,13 @@ public sealed partial class ExecutionMap
                 replay.PlayerOne = pads.First;
                 replay.PlayerTwo = pads.Second;
                 replay.Keys = pads.Keys;
+                replay.ResetPressed = resetFrames.Contains(replay.Frame + 1);
+                var reset = replay.ResetPressed;
                 replay.RunFrame(movement);
+                if (reset)
+                {
+                    movement = new MovementReplay(storage, program, replay, Sites);
+                }
             }
         }
         if (ReadController && frames >= 2)
@@ -291,8 +297,12 @@ public sealed partial class ExecutionMap
     }
 
     private void TraceFrames(IRecompiledProgram program, int frames, IReadOnlyDictionary<int, byte> buttons,
-        IReadOnlyDictionary<int, byte>? second, IReadOnlyDictionary<int, SuborKeys>? keyboard)
+        IReadOnlyDictionary<int, byte>? second, IReadOnlyDictionary<int, SuborKeys>? keyboard, IReadOnlySet<int>? resets)
     {
+        if (resets != null)
+        {
+            resetFrames.UnionWith(resets);
+        }
         var observer = new Observer(this, program);
         var interval = Math.Max(1, frames / 12);
         for (frame = 1; frame <= frames; frame++)
@@ -303,6 +313,7 @@ public sealed partial class ExecutionMap
                 console.PlayerTwo = second?.GetValueOrDefault(frame) ?? 0;
                 console.Keys = keyboard?.GetValueOrDefault(frame) ?? default;
             }
+            console.ResetPressed = resetFrames.Contains(frame);
             Script.Add((console.PlayerOne, console.PlayerTwo, console.Keys));
             if (frame == frames || frame == 60 || frame % interval == 0)
             {
@@ -310,6 +321,19 @@ public sealed partial class ExecutionMap
             }
             FrameSites.Add(new HashSet<Instruction>(ReferenceEqualityComparer.Instance));
             console.RunFrame(observer);
+            if (resetFrames.Contains(frame))
+            {
+                current = null;
+                site = null;
+                active = null;
+                loaded = null;
+                copySource = null;
+                operandRead = false;
+                dmaRemaining = 0;
+                dmaSource = null;
+                Actors.Interrupt();
+                observer = new Observer(this, program);
+            }
             if (scene is not null)
             {
                 console.Pixels.CopyTo(scene.Colors, 0);

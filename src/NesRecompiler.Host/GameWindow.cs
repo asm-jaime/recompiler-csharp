@@ -23,8 +23,9 @@ internal sealed partial class GameWindow : IDisposable
         }
     }
 
-    private const string Title = "Dendy  |  Enter Start   M Select   Arrows Move   Z A   X B   Space Pause   F10 Sound   Esc Quit";
+    private const string Title = "Dendy  |  Enter Start   M Select   Arrows Move   Z A   X B   Space Pause   F10 Sound   F11 Reset   Esc Quit";
     private const int MuteScanCode = 67;
+    private const int ResetScanCode = 68;
     private const int KeypadEnterScanCode = 88;
     private readonly HashSet<int> pressedThisFrame = [];
     private readonly uint[] palette = new DisplayPalette().Colors;
@@ -40,7 +41,7 @@ internal sealed partial class GameWindow : IDisposable
         var subor = console.Keys != default;
         var title = subor switch
         {
-            true => "Dendy  |  Subor keyboard   Pause to pause   F10 Sound   F12 Quit",
+            true => "Dendy  |  Subor keyboard   Pause to pause   F10 Sound   F11 Reset   F12 Quit",
             false => Title
         };
         var quitKey = subor switch { true => 69, false => 41 };
@@ -140,6 +141,7 @@ internal sealed partial class GameWindow : IDisposable
             }
             console.PlayerOne |= ReadController(controllers[0]);
             console.PlayerTwo |= ReadController(controllers[1]);
+            console.ResetPressed = pressedThisFrame.Contains(ResetScanCode);
             log?.Capture(console);
             console.RunFrame(program);
             if (!muted && device != 0)

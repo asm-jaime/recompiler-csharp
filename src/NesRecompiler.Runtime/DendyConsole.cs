@@ -23,6 +23,11 @@ public sealed partial class DendyConsole : IConsoleBus
     private byte openBus;
     private byte? dmaPage;
     private long nextFrame = FirstFrameCycles;
+    private int startupFrame;
+    private int resetDotPhase;
+    private long resetBoundary = -1;
+    private bool resetPending;
+    private sealed class ResetBoundaryReached : Exception;
 
     public static DendyConsole PowerOn(NromCartridge cartridge)
     {
@@ -48,6 +53,8 @@ public sealed partial class DendyConsole : IConsoleBus
     internal ReadOnlySpan<byte> WorkRam => memory.WorkRam;
     public long Cycles { get; private set; } = 7;
     public int Frame { get; private set; }
+    public long LastFrameCycle { get; private set; }
+    public bool ResetPressed { get; set; }
     public byte PlayerOne { get; set; }
     public byte PlayerTwo { get; set; }
     public byte[] ProgramRam { get; }
@@ -220,15 +227,20 @@ public sealed partial class DendyConsole : IConsoleBus
 
     private void Clock(byte? maskWrite = null)
     {
+        if (Cycles == resetBoundary)
+        {
+            throw new ResetBoundaryReached();
+        }
         Cycles++;
         audio.Clock();
         picture.ClockLatch();
-        if (Frame > 0)
+        if (Frame != startupFrame)
         {
             picture.Clock(maskWrite);
         }
         if (Cycles == nextFrame)
         {
+            LastFrameCycle = Cycles;
             Frame++;
             nextFrame += CyclesPerFrame;
         }
@@ -240,7 +252,28 @@ public sealed partial class DendyConsole : IConsoleBus
     {
         var start = Frame;
         audio.BeginFrame();
+        if (resetPending)
+        {
+            resetPending = false;
+            startupFrame = Frame;
+            nextFrame = Cycles + FirstFrameCycles;
+            dmaPage = null;
+            resetDotPhase--;
+            if (resetDotPhase == -2)
+            {
+                resetDotPhase += 3;
+                nextFrame++;
+            }
+            picture.SoftReset(resetDotPhase);
+            audio.SoftReset();
+            Cpu.SoftReset();
+        }
         StartFrame();
+        if (ResetPressed)
+        {
+            resetBoundary = nextFrame;
+            ResetPressed = false;
+        }
         Cpu.FrameProgram = program;
         Cpu.RunningFrame = start;
         try
@@ -257,8 +290,13 @@ public sealed partial class DendyConsole : IConsoleBus
                 }
             }
         }
+        catch (ResetBoundaryReached)
+        {
+        }
         finally
         {
+            resetPending = Cycles == resetBoundary;
+            resetBoundary = -1;
             Cpu.FrameProgram = null;
         }
     }

@@ -145,6 +145,7 @@ public sealed class GameHost(string? instructionMap = null)
         byte second = 0;
         void SetButtons(int number)
         {
+            console.ResetPressed = replay.Input.Resets.Contains(number);
             if (replay.Input.Changes.TryGetValue(number, out var buttons))
             {
                 held = buttons;
@@ -170,10 +171,9 @@ public sealed class GameHost(string? instructionMap = null)
         using var events = File.CreateText(Path.Combine(directory, "events.log"));
         using var states = File.CreateText(Path.Combine(directory, "frames.log"));
         var work = new byte[2048];
-        var boundary = DendyConsole.FirstFrameCycles + (long)replay.ResumeFrame * DendyConsole.CyclesPerFrame;
         console.Cpu.BusAccessed += access =>
         {
-            if (console.Cycles == boundary)
+            if (console.Cycles == console.LastFrameCycle)
             {
                 for (ushort index = 0; index < work.Length; index++)
                 {
@@ -181,7 +181,6 @@ public sealed class GameHost(string? instructionMap = null)
                 }
                 memory.Write(work);
                 replay.DumpAtBoundary();
-                boundary += DendyConsole.CyclesPerFrame;
             }
             var address = access.Address;
             if ((address >= 0x2000 && address <= 0x4017 &&

@@ -248,6 +248,27 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
         return true;
     }
 
+    internal void SoftReset()
+    {
+        nmiPending = false;
+        irqPending = false;
+        ramCallCycle = -1;
+        ReadBus(ProgramCounter);
+        ReadBus(ProgramCounter);
+        for (var index = 0; index < 3; index++)
+        {
+            ReadBus((ushort)(0x100 | State.StackPointer));
+            State = State with { StackPointer = unchecked((byte)(State.StackPointer - 1)) };
+        }
+        var low = ReadBus(0xFFFC);
+        var high = ReadBus(0xFFFD);
+        State = State with
+        {
+            ProgramCounter = (ushort)(low | (high << 8)),
+            Status = (byte)(State.Status | InterruptDisable)
+        };
+    }
+
     private void EnterInterrupt(ushort vector)
     {
         Read(ProgramCounter);

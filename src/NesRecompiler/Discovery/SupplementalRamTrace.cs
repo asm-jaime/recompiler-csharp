@@ -7,7 +7,8 @@ public sealed partial class ExecutionMap
     internal List<Dictionary<(CopiedRoutine Routine, ushort Pc), long>> RamTraces { get; } = [];
 
     public void RunRamTrace(IRecompiledProgram program, int frames, IReadOnlyDictionary<int, byte> buttons,
-        IReadOnlyDictionary<int, byte>? second = null, IReadOnlyDictionary<int, SuborKeys>? keyboard = null)
+        IReadOnlyDictionary<int, byte>? second = null, IReadOnlyDictionary<int, SuborKeys>? keyboard = null,
+        IReadOnlySet<int>? resets = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frames);
         if (program is not ICopiedCodeTrace trace)
@@ -24,6 +25,7 @@ public sealed partial class ExecutionMap
                 replay.PlayerTwo = second?.GetValueOrDefault(number) ?? 0;
                 replay.Keys = keyboard?.GetValueOrDefault(number) ?? default;
             }
+            replay.ResetPressed = resets?.Contains(number) == true;
             replay.RunFrame(observer);
         }
         RamTraces.Add(observer.Visits);

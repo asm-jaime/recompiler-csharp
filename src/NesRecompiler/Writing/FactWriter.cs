@@ -20,15 +20,7 @@ internal sealed partial class GameGuide
 
     private void WriteFacts(Dictionary<string, string> files)
     {
-        var changes = new List<string>();
-        for (var index = 0; index < map.Script.Count; index++)
-        {
-            var pads = map.Script[index];
-            if (index == 0 || pads != map.Script[index - 1])
-            {
-                changes.Add($"\"{index + 1}={pads.First:X2},{pads.Second:X2}{pads.Keys.InputSuffix}\"");
-            }
-        }
+        var changes = map.ReplayLines().Select(line => $"\"{line}\"");
         var statements = new List<string>();
         foreach (var mask in masks)
         {

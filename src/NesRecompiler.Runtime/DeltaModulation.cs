@@ -27,6 +27,14 @@ internal sealed class DeltaModulation
     public bool Active => remaining != 0;
     public bool Ready => finishingFetch || (Active && !buffer.HasValue && cycle >= request);
 
+    public void SoftReset()
+    {
+        remaining = 0;
+        buffer = null;
+        finishingFetch = cancelledHalt = Interrupt = false;
+        silent = true;
+    }
+
     public bool TakeCancelledHalt()
     {
         var pending = cancelledHalt;

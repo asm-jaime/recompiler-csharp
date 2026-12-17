@@ -65,6 +65,22 @@ internal sealed partial class PictureUnit
         initial.CopyTo(palette);
     }
 
+    public void SoftReset(int phase)
+    {
+        line = 291;
+        dot = phase;
+        if (dot < 0)
+        {
+            line--;
+            dot += 341;
+        }
+        control = mask = layerMask = status = latch = buffer = 0;
+        temporary = fineX = 0;
+        second = nmiSignal = nmiPending = false;
+        spriteCount = 0;
+        spritesVisible = false;
+    }
+
     public bool TakeNmi()
     {
         UpdateNmi();

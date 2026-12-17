@@ -51,7 +51,7 @@ public sealed partial class ExecutionMap
 
     private void ObserveBus(BusAccess access)
     {
-        if (console.Cycles == DendyConsole.FirstFrameCycles + (long)Snapshots.Count * DendyConsole.CyclesPerFrame)
+        if (console.Cycles == console.LastFrameCycle)
         {
             var snapshot = new byte[2048];
             for (ushort index = 0; index < snapshot.Length; index++)

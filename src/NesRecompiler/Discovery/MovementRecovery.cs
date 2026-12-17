@@ -8,11 +8,12 @@ public sealed partial class ExecutionMap
     internal List<MovementRoutine[]> MovementTraces { get; } = [];
 
     public void RunMovementTrace(IRecompiledProgram program, int frames, IReadOnlyDictionary<int, byte> buttons,
-        IReadOnlyDictionary<int, byte>? second = null, IReadOnlyDictionary<int, SuborKeys>? keyboard = null)
+        IReadOnlyDictionary<int, byte>? second = null, IReadOnlyDictionary<int, SuborKeys>? keyboard = null,
+        IReadOnlySet<int>? resets = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frames);
         var replay = new ExecutionMap(cartridge, candidates.Values.SelectMany(group => group).ToArray());
-        replay.TraceFrames(program, frames, buttons, second, keyboard);
+        replay.TraceFrames(program, frames, buttons, second, keyboard, resets);
         MovementTraces.Add(new MovementRecovery().Discover(replay).ToArray());
     }
 }

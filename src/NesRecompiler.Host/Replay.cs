@@ -6,6 +6,7 @@ public sealed record Replay(int Frames, Dictionary<int, byte> Changes)
 {
     public Dictionary<int, SuborKeys> Keyboard { get; } = [];
     public Dictionary<int, byte> Second { get; } = [];
+    public HashSet<int> Resets { get; } = [];
 
     public static Replay Parse(string count, IEnumerable<string> changes)
     {
@@ -43,6 +44,14 @@ public sealed record Replay(int Frames, Dictionary<int, byte> Changes)
         {
             throw new FormatException($"Invalid input change {item}");
         }
+        if (pair[1] == "reset")
+        {
+            if (!Resets.Add(frame))
+            {
+                throw new FormatException($"Duplicate reset at frame {frame}.");
+            }
+            return;
+        }
         var pads = pair[1].Split(',');
         if (pads.Length > 3 || !Changes.TryAdd(frame, Convert.ToByte(pads[0], 16)))
         {
@@ -62,6 +71,10 @@ public sealed class InputLog(TextWriter output)
 
     public void Capture(DendyConsole console)
     {
+        if (console.ResetPressed)
+        {
+            output.WriteLine($"{console.Frame + 1}=reset");
+        }
         var pads = (console.PlayerOne, console.PlayerTwo, console.Keys);
         if (previous != pads)
         {

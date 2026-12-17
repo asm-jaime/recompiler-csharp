@@ -61,7 +61,7 @@ public sealed class FactRun : IRecompiledProgram
             reads.Add((offset, address));
             dataRead = false;
         }
-        if (console.Cycles == DendyConsole.FirstFrameCycles + (long)frames.Count * DendyConsole.CyclesPerFrame)
+        if (console.Cycles == console.LastFrameCycle)
         {
             var snapshot = new byte[2048];
             for (ushort index = 0; index < snapshot.Length; index++)
@@ -93,6 +93,7 @@ public sealed class FactRun : IRecompiledProgram
             {
                 first |= button;
             }
+            console.ResetPressed = replay.Resets.Contains(frame);
             Advance(first, second);
         }
     }
@@ -101,6 +102,7 @@ public sealed class FactRun : IRecompiledProgram
     {
         console.PlayerOne = first;
         console.PlayerTwo = second;
+        dataRead = false;
         sites.Add([]);
         console.RunFrame(this);
     }

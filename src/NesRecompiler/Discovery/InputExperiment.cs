@@ -12,6 +12,24 @@ public sealed partial class ExecutionMap
     public List<InputResponse> Responses { get; } = [];
     public List<string> IncompleteProbes { get; } = [];
 
+    private readonly HashSet<int> resetFrames = [];
+
+    internal IEnumerable<string> ReplayLines()
+    {
+        for (var index = 0; index < Script.Count; index++)
+        {
+            var pads = Script[index];
+            if (index == 0 || pads != Script[index - 1])
+            {
+                yield return $"{index + 1}={pads.First:X2},{pads.Second:X2}{pads.Keys.InputSuffix}";
+            }
+            if (resetFrames.Contains(index + 1))
+            {
+                yield return $"{index + 1}=reset";
+            }
+        }
+    }
+
     private void Experiment(IRecompiledProgram program)
     {
         var coordinates = Sprites.Where(sprite => sprite.Component is "X" or "Y" && sprite.Buffer.HasValue)
@@ -34,6 +52,7 @@ public sealed partial class ExecutionMap
                     probe.PlayerOne = pads.First;
                     probe.PlayerTwo = pads.Second;
                     probe.Keys = pads.Keys;
+                    probe.ResetPressed = resetFrames.Contains(probe.Frame + 1);
                     if (probe.Frame + 1 >= ProbeStart)
                     {
                         probe.PlayerOne |= mask;
@@ -86,7 +105,7 @@ public sealed partial class ExecutionMap
             {
                 Writes[access.Address & 0x7FF]++;
             }
-            if (probe.Cycles != DendyConsole.FirstFrameCycles + (long)index * DendyConsole.CyclesPerFrame)
+            if (probe.Cycles != probe.LastFrameCycle)
             {
                 return;
             }

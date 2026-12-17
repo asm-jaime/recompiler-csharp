@@ -84,10 +84,12 @@ internal sealed class ReplayDebug : IRecompiledProgram
             }
             var saved = Replay.Parse(lines[1], lines.Skip(2));
             ResumeFrame = saved.Frames;
-            if (ResumeFrame >= Input.Frames || Input.Changes.Keys.Any(key => key <= ResumeFrame))
+            if (ResumeFrame >= Input.Frames || Input.Changes.Keys.Any(key => key <= ResumeFrame) ||
+                Input.Resets.Any(key => key <= ResumeFrame))
             {
                 throw new FormatException("Use absolute frame numbers after the saved frame.");
             }
+            Input.Resets.UnionWith(saved.Resets);
             foreach (var (key, buttons) in saved.Changes)
             {
                 Input.Changes.Add(key, buttons);
@@ -243,6 +245,13 @@ internal sealed class ReplayDebug : IRecompiledProgram
             using var output = File.CreateText(savePath!);
             output.WriteLine($"Dendy/1 {console.ImageSha256}");
             output.WriteLine(frame);
+            foreach (var reset in Input.Resets.Order())
+            {
+                if (reset <= frame)
+                {
+                    output.WriteLine($"{reset}=reset");
+                }
+            }
             foreach (var (key, value) in Input.Changes.OrderBy(change => change.Key))
             {
                 if (key <= frame)

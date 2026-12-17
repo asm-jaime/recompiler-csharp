@@ -110,16 +110,16 @@ try
     {
         Console.WriteLine($"Tracing generated C# for {replay.Frames} Dendy frames");
         var program = new TraceCompiler().Compile(cartridge, compilation.Instructions);
-        map.Run(program, replay.Frames, replay.Changes, replay.Second, probeFrame, replay.Keyboard);
+        map.Run(program, replay.Frames, replay.Changes, replay.Second, probeFrame, replay.Keyboard, replay.Resets);
         foreach (var additional in ramTraces)
         {
             Console.WriteLine($"Tracing RAM copies for {additional.Frames} Dendy frames");
-            map.RunRamTrace(program, additional.Frames, additional.Changes, additional.Second, additional.Keyboard);
+            map.RunRamTrace(program, additional.Frames, additional.Changes, additional.Second, additional.Keyboard, additional.Resets);
         }
         foreach (var additional in movementTraces)
         {
             Console.WriteLine($"Tracing movement for {additional.Frames} Dendy frames");
-            map.RunMovementTrace(program, additional.Frames, additional.Changes, additional.Second, additional.Keyboard);
+            map.RunMovementTrace(program, additional.Frames, additional.Changes, additional.Second, additional.Keyboard, additional.Resets);
         }
         foreach (var failure in map.IncompleteProbes)
         {
@@ -229,6 +229,8 @@ try
           --record rest 200 --load-state checkpoint.txt 140=80 150=00
         Substitute your image, final frame and addresses. Input lines are frame=P1 or
         frame=P1,P2 in hex button masks. Pass --input pads.txt to --trace FRAMES too.
+        Press F11 for a soft reset. A separate frame=reset line resets after that
+        frame and keeps the current input. It can share a frame with a pad change.
         For a Subor keyboard use frame=P1,P2,F2+C for simultaneous keys or
         frame=P1,P2,- to release all keys. Omitting the third field disconnects it.
         --play --subor redirects the keyboard to the base nine rows, including F1-F8.
