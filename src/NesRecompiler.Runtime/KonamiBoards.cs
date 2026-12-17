@@ -98,14 +98,33 @@ internal sealed class Vrc2And4 : BankedMapper
             (21, 2) => VrcVariant.Vrc4c,
             (21, _) => VrcVariant.Vrc4a,
             (22, _) => VrcVariant.Vrc2a,
-            (23, 2) => VrcVariant.Vrc4e,
+            (23, 2) or (520, _) => VrcVariant.Vrc4e,
             (23, _) => VrcVariant.Vrc2b,
             (25, 2) => VrcVariant.Vrc4d,
             (25, 3) => VrcVariant.Vrc2c,
             _ => VrcVariant.Vrc4b
         };
-        heuristics = cartridge.Submapper == 0 && cartridge.MapperNumber != 22;
+        heuristics = cartridge.Submapper == 0 && cartridge.MapperNumber is not (22 or 520);
         Update();
+    }
+
+    private int activeCharacter;
+
+    public override int ProgramOffset(ushort address)
+    {
+        var offset = base.ProgramOffset(address);
+        if (Cartridge.MapperNumber == 520)
+        {
+            var outer = (lowCharacters[activeCharacter] & 8) << 15;
+            return (outer | (offset & 0x3FFFF)) % Cartridge.ProgramRom.Length;
+        }
+        return offset;
+    }
+
+    public override int CharacterOffset(int address)
+    {
+        activeCharacter = (address >> 10) & 7;
+        return base.CharacterOffset(address);
     }
 
     private bool IsVrc4 => variant >= VrcVariant.Vrc4a;

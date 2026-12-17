@@ -30,6 +30,17 @@ internal abstract class BankedMapper : CartridgeMapper
     }
 
     protected Mirroring Mirroring { get; set; } = Mirroring.Header;
+    protected void SetMirroring(int value)
+    {
+        Mirroring = (value & 3) switch
+        {
+            0 => Mirroring.Vertical,
+            1 => Mirroring.Horizontal,
+            2 => Mirroring.ScreenLow,
+            _ => Mirroring.ScreenHigh
+        };
+    }
+
     protected int ProgramBankCount8 => programCount;
     protected int CharacterBankCount1 => characterCount;
 

@@ -13,6 +13,28 @@ internal sealed class JyCompany : QuadrantMapper
     private int characterMode;
     private bool blockMode;
     private int block;
+    private int group;
+
+    public override int ProgramOffset(ushort address)
+    {
+        var offset = base.ProgramOffset(address);
+        if (Cartridge.MapperNumber == 281)
+        {
+            return ((group << 18) | (offset & 0x3FFFF)) % Cartridge.ProgramRom.Length;
+        }
+        return offset;
+    }
+
+    public override int CharacterOffset(int address)
+    {
+        var offset = base.CharacterOffset(address);
+        if (Cartridge.MapperNumber == 281)
+        {
+            return ((group << 18) | (offset & 0x3FFFF)) % (CharacterBankCount1 * 1024);
+        }
+        return offset;
+    }
+
     private bool mirrorCharacters;
     private int mirroring;
     private bool advancedNames;
@@ -35,6 +57,7 @@ internal sealed class JyCompany : QuadrantMapper
     public override bool RamEnabled => false;
     public override int? LowProgramBank => programAtLow switch
     {
+        true when Cartridge.MapperNumber == 281 => ((group << 5) | (lowBank & 31)) % ProgramBankCount8,
         true => lowBank % ProgramBankCount8,
         false => null
     };
@@ -128,6 +151,9 @@ internal sealed class JyCompany : QuadrantMapper
                 break;
             case 0xD001:
                 mirroring = value & 3;
+                break;
+            case 0xD003 when Cartridge.MapperNumber == 281:
+                group = value & 3;
                 break;
             case 0xD003:
                 mirrorCharacters = (value & 0x80) != 0;

@@ -12,16 +12,20 @@ internal sealed class NromBus(NromCartridge cartridge) : ICpuBus
     public string ImageSha256 => cartridge.ImageSha256;
     public bool IrqAsserted => false;
     public bool IsProgramRom(ushort address) => address >= 0x8000 && Mapper?.MapsProgram(address) != false ||
-        (address >= 0x6000 && Mapper?.LowProgramBank is not null);
+        (address is >= 0x4020 and < 0x8000 && Mapper?.LowProgramOffset(address) is not null);
     public int ProgramOffset(ushort address) => address switch
     {
-        >= 0x6000 and < 0x8000 when Mapper?.LowProgramBank is int bank => (bank << 13) | (address & 0x1FFF),
+        >= 0x4020 and < 0x8000 when Mapper?.LowProgramOffset(address) is int offset => offset,
         >= 0x8000 when Mapper is not null => Mapper.ProgramOffset(address),
         _ => cartridge.ProgramOffset(address)
     };
     public byte Read(ushort address)
     {
         cycles++;
+        if (address >= 0x8000)
+        {
+            Mapper?.BeforeProgramRead(address);
+        }
         var value = Peek(address);
         if (address >= 0x8000)
         {

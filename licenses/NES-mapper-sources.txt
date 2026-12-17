@@ -38,7 +38,48 @@ Mesen2 by Sour and contributors
       and Unlicensed/Mapper234.h. Selection and entry discovery use the
       program in the supplied cartridge.
 
+    AdditionalDiscreteBoards.cs and TxcBoards.cs use Nintendo/CpRom.h,
+      Nintendo/UnRom_180.h, Jaleco/JalecoJf16.h, Jaleco/JalecoJf17_19.h,
+      Irem/IremLrog017.h, Sunsoft/Sunsoft89.h, Bandai/OekaKids.h,
+      Bandai/BandaiKaraoke.h, Kaiser/Kaiser7022.h, Kaiser/Kaiser7058.h,
+      Ntdec/NtdecTc112.h and the following files under Unlicensed/
+      UnlPci556.h, Mapper107.h, Bb.h, ColorDreams.h, Subor166.h,
+      Racermate.h, Mapper170.h, Henggedianzi177.h and MagicKidGooGoo.h.
+      TXC and Sachen wiring follows Txc/TxcChip.h, Txc22000.h,
+      Txc22211A.h, Txc22211B.h, Txc22211C.h and Sachen/Sachen_143.h,
+      Sachen_147.h, Sachen_148.h and Sachen_149.h.
+    AdditionalLatchBoards.cs and reset support in LatchBoards.cs use
+      Unlicensed/Mapper60.h, Mapper213.h, Mapper214.h, Mapper226.h,
+      Mapper229.h, Mapper230.h, Mapper233.h, Mapper244.h, Mapper246.h
+      and Waixing/Mapper242.h.
+    AdditionalIrqBoards.cs, Mmc1.cs and CounterBoards.cs use
+      Unlicensed/Mapper42.h, Mapper43.h and Mapper117.h, Sunsoft/Sunsoft3.h,
+      JyCompany/Mapper91.h, Nintendo/MMC1.h, MMC1_105.h and MMC1_155.h,
+      Kaiser/Kaiser202.h, Waixing/Mapper253.h and Tengen/Rambo1_158.h.
+      Mapper 157 uses the Bandai FCG banking from Bandai/BandaiFcg.h.
+    AdditionalMmc3Boards.cs, ExtendedMmc3Boards.cs and Mmc3Variants.cs
+      use Txc/MMC3_189.h and Mmc3Variants/MMC3_12.h, MMC3_14.h,
+      MMC3_114.h, MMC3_121.h, MMC3_123.h, MMC3_126.h, MMC3_134.h,
+      MMC3_182.h, MMC3_197.h, MMC3_198.h, MMC3_199.h, MMC3_208.h,
+      MMC3_217.h, MMC3_219.h, MMC3_245.h, MMC3_249.h, MMC3_250.h,
+      MMC3_ChrRam.h, MMC3_Kof97.h and MMC3_Coolboy.h. Mixed character
+      memory ranges follow Core/NES/MapperFactory.cpp.
+
 NESdev Wiki
+  https://www.nesdev.org/wiki/INES_Mapper_108
+  Wiring for submappers 1 to 4. Other INES_Mapper_ pages used here
+    169, 248, 251 for legacy board aliases
+    197 and 208 for submapper wiring and the $5800 protection window
+    210 for Namco 175 and 340
+    242 for multicart banking, write protection and the extra chip
+  https://www.nesdev.org/wiki/NES_2.0_Mapper_281
+  J.Y. Company 256 KiB groups. Other NES_2.0_Mapper_ pages used here
+    268 for the alternate register window
+    291 and 432 for outer registers
+    338 for SA005-A
+    512 for independent video RAM
+    520 for VRC4e with program selection from character pins
+    558 for YC-03-09 register bit order and power-on bank
   https://www.nesdev.org/wiki/INES_Mapper_234
   Mapper 234 register read effects, bus conflicts, 32 and 64 KiB groups
   and the $FFE8-$FFF7 inner bank range.
@@ -49,6 +90,16 @@ BizHawk NesHawk by the BizHawk team
   License: MIT for the C# work of the BizHawk team
   BandaiBoards.cs uses the mapper 16 save RAM detection from
   BANDAI-FCG-1.cs at fc90c78bc63a41b6af394e32d019d0e15d04c4d3.
+
+  AdditionalDiscreteBoards.cs uses Mapper186.cs from the same revision
+  for the Study Box BIOS registers and expansion RAM.
+
+FCEUX by the FCEUX contributors
+  https://github.com/TASEmulators/fceux/tree/906dc84312dff734d602ea54d588a93bd388a7f0/src/boards
+  License: GNU General Public License v2.0 or later
+  OneBus.cs uses onebus.cpp, Copyright (C) 2007-2010 CaH4e3.
+  ExpansionControllers.cs uses 3d-block.cpp, Copyright (C) 2007 CaH4e3.
+  AdditionalLatchBoards.cs uses ks7057.cpp, Copyright (C) 2011 CaH4e3.
 
 Because code derived from Mesen2 is included, these files are distributed
 under the terms of the GNU General Public License v3.0.

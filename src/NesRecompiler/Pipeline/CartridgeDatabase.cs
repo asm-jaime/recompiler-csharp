@@ -87,7 +87,7 @@ public sealed class CartridgeDatabase
         var mapper = (int?)pcb.Attribute("mapper") ?? -1;
         var submapper = (int?)pcb.Attribute("submapper") ?? 0;
         var console = (int?)game.Element("console")?.Attribute("type") ?? 0;
-        if (console != 0)
+        if (console != 0 && !(mapper == 256 && console is 6 or 7))
         {
             throw new NotSupportedException($"Database identifies console type {console} on mapper {mapper}.{submapper}.");
         }

@@ -257,6 +257,42 @@ Step 6, headers and boards
     99 rejected. No standalone results inferred from a loader check.
     Root dotnet test passed all 848 tests, none skipped.
 
+  Remaining collection boards and variants
+    Added 87 board numbers, including legacy aliases, for 218 in the
+    runtime switch. Includes MMC2, MMC1A, MMC1 timer, mixed ROM/RAM
+    MMC3 variants, TXC, Sachen, Namco 175/340, Datach banking, Kaiser,
+    VRC4e with outer selection, J.Y. groups and OneBus registers.
+    See licenses/NES-mapper-sources.txt for per-file sources.
+    Added soft reset selection on 60, 230 and 233, two KiB PRG
+    windows, mapper-specific reset vector reads and CHR RAM sizes.
+    MMC3 can load 512 KiB of CHR. Mapper 235 can use a high PRG
+    count. NES 2.0 console types 6 and 7 require mapper 256.
+    The 98 new mapper, header and reset tests failed first. After
+    porting, two further tests exposed execution outside PRG at
+    $5002 and $5800. Generated code can now fetch from the work RAM
+    mirror on 198 and the protection registers on 208.0. All 100
+    new tests passed. Root dotnet test passed all 959 tests, none skipped.
+
+    inventory-more.jsonl measured every original again. 2263 loaded
+    directly, 14 split directly, and 54 more loaded with verified
+    metadata. The database also identified two additional collections
+    that already loaded as single inputs. Combined 2331/2343 accepted,
+    167 of the original 179 rejections recovered. These totals include
+    unsplit parents. No build or picture credit for those.
+    Remaining 12 failures at this checkpoint
+      Eight declared sections short, including three mapper 15
+      images and one each on 3, 52, 203, 225 and 228.
+      One 16 KiB headerless file without an exact database match.
+      Three unusual size combinations on mappers 0, 1 and 4.
+    No remaining rejection identified solely by a missing mapper.
+    Database console type 5 still rejected on four 241 images that
+    can load from their own headers. The software only models the
+    standard NES subset of VT hardware and approximates mapper 355's
+    missing coprocessor with an interrupt pulse. External peripherals,
+    barcode reader, microphone, serial EEPROM and expansion audio
+    remain unverified or absent. The database does not guarantee
+    every wiring variant. Board support does not imply a split.
+
 Step 7, automatic splitting and standalone builds
   Preliminary RAM trial on edc9e92, before the multicart correction
     47 inputs loaded, 47 generated, 47 Release builds, 45 runs completed
@@ -321,6 +357,14 @@ Step 7, automatic splitting and standalone builds
     initial RAM and bank selection restored. One reset game stays
     blank through 900 frames. No game-specific fixes applied.
     Root dotnet test passed all 859 tests, none skipped.
+
+  Single-game checks in progress
+    single-initial-standalone checked 92 inputs with the frozen
+    fixed-init-cli. All 92 loaded, generated, built in Release and
+    ran 120 frames. 88 showed pictures by 120 and 91 by 480. No
+    further pictures through 900. With the 177 extracted projects,
+    269 built and ran, 261 pictures by 120 and 265 by 900. The
+    remaining classification and standalone passes are pending.
 
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.

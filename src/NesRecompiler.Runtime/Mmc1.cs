@@ -4,11 +4,26 @@ internal sealed class Mmc1(NromCartridge cartridge) : CartridgeMapper(cartridge)
 {
     private int shift = 0x10;
     private int control = 0x0C;
-    private int lower;
+    private int lower = cartridge.MapperNumber switch
+    {
+        105 => 16,
+        _ => 0
+    };
+    private int timer;
+    private int initialization;
     private int upper;
     private int program;
     private long lastWrite = -2;
     private bool highPage;
+    public override bool Interrupt => timer == 0x20000000;
+
+    public override void ClockCpu()
+    {
+        if (Cartridge.MapperNumber == 105 && (lower & 16) == 0 && !Interrupt)
+        {
+            timer++;
+        }
+    }
 
     private int Pins => (control & 16) switch
     {
@@ -30,8 +45,8 @@ internal sealed class Mmc1(NromCartridge cartridge) : CartridgeMapper(cartridge)
     internal bool StableRam => (control & 16) == 0 ||
         (Enabled(lower) == Enabled(upper) && Bank(lower) == Bank(upper));
 
-    private bool Enabled(int pins) => (program & 16) == 0 &&
-        (!Cartridge.CharacterRom.IsEmpty || Cartridge.ProgramRom.Length > 262144 ||
+    private bool Enabled(int pins) => Cartridge.MapperNumber == 155 || (program & 16) == 0 &&
+        (Cartridge.MapperNumber == 105 || !Cartridge.CharacterRom.IsEmpty || Cartridge.ProgramRom.Length > 262144 ||
             Cartridge.ProgramRamSize > 8192 || (pins & 16) == 0);
 
     private int Bank(int pins) => Cartridge.ProgramRamSize switch
@@ -50,12 +65,28 @@ internal sealed class Mmc1(NromCartridge cartridge) : CartridgeMapper(cartridge)
             3 when address >= 0xC000 => 15,
             _ => program & 15
         };
-        bank |= Pins & 16;
+        if (Cartridge.MapperNumber == 105)
+        {
+            bank = initialization switch
+            {
+                < 2 => (address >> 14) & 1,
+                _ when (lower & 8) == 0 => (lower & 6) | ((address >> 14) & 1),
+                _ => (bank & 7) | 8
+            };
+        }
+        else
+        {
+            bank |= Pins & 16;
+        }
         return ((bank << 14) | (address & 0x3FFF)) & (Cartridge.ProgramRom.Length - 1);
     }
 
     public override int CharacterOffset(int address)
     {
+        if (Cartridge.MapperNumber == 105)
+        {
+            return address;
+        }
         var bank = (control & 16) switch
         {
             0 => (lower & 30) | (address >> 12),
@@ -102,6 +133,21 @@ internal sealed class Mmc1(NromCartridge cartridge) : CartridgeMapper(cartridge)
                 break;
             case 5:
                 lower = shift;
+                if (Cartridge.MapperNumber == 105)
+                {
+                    if ((lower & 16) != 0)
+                    {
+                        timer = 0;
+                        if (initialization == 1)
+                        {
+                            initialization = 2;
+                        }
+                    }
+                    else if (initialization == 0)
+                    {
+                        initialization = 1;
+                    }
+                }
                 break;
             case 6:
                 upper = shift;

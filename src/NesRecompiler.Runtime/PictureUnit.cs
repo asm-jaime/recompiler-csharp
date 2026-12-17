@@ -4,7 +4,7 @@ internal sealed partial class PictureUnit
 {
     private readonly byte[] patterns;
     private readonly CartridgeMapper? mapper;
-    private readonly byte[] names = new byte[4096];
+    private readonly byte[] names = new byte[6144];
     private readonly byte[] palette = new byte[32];
     private readonly byte[] sprites = new byte[256];
     private readonly int characterRomLength;
@@ -35,7 +35,12 @@ internal sealed partial class PictureUnit
 
     public PictureUnit(NromCartridge cartridge, CartridgeMapper? mapper)
     {
-        characterRomLength = cartridge.CharacterRom.Length;
+        var characters = cartridge.CharacterRom;
+        if (mapper is OneBus && characters.IsEmpty)
+        {
+            characters = cartridge.ProgramRom;
+        }
+        characterRomLength = characters.Length;
         this.mapper = mapper;
         var characterRamLength = mapper switch
         {
@@ -45,7 +50,7 @@ internal sealed partial class PictureUnit
             _ => 0
         };
         patterns = new byte[characterRomLength + Math.Max(characterRamLength, cartridge.CharacterRamSize)];
-        cartridge.CharacterRom.Span.CopyTo(patterns);
+        characters.Span.CopyTo(patterns);
         fourScreen = cartridge.FourScreen;
         vertical = cartridge.VerticalMirroring;
     }
@@ -442,6 +447,10 @@ internal sealed partial class PictureUnit
 
     private byte ReadName(int location)
     {
+        if (mapper is OekaKids oeka)
+        {
+            oeka.ReadName(location);
+        }
         if (mapper is Sunsoft4 sunsoft && sunsoft.NameOffset(location) is int offset)
         {
             return patterns[offset];
@@ -456,7 +465,7 @@ internal sealed partial class PictureUnit
 
     private byte ReadPattern(int location)
     {
-        if (mapper is CnromProtect { Enabled: false })
+        if (mapper is CnromProtect { Enabled: false } or TxcBoard { Disconnected: true })
         {
             return 1;
         }
@@ -480,7 +489,7 @@ internal sealed partial class PictureUnit
         if (location < 0x2000)
         {
             var offset = mapper?.CharacterOffset(location) ?? location;
-            if (offset >= characterRomLength)
+            if (offset >= characterRomLength && mapper is not Waixing242 { CharacterWritable: false })
             {
                 patterns[offset] = value;
             }

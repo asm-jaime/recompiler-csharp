@@ -144,14 +144,26 @@ internal sealed class Sunsoft4 : BankedMapper
     }
 }
 
-internal sealed class Mmc4(NromCartridge cartridge) : BankedMapper(cartridge)
+internal sealed class Mmc4 : BankedMapper
 {
     private readonly int[] pages = new int[4];
     private readonly int[] latches = [1, 1];
 
+    public Mmc4(NromCartridge cartridge) : base(cartridge)
+    {
+        if (cartridge.MapperNumber == 9)
+        {
+            SetProgram8(1, -3);
+        }
+    }
+
     public void PatternRead(int address)
     {
         var side = (address >> 12) & 1;
+        if (Cartridge.MapperNumber == 9 && side == 0 && (address & 7) != 0)
+        {
+            return;
+        }
         switch (address & 0xFF8)
         {
             case 0xFD8:
@@ -174,6 +186,9 @@ internal sealed class Mmc4(NromCartridge cartridge) : BankedMapper(cartridge)
     {
         switch (address >> 12)
         {
+            case 10 when Cartridge.MapperNumber == 9:
+                SetProgram8(0, value & 15);
+                break;
             case 10:
                 SetProgram16(0, value & 15);
                 break;

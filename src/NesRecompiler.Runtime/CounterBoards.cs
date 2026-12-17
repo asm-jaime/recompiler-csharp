@@ -196,6 +196,7 @@ internal sealed class Mapper083 : BankedMapper
 internal sealed class Rambo1(NromCartridge cartridge) : BankedMapper(cartridge)
 {
     private readonly byte[] registers = new byte[16];
+    private readonly int[] names = [0, 1, 0, 1];
     private int selection;
     private bool enabled;
     private bool cpuMode;
@@ -268,9 +269,23 @@ internal sealed class Rambo1(NromCartridge cartridge) : BankedMapper(cartridge)
                 break;
             case 0x8001:
                 registers[selection & 15] = value;
+                if (Cartridge.MapperNumber == 158)
+                {
+                    var index = selection & 7;
+                    if ((selection & 128) != 0 && index is >= 2 and <= 5)
+                    {
+                        names[index - 2] = value >> 7;
+                    }
+                    else if ((selection & 128) == 0 && index < 2)
+                    {
+                        names[2 * index] = value >> 7;
+                        names[2 * index + 1] = value >> 7;
+                    }
+                    SetNamePages(names[0], names[1], names[2], names[3]);
+                }
                 Update();
                 break;
-            case 0xA000:
+            case 0xA000 when Cartridge.MapperNumber != 158:
                 Mirroring = (value & 1) switch
                 {
                     0 => Mirroring.Vertical,

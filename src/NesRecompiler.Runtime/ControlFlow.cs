@@ -4,6 +4,13 @@ public sealed partial class DendyConsole
 {
     internal bool HasHighRam => memory.Mapper is Mmc5;
 
+    internal bool CanFetchExpansionCode(ushort address) => memory.Mapper switch
+    {
+        Mapper198 => address is >= 0x5000 and < 0x6000,
+        Mapper208 { ProtectionEnabled: true } => address is >= 0x5800 and < 0x6000,
+        _ => false
+    };
+
     internal int WritableRamOffset(ushort address)
     {
         if (CanFetchProgramRam && memory.Mapper?.RamWritable != false && memory.Mapper is not Mmc3 { InternalRam: true })
@@ -26,7 +33,8 @@ public sealed partial class RecompiledMachine
     {
         var address = (ushort)(ProgramCounter + displacement);
         if (bus.IsProgramRom(address) || HasRamBytes(address, 1) ||
-            address >= 0x8000 && console is DendyConsole { HasHighRam: true })
+            address >= 0x8000 && console is DendyConsole { HasHighRam: true } ||
+            address < 0x6000 && console is DendyConsole system && system.CanFetchExpansionCode(address))
         {
             return bus.Peek(address);
         }

@@ -105,7 +105,7 @@ public sealed partial class DendyConsole : IConsoleBus
         >= 0x8000 when memory.Mapper is Mmc5 banks && banks.HighRamOffset(address) is int offset => ProgramRam[offset],
         _ when IsProgramRom(address) => memory.Peek(address),
         >= 0x8000 when memory.Mapper is not null => memory.Mapper.ReadHigh(address, openBus),
-        >= 0x4020 when memory.Mapper?.ReadLow(address) is byte register => register,
+        >= 0x4020 when memory.Mapper?.ReadLow(address, openBus) is byte register => register,
         >= 0x6000 when memory.Mapper is Mmc3 { InternalRam: true } internalRam =>
             internalRam.ReadInternal(address, ProgramRam, openBus),
         >= 0x6000 when ProgramRam.Length == 0 || memory.Mapper?.RamEnabled == false => openBus,
@@ -152,6 +152,10 @@ public sealed partial class DendyConsole : IConsoleBus
         {
             banks.ReadNmiVector();
         }
+        if (address >= 0x8000)
+        {
+            memory.Mapper?.BeforeProgramRead(address);
+        }
         openBus = address switch
         {
             < 0x2000 or >= 0x6000 => Peek(address),
@@ -159,12 +163,17 @@ public sealed partial class DendyConsole : IConsoleBus
             0x4015 => audio.ReadStatus(),
             0x4016 => ReadPad(PlayerOne, ref firstShift),
             0x4017 => (byte)(ReadPad(PlayerTwo, ref secondShift) | Keys.Read(keyboardRow, keyboardUpper)),
-            >= 0x4020 when memory.Mapper?.ReadLow(address) is byte register => register,
+            >= 0x4020 when IsProgramRom(address) => memory.Peek(address),
+            >= 0x4020 when memory.Mapper?.ReadLow(address, openBus) is byte register => register,
             _ => openBus
         };
         if (address >= 0x8000)
         {
             memory.Mapper?.ProgramRead(address, openBus);
+        }
+        else if (address is >= 0x4020 and < 0x6000 && memory.Mapper is TxcBoard chip)
+        {
+            chip.RegisterRead(address);
         }
         return openBus;
     }
@@ -182,6 +191,9 @@ public sealed partial class DendyConsole : IConsoleBus
         {
             case < 0x2000:
                 memory.Write(address, value, Cycles);
+                break;
+            case >= 0x2010 and <= 0x201F when memory.Mapper is OneBus chip:
+                chip.WriteVideo(address, value);
                 break;
             case < 0x4000:
                 picture.WriteRegister(address & 7, value);
@@ -290,6 +302,7 @@ public sealed partial class DendyConsole : IConsoleBus
             }
             picture.SoftReset(resetDotPhase);
             audio.SoftReset();
+            memory.Mapper?.SoftReset();
             Cpu.SoftReset();
         }
         StartFrame();

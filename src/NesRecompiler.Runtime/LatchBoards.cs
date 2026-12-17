@@ -201,6 +201,18 @@ internal sealed class Mapper226 : BankedMapper
 {
     private readonly byte[] registers = new byte[2];
 
+    private int resetBit;
+
+    public override void SoftReset()
+    {
+        Array.Clear(registers);
+        if (Cartridge.MapperNumber == 233)
+        {
+            resetBit ^= 32;
+        }
+        SetProgram32(resetBit >> 1);
+    }
+
     public Mapper226(NromCartridge cartridge) : base(cartridge)
     {
         SetProgram32(0);
@@ -210,7 +222,12 @@ internal sealed class Mapper226 : BankedMapper
     public override void Write(ushort address, byte value, long cycle)
     {
         registers[address & 1] = value;
-        var bank = (registers[0] & 0x1F) | ((registers[0] & 0x80) >> 2) | ((registers[1] & 1) << 6);
+        var group = Cartridge.MapperNumber switch
+        {
+            233 => resetBit,
+            _ => (registers[0] & 0x80) >> 2
+        };
+        var bank = (registers[0] & 0x1F) | group | ((registers[1] & 1) << 6);
         if ((registers[0] & 0x20) != 0)
         {
             SetProgram16(0, bank);
@@ -724,6 +741,16 @@ internal sealed class Mapper216 : BankedMapper
 
 internal sealed class Mapper060 : BankedMapper
 {
+    private int slot;
+
+    public override void SoftReset()
+    {
+        slot = (slot + 1) % Math.Max(1, ProgramBankCount8 / 2);
+        SetProgram16(0, slot);
+        SetProgram16(1, slot);
+        SetCharacter8(slot);
+    }
+
     public Mapper060(NromCartridge cartridge) : base(cartridge)
     {
         SetProgram16(0, 0);

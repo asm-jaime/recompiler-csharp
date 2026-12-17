@@ -9,6 +9,10 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
         var size => size - 1
     };
 
+    protected int ReverseSix(int value) =>
+        ((value & 1) << 5) | ((value & 2) << 3) | ((value & 4) << 1) |
+        ((value & 8) >> 1) | ((value & 16) >> 3) | ((value & 32) >> 5);
+
     public virtual bool Vertical => Cartridge.VerticalMirroring;
     public virtual int? SingleScreen => null;
     public virtual int? NamePage(int quadrant) => null;
@@ -16,6 +20,17 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
     public virtual bool RamWritable => RamEnabled;
     public virtual int RamBank => 0;
     public virtual int? LowProgramBank => null;
+    public virtual int? LowProgramOffset(ushort address)
+    {
+        if (address is >= 0x6000 and < 0x8000 && LowProgramBank is int bank)
+        {
+            return ((bank << 13) | (address & 8191)) % Cartridge.ProgramRom.Length;
+        }
+        return null;
+    }
+
+    public virtual void SoftReset() { }
+    public virtual void BeforeProgramRead(ushort address) { }
     public virtual void ProgramRead(ushort address, byte value) { }
     public virtual bool MapsProgram(ushort address) => true;
     public virtual byte ReadHigh(ushort address, byte openBus) => openBus;
@@ -27,10 +42,19 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
     public virtual void LineRendered(int line) { }
     public virtual bool WriteLow(ushort address, byte value) => false;
     public virtual byte? ReadLow(ushort address) => null;
+    public virtual byte? ReadLow(ushort address, byte openBus) => ReadLow(address);
     public abstract void Write(ushort address, byte value, long cycle);
 
     public static IReadOnlySet<int> Ported { get; } = new HashSet<int>
     {
+        157, 158, 210, 256, 281, 355, 520, 558,
+        268, 291, 432, 512,
+        14, 121, 126, 208, 217, 219,
+        12, 114, 119, 123, 134, 169, 182, 189, 191, 192, 195, 197, 198, 199, 245, 248, 249, 250, 251, 263,
+        42, 43, 67, 91, 105, 117, 142, 155, 253,
+        36, 132, 143, 147, 172, 173,
+        213, 214, 220, 229, 230, 233, 242, 244, 246, 338,
+        9, 13, 38, 72, 77, 78, 89, 96, 107, 108, 144, 148, 149, 167, 168, 170, 171, 175, 177, 180, 186, 188, 190, 193,
         51, 53, 59, 63, 235, 236, 260, 261, 265, 283, 285, 286, 287, 288, 289, 290, 300, 314, 331, 348, 366,
         104, 521,
         5, 6, 10, 64, 68, 74, 83, 116, 118, 156, 162, 164, 185, 187, 215,
@@ -135,6 +159,69 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
         287 => new Bmc287(cartridge),
         348 => new Bmc348(cartridge),
         366 => new Gn45(cartridge),
+        9 => new Mmc4(cartridge),
+        13 or 77 or 78 or 89 or 107 or 144 or 148 or 149 or 171 or 177 or 180 or 190 => new DataLatch(cartridge),
+        38 => new Pci556(cartridge),
+        72 => new JalecoJf17(cartridge),
+        96 => new OekaKids(cartridge),
+        108 => new Bb(cartridge),
+        167 => new Subor167(cartridge),
+        168 => new Racermate(cartridge),
+        170 => new Mapper170(cartridge),
+        175 => new Kaiser7022(cartridge),
+        186 => new StudyBox(cartridge),
+        188 => new BandaiKaraoke(cartridge),
+        193 => new NtdecTc112(cartridge),
+        213 or 214 or 229 or 338 => new CollectionAddress(cartridge),
+        220 => new Kaiser7057(cartridge),
+        230 => new Mapper230(cartridge),
+        233 => new Mapper226(cartridge),
+        242 => new Waixing242(cartridge),
+        244 => new Mapper244(cartridge),
+        246 => new Mapper246(cartridge),
+        36 or 132 or 147 or 172 or 173 => new TxcBoard(cartridge),
+        143 => new Sachen143(cartridge),
+        42 => new Mapper042(cartridge),
+        43 => new Mapper043(cartridge),
+        67 => new Sunsoft3(cartridge),
+        91 => new Mapper091(cartridge),
+        105 or 155 => new Mmc1(cartridge),
+        117 => new Mapper117(cartridge),
+        142 => new Kaiser202(cartridge),
+        253 => new Waixing253(cartridge),
+        12 => new Mapper012(cartridge),
+        114 or 123 or 182 => new ScrambledMmc3(cartridge),
+        119 or 191 or 192 or 195 => new Mapper074(cartridge),
+        134 => new Mapper134(cartridge),
+        189 => new Mapper189(cartridge),
+        197 => new Mapper197(cartridge),
+        198 => new Mapper198(cartridge),
+        199 => new Mapper199(cartridge),
+        245 => new Mapper245(cartridge),
+        249 => new Mapper249(cartridge),
+        250 => new Mapper250(cartridge),
+        263 => new Mapper263(cartridge),
+        248 => new Mapper115(cartridge),
+        251 => new Mapper045(cartridge),
+        169 => new Mapper015(cartridge),
+        14 => new Mapper014(cartridge),
+        121 => new Mapper121(cartridge),
+        126 => new Mapper126(cartridge),
+        208 => new Mapper208(cartridge),
+        217 => new Mapper217(cartridge),
+        219 => new Mapper219(cartridge),
+        268 => new Coolboy(cartridge),
+        291 => new Mapper291(cartridge),
+        432 => new Realtec432(cartridge),
+        512 => new Sachen512(cartridge),
+        157 => new BandaiFcg(cartridge),
+        158 => new Rambo1(cartridge),
+        210 => new Namco210(cartridge),
+        256 => new OneBus(cartridge),
+        281 => new JyCompany(cartridge),
+        355 => new Block355(cartridge),
+        520 => new Vrc2And4(cartridge),
+        558 => new Yc0309(cartridge),
         _ => throw new NotSupportedException($"Unsupported iNES mapper {cartridge.MapperNumber}.")
     };
 }

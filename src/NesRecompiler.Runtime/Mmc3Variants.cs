@@ -11,9 +11,18 @@ internal sealed class Mapper074(NromCartridge cartridge) : Mmc3(cartridge)
     public override int CharacterOffset(int address)
     {
         var bank = CharacterBank(address);
-        if (bank is 8 or 9)
+        var ram = Cartridge.MapperNumber switch
         {
-            return Cartridge.CharacterRom.Length + ((bank - 8) << 10) + (address & 1023);
+            74 when bank is 8 or 9 => bank - 8,
+            119 when bank is >= 64 and < 128 => bank & 7,
+            191 when bank >= 128 => bank & 1,
+            192 when bank is >= 8 and <= 11 => bank - 8,
+            195 when bank < 4 => bank,
+            _ => -1
+        };
+        if (ram >= 0)
+        {
+            return Cartridge.CharacterRom.Length + (ram << 10) + (address & 1023);
         }
         return (bank * 1024 + (address & 1023)) & CharacterMask;
     }

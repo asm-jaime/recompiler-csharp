@@ -8,6 +8,8 @@ internal class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
         _ => [0, 2, 4, 5, 6, 7, 0, 1]
     };
     private byte select;
+    protected Span<byte> Registers => banks;
+    protected byte Selection => select;
     private byte reload;
     private byte counter;
     private bool reloadPending;
@@ -21,7 +23,7 @@ internal class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
     private int scrambling;
     private bool a12;
     private int lowCycles = 3;
-    private int Revision => Cartridge.MapperNumber switch { 4 => Cartridge.Submapper, _ => 0 };
+    private int Revision => Cartridge.MapperNumber switch { 4 => Cartridge.Submapper, 12 or 114 => 4, _ => 0 };
     public bool InternalRam => Revision == 1;
     public bool Scrambled => Revision == 5;
 
@@ -205,7 +207,7 @@ internal class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
         }
     }
 
-    private void ClockCounter()
+    protected virtual void ClockCounter()
     {
         var transition = counter != 0 || reloadPending;
         if (reloadPending || counter == 0)
