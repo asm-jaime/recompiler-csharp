@@ -1,32 +1,118 @@
-TASK  NES / Dendy phase one, standalone C# generation and startup
-STATUS  Awaiting review. Work from main. Read progress.txt first.
+TASK  NES / Dendy recompiler, mapper coverage and standalone builds
+STATUS  In progress. Work from main. Nothing from 2026-12-18 is committed yet.
 
-Question
-  For each supplied .nes image, can we load it, generate a project,
-  build Game.csproj and start the game? Record each result separately.
-  A trace compile is a separate check. Defer full gameplay comparison
-  and readable rule recovery until the user chooses to resume them.
+Goal (see starting.point.txt)
+  One command turns any Dendy / NES ROM into a standalone C# game.
+  Mappers, picture, sound and input are a shared runtime ported from
+  emulators (Mesen2 GPL-3 and BizHawk NesHawk MIT, both approved).
+  Only the 6502 code is recompiled per ROM.
 
-Where to resume after review
-  1. Use artifacts/nes-proof/queue.jsonl as the last complete inventory.
-     Keep the 29 mapper 11 retests in mapper11-64/report.json separate.
-     All 29 trace-compiled. One standalone build ran for 120 frames.
-  2. Start with the next untested mapper 11 image in mapper11-64/cases.json.
-     Verify its hash, generate in a fresh private folder, build in Release
-     and record 120 frames. Log the first failure or first picture.
-     See mapper11-64/check.py and case-01 for the previous example.
-  3. Investigate one failure at a time. Two mapper 11 boots left PRG
-     after two frames. Inspect the bank and transfer before changing code.
-     Use a named failing fixture, the smallest fix and the full test suite.
-     Recheck affected images. Preserve inputs and prior evidence.
+Done on 2026-12-18 (uncommitted, in the working tree)
+  Runtime interface, src/NesRecompiler.Runtime/
+    CartridgeMapper.cs  new hooks: WriteLow/ReadLow for $4020-$7FFF,
+      Interrupt, ClockCpu (once per CPU cycle), LineRendered (dot 257
+      of visible lines), NamePage (per-quadrant mirroring). The Ported
+      set and Create switch register every board.
+    BankedMapper.cs  base with SetProgram8/16/32, SetCharacter1/2/4/8,
+      Mirroring and SetNamePages. Banks wrap modulo ROM size.
+    Mmc3.cs  unsealed, Interrupt and ClockCpu are overrides, new
+      protected OuterProgram/OuterCharacter hooks for multicarts.
+    DendyConsole.cs  routes $4020-$7FFF to the mapper first, IRQ comes
+      from any mapper, unclaimed $4018-$5FFF writes are reported.
+    NromCartridge.cs  HasBankedProgram is every mapper except 0 and 3.
+      Loader accepts any ported mapper with at least one PRG bank.
+    PictureUnit.cs, Rendering.cs  generic ClockCpu, DriveA12 for every
+      mapper, LineRendered hook.
+  Boards ported and unit tested (tests/NesRecompiler.Tests/
+  PortedMapperTests.cs and LatchMapperTests.cs, 30 tests pass)
+    DiscreteBoards.cs  15, 58, 66, 70/152, 79/113/146, 203, 212,
+      225/255, 227, 241, Sachen 8259 137/138/139/141, Nanjing 163
+    Mmc3Multicarts.cs  37, 44, 45, 47, 49, 52, 115, 205, FK23C 176
+    LatchBoards.cs  34, 41, 46, 57, 60, 61, 62, 87/140/184, 93, 112,
+      133, 150/243, 178, 200, 201, 202, 204, 216, 221, 226, 228, 231,
+      232, 234, 240
+  licenses/NES-mapper-sources.txt records the sources and GPL-3.
+
+  Real ROM probes (tests.e2e/compatibility, 120 boot + 360 replay
+  frames). Results in artifacts/nes-proof/mappers-2026-12-18/
+  batch1-3.jsonl, summary with summ.py. All were rejected before.
+    batch1 simple boards       157 images  146 picture  60 input
+    batch2 MMC3 multi, 163,
+           176, Sachen         157 images  148 picture  79 input
+    batch3 latch boards        118 images  106 picture  49 input
+  Mapper 243 appears in batch1 and batch3 (12 images).
+
+IRQ boards, finished by a helper agent (unit tested, not yet probed)
+  NamcoBoards.cs  Namco163 (19), Namco108 (76, 88, 95, 154, 206)
+  BandaiBoards.cs  BandaiFcg (16, 153, 159), EEPROM reads return 0
+  TaitoBoards.cs  TC0190 (33), TC0690 (48, Mmc3 subclass), X1-005
+    (80, 207), X1-017 (82)
+  IrqBoards.cs  Jaleco SS88006 (18), Sunsoft FME-7 (69), Irem G101 (32),
+    Irem H3001 (65)
+  KonamiBoards.cs  VRC2/4 (21, 22, 23, 25), VRC1 (75), VRC6 (24, 26),
+    VRC7 (85), shared VrcIrq
+  JyCompany.cs  90, 209, 211 (CPU-cycle and A12 IRQ sources only,
+    no 209 CHR latch)
+  QuadrantMapper.cs  helper for per-quadrant nametables
+  tests/NesRecompiler.Tests/IrqMapperTests.cs  36 tests, all pass.
+  Approximations: no expansion audio, nametables taken from CHR ROM are
+  replaced by console nametable pages, NES 2.0 submappers for these
+  boards are still rejected by the loader.
+
+  One existing test now fails. AGENTS.md now allows this change because
+  the checked behavior changed on purpose (mapper 18 became supported):
+  NromTests.cartridge_should_combine_both_mapper_nibbles
+  (tests/NesRecompiler.Tests/NromTests.cs:60-72) uses mapper 18 as an
+  unsupported example. Mapper 18 is now supported. Proposed equally
+  strict fix: header [6]=0x91, [7]=0xF0 and expect "mapper 249".
+  Make that change and state the reason in the commit message.
+  Everything else passed.
+
+Next steps, in order
+  1. Apply the NromTests change above, then run the whole solution
+     once from the root:
+       artifacts/nes-proof/one-job dotnet test
+     It was 713 tests before this work across all test projects
+     (NesRecompiler.Tests alone now has 544). Everything must pass.
+  2. Probe the IRQ board images the same way as batch1-3. Build a
+     folder of symlinks for those mapper numbers from
+     artifacts/nes-proof/queue.jsonl, then run
+       artifacts/nes-proof/one-job dotnet tests.e2e/compatibility/bin/
+       Release/net10.0/Compatibility.dll DIR OUT.jsonl 1 120 360
+     Fix boards whose images fail at load or boot.
+  3. Commit the mapper work in small commits (interface, each board
+     file with its tests) once the full suite passes.
+  4. Port the next largest unsupported mappers. Count them with
+     queue.jsonl (load failed, mapper not in CartridgeMapper.Ported).
+     Left after this session, by image count: 5 MMC5 (17), 116 (6),
+     118 TxSROM (6), 164 (6), 215 (6), 185 (5, needs CHR disable),
+     220, 150-series Sachen, and a long tail of 1-3 image boards.
+     Mesen2 Core/NES/MapperFactory.cpp maps numbers to classes.
+     Sources: git clone --depth 1 --filter=blob:none --sparse
+     https://github.com/SourMesen/Mesen2 then sparse-checkout
+     Core/NES/Mappers. Expansion audio (VRC6/VRC7/N163/5B/MMC5) is
+     not done; add it after banking works.
+  5. Shared runtime gap, now the biggest stop: code run from RAM
+     outside the trace ("Execution outside PRG at $6800/$0400/$0200").
+     Many Nanjing (163) games execute from $6800 in cartridge RAM.
+     Decide with the user on a generated 6502 fallback in each project
+     (see starting.point.txt step 5).
+  6. Header problems: 45 images say mapper 0 but have multicart sizes,
+     a few have dirty bytes 7-15 ("console flags $C1/$F1") or are
+     truncated. A NES 2.0 database (nes20db) would correct the mapper.
+     BizHawk gamedb_goodnes.txt has no board data for them.
+  7. Then return to the standalone build measurement in
+     starting.point.txt step 1 over all images that load.
 
 Operating limits
-  Use artifacts/nes-proof/one-job for builds, tests and runs in this LXC.
-  One low-priority CPU, one worker, no overlapping jobs. Check disk first.
-  The interrupted dma62 scan is incomplete. Do not resume its parallel
-  launchers. Old /dev/shm paths are gone. Keep ROMs and captures private.
-
-  Leave starting.point.txt unchanged. Its NES.md reference is obsolete.
-  See README.md for CLI usage. Put new results here. Older investigations
-  and the original long-term criteria are in
+  Use artifacts/nes-proof/one-job for every build, test and probe.
+  One low-priority CPU, one job at a time. The wrapper exits 75 when
+  the lock is busy, so wait and retry. dotnet test rejects -m:1.
+  A probe of about 157 images takes about 30 minutes. Disk is ~89% full.
+  Keep ROMs, captures and probe results out of Git.
+  Older investigations are in
   resources.history/task.nes-gameplay-recovery-2026-12-17.txt.
+
+Proposed direction changes
+  Agents write proposals for starting.point.txt here. Only the user
+  edits that file. None yet.

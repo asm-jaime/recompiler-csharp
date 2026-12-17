@@ -146,10 +146,7 @@ internal sealed partial class PictureUnit
 
     public void ClockLatch()
     {
-        if (mapper is Mmc3 counter)
-        {
-            counter.ClockCpu();
-        }
+        mapper?.ClockCpu();
         if (--lowDecay == 0)
         {
             latch &= 0xE0;
@@ -406,6 +403,10 @@ internal sealed partial class PictureUnit
         if (fourScreen)
         {
             return location & 0xFFF;
+        }
+        if (mapper?.NamePage((location >> 10) & 3) is int quadrantPage)
+        {
+            return (location & 0x3FF) | (quadrantPage << 10);
         }
         if (mapper?.SingleScreen is int page)
         {

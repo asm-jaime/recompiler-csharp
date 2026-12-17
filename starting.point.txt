@@ -2,36 +2,74 @@ NES / Dendy recompiler
 ======================
 
 Why this file exists
-  Keep one direction across context compression, restarts and new threads.
-  Never use this file as a scratchpad or a running log. Change it only
-  when the user explicitly asks. Put progress, results, open problems
-  and the next step in current.task.txt.
+  Keep one direction across context compression, restarts and new
+  threads. Only the user edits this file. Agents never change it, not
+  even to fix a number or a path. If something here looks wrong or
+  outdated, write the proposed change under "Proposed direction
+  changes" in current.task.txt and continue with the work. This file
+  holds no counts, dates or step order. Progress, measured numbers and
+  the next steps live in current.task.txt.
 
 Direction
-  Turn each NES cartridge into a standalone C# game. Fix the recompiler
-  so a fresh build from the original image reproduces the result. Keep
-  the project independent. The CPU interpreter belongs in reference/
-  for tests only.
+  Build a recompiler that turns any Dendy / NES ROM into a standalone
+  C# game with one command and no manual work per game. This includes
+  every mapper chip, expansion audio chips and multicarts. A multicart
+  is recompiled whole and runs its own menu through its own mapper.
+  Splitting one cartridge into separate images is not the solution.
+  Fix the recompiler, never one game's generated output. Keep the
+  project independent.
 
-  Phase one comes first. Find where each image stops during loading,
-  translation, standalone project generation, build or startup. Take one
-  failing cartridge at a time. Reproduce the first failure, fix its cause
-  and check the other affected images. Track multicart extraction separately.
+  Only the game's 6502 code is recompiled per ROM. Mappers, picture,
+  sound and input are a shared runtime written once. Do not invent
+  that runtime from scratch. Port it from existing emulators and the
+  NESdev wiki: Mesen2 (GPL-3), BizHawk NesHawk (MIT C#) and FCEUX
+  (GPL-2). The user approved GPL sources. Record the source of ported
+  code in licenses/.
 
-  A successful trace does not prove the generated project builds. Build
-  Game.csproj and run it. Report each stage separately. Save full gameplay
-  comparisons and recovery of readable, editable C# rules for later phases.
+How progress is measured
+  For every image: load, generate, build Game.csproj in Release, run,
+  show a picture. Report each stage separately. A trace run is not a
+  build. Every session must either measure more images or raise the
+  number of images that pass a stage. Fix shared causes in order of
+  how many images they affect. Work that does neither is out of scope.
+
+Out of scope until the user asks for it
+  * Matching an independent emulator: dot-level PPU timing, audio
+    accuracy, bus events, long replays and equivalence proofs.
+  * Recovering readable or editable gameplay rules.
+  * Splitting multicarts into separate images.
+  * Looking for rendering or timing defects in an image that builds
+    and shows a picture. That counts as passed.
+  * Commits that only record evidence. Commit code. Results go into
+    current.task.txt.
+
+Open decision for the user
+  Code that no trace reached, including code copied into RAM, crashes
+  the generated game today. The likely answer is full static
+  disassembly plus a 6502 fallback generated into each project. The
+  CPU interpreter in reference/ stays test-only either way. Do not
+  build the fallback until the user decides. Measure how many images
+  it would fix.
+
+Working rules
+  * One problem gets about two hours. If it is not fixed by then,
+    record what was tried in current.task.txt and take the next one.
+  * Run every build, test and probe through artifacts/nes-proof/one-job:
+    one job on one low-priority CPU. Ask the user before changing this.
+  * The disk is nearly full. Delete generated projects and captures
+    after each check. Ask the user before deleting older evidence.
+  * Keep ROMs, saves, captures and probe results out of Git. Store
+    evidence in artifacts/nes-proof/.
 
 How to resume
-  1. Read the top of current.task.txt and follow AGENTS.md. Use the active
-     priority and next step there. Older entries describe earlier work.
-  2. Check the working tree, private evidence and running jobs. Continue
-     from the last verified result. Respect the recorded CPU and disk limits.
-  3. Before handing off, update current.task.txt with what changed, what
-     passed, what remains uncertain and the next concrete action. Keep ROMs,
-     saves and captures out of Git. Store evidence in artifacts/nes-proof/.
+  1. Read current.task.txt and AGENTS.md. Follow the next steps there.
+  2. Check the working tree and running jobs. Continue from the last
+     verified result.
+  3. Before handing off, update current.task.txt with measured counts
+     per stage, what changed, what is uncertain and the next action.
 
 References
-  NES.md covers the CLI and supported boards. See resources.howto/ for
-  howto.nes-compatibility.txt on scanning and howto.nes-recovery.txt on
-  recovery passes, RAM code, mapper behavior, timing and verification.
+  README.md covers the CLI. resources.howto/howto.nes-compatibility.txt
+  covers the compatibility probe. resources.howto/howto.nes-recovery.txt
+  covers RAM code, mappers and timing. resources.history/ holds old
+  work logs for reference only, not as tasks to continue.

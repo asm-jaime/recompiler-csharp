@@ -74,7 +74,7 @@ public sealed partial class DendyConsole : IConsoleBus
     public byte[] Pixels => picture.Pixels;
     public ReadOnlySpan<short> Samples => audio.Samples;
     internal DeltaModulation Delta => audio.Delta;
-    public bool IrqAsserted => audio.Interrupt || memory.Mapper is Mmc3 { Interrupt: true };
+    public bool IrqAsserted => audio.Interrupt || memory.Mapper is { Interrupt: true };
     public string ImageSha256 => memory.ImageSha256;
     public int ProgramOffset(ushort address) => memory.ProgramOffset(address);
 
@@ -100,6 +100,7 @@ public sealed partial class DendyConsole : IConsoleBus
     public byte Peek(ushort address) => address switch
     {
         < 0x2000 or >= 0x8000 => memory.Peek(address),
+        >= 0x4020 when memory.Mapper?.ReadLow(address) is byte register => register,
         >= 0x6000 when memory.Mapper is Mmc3 { InternalRam: true } internalRam =>
             internalRam.ReadInternal(address, ProgramRam, openBus),
         >= 0x6000 when ProgramRam.Length == 0 || memory.Mapper?.RamEnabled == false => openBus,
@@ -149,6 +150,7 @@ public sealed partial class DendyConsole : IConsoleBus
             0x4015 => audio.ReadStatus(),
             0x4016 => ReadPad(PlayerOne, ref firstShift),
             0x4017 => (byte)(ReadPad(PlayerTwo, ref secondShift) | Keys.Read(keyboardRow, keyboardUpper)),
+            >= 0x4020 when memory.Mapper?.ReadLow(address) is byte register => register,
             _ => openBus
         };
         return openBus;
@@ -194,7 +196,9 @@ public sealed partial class DendyConsole : IConsoleBus
             case >= 0x5000 and < 0x6000 when memory.Mapper is Mmc3 { Scrambled: true } scrambled:
                 scrambled.Write(address, value, Cycles);
                 break;
-            case >= 0x4018 and < 0x6000 when memory.MapperNumber is 0 or 1 or 2 or 3 or 4 or 7 or 11 or 71:
+            case >= 0x4020 and < 0x8000 when memory.Mapper?.WriteLow(address, value) == true:
+                break;
+            case >= 0x4018 and < 0x6000:
             case >= 0x8000 when memory.MapperNumber == 0:
                 UnmappedWrite?.Invoke(new BusAccess(Cycles, BusAccessKind.Write, address, value));
                 break;

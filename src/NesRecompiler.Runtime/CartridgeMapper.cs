@@ -7,13 +7,27 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
 
     public virtual bool Vertical => Cartridge.VerticalMirroring;
     public virtual int? SingleScreen => null;
+    public virtual int? NamePage(int quadrant) => null;
     public virtual bool RamEnabled => true;
     public virtual bool RamWritable => RamEnabled;
     public virtual int RamBank => 0;
     public abstract int ProgramOffset(ushort address);
     public virtual int CharacterOffset(int address) => address;
     public virtual void DriveA12(bool high) { }
+    public virtual bool Interrupt => false;
+    public virtual void ClockCpu() { }
+    public virtual void LineRendered(int line) { }
+    public virtual bool WriteLow(ushort address, byte value) => false;
+    public virtual byte? ReadLow(ushort address) => null;
     public abstract void Write(ushort address, byte value, long cycle);
+
+    public static IReadOnlySet<int> Ported { get; } = new HashSet<int>
+    {
+        15, 37, 44, 45, 47, 49, 52, 58, 66, 70, 79, 113, 115, 137, 138, 139, 141, 146, 152, 163, 176, 203, 205, 212, 225, 227, 241, 243, 255,
+        34, 41, 46, 57, 61, 62, 87, 93, 133, 140, 150, 184, 200, 201, 202, 204, 226, 228, 231, 232, 240,
+        60, 112, 178, 216, 221, 234,
+        16, 18, 19, 21, 22, 23, 24, 25, 26, 32, 33, 48, 65, 69, 75, 76, 80, 82, 85, 88, 90, 95, 153, 154, 159, 206, 207, 209, 211
+    };
 
     public static CartridgeMapper? Create(NromCartridge cartridge) => cartridge.MapperNumber switch
     {
@@ -21,6 +35,61 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
         1 => new Mmc1(cartridge),
         4 => new Mmc3(cartridge),
         2 or 3 or 7 or 11 or 71 => new DiscreteMapper(cartridge),
+        15 => new Mapper015(cartridge),
+        37 => new Mapper037(cartridge),
+        44 => new Mapper044(cartridge),
+        45 => new Mapper045(cartridge),
+        47 => new Mapper047(cartridge),
+        49 => new Mapper049(cartridge),
+        52 => new Mapper052(cartridge),
+        115 => new Mapper115(cartridge),
+        205 => new Mapper205(cartridge),
+        58 => new Mapper058(cartridge),
+        66 => new Mapper066(cartridge),
+        70 or 152 => new Mapper070(cartridge),
+        79 or 113 or 146 => new Mapper079(cartridge),
+        163 => new Nanjing(cartridge),
+        176 => new Fk23c(cartridge),
+        137 or 138 or 139 or 141 => new Sachen8259(cartridge),
+        203 => new Mapper203(cartridge),
+        212 => new Mapper212(cartridge),
+        225 or 255 => new Mapper225(cartridge),
+        227 => new Mapper227(cartridge),
+        241 => new Mapper241(cartridge),
+        150 or 243 => new Sachen150(cartridge),
+        34 => new Mapper034(cartridge),
+        41 => new Caltron41(cartridge),
+        46 => new ColorDreams46(cartridge),
+        57 => new Mapper057(cartridge),
+        61 or 62 or 200 or 201 or 202 or 204 or 228 or 231 => new AddressLatch(cartridge),
+        87 or 140 or 184 => new JalecoLatch(cartridge),
+        93 => new Sunsoft93(cartridge),
+        133 => new Sachen133(cartridge),
+        226 => new Mapper226(cartridge),
+        232 => new Mapper232(cartridge),
+        240 => new Mapper240(cartridge),
+        178 => new Waixing178(cartridge),
+        112 => new Mapper112(cartridge),
+        221 => new Mapper221(cartridge),
+        234 => new Mapper234(cartridge),
+        216 => new Mapper216(cartridge),
+        60 => new Mapper060(cartridge),
+        19 => new Namco163(cartridge),
+        76 or 88 or 95 or 154 or 206 => new Namco108(cartridge),
+        16 or 153 or 159 => new BandaiFcg(cartridge),
+        33 => new TaitoTc0190(cartridge),
+        48 => new TaitoTc0690(cartridge),
+        80 or 207 => new TaitoX1005(cartridge),
+        82 => new TaitoX1017(cartridge),
+        18 => new JalecoSs88006(cartridge),
+        21 or 22 or 23 or 25 => new Vrc2And4(cartridge),
+        75 => new Vrc1(cartridge),
+        24 or 26 => new Vrc6(cartridge),
+        85 => new Vrc7(cartridge),
+        90 or 209 or 211 => new JyCompany(cartridge),
+        69 => new SunsoftFme7(cartridge),
+        32 => new IremG101(cartridge),
+        65 => new IremH3001(cartridge),
         _ => throw new NotSupportedException($"Unsupported iNES mapper {cartridge.MapperNumber}.")
     };
 }

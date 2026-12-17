@@ -133,7 +133,11 @@ internal sealed partial class PictureUnit
         {
             return;
         }
-        if (mapper is Mmc3 or Mmc1 && (dot & 3) == 0)
+        if (dot == 257 && line < 240)
+        {
+            mapper?.LineRendered(line);
+        }
+        if (mapper is not null && (dot & 3) == 0)
         {
             mapper.DriveA12(FetchUpperTable());
         }

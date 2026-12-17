@@ -1,6 +1,6 @@
 namespace NesRecompiler.Runtime;
 
-internal sealed class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
+internal class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
 {
     private readonly byte[] banks = cartridge.Submapper switch
     {
@@ -24,7 +24,8 @@ internal sealed class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
     public bool InternalRam => Cartridge.Submapper == 1;
     public bool Scrambled => Cartridge.Submapper == 5;
 
-    public bool Interrupt { get; private set; }
+    private bool interrupt;
+    public override bool Interrupt => interrupt;
     private bool vertical = true;
     public override bool Vertical => Cartridge.Submapper switch
     {
@@ -77,6 +78,7 @@ internal sealed class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
             ReadOnlySpan<int> lines = [0x0132, 0x1023, 0x3210, 0x2301];
             bank = Permute(bank, lines[scrambling & 3], 1, 4);
         }
+        bank = OuterProgram(bank, address);
         return (bank & last) * 8192 + (address & 8191);
     }
 
@@ -93,8 +95,13 @@ internal sealed class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
             ReadOnlySpan<int> lines = [0x125403, 0x450132, 0x543210, 0x351024, 0x204513, 0x154302, 0x503241, 0x215430];
             bank = Permute(bank, lines[scrambling], 2, 6);
         }
+        bank = OuterCharacter(bank);
         return (bank * 1024 + (address & 1023)) & CharacterMask;
     }
+
+    protected virtual int OuterProgram(int bank, ushort address) => bank;
+
+    protected virtual int OuterCharacter(int bank) => bank;
 
     private int Permute(int bank, int lines, int start, int count)
     {
@@ -144,7 +151,7 @@ internal sealed class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
                 break;
             case 0xE000:
                 enabled = false;
-                Interrupt = false;
+                interrupt = false;
                 break;
             case 0xE001:
                 enabled = true;
@@ -152,7 +159,7 @@ internal sealed class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
         }
     }
 
-    public void ClockCpu()
+    public override void ClockCpu()
     {
         if (!a12 && lowCycles < 3)
         {
@@ -202,6 +209,6 @@ internal sealed class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
         {
             counter--;
         }
-        Interrupt |= enabled && counter == 0 && (Cartridge.Submapper != 4 || transition);
+        interrupt |= enabled && counter == 0 && (Cartridge.Submapper != 4 || transition);
     }
 }

@@ -10,7 +10,7 @@ public sealed class NromCartridge
     public int MapperNumber { get; }
     public int Submapper { get; }
     public bool UsesMmc3 => MapperNumber == 4;
-    public bool HasBankedProgram => MapperNumber is 1 or 2 or 4 or 7 or 11 or 71;
+    public bool HasBankedProgram => MapperNumber is not (0 or 3);
     public int ProgramRamSize { get; }
     private readonly CartridgeMapper? initialMapper;
     public string ImageSha256 { get; }
@@ -105,7 +105,7 @@ public sealed class NromCartridge
             11 => programBanks is 2 or 4 or 8 && characterBanks is 0 or 1 or 2 or 4 or 8 or 16 &&
                 (image[6] & 14) == 0,
             71 => programBanks == 16 && characterBanks == 0 && (image[6] & 14) == 0,
-            _ => false
+            _ => CartridgeMapper.Ported.Contains(mapper) && programBanks > 0
         };
         if (!supported)
         {
