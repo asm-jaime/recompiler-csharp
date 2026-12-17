@@ -136,6 +136,13 @@ What to change
   Reference for serial banking and RAM enable
   https://raw.githubusercontent.com/TASEmulators/fceux/master/src/boards/mmc1.cpp
 
+  Standard MMC3 uses the measured NesHawk Dendy startup convention.
+  The first two PRG slots select pages 0 and 1. Eight 1 KiB CHR
+  pages initially map in order for both ROM and RAM. Keep the
+  cartridge's initial offsets and the live mapper consistent at
+  reset. Bank data writes change only the live mapper. Check other
+  submappers separately.
+
   For mapper A12 timing, the pre-render line can fetch tall sprites
   after a size change in vblank. Keep the pattern table bits of tiles
   selected on line 239 using the sprite height on that line. The small

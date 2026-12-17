@@ -15,7 +15,9 @@ public sealed partial class GameMapTests
         image.Bytes[6] = 0x40;
         Array.Fill(image.Bytes, (byte)2, 16, 32768);
         Convert.FromHexString("00E000E000E0").CopyTo(image.Bytes, 16 + 0x7FFA);
-        Convert.FromHexString("A98085202000802000A04C0AE0").CopyTo(image.Bytes, 16 + 0x6000);
+        var mapSecondSlotToPageZero = Convert.FromHexString("A9078D0080A9008D0180");
+        mapSecondSlotToPageZero.CopyTo(image.Bytes, 16 + 0x6000);
+        Convert.FromHexString("A98085202000802000A04C14E0").CopyTo(image.Bytes, 16 + 0x6000 + mapSecondSlotToPageZero.Length);
         Convert.FromHexString("2020E060").CopyTo(image.Bytes, 16);
         Convert.FromHexString("A5200A90024923852060").CopyTo(image.Bytes, 16 + 0x6020);
         var cartridge = NromCartridge.FromINes(image.Bytes);
@@ -28,6 +30,8 @@ public sealed partial class GameMapTests
         console.RunFrame(CompileGameSources(files));
 
         // Assert
+        Assert.That(console.ProgramOffset(0x8000), Is.Zero);
+        Assert.That(console.ProgramOffset(0xA000), Is.Zero);
         Assert.That(console.Peek(0x20), Is.EqualTo(0x46));
         Assert.That(visits.Select(visit => visit.Execution), Is.EqualTo(new[] { "Called", "Called" }));
         Assert.That(files["decisions.tsv"], Does.Contain("Caller\t8000\t00000").And.Contain("Caller\tA000\t00000"));

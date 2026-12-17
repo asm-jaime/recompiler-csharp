@@ -4,7 +4,7 @@ internal sealed class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
 {
     private readonly byte[] banks = cartridge.Submapper switch
     {
-        0 => [0, 2, 4, 5, 6, 7, 0, 0],
+        0 => [0, 2, 4, 5, 6, 7, 0, 1],
         _ => new byte[8]
     };
     private byte select;

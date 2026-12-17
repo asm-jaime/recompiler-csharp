@@ -98,6 +98,31 @@ public sealed class Mmc3Tests
     }
 
     [Test]
+    public void power_on_should_map_the_second_program_page_at_a000_until_register_seven_changes()
+    {
+        // Arrange
+        var image = Image();
+        image[16] = 0x11;
+        image[16 + 8192] = 0x22;
+        var cartridge = NromCartridge.FromINes(image);
+        var console = DendyConsole.PowerOn(cartridge);
+
+        // Act
+        var initial = console.Read(0xA000);
+        console.Write(0x8000, 7);
+        var selected = console.ProgramOffset(0xA000);
+        console.Write(0x8001, 0);
+
+        // Assert
+        Assert.That(cartridge.ProgramOffset(0x8000), Is.Zero);
+        Assert.That(cartridge.ProgramOffset(0xA000), Is.EqualTo(8192));
+        Assert.That(cartridge.Read(0xA000), Is.EqualTo(0x22));
+        Assert.That(initial, Is.EqualTo(0x22));
+        Assert.That(selected, Is.EqualTo(8192));
+        Assert.That(console.Read(0xA000), Is.EqualTo(0x11));
+    }
+
+    [Test]
     public void power_on_should_map_chr_rom_pages_in_order_until_inverted()
     {
         // Arrange
