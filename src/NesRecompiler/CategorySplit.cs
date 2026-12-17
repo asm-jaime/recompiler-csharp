@@ -5,10 +5,22 @@ namespace NesRecompiler;
 
 internal sealed class CategorySplit(NromCartridge cartridge)
 {
+    private byte RecordSize => cartridge.MapperNumber switch
+    {
+        228 => 18,
+        _ => 16
+    };
+
+    private byte MenuPage => cartridge.MapperNumber switch
+    {
+        228 => 0x80,
+        _ => 0xC0
+    };
+
     public byte[][] Extract()
     {
-        ReadOnlySpan<byte> launch = [0xA6, 0x33, 0xF0, 16, 0x18, 0xA9, 16, 0x65, 0, 0x85, 0, 0xA9, 0, 0x65, 1,
-            0x85, 1, 0xCA, 0x10, 0xEE, 0xA0, 0, 0xB1, 0, 0x99, 0, 4, 0xC8, 0xC0, 16, 0x90, 0xF6];
+        ReadOnlySpan<byte> launch = [0xA6, 0x33, 0xF0, 16, 0x18, 0xA9, RecordSize, 0x65, 0, 0x85, 0, 0xA9, 0,
+            0x65, 1, 0x85, 1, 0xCA, 0x10, 0xEE, 0xA0, 0, 0xB1, 0, 0x99, 0, 4, 0xC8, 0xC0, RecordSize, 0x90, 0xF6];
         var program = cartridge.ProgramRom.Span;
         for (var page = 0; page + 16384 <= program.Length; page += 16384)
         {
@@ -23,11 +35,16 @@ internal sealed class CategorySplit(NromCartridge cartridge)
             var launcher = new CategoryLaunch(cartridge);
             foreach (var offset in offsets)
             {
-                if (offset < 0 || offset + 16 > menu.Length)
+                if (offset < 0 || offset + RecordSize > menu.Length)
                 {
                     throw new InvalidDataException("Launcher outside the menu page.");
                 }
-                var game = launcher.Extract(menu, menu.Slice(offset, 16));
+                var record = menu.Slice(offset, RecordSize);
+                var game = cartridge.MapperNumber switch
+                {
+                    228 => new IndirectStoreLaunch(cartridge).Extract(menu, record),
+                    _ => launcher.Extract(menu, record)
+                };
                 if (!games.Any(previous => previous.AsSpan().SequenceEqual(game)))
                 {
                     games.Add(game);
@@ -47,16 +64,17 @@ internal sealed class CategorySplit(NromCartridge cartridge)
         for (var position = start - 6; position >= Math.Max(0, start - 96); position--)
         {
             var call = menu.Slice(position, 6);
-            if (call is [0x20, _, >= 0xC0, 0x4C, _, >= 0xC0] && Offset(call[4..]) == start + 20)
+            if (MenuPage == 0xC0 && call is [0x20, _, >= 0xC0, 0x4C, _, >= 0xC0] && Offset(call[4..]) == start + 20)
             {
                 return Indirect(menu, Offset(call[1..]));
             }
         }
         var tables = new List<int>();
         var current = start - 8;
-        while (current >= 0 && menu.Slice(current, 8) is [0xA9, var low, 0x85, 0, 0xA9, >= 0xC0, 0x85, 1])
+        while (current >= 0 && menu.Slice(current, 8) is [0xA9, var low, 0x85, 0, 0xA9, var high, 0x85, 1] &&
+            (high & 0xC0) == MenuPage)
         {
-            tables.Insert(0, ((menu[current + 5] & 63) << 8) | low);
+            tables.Insert(0, ((high & 63) << 8) | low);
             if (current < 10 || menu.Slice(current - 2, 2) is not [0xD0, _])
             {
                 break;
@@ -138,7 +156,7 @@ internal sealed class CategorySplit(NromCartridge cartridge)
         var width = indirect switch
         {
             true => 2,
-            false => 16
+            false => RecordSize
         };
         var offsets = new List<int>();
         for (var index = 0; index < tables.Count; index++)

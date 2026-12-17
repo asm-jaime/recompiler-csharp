@@ -478,6 +478,38 @@ Step 7, automatic splitting and standalone builds
     Next measure categories-split with categories-cli, resume
     outer-standalone, and continue the remaining splitters and builds.
 
+  Per-choice startup and separately stored graphics
+    The first mapper 225 set generated 115 projects. One stopped at
+    a missing RAM routine. Its launcher copied a bank switch routine
+    with X indexing, called from the selected game. Preserved it and
+    rebuilt that slot in store-retry. The other 114 image hashes
+    matched categories-standalone. All 115 ran, 114 pictures by 120
+    and the last by 480. All 52 projects in the first mapper 228
+    cartridge built, ran and showed pictures by 120 in store-standalone.
+
+    Mapper 228 resolves indirect register stores and excludes the
+    intro. Mapper 15 selects PRG and graphics independently, applies
+    transfers and relocates per-choice startup code and bounded data.
+    Mapper 141 follows staged or direct register writes, including
+    packed graphics, IRQ vector starts and shared program games.
+    NES 2.0 games with startup in a trainer now reserve RAM for it.
+
+    inventory-packed loaded 3130 games across 152 multicarts, 1288
+    distinct images. Additions were 208 on four mapper 228 cartridges,
+    928 on nine mapper 15 cartridges and 52 on nine mapper 141
+    cartridges. 2330 original inputs accepted including unsplit
+    cartridges, 12 load failures and one splitter failure.
+    Standalone builds through store-retry and the first 228 input
+
+    group             load generate build run picture120 by480 by900
+    213 singles        213      213   213 211        199   207   207
+    497 children       497      497   497 497        492   493   494
+    all                710      710   710 708        691   700   701
+    distinct           628      628   628 626        609   618   619
+
+    Full suite passed 1026 tests, none skipped. Next run graphics-split
+    with graphics-cli and continue work on compressed graphics.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

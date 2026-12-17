@@ -35,6 +35,10 @@ internal sealed class CategoryLaunch(NromCartridge cartridge)
                 mapper.Write(BinaryPrimitives.ReadUInt16LittleEndian(record[(store + 1)..]), 0, 0);
                 var game = mapped.Extract(mapper, instruction.Operand);
                 var startup = record[..instruction.NextAddress];
+                if (store == 0 && GraphicsRoutine(menu, startup, game, mapper, instruction.Operand) is { } switched)
+                {
+                    return switched;
+                }
                 if (keepRegisters)
                 {
                     game[6] |= (byte)(cartridge.MapperNumber << 4);
@@ -58,6 +62,44 @@ internal sealed class CategoryLaunch(NromCartridge cartridge)
             position = instruction.NextAddress;
         }
         throw new InvalidDataException("No bank switch and jump in the selected launcher.");
+    }
+
+    private byte[]? GraphicsRoutine(ReadOnlySpan<byte> menu, ReadOnlySpan<byte> startup, byte[] game,
+        CartridgeMapper mapper, ushort entry)
+    {
+        var program = game.AsSpan(16, game[4] * 16384);
+        for (var offset = 0; offset + 13 <= menu.Length; offset++)
+        {
+            var loop = menu.Slice(offset, 13);
+            if (loop is not [0xA2, 0, 0xBD, _, >= 0xC0, 0x9D, var low, < 8, 0xE8, 0xE0, > 0, 0x90, 0xF5])
+            {
+                continue;
+            }
+            var source = BinaryPrimitives.ReadUInt16LittleEndian(loop[3..]) & 0x3FFF;
+            var length = loop[10];
+            var destination = BinaryPrimitives.ReadUInt16LittleEndian(loop[6..]);
+            ReadOnlySpan<byte> call = [0x20, low, loop[7]];
+            if (source + length > menu.Length || destination + length > 2048 || program.IndexOf(call) < 0)
+            {
+                continue;
+            }
+            var routine = menu.Slice(source, length);
+            if (routine[^1] != 0x60 || routine.IndexOf(startup[..3]) < 0)
+            {
+                continue;
+            }
+            var vertical = mapper.Vertical;
+            var graphics = new SwitchableGraphics(cartridge).Extract(mapper, routine);
+            var selected = new GameImage().Create(cartridge.MapperNumber, vertical, program, graphics, entry);
+            var data = loop.Length + startup.Length;
+            var trainer = new byte[data + length].AsSpan();
+            loop.CopyTo(trainer);
+            BinaryPrimitives.WriteUInt16LittleEndian(trainer[3..], (ushort)(0x7000 + data));
+            startup.CopyTo(trainer[loop.Length..]);
+            routine.CopyTo(trainer[data..]);
+            return new RamLaunch().WithStartup(selected, trainer);
+        }
+        return null;
     }
 
     private int RelocateCopy(ReadOnlySpan<byte> menu, Span<byte> trainer, int start)

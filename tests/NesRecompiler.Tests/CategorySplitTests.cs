@@ -127,6 +127,31 @@ public sealed class CategorySplitTests : BoardFixture
     }
 
     [Test]
+    public void mapper_225_should_keep_a_copied_graphics_switch_routine_and_its_other_chr_bank()
+    {
+        // Arrange
+        var image = Direct();
+        byte[] copy = [0xA2, 0, 0xBD, 0, 0xCE, 0x9D, 0x70, 1, 0xE8, 0xE0, 7, 0x90, 0xF5];
+        copy.CopyTo(image, 16 + 0x600 - 24 - copy.Length);
+        byte[] routine = [0x8D, 0x84, 0x80, 0x8D, 0x85, 0x80, 0x60];
+        routine.CopyTo(image, 16 + 0xE00);
+        new byte[] { 0x20, 0x70, 1, 0x60 }.CopyTo(image, 16 + 32768 + 0x820);
+
+        // Act
+        var games = Split(image);
+        var game = games[0];
+
+        // Assert
+        Assert.That(game.MapperNumber, Is.EqualTo(225));
+        Assert.That(game.CharacterRom.Length, Is.EqualTo(16384));
+        Assert.That(game.CharacterRom.Span[0], Is.EqualTo(32));
+        Assert.That(game.CharacterRom.Span[8192], Is.EqualTo(40));
+        Assert.That(game.Trainer.Span.IndexOf(routine), Is.GreaterThan(0));
+        Assert.That(game.Trainer.Span.IndexOf(new byte[] { 0x8D, 0x85, 0x80, 0x4C, 0x20, 0x88 }), Is.GreaterThan(0));
+        Assert.That(games[1].Trainer.IsEmpty, Is.True);
+    }
+
+    [Test]
     public void mapper_225_should_move_the_called_ram_copy_and_its_data_into_the_selected_image()
     {
         // Arrange

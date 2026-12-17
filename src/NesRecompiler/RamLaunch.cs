@@ -15,9 +15,14 @@ internal sealed class RamLaunch
         var image = new byte[game.Length + 512];
         game.AsSpan(0, 16).CopyTo(image);
         image[6] |= 4;
+        if ((image[7] & 12) == 8 && image[10] == 0)
+        {
+            image[10] = 7;
+        }
         game.AsSpan(16).CopyTo(image.AsSpan(528));
         code.CopyTo(image.AsSpan(16));
-        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(528 + game[4] * 16384 - 4), 0x7000);
+        var reset = NromCartridge.FromINes(game).ProgramOffset(0xFFFC);
+        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(528 + reset), 0x7000);
         return image;
     }
 
