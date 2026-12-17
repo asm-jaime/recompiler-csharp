@@ -446,9 +446,37 @@ Step 7, automatic splitting and standalone builds
     all                476      476   476 474        460   468   469
     distinct           397      397   397 395        381   389   390
 
-    Next measure the 443 new children from inventory-groups-new
-    with groups-cli, continue single-game builds, then resolve
-    remaining collections from their banking and launch code.
+    inventory-groups-split is the list of 443 new children across
+    82 inputs. The similarly named inventory-groups-new contains 39
+    other inputs. groups-initial-reviewed retains 33 of those runs.
+    Six potential collections are excluded pending inspection.
+    outer-standalone measured the first four of the 82 collections.
+    All 34 children built, ran and showed pictures by frame 120.
+
+    group             load generate build run picture120 by480 by900
+    213 singles        213      213   213 211        199   207   207
+    330 children       330      330   330 330        326   326   327
+    all                543      543   543 541        525   533   534
+    distinct           461      461   461 459        443   451   452
+
+  Mapper 225 game categories
+    Read the category pointers and cursor bounds for inline and
+    indirect launchers. Ignore the unused inline table when the code
+    jumps past it. One variant stores its last list separately.
+    Decode the RAM launcher to find the PRG and CHR selection, retaining
+    per-choice initialization, nibble registers and relocated RAM copy
+    routines where needed. For 1 MiB PRG with 1 MiB CHR the PRG address
+    skips A18. Verified against the corresponding duplicated banks in
+    the larger layout. No filename or known cartridge lookup.
+
+    inventory-categories2 loaded 1203 more children from 13 collections,
+    233 distinct in this group. Across all 130 collections that split
+    it loaded 1942 children with 821 distinct hashes. 2330 originals
+    accepted, 12 load failures and one split failure as before. Nine
+    new tests failed before the corresponding fixes and passed after.
+    Root dotnet test passed all 1003 tests with none skipped.
+    Next measure categories-split with categories-cli, resume
+    outer-standalone, and continue the remaining splitters and builds.
 
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.

@@ -85,6 +85,10 @@ internal sealed class Mapper225 : BankedMapper
     {
         var high = (address >> 8) & 0x40;
         var program = ((address >> 6) & 0x3F) | high;
+        if (ProgramBankCount8 == 128 && CharacterBankCount1 == 1024)
+        {
+            program = ((program >> 1) & 0x30) | (program & 15);
+        }
         SetCharacter8((address & 0x3F) | high);
         if ((address & 0x1000) != 0)
         {

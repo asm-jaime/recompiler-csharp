@@ -6,6 +6,21 @@ namespace NesRecompiler;
 
 internal sealed class RamLaunch
 {
+    public byte[] WithStartup(byte[] game, ReadOnlySpan<byte> code)
+    {
+        if (code.Length is 0 or > 512 || (game[6] & 4) != 0)
+        {
+            throw new InvalidDataException("Invalid cartridge startup code.");
+        }
+        var image = new byte[game.Length + 512];
+        game.AsSpan(0, 16).CopyTo(image);
+        image[6] |= 4;
+        game.AsSpan(16).CopyTo(image.AsSpan(528));
+        code.CopyTo(image.AsSpan(16));
+        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(528 + game[4] * 16384 - 4), 0x7000);
+        return image;
+    }
+
     public byte[] Prepare(byte[] game, ReadOnlySpan<byte> menu)
     {
         var program = game.AsSpan(16, game[4] * 16384);
@@ -25,18 +40,13 @@ internal sealed class RamLaunch
             {
                 continue;
             }
-            var image = new byte[game.Length + 512];
-            game.AsSpan(0, 16).CopyTo(image);
-            image[6] |= 4;
-            game.AsSpan(16).CopyTo(image.AsSpan(528));
-            var trainer = image.AsSpan(16, 512);
+            var trainer = new byte[16 + length].AsSpan();
             loop.CopyTo(trainer);
             BinaryPrimitives.WriteUInt16LittleEndian(trainer[3..], 0x7010);
             trainer[13] = 0x4C;
             program.Slice(program.Length - 4, 2).CopyTo(trainer[14..]);
             menu.Slice(source, length).CopyTo(trainer[16..]);
-            BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(528 + program.Length - 4), 0x7000);
-            return image;
+            return WithStartup(game, trainer);
         }
         return game;
     }

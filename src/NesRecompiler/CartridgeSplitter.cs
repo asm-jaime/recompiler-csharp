@@ -55,6 +55,7 @@ public sealed class CartridgeSplitter
             200 when layout.Submapper == 1 && !characters.IsEmpty =>
                 new InlineSplit(NromCartridge.FromImage(image, layout)).Extract(),
             203 when !characters.IsEmpty => new InlineSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            225 or 255 when !characters.IsEmpty => new CategorySplit(NromCartridge.FromImage(image, layout)).Extract(),
             57 or 59 or 200 or 204 or 236 or 288 or 338 when !characters.IsEmpty =>
                 new LaunchTableSplit(NromCartridge.FromImage(image, layout)).Extract(),
             57 or 236 => [],
@@ -71,7 +72,7 @@ public sealed class CartridgeSplitter
 
     private bool Collection(int mapper, int size) => mapper switch
     {
-        41 or 175 => size > 32768,
+        41 or 175 or 225 or 255 => size > 32768,
         45 or 52 or 176 => size >= 65536,
         57 or 58 or 59 or 200 or 203 or 204 or 212 or 236 or 288 or 338 => size > 16384,
         60 => size is 65536 or 524288,
