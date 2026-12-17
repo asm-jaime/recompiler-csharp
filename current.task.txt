@@ -33,17 +33,20 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-64369c7 and program39. Test the two background pattern
-     fetches across $8001 at cycle 51493 in address37/bank.py. Use
-     program39/bank.py for prefetch and the right edge. Check audio-1
-     frames 4595, 4615 and 4616. Check patch-36 line 154 on frame 25
-     and control NMI at 11553202. See program39/shortcheck.log.
+  1. See scan-5ca285f, bank40 and dmc41. For slots-1 use play41,
+     dmc41/bounds and predict.py. Recover the paired movement routines
+     from $8711 and $8714 with both position and edge paths. Trace
+     through the edge before generating. Keep input latches separate.
+     Verify wrap, live calls, a controlled change and exact rollback.
+     Withhold new controls. Check PCM at frame 164, later progression
+     and reset. Check patch-36 line 154 on frame 25 at $2001 cycle
+     863022 and frames 143 and 284. Use address37/enable.py.
+     Check the extra IRQ on frame 6 in bank40 and the case differing
+     on frame 374. See bank40/change-*/report.json.
      Recheck the separate sprite issue on frame 144. See power38
      sprite-edge.py and sprite-mode.py. Check the mapper 206 discrepancy
-     before accepting the header profile. For slots-1 use clean39,
-     extended.txt and program39/extended/controls.json to trace the six
-     X coordinates. Check PCM at frame 164. Keep the startup mapping
-     separate from live writes. Verify later progression and reset.
+     before accepting the header profile. Keep the startup mapping
+     separate from live writes.
      Check patch-30 $2001 at 190557 against ram34/bus-patch-30 and
      address37/enable.py. Recheck patch-31 with both scripts.
      Check remaining flow-12 pictures.
@@ -72,7 +75,7 @@ Next work, in order
      Keep all 175 unmapped write warnings visible while verifying wiring.
      Trace the ports-1 buffered PPU read on cycle 382732. Check indirect-2
      controller reads before the first strobe and cart-1 peripheral input.
-     Trace the audio-1 scanline 191 difference and test in-game save/load
+     For audio-1 verify audio and events and test in-game save/load
      with XDG_DATA_HOME set to a fresh private directory.
   2. For the banked case trace the first stack difference on frame 931 and
      the first scanline after late mask writes at frames 3560 and 3566.
@@ -1993,3 +1996,75 @@ Background bank timing, 2026-12-17
   0, 13 and 15 a one-byte sample started six or seven cycles before
   reload stalls one cycle longer. Check loop and longer samples
   separately. DMC test failed at 4007 before changing the halt.
+
+DMC final fetch and movement checks, 2026-12-17
+  5ca285f. Keep a pending one-read stall if the last byte arrives
+  one cycle before the output unit reloads. 596 tests passed, none
+  skipped. 106 independent timing probes match both marker writes.
+  See dmc41/check, bank40/edge.py and edge2.py. The markers verify
+  elapsed cycles. Keep individual bus read timestamps separate.
+
+  scan-5ca285f, dmc41 and refresh41.py. Verified all 2343 NES and
+  291 other inputs by path and hash. No scan result changed. 843
+  rejected, 1500 compiled, 1474 boot, 1447 both scripts, 984 visible
+  responses, 175 unmapped write warnings. 87 diagnostic cases agree,
+  48 outside PRG, five other stops. 502 pending slots, 147 evidence
+  records, 41 reproducible, 37 limited gameplay passes, four blocked,
+  none fully verified. Counts include evidence from earlier revisions.
+
+  Rebuilt 24 short pairs. Only patch-36 control changed. All 480 RAM
+  frames now match, up from 331. NMI vector read at 11553203.
+  23500 exact selected events and 121856 sprite DMA writes one cycle
+  late. Both scripts still match 477 pictures. PCM differs from
+  frame 4. See check41/controlindependent.json and dmc41/validate.py.
+
+  All 41 long replays regenerated for 6000 frames. Only patch-8
+  changed. All pictures still match independently. RAM now matches
+  5936 frames, up from 5930. Six corrected bytes at $01FE starting
+  on frame 2028. First stack difference still frame 1977. PCM still
+  differs from frame 20. Linear interpolation RMS error decreased
+  from 3529.059 to 3528.192 while unequal samples increased by 21.
+  See match41/independent.json. Same coverage digest.
+
+  Private launch from checkout
+    bash artifacts/nes-proof/slots-1/play41/command.play-no-mods.sh --no-terminal
+  Enter, Z, arrows. See dmc41/play.py, window.sh, inputs.py and
+  window/manifest.json. Second generation matches 256 C# files
+  and maps. Xvfb, dummy audio, isolated save directory. Tested
+  pause and resume, exited after 480 frames. Replayed actual keys,
+  all independent RAM and pictures match. Speaker output untested.
+
+  dmc41/movement, bounds.py, turn.py, reverse.py and predict.py.
+  See bounds/*-proof.json, *-events.tsv and comparison recordings.
+  Matched all independent pictures and RAM on three 240-frame scripts
+  and six 320-frame scripts. The latter include both edges, both
+  reversals, neutral and a new sequence of short taps. An external
+  prediction matched 8784 bytes over frames 185 through 306. This
+  is evidence for recovery. Generated code still runs timed steps.
+
+  $8778 reads previous right $0428 before left $0427 is set. Thus
+  right to left takes one update longer than left to right. Confirmed
+  the extra neutral update on frame 276 after the first prediction
+  missed it. Held input starts affecting position one frame later.
+  Calls at $8711 and $8714 reach $8BA7 and $8BC8, PRG $00BA7 and
+  $00BC8. When requested, decrement $0341 at or above 40 or increment
+  it below 200. Otherwise move three objects oppositely with byte
+  wrap at $0359, $0361, $0369 using X=24,32,40. Compare against
+  neutral since other code also moves them. At 39 and 200 the craft
+  stays put. $8048, $8123 and $8163 carry the position through
+  $032C and $0322 to $0207 and five more X bytes on the next frame.
+  The original extended trace omits the two indexed edge loops.
+
+  dmc41/maps.py repeated the patch-8 generation, build and replay.
+  Same 439 C# files, maps, coverage and five output digests as the
+  first pass on this revision. Compared to match40, only fields.tsv
+  and recovery.tsv changed among the maps. One fewer read of $0451
+  at $E132 and one fewer visit each to $E132 and $E135, now 3447331.
+  See *.tsv.diff. Check the sample halt on frame 1977 separately.
+
+  Verified committed Release binaries on the 252 bank probes for
+  both changes, the 106 DMC probes on 5ca285f and the twelve startup
+  probes for both changes. See bank40/committed.log, dmc41/bank.log,
+  newdiff.log, probes.json and power-diff.log. See dmc41/cleanup.py
+  for verified copies of temporary recordings. Use /dev/shm for new
+  builds and recordings. The checkout filesystem is nearly full.
