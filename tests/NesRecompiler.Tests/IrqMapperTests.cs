@@ -298,6 +298,41 @@ public sealed class IrqMapperTests
     }
 
     [Test]
+    public void waixing164_should_combine_the_nibbles_of_the_32k_program_bank()
+    {
+        // Arrange
+        var console = Start(Image(164, 64, 0));
+
+        // Act
+        var initial = Bank(console, 0x8000);
+        console.Write(0x5100, 1);
+        console.Write(0x5000, 2);
+
+        // Assert
+        Assert.That(initial, Is.EqualTo(60));
+        Assert.That(Banks(console), Is.EqualTo(new[] { 72, 73, 74, 75 }));
+    }
+
+    [Test]
+    public void waixing162_should_rewire_the_low_program_bits_by_mode()
+    {
+        // Arrange
+        var console = Start(Image(162, 64, 0));
+        console.Write(0x5000, 6);
+        console.Write(0x5100, 2);
+        console.Write(0x5200, 1);
+
+        // Act
+        console.Write(0x5300, 4);
+        var odd = Bank(console, 0x8000);
+        console.Write(0x5300, 1);
+
+        // Assert
+        Assert.That(odd, Is.EqualTo(92));
+        Assert.That(Bank(console, 0x8000), Is.EqualTo(80));
+    }
+
+    [Test]
     public void mapper215_should_unscramble_mmc3_commands_and_override_the_program_window()
     {
         // Arrange
@@ -317,6 +352,29 @@ public sealed class IrqMapperTests
         Assert.That(selected, Is.EqualTo(37));
         Assert.That(mirrored, Is.EqualTo(new[] { 36, 37, 36, 37 }));
         Assert.That(Banks(console), Is.EqualTo(new[] { 36, 37, 38, 39 }));
+    }
+
+    [Test]
+    public void cnrom185_should_disable_character_output_after_a_conflicting_write()
+    {
+        // Arrange
+        var image = Image(185, 2, 1);
+        image[16] = 0xFF;
+        image[17] = 0;
+        image[16 + 32768] = 0xA4;
+        var console = Start(image);
+
+        // Act
+        console.Write(0x8001, 1);
+        var conflict = Video(console, 0);
+        console.Write(0x8000, 1);
+        var active = Video(console, 0);
+        console.Write(0x8000, 0x13);
+
+        // Assert
+        Assert.That(conflict & 1, Is.EqualTo(1));
+        Assert.That(active, Is.EqualTo(0xA4));
+        Assert.That(Video(console, 0) & 1, Is.EqualTo(1));
     }
 
     [Test]
@@ -402,6 +460,56 @@ public sealed class IrqMapperTests
     }
 
     [Test]
+    public void sunsoft4_should_map_character_rom_into_nametables_and_gate_work_ram()
+    {
+        // Arrange
+        var console = Start(Image(68, 8, 32));
+        console.Write(0x6000, 0x55);
+
+        // Act
+        console.Write(0x8000, 6);
+        console.Write(0xC000, 3);
+        console.Write(0xD000, 4);
+        console.Write(0xE000, 0x11);
+        console.Write(0xF000, 0x1B);
+        var before = console.Read(0x6000);
+        console.Write(0x6000, 0x42);
+
+        // Assert
+        Assert.That(before, Is.Zero);
+        Assert.That(console.Read(0x6000), Is.EqualTo(0x42));
+        Assert.That(Banks(console), Is.EqualTo(new[] { 6, 7, 14, 15 }));
+        Assert.That(Video(console, 0), Is.EqualTo(12));
+        Assert.That(Pages(console), Is.EqualTo(new[] { 131, 131, 132, 132 }));
+    }
+
+    [Test]
+    public void mmc4_should_switch_each_pattern_latch_after_the_trigger_read()
+    {
+        // Arrange
+        var console = Start(Image(10, 16, 16));
+        console.Write(0xA000, 5);
+        console.Write(0xB000, 2);
+        console.Write(0xC000, 3);
+        console.Write(0xD000, 4);
+        console.Write(0xE000, 5);
+
+        // Act
+        var initial = Video(console, 0);
+        Video(console, 0x0FDA);
+        Video(console, 0x1FD8);
+        var left = Video(console, 0);
+        Video(console, 0x0FE8);
+
+        // Assert
+        Assert.That(Banks(console), Is.EqualTo(new[] { 10, 11, 30, 31 }));
+        Assert.That(initial, Is.EqualTo(12));
+        Assert.That(left, Is.EqualTo(8));
+        Assert.That(Video(console, 0), Is.EqualTo(12));
+        Assert.That(Video(console, 0x1000), Is.EqualTo(16));
+    }
+
+    [Test]
     public void mapper74_should_keep_two_writable_pattern_pages_separate_from_rom()
     {
         // Arrange
@@ -421,6 +529,28 @@ public sealed class IrqMapperTests
         Assert.That(rom, Is.EqualTo(6));
         Assert.That(Video(console, 0), Is.EqualTo(0xA1));
         Assert.That(Video(console, 0x0400), Is.EqualTo(0xA2));
+    }
+
+    [Test]
+    public void daou_infosys_should_join_high_and_low_pattern_registers_and_change_mirroring()
+    {
+        // Arrange
+        var image = Image(156, 8, 64);
+        image[16 + 8 * 16384 + 259 * 1024] = 0xAF;
+        var console = Start(image);
+
+        // Act
+        var initial = Pages(console);
+        console.Write(0xC009, 3);
+        console.Write(0xC00D, 1);
+        console.Write(0xC010, 6);
+        console.Write(0xC014, 1);
+
+        // Assert
+        Assert.That(initial, Is.EqualTo(new[] { 4, 4, 4, 4 }));
+        Assert.That(Video(console, 0x1400), Is.EqualTo(0xAF));
+        Assert.That(Banks(console), Is.EqualTo(new[] { 12, 13, 14, 15 }));
+        Assert.That(Pages(console), Is.EqualTo(new[] { 2, 2, 4, 4 }));
     }
 
     [Test]

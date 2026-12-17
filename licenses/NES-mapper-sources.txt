@@ -17,6 +17,9 @@ Mesen2 by Sour and contributors
       MMC3_ChrRam.h, MMC3_187.h and MMC3_215.h.
     CounterBoards.cs uses Unlicensed/FrontFareast.h, Unlicensed/Mapper83.h
       and Tengen/Rambo1.h.
+    ExpansionBoards.cs uses Nintendo/MMC2.h, Nintendo/MMC4.h,
+      Nintendo/CnromProtect.h, Sunsoft/Sunsoft4.h, Waixing/Waixing162.h,
+      Waixing/Waixing164.h and Unlicensed/DaouInfosys.h.
 
 BizHawk NesHawk by the BizHawk team
   https://github.com/TASEmulators/BizHawk

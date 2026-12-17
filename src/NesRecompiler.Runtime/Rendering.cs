@@ -331,6 +331,10 @@ internal sealed partial class PictureUnit
             var pattern = MapPattern(fetch.Pattern.Address);
             fetch.OriginalHigh = patterns[pattern.High];
             fetch.High = PatternByte(Graphics.Sprites ?? patterns, pattern.High);
+            if (mapper is Mmc4 latch)
+            {
+                latch.PatternRead(pattern.Address + 8);
+            }
         }
     }
 
@@ -482,16 +486,20 @@ internal sealed partial class PictureUnit
         if ((dot & 7) == 5)
         {
             backgroundTables[column] = (control & 16) << 8;
-            if (mapper is Mmc3 banks)
+            if (mapper is Mmc3 or Mmc4)
             {
                 var pattern = PatternAddress(column, BackgroundTile(column));
-                backgroundPatterns[column] = new PatternFetch(pattern, banks.CharacterOffset(pattern), 0);
+                backgroundPatterns[column] = new PatternFetch(pattern, mapper.CharacterOffset(pattern), 0);
             }
         }
-        else if (mapper is Mmc3 banks)
+        else if (mapper is Mmc3 or Mmc4)
         {
             var pattern = backgroundPatterns[column];
-            backgroundPatterns[column] = pattern with { High = banks.CharacterOffset(pattern.Address + 8) };
+            backgroundPatterns[column] = pattern with { High = mapper.CharacterOffset(pattern.Address + 8) };
+            if (mapper is Mmc4 latch && (mask & 0x18) != 0)
+            {
+                latch.PatternRead(pattern.Address + 8);
+            }
         }
     }
 
@@ -525,7 +533,7 @@ internal sealed partial class PictureUnit
         var fetch = BackgroundTile(column);
         var pattern = mapper switch
         {
-            Mmc3 => backgroundPatterns[column],
+            Mmc3 or Mmc4 => backgroundPatterns[column],
             Mmc5 banks => MapBackground(banks, column, fetch),
             _ => MapPattern(PatternAddress(column, fetch))
         };
@@ -641,6 +649,7 @@ internal sealed partial class PictureUnit
 
     private byte PatternByte(byte[] layer, int offset) => offset switch
     {
+        _ when mapper is CnromProtect { Enabled: false } => 1,
         _ when offset < layer.Length => layer[offset],
         _ => patterns[offset]
     };

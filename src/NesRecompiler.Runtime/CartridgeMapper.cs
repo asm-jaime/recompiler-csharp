@@ -24,7 +24,7 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
 
     public static IReadOnlySet<int> Ported { get; } = new HashSet<int>
     {
-        5, 6, 64, 74, 83, 116, 118, 187, 215,
+        5, 6, 10, 64, 68, 74, 83, 116, 118, 156, 162, 164, 185, 187, 215,
         15, 37, 44, 45, 47, 49, 52, 58, 66, 70, 79, 113, 115, 137, 138, 139, 141, 146, 152, 163, 176, 203, 205, 212, 225, 227, 241, 243, 255,
         34, 41, 46, 57, 61, 62, 87, 93, 133, 140, 150, 184, 200, 201, 202, 204, 226, 228, 231, 232, 240,
         60, 112, 178, 216, 221, 234,
@@ -38,11 +38,16 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
         4 => new Mmc3(cartridge),
         5 => new Mmc5(cartridge),
         6 => new FrontFareast(cartridge),
+        10 => new Mmc4(cartridge),
         64 => new Rambo1(cartridge),
+        68 => new Sunsoft4(cartridge),
         74 => new Mapper074(cartridge),
         83 => new Mapper083(cartridge),
         116 => new Mapper116(cartridge),
         118 => new TxSrom(cartridge),
+        156 => new DaouInfosys(cartridge),
+        162 or 164 => new WaixingProgram(cartridge),
+        185 => new CnromProtect(cartridge),
         187 => new Mapper187(cartridge),
         215 => new Mapper215(cartridge),
         2 or 3 or 7 or 11 or 71 => new DiscreteMapper(cartridge),

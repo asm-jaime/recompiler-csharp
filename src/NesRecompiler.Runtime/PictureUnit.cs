@@ -442,6 +442,10 @@ internal sealed partial class PictureUnit
 
     private byte ReadName(int location)
     {
+        if (mapper is Sunsoft4 sunsoft && sunsoft.NameOffset(location) is int offset)
+        {
+            return patterns[offset];
+        }
         var index = NameIndex(location);
         if (index >= 0x800 && mapper is Mmc5 banks)
         {
@@ -450,9 +454,23 @@ internal sealed partial class PictureUnit
         return names[index];
     }
 
+    private byte ReadPattern(int location)
+    {
+        if (mapper is CnromProtect { Enabled: false })
+        {
+            return 1;
+        }
+        var value = patterns[mapper?.CharacterOffset(location) ?? location];
+        if (mapper is Mmc4 latch)
+        {
+            latch.PatternRead(location);
+        }
+        return value;
+    }
+
     private byte ReadMemory(int location) => location switch
     {
-        < 0x2000 => patterns[mapper?.CharacterOffset(location) ?? location],
+        < 0x2000 => ReadPattern(location),
         < 0x3F00 => ReadName(location),
         _ => palette[PaletteIndex(location)]
     };
@@ -469,6 +487,10 @@ internal sealed partial class PictureUnit
         }
         else if (location < 0x3F00)
         {
+            if (mapper is Sunsoft4 sunsoft && sunsoft.NameOffset(location) is not null)
+            {
+                return;
+            }
             var index = NameIndex(location);
             if (index >= 0x800 && mapper is Mmc5 banks)
             {
