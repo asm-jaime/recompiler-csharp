@@ -33,18 +33,20 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Use scan-b123f66. Continue one cartridge at a time.
-     For five51 card 2 start with reload58/steering. Recover
-     the turn and wrap rule automatically. Check both directions,
-     priority, wrap, carry, interim writes, player indices, mapping
-     and timing. The original drive trace missed the steering
-     branches. Add a turning route and hold out other controls.
-     Keep the manual example separate until the compiler emits
-     the rule and the generated coverage counts its calls.
-     For the eight missing background pixels on frame 815 use
-     reload58/restart. Dot 321 reproduced the same error with
-     synthetic data. Test the first two tile fetches separately
-     with and without fine X. Check line 238 independently.
+  1. Use scan-c73466e. Continue one cartridge at a time.
+     For five51 card 2 use steering59. The compiler now recovers
+     steering. Keep both discovery routes in generate.sh and
+     check the held-out inputs with run.py. For the eight missing
+     background pixels on frame 815 use steering59/restart.
+     Read report.json, second-fixture.txt, experiment.diff and rows.json.
+     Repeat the failing test in the checkout. Check the second
+     tile independently and guard both prefetches across blanking,
+     reset and address reloads. Keep the unproven later restart
+     phases separate. Test the complete inventory for regressions
+     before replacing the five-project archive. For line 238,
+     use sprite.py and sprite-summary.json. Probe which sprite
+     row and pattern bytes survive blanking. Test the two
+     eight-pixel slots and the last pixel separately.
      Preserve all 6000 RAM frames, both short picture runs
      and the dot 258 horizontal scroll sample on card 1.
      Card 1 has a live counter and score rule. Its bonus still
@@ -3216,3 +3218,85 @@ Five projects and two-player race, 2026-12-17
   matching frames instead of 5996. All 47 changed pixels now
   match. See video-2/match58/pixels.json and differences.jsonl
   in scan-b123f66. Verified the promoted queue byte for byte.
+
+Automatic steering and five separate projects, 2026-12-17
+  See steering59 at c73466e. The missing rule failed in red.log.
+  All 681 tests passed with none skipped. Seven focused tests
+  cover independent inputs, priority, flags, interim writes,
+  reloads, mapping changes, edits, hooks, interrupts and frame
+  boundaries. The trace must exercise both turn paths. Treat
+  the generated rule name as a hypothesis until verified live.
+
+  Repeated the split and compared all five children against
+  five51/five-cards.zip and steering59/csharp.zip. See zip-check.log.
+  The latter replaces project 02 and its standalone check.
+  Projects 01 and 03 through 05 keep the previous build.
+  Extract in a fresh directory. See readme.txt for play, edit
+  and undo commands. Checked the extracted project through
+  frame 520 under Xvfb. Replayed drive and steer. Ran the
+  separate count, score and steering checks without a console.
+
+  Used the race route for RAM discovery and a separate two-pad
+  route for instruction discovery. Two clean builds of 02 matched
+  sources, maps and all five recording streams plus coverage on
+  nine routes. See verified.json. The 2150 frame trace has 306
+  routines and 9884 instruction sites. One entry and 17 adapter
+  sites cover 109 and 1188 visits. Hardware still has 2681021
+  visits and timed fallback 22152187. The straight race uses
+  437 indexed RAM transfers and no steering calls.
+
+  Generated coverage reports 109 turns across two slots on the
+  discovery route and 30, 20 and 20 on separate right, left
+  and simultaneous inputs. Compared to the earlier slot and
+  direction logs. Left has priority. Changing step to 2 matched
+  the prior manual edits in both directions. Restored both runs
+  byte for byte with their coverage. Reused matching private
+  archives by digest. New independent checks matched all 14600
+  RAM frames across five routes. On drive, 5791 full pictures
+  matched out of 6000. PCM and selected bus events still differ.
+
+  Reconciled scan-c73466e against scan-b123f66 and disk. No
+  inventory changes. Verified 2343 distinct NES images, 291
+  other files and 507 known slots. 1506 compiled, 1480 booted,
+  1453 finished both short runs and 987 showed visible input
+  response including menus. 837 load failures, 26 boot failures,
+  27 later stops. Rechecked all 87 diagnostics including 48
+  outside PRG. All 48 short and 41 long replays preserved output
+  and coverage. Verified the promoted queue byte for byte.
+  No complete gameplay proofs.
+
+  Isolated renderer experiment in steering59/restart. No renderer
+  change in c73466e or the package. Six synthetic inputs varied
+  fine X and the pattern of tile zero. Tested 25 restart dots
+  each. The first tile became transparent for dots 320 to 323.
+  The second showed the same effect eight dots later. Later
+  restarts can also shift the remaining fetches. See baseline.json
+  and modified.json. The failing test in red.log passed in the
+  experiment and the isolated suite passed all 682 tests.
+  On drive, circle and left the trial corrected all 1568 pixels
+  at line 49 on frames 815 through 1010. No losses on those
+  routes. Pictures matched on 5987 of 6000, 2150 of 2150 and
+  2148 of 2150 respectively. Other streams and coverage matched.
+  Both short runs on 02 kept all five outputs.
+
+  For the 13 remaining drive frames, all observed PPU writes
+  on lines 237 to 239 matched the independent run. See edge.json
+  and rows.json. The sprite-only mask resumes within line 238.
+  A separate synthetic sprite at column 151 differed after late
+  enable. The reference displayed a different pattern row or
+  none depending on prior rendering. See sprite-summary.json.
+  This reproduces a symptom. The exact cause remains open.
+
+  Follow-up in the temporary copy only. The additional test
+  in second-fixture.txt fails with the trial at dot 329.
+  The second tile is transparent as expected, then the next
+  tile reads the third name instead of the second. See
+  second.log. Test the missing horizontal advance at dot 327
+  against both $2006 writes and fine X before adopting a change.
+  The production suite has no failing tests. The synthetic
+  sources, recordings and hashes are in restart/synthetic.tar.zst
+  and the adjacent scripts. Regenerate in a fresh directory.
+  Eight control runs on the other four children also matched
+  with the trial renderer. Checked 6000 and 2990 frames on 01,
+  then active and idle for 1120 frames on each of 03 through 05.
+  See restart/followup.json. Temporary builds are disposable.
