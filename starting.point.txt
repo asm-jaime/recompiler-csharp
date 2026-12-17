@@ -84,6 +84,19 @@ What to change
   call may have selected another observed variant. Group operands only
   within the same opcode. These are timed RAM copies.
 
+  In internal RAM a CPU-written RTS can replace a jump. For this
+  single byte require a direct JSR from PRG with a mapped continuation.
+  Recheck the opcode, call cycle and both stacked address bytes before
+  running the timed RTS. Keep the jump path for a live JMP.
+
+  A six-byte _Written call in internal RAM can hold JSR to PRG,
+  a two-byte pointer to PRG or internal RAM and RTS. Require writes
+  to all six bytes during discovery. Recheck the full variant at
+  the call and final RTS. The callee changes the stacked return
+  address itself. Never advance it in the recompiler. Keep the
+  pointer as data. If its low byte is $60 and execution actually
+  returns there, also recognize the shorter four-byte form.
+
   The _Video variant treats selected immediate operands as live
   graphics input. For a verified patched internal copy, require an
   initial sequence of immediate LDA and absolute STA pairs to $2000,

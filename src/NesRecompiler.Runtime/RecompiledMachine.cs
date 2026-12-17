@@ -27,6 +27,8 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
     private const byte DecimalFlag = 0x08;
     private bool irqPending;
     private bool nmiPending;
+    private long ramCallCycle = -1;
+    private ushort ramCallAddress;
     private readonly IConsoleBus? console = bus as IConsoleBus;
 
     public RecompiledMachine(NromCartridge cartridge)
@@ -181,6 +183,17 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
         State = State with { ProgramCounter = target };
     }
 
+    public bool MatchesCalledReturn()
+    {
+        if (Cycles != ramCallCycle || ProgramCounter >= 0x2000 || bus.Peek(ProgramCounter) != 0x60)
+        {
+            return false;
+        }
+        var low = bus.Peek((ushort)(0x100 | (byte)(State.StackPointer + 1)));
+        var high = bus.Peek((ushort)(0x100 | (byte)(State.StackPointer + 2)));
+        return (low | high << 8) == ramCallAddress;
+    }
+
     public void JumpToSubroutine(ushort target)
     {
         Fetch(0x20);
@@ -190,6 +203,11 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
         Push((byte)ProgramCounter);
         PollIrq();
         Fetch((byte)(target >> 8));
+        if (target < 0x2000 && ProgramCounter >= 0x8003 && ProgramOffset(0) >= 0)
+        {
+            ramCallCycle = Cycles;
+            ramCallAddress = (ushort)(ProgramCounter - 1);
+        }
         State = State with { ProgramCounter = target };
     }
 

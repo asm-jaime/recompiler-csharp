@@ -273,6 +273,10 @@ public sealed class ProjectSource
             {
                 var bytes = string.Join(", ", template.Bytes.ToArray().Select(value => $"0x{value:X2}"));
                 var check = $"machine.MatchesCopy(0x{template.Start:X4}, [{bytes}])";
+                if (template.IsCalledReturn)
+                {
+                    check = "machine.MatchesCalledReturn()";
+                }
                 if (template.IsVideoTransfer)
                 {
                     var loads = string.Join(", ", template.VideoLoads.ToArray().Select(pc => $"0x{pc:X4}"));

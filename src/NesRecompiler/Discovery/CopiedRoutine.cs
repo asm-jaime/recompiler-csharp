@@ -24,6 +24,8 @@ public sealed class CopiedRoutine(ushort start, string region, ReadOnlyMemory<by
     public ReadOnlyMemory<ushort> VideoLoads { get; } = videoLoads ?? [];
     public bool IsVideoTransfer { get; } = videoLoads is not null;
     public bool IsFourByteRoutine { get; } = region is "RAM" or "WRAM" && bytes.Length == 4;
+    public bool IsCalledReturn { get; } = region == "RAM" && bytes.Span is [0x60];
+    internal bool IsInlineCall { get; } = region == "RAM" && bytes.Length == 6 && videoLoads is null;
     public string Variant { get; } = patches switch
     {
         _ when videoLoads is { Length: 0 } => "_Video_Fixed_" + Convert.ToHexString(SHA256.HashData(bytes.Span)),
@@ -31,7 +33,7 @@ public sealed class CopiedRoutine(ushort start, string region, ReadOnlyMemory<by
             patches?.LastOrDefault(item => item.Original.Operation == Operation.JumpAbsolute) is { } jump
             => $"_Video_Jump_{jump.Replacement:X4}",
         _ when videoLoads is { Length: > 0 } => "_Video",
-        _ when region is "RAM" or "WRAM" && bytes.Length == 4 => "_Written_" + Convert.ToHexString(bytes.Span),
+        _ when region is "RAM" or "WRAM" && bytes.Length is 1 or 4 or 6 => "_Written_" + Convert.ToHexString(bytes.Span),
         _ when region == "WRAM" => $"_Reader_{bytes.Span[1]:X2}",
         { Count: > 0 } => "_Patch_" + Convert.ToHexString(SHA256.HashData(bytes.Span)),
         _ => ""
@@ -100,7 +102,9 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
                     }
                 }
                 else if (machine.MatchesCopy(routine.Start, routine.Bytes.Span) &&
-                    (!routine.IsFourByteRoutine || WasWritten(machine, routine.Start, routine.Bytes.Span)))
+                    (!routine.IsCalledReturn || machine.MatchesCalledReturn()) &&
+                    (routine.Region is not ("RAM" or "WRAM") || routine.Bytes.Length == 3 ||
+                        WasWritten(machine, routine.Start, routine.Bytes.Span)))
                 {
                     return routine;
                 }
@@ -115,7 +119,7 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
             < 0x2000 when !known.Any(entry => entry.Region == "RAM") => InternalCopy(machine, pc),
             _ => null
         };
-        copy ??= FourByteRoutine(machine, pc);
+        copy ??= WrittenRoutine(machine, pc);
         if (copy is not null)
         {
             foreach (var address in copy.Instructions.Keys)
@@ -134,9 +138,32 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
     private bool WasWritten(RecompiledMachine machine, ushort start, ReadOnlySpan<byte> bytes) =>
         histories.TryGetValue(machine, out var history) && history.WasWritten(start, bytes);
 
-    private CopiedRoutine? FourByteRoutine(RecompiledMachine machine, ushort start)
+    private CopiedRoutine? WrittenRoutine(RecompiledMachine machine, ushort start)
     {
         var ram = machine.ExecutableRamFrom(start);
+        if (ram is [0x60, ..] && start < 0x2000)
+        {
+            if (machine.MatchesCalledReturn() && WasWritten(machine, start, ram[..1]))
+            {
+                return DecodeWithReturn(start, "RAM", ram[..1]);
+            }
+            if (start >= 3 && routines.TryGetValue((ushort)(start - 3), out var calls))
+            {
+                foreach (var call in calls)
+                {
+                    if (call.IsInlineCall && call.Start + 3 == start &&
+                        machine.MatchesCopy(call.Start, call.Bytes.Span) && WasWritten(machine, call.Start, call.Bytes.Span))
+                    {
+                        return DecodeWithReturn(call.Start, "RAM", call.Bytes.Span[..4]);
+                    }
+                }
+            }
+        }
+        if (start < 0x2000 && ram is [0x20, _, >= 0x80, _, < 0x20 or >= 0x80, 0x60, ..] &&
+            WasWritten(machine, start, ram[..6]))
+        {
+            return DecodeWithReturn(start, "RAM", ram[..6]);
+        }
         if (ram is not [var opcode, var low, var high, 0x60, ..])
         {
             return null;
