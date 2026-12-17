@@ -84,7 +84,15 @@ internal class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
 
     public override int CharacterOffset(int address)
     {
-        var page = (address >> 10) ^ ((select >> 5) & 4);
+        var bank = CharacterBank(address);
+        return (bank * 1024 + (address & 1023)) & CharacterMask;
+    }
+
+    protected int CharacterPage(int address) => (address >> 10) ^ ((select >> 5) & 4);
+
+    protected int CharacterBank(int address)
+    {
+        var page = CharacterPage(address);
         var bank = page switch
         {
             < 4 => (banks[page >> 1] & 254) | (page & 1),
@@ -95,8 +103,7 @@ internal class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
             ReadOnlySpan<int> lines = [0x125403, 0x450132, 0x543210, 0x351024, 0x204513, 0x154302, 0x503241, 0x215430];
             bank = Permute(bank, lines[scrambling], 2, 6);
         }
-        bank = OuterCharacter(bank);
-        return (bank * 1024 + (address & 1023)) & CharacterMask;
+        return OuterCharacter(bank);
     }
 
     protected virtual int OuterProgram(int bank, ushort address) => bank;

@@ -7,7 +7,7 @@ internal sealed partial class PictureUnit
     private readonly byte[] names = new byte[4096];
     private readonly byte[] palette = new byte[32];
     private readonly byte[] sprites = new byte[256];
-    private readonly bool writablePatterns;
+    private readonly int characterRomLength;
     private readonly bool fourScreen;
     private readonly bool vertical;
     private byte spriteAddress;
@@ -35,20 +35,23 @@ internal sealed partial class PictureUnit
 
     public PictureUnit(NromCartridge cartridge, CartridgeMapper? mapper)
     {
-        writablePatterns = cartridge.CharacterRom.IsEmpty;
+        characterRomLength = cartridge.CharacterRom.Length;
         this.mapper = mapper;
-        patterns = writablePatterns switch
+        var characterRamLength = mapper switch
         {
-            true => new byte[8192],
-            false => cartridge.CharacterRom.ToArray()
+            Mapper074 when characterRomLength > 0 => 2048,
+            _ when characterRomLength == 0 => 8192,
+            _ => 0
         };
+        patterns = new byte[characterRomLength + characterRamLength];
+        cartridge.CharacterRom.Span.CopyTo(patterns);
         fourScreen = cartridge.FourScreen;
         vertical = cartridge.VerticalMirroring;
     }
 
     public void DefineCharacters(ReadOnlySpan<byte> source)
     {
-        if (writablePatterns || source.Length != patterns.Length)
+        if (characterRomLength == 0 || source.Length != characterRomLength)
         {
             throw new InvalidDataException("Expected a complete CHR ROM replacement.");
         }
@@ -457,9 +460,10 @@ internal sealed partial class PictureUnit
     {
         if (location < 0x2000)
         {
-            if (writablePatterns)
+            var offset = mapper?.CharacterOffset(location) ?? location;
+            if (offset >= characterRomLength)
             {
-                patterns[mapper?.CharacterOffset(location) ?? location] = value;
+                patterns[offset] = value;
             }
         }
         else if (location < 0x3F00)

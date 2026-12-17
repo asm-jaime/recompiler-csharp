@@ -321,7 +321,7 @@ internal sealed partial class PictureUnit
             if (enabled)
             {
                 fetch.OriginalLow = patterns[fetch.Pattern.Low];
-                fetch.Low = (Graphics.Sprites ?? patterns)[fetch.Pattern.Low];
+                fetch.Low = PatternByte(Graphics.Sprites ?? patterns, fetch.Pattern.Low);
             }
             return;
         }
@@ -330,7 +330,7 @@ internal sealed partial class PictureUnit
         {
             var pattern = MapPattern(fetch.Pattern.Address);
             fetch.OriginalHigh = patterns[pattern.High];
-            fetch.High = (Graphics.Sprites ?? patterns)[pattern.High];
+            fetch.High = PatternByte(Graphics.Sprites ?? patterns, pattern.High);
         }
     }
 
@@ -639,8 +639,14 @@ internal sealed partial class PictureUnit
             palette[slot + 3], x, line, sprite, flags, left, top, rows));
     }
 
+    private byte PatternByte(byte[] layer, int offset) => offset switch
+    {
+        _ when offset < layer.Length => layer[offset],
+        _ => patterns[offset]
+    };
+
     private int Texel(byte[] layer, PatternFetch pattern, int shift)
     {
-        return ((layer[pattern.Low] >> shift) & 1) | (((layer[pattern.High] >> shift) & 1) << 1);
+        return ((PatternByte(layer, pattern.Low) >> shift) & 1) | (((PatternByte(layer, pattern.High) >> shift) & 1) << 1);
     }
 }

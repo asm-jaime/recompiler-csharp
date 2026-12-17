@@ -266,6 +266,72 @@ public sealed class IrqMapperTests
     }
 
     [Test]
+    public void mapper215_should_unscramble_mmc3_commands_and_override_the_program_window()
+    {
+        // Arrange
+        var console = Start(Image(215, 64, 64));
+        console.Write(0x5001, 1);
+        console.Write(0x5007, 1);
+
+        // Act
+        console.Write(0xA000, 2);
+        console.Write(0xC000, 5);
+        var selected = Bank(console, 0x8000);
+        console.Write(0x5000, 0x82);
+        var mirrored = Banks(console);
+        console.Write(0x5000, 0xA2);
+
+        // Assert
+        Assert.That(selected, Is.EqualTo(37));
+        Assert.That(mirrored, Is.EqualTo(new[] { 36, 37, 36, 37 }));
+        Assert.That(Banks(console), Is.EqualTo(new[] { 36, 37, 38, 39 }));
+    }
+
+    [Test]
+    public void mapper74_should_keep_two_writable_pattern_pages_separate_from_rom()
+    {
+        // Arrange
+        var console = Start(Image(74, 16, 16));
+        console.Write(0x8000, 0);
+        console.Write(0x8001, 8);
+
+        // Act
+        Store(console, 0, 0xA1);
+        Store(console, 0x0400, 0xA2);
+        console.Write(0x8001, 6);
+        Store(console, 0, 0xFF);
+        var rom = Video(console, 0);
+        console.Write(0x8001, 8);
+
+        // Assert
+        Assert.That(rom, Is.EqualTo(6));
+        Assert.That(Video(console, 0), Is.EqualTo(0xA1));
+        Assert.That(Video(console, 0x0400), Is.EqualTo(0xA2));
+    }
+
+    [Test]
+    public void mapper187_should_select_program_size_and_extend_the_paired_pattern_banks()
+    {
+        // Arrange
+        var image = Image(187, 16, 64);
+        image[16 + 16 * 16384 + 260 * 1024] = 0xA9;
+        var console = Start(image);
+
+        // Act
+        console.Write(0x8000, 0);
+        console.Write(0x8001, 4);
+        console.Write(0x5000, 0x85);
+        var half = Banks(console);
+        console.Write(0x6000, 0xA5);
+
+        // Assert
+        Assert.That(half, Is.EqualTo(new[] { 10, 11, 10, 11 }));
+        Assert.That(Banks(console), Is.EqualTo(new[] { 8, 9, 10, 11 }));
+        Assert.That(Video(console, 0), Is.EqualTo(0xA9));
+        Assert.That(console.Read(0x5000), Is.EqualTo(0x83));
+    }
+
+    [Test]
     public void namco163_should_bank_program_patterns_and_nametables()
     {
         // Arrange

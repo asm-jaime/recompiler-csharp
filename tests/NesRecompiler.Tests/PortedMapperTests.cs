@@ -48,6 +48,40 @@ public sealed class PortedMapperTests
     }
 
     [Test]
+    public void txsrom_should_select_nametables_from_the_high_bits_of_lower_character_banks()
+    {
+        // Arrange
+        var console = Start(Image(118, 16, 16));
+
+        // Act
+        console.Write(0x8000, 0);
+        console.Write(0x8001, 0x86);
+        console.Write(0x8000, 1);
+        console.Write(0x8001, 2);
+        console.Write(0xA000, 0);
+        var pairs = Pages(console);
+        var lower = Video(console, 0);
+        console.Write(0x8000, 0x82);
+        console.Write(0x8001, 0x85);
+        console.Write(0x8000, 0x83);
+        console.Write(0x8001, 6);
+        console.Write(0x8000, 0x84);
+        console.Write(0x8001, 7);
+        console.Write(0x8000, 0x85);
+        console.Write(0x8001, 0x88);
+        console.Write(0x8000, 0x86);
+        console.Write(0x8001, 9);
+        console.Write(0xA000, 1);
+
+        // Assert
+        Assert.That(pairs, Is.EqualTo(new[] { 2, 2, 4, 4 }));
+        Assert.That(lower, Is.EqualTo(6));
+        Assert.That(Pages(console), Is.EqualTo(new[] { 4, 3, 3, 4 }));
+        Assert.That(Video(console, 0), Is.EqualTo(5));
+        Assert.That(Bank(console, 0x8000), Is.EqualTo(9));
+    }
+
+    [Test]
     public void mapper241_should_select_a_32k_bank_and_answer_expansion_reads()
     {
         // Arrange
