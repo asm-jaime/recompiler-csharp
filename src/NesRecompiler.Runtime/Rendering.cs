@@ -27,7 +27,38 @@ internal sealed partial class PictureUnit
     private readonly record struct PatternFetch(int Address, int Low, int High);
 
     private readonly int[] spriteRow = new int[8];
+    private readonly SpriteFetch[] spriteFetches = new SpriteFetch[8];
+    private int evaluationStart;
+    private bool spriteOverflow;
+    private bool fetchingSprite;
+    private bool interruptedSprites;
     private int spriteCount;
+
+    private struct SpriteFetch
+    {
+        public PatternFetch Pattern;
+        public int Row;
+        public int Height;
+        public bool Flipped;
+        public byte OriginalLow;
+        public byte OriginalHigh;
+        public byte Low;
+        public byte High;
+
+        public readonly int Color(int column, bool original)
+        {
+            if (!Flipped)
+            {
+                column ^= 7;
+            }
+            if (original)
+            {
+                return ((OriginalLow >> column) & 1) | (((OriginalHigh >> column) & 1) << 1);
+            }
+            return ((Low >> column) & 1) | (((High >> column) & 1) << 1);
+        }
+    }
+
     private bool spritesVisible;
     private int spriteTables;
     private int lastVisibleSpriteTables;
@@ -42,6 +73,14 @@ internal sealed partial class PictureUnit
         if (dot == 256 && (mask & 0x18) == 0 && pendingRow is int nextRow)
         {
             address = nextRow;
+        }
+        if (dot == 63)
+        {
+            evaluationStart = (spriteAddress + 3) & ~3;
+        }
+        if (dot is >= 255 and <= 317 && (dot & 7) is 7 or 3 or 5 && line < 239)
+        {
+            FetchSprite();
         }
         if (dot == 257)
         {
@@ -73,7 +112,16 @@ internal sealed partial class PictureUnit
         {
             if (dot == 1)
             {
-                SelectSprites();
+                if (line == 0)
+                {
+                    spriteCount = 0;
+                    interruptedSprites = false;
+                    Array.Clear(spriteFetches);
+                }
+                else if (spriteOverflow && (mask & 0x18) != 0)
+                {
+                    status |= 0x20;
+                }
             }
             Pixels[line * 256 + dot - 1] = RenderPixel(dot - 1);
         }
@@ -214,18 +262,80 @@ internal sealed partial class PictureUnit
         return (current & 0x0C1F) | (row << 5);
     }
 
-    private void SelectSprites()
+    private PatternFetch SpritePattern(int offset, byte flags, int row)
     {
-        spriteCount = 0;
-        if ((mask & 0x18) == 0)
+        if ((flags & 0x80) != 0)
+        {
+            row ^= 7 + ((control >> 2) & 8);
+        }
+        var tile = sprites[offset + 1];
+        var pattern = ((control & 8) << 9) | (tile << 4);
+        if ((control & 0x20) != 0)
+        {
+            pattern = ((tile & 1) << 12) | ((tile & 0xFE) << 4) | ((row & 8) << 1);
+        }
+        return MapPattern(pattern + (row & 7));
+    }
+
+    private void FetchSprite()
+    {
+        var enabled = (mask & 0x18) != 0;
+        if ((dot & 7) == 7)
+        {
+            fetchingSprite = enabled;
+            return;
+        }
+        if (dot == 259)
+        {
+            SelectSprites();
+            interruptedSprites = false;
+        }
+        interruptedSprites |= !fetchingSprite || !enabled;
+        if (!fetchingSprite)
         {
             return;
         }
+        var index = (dot - 259) / 8;
+        ref var fetch = ref spriteFetches[index];
+        if (index >= spriteCount)
+        {
+            fetch = default;
+            return;
+        }
+        if ((dot & 7) == 3)
+        {
+            var offset = spriteRow[index];
+            var flags = sprites[offset + 2];
+            fetch.Row = line - sprites[offset];
+            fetch.Height = SpriteHeight;
+            fetch.Flipped = (flags & 64) != 0;
+            fetch.Pattern = SpritePattern(offset, flags, fetch.Row);
+            fetch.Low = fetch.OriginalLow = 255;
+            if (enabled)
+            {
+                fetch.OriginalLow = patterns[fetch.Pattern.Low];
+                fetch.Low = (Graphics.Sprites ?? patterns)[fetch.Pattern.Low];
+            }
+            return;
+        }
+        fetch.High = fetch.OriginalHigh = 255;
+        if (enabled)
+        {
+            var pattern = MapPattern(fetch.Pattern.Address);
+            fetch.OriginalHigh = patterns[pattern.High];
+            fetch.High = (Graphics.Sprites ?? patterns)[pattern.High];
+        }
+    }
+
+    private void SelectSprites()
+    {
+        spriteCount = 0;
+        spriteOverflow = false;
         var height = SpriteHeight;
-        var offset = 0;
+        var offset = evaluationStart;
         for (; offset < sprites.Length && spriteCount < spriteRow.Length; offset += 4)
         {
-            var y = line - sprites[offset] - 1;
+            var y = line - sprites[offset];
             if (y >= 0 && y < height)
             {
                 spriteRow[spriteCount++] = offset;
@@ -233,10 +343,10 @@ internal sealed partial class PictureUnit
         }
         for (; offset < sprites.Length; offset += 5)
         {
-            var y = line - sprites[offset] - 1;
+            var y = line - sprites[offset];
             if (y >= 0 && y < height)
             {
-                status |= 0x20;
+                spriteOverflow = true;
                 return;
             }
         }
@@ -447,26 +557,35 @@ internal sealed partial class PictureUnit
             }
             var flags = sprites[offset + 2];
             var row = line - sprites[offset] - 1;
-            if ((flags & 0x40) == 0)
+            var height = SpriteHeight;
+            var checkHit = offset == 0 && x < 255 && backgroundOpaque && (layerMask & 16) != 0;
+            PatternFetch location;
+            int color;
+            if (interruptedSprites)
             {
-                column ^= 7;
+                ref var fetch = ref spriteFetches[index];
+                if (checkHit && fetch.Color(column, true) != 0)
+                {
+                    status |= 0x40;
+                }
+                color = fetch.Color(column, false);
+                location = fetch.Pattern;
+                row = fetch.Row;
+                height = fetch.Height;
             }
-            if ((flags & 0x80) != 0)
+            else
             {
-                row ^= 7 + ((control >> 2) & 8);
+                if ((flags & 0x40) == 0)
+                {
+                    column ^= 7;
+                }
+                location = SpritePattern(offset, flags, row);
+                if (checkHit && Texel(patterns, location, column) != 0)
+                {
+                    status |= 0x40;
+                }
+                color = Texel(Graphics.Sprites ?? patterns, location, column);
             }
-            var tile = sprites[offset + 1];
-            var pattern = ((control & 8) << 9) | (tile << 4);
-            if ((control & 0x20) != 0)
-            {
-                pattern = ((tile & 1) << 12) | ((tile & 0xFE) << 4) | ((row & 8) << 1);
-            }
-            var location = MapPattern(pattern + (row & 7));
-            if (offset == 0 && x < 255 && backgroundOpaque && (layerMask & 16) != 0 && Texel(patterns, location, column) != 0)
-            {
-                status |= 0x40;
-            }
-            var color = Texel(Graphics.Sprites ?? patterns, location, column);
             if (color == 0)
             {
                 continue;
@@ -474,13 +593,24 @@ internal sealed partial class PictureUnit
             if (Sampled is not null)
             {
                 Capture(location, 4 + (flags & 3), x, offset / 4, flags, sprites[offset + 3],
-                    sprites[offset] + 1 + ((line - sprites[offset] - 1) & 8), 1 + ((control >> 5) & 1));
+                    line - (row & 7), height / 8);
             }
             if (background != 0 && (flags & 0x20) != 0)
             {
                 return background;
             }
             return 0x10 + (flags & 3) * 4 + color;
+        }
+        if (interruptedSprites && x == 255 && background == 0)
+        {
+            for (var index = spriteCount; index < spriteFetches.Length; index++)
+            {
+                var color = spriteFetches[index].Color(0, false);
+                if (color != 0)
+                {
+                    return 0x1C + color;
+                }
+            }
         }
         return background;
     }

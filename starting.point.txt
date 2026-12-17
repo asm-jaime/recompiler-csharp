@@ -270,6 +270,20 @@ What to change
   scroll, OAM evaluation and clipping separate. Compare pixel positions,
   status reads and CPU bus timestamps.
 
+  When rendering stops during sprite fetches, track all eight
+  slots. The first starts on dot 255, with pattern planes on
+  dots 259 and 261. Each subsequent slot starts eight dots later.
+  A skipped slot retains its previous pattern and horizontal
+  orientation. A started slot reads all one bits for a missed
+  plane. On restart, apply current positions, priority and palette.
+  Empty slots can contribute at column 255. Keep original pattern
+  bytes for sprite zero overlap even when graphics are replaced.
+  Use the low plane's physical offset for tile capture. Sample the
+  sprite address at dot 63 for selection and start at the next
+  complete entry. These are observed Dendy cases. Partial entries
+  with an in-range non-Y byte and writes during evaluation still
+  need separate checks. See SpriteRestartTests.
+
   For $2000 and its mirrors, sample the background pattern table bit
   for each tile. Dots 325 and 333 select the first two tiles of the
   next row. Start at dot 5 of the visible row for the third tile and
