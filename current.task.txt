@@ -33,20 +33,22 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Use scan-c73466e. Continue one cartridge at a time.
-     For five51 card 2 use steering59. The compiler now recovers
-     steering. Keep both discovery routes in generate.sh and
-     check the held-out inputs with run.py. For the eight missing
-     background pixels on frame 815 use steering59/restart.
-     Read report.json, second-fixture.txt, experiment.diff and rows.json.
-     Repeat the failing test in the checkout. Check the second
-     tile independently and guard both prefetches across blanking,
-     reset and address reloads. Keep the unproven later restart
-     phases separate. Test the complete inventory for regressions
-     before replacing the five-project archive. For line 238,
-     use sprite.py and sprite-summary.json. Probe which sprite
-     row and pattern bytes survive blanking. Test the two
-     eight-pixel slots and the last pixel separately.
+  1. Use scan-ea93688. Continue one cartridge at a time.
+     For five51 card 2 use prefetch60. Keep both discovery
+     routes in generate.sh and check held-out inputs with run.py.
+     The two background prefetches now pass. For the remaining
+     line 238 sprite pixels see sprite/predictions.json, fixture.txt,
+     pairs.py, trial.diff and experiment.json. Bring the failing
+     test into the checkout before a production fix. Probe each
+     sprite slot and both pattern planes separately. Shift the
+     blanking boundary through the fetches and vary horizontal
+     flip, secondary OAM, clipping and the last column. Check
+     sprites with and without prior rendering. Verify soft reset,
+     8 by 16 tiles, mapper changes, graphics overrides, capture
+     and collision timing. The trial samples all slots at dot 257.
+     Keep it isolated until validated. Run the full collection
+     again before updating the five-project ZIP. Follow up the
+     remaining timed movement, audio and controller reads separately.
      Preserve all 6000 RAM frames, both short picture runs
      and the dot 258 horizontal scroll sample on card 1.
      Card 1 has a live counter and score rule. Its bonus still
@@ -3300,3 +3302,71 @@ Automatic steering and five separate projects, 2026-12-17
   with the trial renderer. Checked 6000 and 2990 frames on 01,
   then active and idle for 1120 frames on each of 03 through 05.
   See restart/followup.json. Temporary builds are disposable.
+
+2026-12-17  Both background prefetches and sprite restart trial
+
+  See prefetch60 at ea93688. Named failures in red.log and
+  red2.log. All 686 tests passed with no skips. The pattern
+  probes distinguish missing reads from a transparent tile.
+  A missed fetch supplies all one bits. A missed horizontal
+  advance leaves the next column in place. Preserve the separate
+  behavior of a row still blank at dot 340. See restart/report.json
+  and synthetic.tar.zst. Of 932 rows, 746 now match, up from
+  118. Corrected 19815 pixels without losing any matches.
+  All 700 pattern, palette and address cases passed. Of 82
+  interrupted rows, 46 match. The other 36 and 150 blank or
+  visible restart rows remain unresolved.
+
+  Split the same five groups and verified all child digests
+  against five51/five-cards.zip. Rebuilt all five C# projects
+  in prefetch60/csharp.zip. Each extracted project opened under
+  Xvfb through frame 520 and reproduced a recorded run including
+  coverage. See checksums.json, verified.json and other.json.
+  The eight runs on cards 1, 3, 4 and 5 preserved all five
+  streams and coverage. The isolated steering, count and award
+  checks passed. Card 2 generated twice identically. The nine
+  routes preserved coverage including 179 steering calls.
+  Changing the step to two first changed RAM on frame 1680
+  and pictures on frames 1681 right and 1683 left. Restoring
+  the original step reproduced both runs.
+
+  On all seven extended card 2 routes the renderer corrected
+  1568 pixels in 196 pictures without losses. All RAM frames
+  matched the independent emulator. Exact pictures on drive
+  5987 of 6000. Out of 2150 on each shorter route, circle
+  and coast matched all, secondpad 2144, steer 2146, left
+  and both 2148 each. Active and idle preserved all outputs.
+  Bus and audio differences remain. Indexed RAM copies still
+  ran 437 times on drive. Movement still uses timed code.
+
+  Checked scan-ea93688 against both roots and scan-c73466e.
+  Same 2343 images, 291 other files and 507 slots. Compiled
+  1506, booted 1480 with 1445 showing a picture, completed
+  both short runs on 1453, visible input response on 987.
+  Rechecked 87 diagnostics including 48 outside PRG. Four
+  first pictures and four response counts moved closer to the
+  reference. Six of eight metrics now exact. In those pairs
+  270 pixels corrected, three changed but remain wrong. See
+  differences.jsonl. Of 48 short checks only patch-21 active
+  changed. Frames 309 and 429 brought it to 480 of 480.
+  Of 41 extended runs only banked changed. Three pixels on
+  frame 3566 line 0 still differ. Kept 5998 matching frames.
+  No losses in those comparisons. Verified the promoted queue
+  byte for byte. No complete gameplay proofs.
+
+  Isolated trial in prefetch60/sprite. The instrumented independent
+  run matched the original through 2950 frames. Taking the pattern
+  colors from line 225 by slot and using the new positions and
+  attributes on line 238 predicts every pixel on all 13 affected
+  and four control rows. Empty slots can still color column 255.
+  See predict.py and observed.zst. The failing fixture in red.log
+  passed with trial.diff and the isolated suite passed all 687.
+  The 144 synthetic rows improved from 80 to 115 exact, with
+  no losses. Of 29 remaining cases, 28 restart at or before
+  dot zero and one at dot 61. See sprite/synthetic.tar.zst.
+  The trial matched all 18900 pictures and RAM frames across
+  seven routes. All other outputs and coverage were unchanged.
+  Confirmed the extracted sprite/02-preview.zip launched and
+  reproduced drive. Only Runtime/Rendering.cs differs in the
+  project. Restore that file from csharp.zip to undo. This
+  experiment is separate from the production sources and scan.
