@@ -8,11 +8,13 @@ internal sealed partial class PictureUnit
     public Action<TileSample>? Sampled { get; set; }
     public GraphicsOverrides Graphics { get; } = new();
     private readonly int[] backgroundTables = new int[33];
+    private readonly PatternFetch[] backgroundPatterns = new PatternFetch[33];
     private readonly BackgroundFetch[] splitTiles = new BackgroundFetch[33];
     private bool splitBackground;
     private int? pendingRow;
 
     private readonly record struct BackgroundFetch(int Name, int Attribute, int Row);
+    private readonly record struct PatternFetch(int Address, int Low, int High);
 
     private readonly int[] spriteRow = new int[8];
     private int spriteCount;
@@ -32,15 +34,15 @@ internal sealed partial class PictureUnit
             splitBackground = false;
             pendingRow = null;
         }
-        if ((dot & 7) == 5)
+        if ((dot & 7) is 5 or 7)
         {
-            if (dot is 325 or 333)
+            if (dot is >= 325 and <= 335)
             {
-                backgroundTables[(dot - 325) / 8] = (control & 16) << 8;
+                FetchBackgroundPattern((dot - 325) / 8);
             }
-            else if (dot <= 245)
+            else if (dot <= 247)
             {
-                backgroundTables[2 + dot / 8] = (control & 16) << 8;
+                FetchBackgroundPattern(2 + dot / 8);
             }
         }
         if (line < 240 && dot is >= 1 and <= 256)
@@ -292,13 +294,46 @@ internal sealed partial class PictureUnit
         splitBackground = true;
     }
 
+    private void FetchBackgroundPattern(int column)
+    {
+        if ((dot & 7) == 5)
+        {
+            backgroundTables[column] = (control & 16) << 8;
+            if (mapper is Mmc3 banks)
+            {
+                var pattern = PatternAddress(column, BackgroundTile(column));
+                backgroundPatterns[column] = new PatternFetch(pattern, banks.CharacterOffset(pattern), 0);
+            }
+        }
+        else if (mapper is Mmc3 banks)
+        {
+            var pattern = backgroundPatterns[column];
+            backgroundPatterns[column] = pattern with { High = banks.CharacterOffset(pattern.Address + 8) };
+        }
+    }
+
+    private int PatternAddress(int column, BackgroundFetch fetch)
+    {
+        var tile = names[NameIndex(fetch.Name)];
+        return backgroundTables[column] + tile * 16 + fetch.Row;
+    }
+
+    private PatternFetch MapPattern(int pattern)
+    {
+        var offset = mapper?.CharacterOffset(pattern) ?? pattern;
+        return new PatternFetch(pattern, offset, offset + 8);
+    }
+
     private int Background(int x, out bool opaque)
     {
         var horizontal = fineX + x;
         var column = horizontal >> 3;
         var fetch = BackgroundTile(column);
-        var tile = names[NameIndex(fetch.Name)];
-        var pattern = backgroundTables[column] + tile * 16 + fetch.Row;
+        var pattern = mapper switch
+        {
+            Mmc3 => backgroundPatterns[column],
+            _ => MapPattern(PatternAddress(column, fetch))
+        };
         var bit = 7 - (horizontal & 7);
         var color = Texel(Graphics.Backgrounds ?? patterns, pattern, bit);
         opaque = color != 0;
@@ -316,7 +351,7 @@ internal sealed partial class PictureUnit
         var group = (names[NameIndex(attribute)] >> shift) & 3;
         if (Sampled is not null)
         {
-            Capture(pattern, group, x, -1, 0, x - (horizontal & 7), line - (pattern & 7), 1);
+            Capture(pattern, group, x, -1, 0, x - (horizontal & 7), line - (pattern.Address & 7), 1);
         }
         return group * 4 + color;
     }
@@ -347,7 +382,7 @@ internal sealed partial class PictureUnit
             {
                 pattern = ((tile & 1) << 12) | ((tile & 0xFE) << 4) | ((row & 8) << 1);
             }
-            var location = pattern + (row & 7);
+            var location = MapPattern(pattern + (row & 7));
             if (offset == 0 && x < 255 && backgroundOpaque && (layerMask & 16) != 0 && Texel(patterns, location, column) != 0)
             {
                 status |= 0x40;
@@ -359,7 +394,7 @@ internal sealed partial class PictureUnit
             }
             if (Sampled is not null)
             {
-                Capture(pattern, 4 + (flags & 3), x, offset / 4, flags, sprites[offset + 3],
+                Capture(location, 4 + (flags & 3), x, offset / 4, flags, sprites[offset + 3],
                     sprites[offset] + 1 + ((line - sprites[offset] - 1) & 8), 1 + ((control >> 5) & 1));
             }
             if (background != 0 && (flags & 0x20) != 0)
@@ -371,18 +406,17 @@ internal sealed partial class PictureUnit
         return background;
     }
 
-    private void Capture(int pattern, int group, int x, int sprite, byte flags, int left, int top, int rows)
+    private void Capture(PatternFetch pattern, int group, int x, int sprite, byte flags, int left, int top, int rows)
     {
-        var tile = pattern & ~15;
-        var offset = mapper?.CharacterOffset(tile) ?? tile;
+        var tile = pattern.Address & ~15;
+        var offset = pattern.Low & ~15;
         var slot = group * 4;
         Sampled?.Invoke(new TileSample(offset, tile, group, palette[slot + 1], palette[slot + 2],
             palette[slot + 3], x, line, sprite, flags, left, top, rows));
     }
 
-    private int Texel(byte[] layer, int pattern, int shift)
+    private int Texel(byte[] layer, PatternFetch pattern, int shift)
     {
-        pattern = mapper?.CharacterOffset(pattern) ?? pattern;
-        return ((layer[pattern] >> shift) & 1) | (((layer[pattern + 8] >> shift) & 1) << 1);
+        return ((layer[pattern.Low] >> shift) & 1) | (((layer[pattern.High] >> shift) & 1) << 1);
     }
 }

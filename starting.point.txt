@@ -166,7 +166,10 @@ What to change
   next row. Start at dot 5 of the visible row for the third tile and
   continue every eight dots. Use fine X when indexing the selected
   tiles. This preserves table selection across a mid-line write.
-  CHR bank mapping, pattern bytes and mapper A12 are separate.
+  For MMC3 record the physical CHR offset of the low plane at that
+  dot and the high plane two dots later. A bank write between them
+  can mix two banks in one tile. Tile samples identify the low plane.
+  Pattern bytes and mapper A12 timing remain separate.
 
   A second $2006 write during rendering can split the background
   within a scanline. Keep the name location, attribute location and
