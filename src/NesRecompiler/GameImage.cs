@@ -5,9 +5,9 @@ namespace NesRecompiler;
 internal sealed class GameImage
 {
     public byte[] Create(int mapper, bool vertical, ReadOnlySpan<byte> program, ReadOnlySpan<byte> characters,
-        int? entry = null)
+        int? entry = null, int submapper = 0)
     {
-        if (mapper is < 0 or > 255 || program.IsEmpty || program.Length % 16384 != 0 ||
+        if (mapper is < 0 or > 4095 || submapper is < 0 or > 15 || program.IsEmpty || program.Length % 16384 != 0 ||
             program.Length / 16384 > 255 || characters.Length % 8192 != 0 || characters.Length / 8192 > 255)
         {
             throw new InvalidDataException("Invalid cartridge sections for extracted game.");
@@ -18,6 +18,15 @@ internal sealed class GameImage
         data[5] = (byte)(characters.Length / 8192);
         data[6] = (byte)(mapper << 4);
         data[7] = (byte)(mapper & 0xF0);
+        if (mapper > 255 || submapper != 0)
+        {
+            data[7] |= 8;
+            data[8] = (byte)((submapper << 4) | (mapper >> 8));
+            if (characters.IsEmpty)
+            {
+                data[11] = 7;
+            }
+        }
         if (vertical)
         {
             data[6] |= 1;

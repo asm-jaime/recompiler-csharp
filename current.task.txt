@@ -358,6 +358,26 @@ Step 7, automatic splitting and standalone builds
     blank through 900 frames. No game-specific fixes applied.
     Root dotnet test passed all 859 tests, none skipped.
 
+  Menu selectors and launch records
+    Kaiser 7022 (175) selects a bank before reading the reset vector.
+    Caltron (41) has parallel PRG and CHR tables. Its switchable games
+    keep all four CHR pages with conflict-free CNROM selection.
+    The RAM launcher on 59, 200, 204, 236, 288 and 338 builds a store
+    and a jump. Resolve the menu choices before reading records,
+    apply register writes through the runtime mapper and keep the
+    mapped PRG, CHR and entry point. Drop repeated game images in the
+    same list. One 57 header contains launch code for the two Realtec
+    latches. Require both the launcher and the setup routine to
+    recognize that wiring on mapper 57. Fixed the mirroring and
+    high bank lines on mapper 200 and the mirroring bit on 288.
+
+    Private inventory-select.jsonl found 19 more split parents and
+    119 more loadable children, 96 distinct in this group. Total 35
+    parents and 296 children with 217 distinct hashes. The same 12
+    input loads remain unresolved. These are loader results only.
+    Ten new tests failed before implementation and passed after.
+    Root dotnet test passed all 969 tests with none skipped.
+
   Single-game checks in progress
     single-initial-standalone checked 92 inputs with the frozen
     fixed-init-cli. All 92 loaded, generated, built in Release and
@@ -365,6 +385,11 @@ Step 7, automatic splitting and standalone builds
     further pictures through 900. With the 177 extracted projects,
     269 built and ran, 261 pictures by 120 and 265 by 900. The
     remaining classification and standalone passes are pending.
+    new-standalone checked 41 more singles using more-cli. All 41
+    loaded, generated, built and ran. 36 pictures by 120 and 39 by
+    480, none added through 900. Across 133 singles and the first
+    177 children, 310 loaded, generated, built and ran. 297 pictures
+    by 120, 303 by 480 and 304 by 900.
 
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.

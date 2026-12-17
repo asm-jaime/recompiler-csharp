@@ -213,6 +213,7 @@ internal sealed class CollectionLatch : BankedMapper
             case 288:
                 SetProgram32((address >> 3) & 3);
                 SetCharacter8(address & 7);
+                Mirroring = (address & 32) switch { 0 => Mirroring.Vertical, _ => Mirroring.Horizontal };
                 break;
             case 290:
                 Select((address >> 10) & 30, (address & 0x80) != 0, address >> 6);

@@ -45,9 +45,14 @@ public sealed class CartridgeSplitter
         var vertical = (layout.Flags & 1) != 0;
         return layout.Mapper switch
         {
+            41 when layout.Submapper == 0 => new SelectorSplit(NromCartridge.FromImage(image, layout)).Caltron(),
+            57 or 59 or 200 or 204 or 236 or 288 or 338 when !characters.IsEmpty =>
+                new LaunchTableSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            57 or 236 => [],
             60 when layout.Submapper == 0 => ResetGames(program, characters, vertical),
             71 or 104 when characters.IsEmpty && layout.Submapper == 0 =>
                 new CamericaSplit().Discover(program, layout.Flags),
+            175 when layout.Submapper == 0 => new SelectorSplit(NromCartridge.FromImage(image, layout)).Kaiser(),
             232 when characters.IsEmpty && layout.Submapper is 0 or 1 =>
                 new Bf9096Split().Extract(program, vertical, layout.Submapper),
             234 when layout.Submapper == 0 => new MaxiSplit().Extract(program, characters),
@@ -57,6 +62,8 @@ public sealed class CartridgeSplitter
 
     private bool Collection(int mapper, int size) => mapper switch
     {
+        41 or 175 => size > 32768,
+        57 or 59 or 200 or 204 or 236 or 288 or 338 => size > 16384,
         60 => size is 65536 or 524288,
         71 => size > 262144,
         104 or 232 => true,

@@ -132,7 +132,7 @@ public sealed class NromCartridge
                 2 or 3 or 7 => submapper <= 2,
                 4 => submapper <= 5,
                 0 or 1 or 5 or 104 or 521 => submapper == 0,
-                71 or 208 or 232 or 256 or 268 or 285 or 338 => submapper <= 1,
+                71 or 200 or 208 or 232 or 256 or 268 or 285 or 338 => submapper <= 1,
                 78 => submapper is 0 or 1 or 3,
                 108 => submapper <= 4,
                 197 => submapper is 0 or 2,

@@ -44,7 +44,7 @@ internal sealed class AddressLatch : BankedMapper
             case 61 or 62 or 201:
                 SetProgram32(0);
                 break;
-            case 228 or 204:
+            case 200 or 228 or 204:
                 Write(0x8000, 0, 0);
                 break;
             default:
@@ -65,9 +65,11 @@ internal sealed class AddressLatch : BankedMapper
                 Select204(address);
                 break;
             case 200:
-                Pair(address & 7, true);
-                SetCharacter8(address & 7);
-                Mirror((address & 8) == 0);
+                var line = Cartridge.Submapper switch { 1 => 4, _ => 8 };
+                var page = address & (line * 2 - 1);
+                Pair(page, true);
+                SetCharacter8(page);
+                Mirror((address & line) != 0);
                 break;
             case 201:
                 SetProgram32(address & 3);
