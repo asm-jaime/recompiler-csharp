@@ -93,6 +93,7 @@ internal sealed class DeltaModulation
         }
         if (--remaining == 0)
         {
+            cancelledHalt |= bits == 1 && divider == 1;
             if ((control & 64) != 0)
             {
                 Restart();

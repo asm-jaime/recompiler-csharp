@@ -1958,3 +1958,38 @@ Standard MMC3 startup PRG mapping, 2026-12-17
   four blocked and none fully verified. Packed private recordings
   verified by digest. See program39/clean.py. Temporary run directories
   are disposable. Keep the task active.
+
+Background bank timing, 2026-12-17
+  96760f9. Four new failures before the change, 595 tests passed
+  afterwards. The two pattern reads on MMC3 use the bank selected at
+  each read. All 252 two-frame probes now match independent RAM and
+  pictures, including the split, prefetch, reverse switch and fine X.
+  See bank40/bank-diff2.log and address37 and program39 bank probes.
+  The timing checks establish offsets. CHR RAM bytes are still read
+  when drawing, and a tile sample has only the low plane's offset.
+
+  scan-96760f9. All paths and hashes unchanged. All 41 long replays
+  rebuilt, one picture stream changed. The audio-1 replay now matches
+  6000 independent pictures, up from 5058. All 3053 changed pixels
+  corrected, including frames 4595, 4615 and 4616. See match40 and
+  bank40/long_diff.py. All 24 short pairs unchanged. Same counts of
+  loads, boots, responses, stops and warnings. See refresh40.py.
+
+  Ten response counts changed. See bank40/change-*/report.json and
+  standalone.json. Standalone builds match both new 480-frame traces
+  throughout. Eight of ten pairs now match every reference picture.
+  One pair still differs at frame 374 offset 51320. In the remaining
+  pair the reference has no visible response. First picture difference
+  frame 3 offset 17519, first RAM difference frame 6 offset 46.
+  $E000 write at 178925 instead of 186191. Later pixels both improve
+  and regress on those divergent paths. Check IRQ before drawing
+  conclusions. One of the eight exact picture pairs has 478 and 467
+  matching RAM frames. Keep expansion wiring and warnings open.
+
+  For patch-36 see bank40/bus.py. $8795 writes $1E to $2001 at
+  863022 on frame 25. On control the delay starts after $DD1F
+  writes $1F to $4015 at 11532616. The DMC fetch is just before
+  the output unit reload. See bank40/edge.py and edge2.py. At rates
+  0, 13 and 15 a one-byte sample started six or seven cycles before
+  reload stalls one cycle longer. Check loop and longer samples
+  separately. DMC test failed at 4007 before changing the halt.

@@ -20,6 +20,38 @@ public sealed class DmcTests
     }
 
     [Test]
+    public void dmc_last_byte_should_add_one_halt_cycle_when_fetched_just_before_the_output_reload()
+    {
+        // Arrange
+        foreach (var (rate, length, start, expected) in new[]
+        {
+            (0, 0, 4006, 3), (0, 0, 4007, 4), (0, 0, 4008, 4), (0, 0, 4009, 3),
+            (13, 0, 1600, 4), (15, 0, 1390, 4), (0x8F, 0, 1390, 4),
+            (0x4F, 0, 1390, 8), (15, 1, 1390, 7)
+        })
+        {
+            var console = Start(0xA5);
+            console.Write(0x4010, (byte)rate);
+            console.Write(0x4013, (byte)length);
+            while (console.Cycles < start - 1)
+            {
+                console.Read(0);
+            }
+
+            // Act
+            console.Write(0x4015, 0x1F);
+            for (var jump = 0; jump < 6; jump++)
+            {
+                console.Cpu.JumpAbsolute(0x8100);
+            }
+
+            // Assert
+            Assert.That(console.Cycles - start - 18, Is.EqualTo(expected),
+                $"DMC control {rate:X2}, length {length}, start {start}");
+        }
+    }
+
+    [Test]
     public void dmc_rate_change_should_use_the_new_period_through_the_reload_cycle()
     {
         // Arrange
