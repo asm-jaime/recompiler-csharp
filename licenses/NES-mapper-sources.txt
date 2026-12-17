@@ -12,6 +12,7 @@ Mesen2 by Sour and contributors
   Mmc5.cs and its CPU and picture bus integration adapt
   Core/NES/Mappers/Nintendo/MMC5.h at b9fa69ddc6d0a331fb103fdb5eef6904305703c2.
   Other ports at the same revision use the following mapper files.
+    Mapper116.cs uses Unlicensed/Mapper116.h.
     Mmc3Variants.cs uses Nintendo/TxSRom.h and Mmc3Variants/
       MMC3_ChrRam.h, MMC3_187.h and MMC3_215.h.
 

@@ -266,6 +266,38 @@ public sealed class IrqMapperTests
     }
 
     [Test]
+    public void mapper116_should_retain_separate_vrc2_mmc3_and_mmc1_registers()
+    {
+        // Arrange
+        var console = Start(Image(116, 16, 32));
+        console.Write(0x8000, 3);
+        console.Write(0xB000, 5);
+        console.Write(0xB001, 1);
+
+        // Act
+        var vrc = Video(console, 0);
+        console.Write(0x4100, 1);
+        console.Write(0x8000, 6);
+        console.Write(0x8001, 9);
+        var mmc3 = Banks(console);
+        console.Write(0x4101, 2);
+        for (var bit = 0; bit < 5; bit++)
+        {
+            console.Write(0xE000, (byte)((5 >> bit) & 1));
+            console.Read(0);
+        }
+        var mmc1 = Banks(console);
+        console.Write(0x4100, 0);
+
+        // Assert
+        Assert.That(vrc, Is.EqualTo(0x15));
+        Assert.That(mmc3, Is.EqualTo(new[] { 9, 29, 30, 31 }));
+        Assert.That(mmc1, Is.EqualTo(new[] { 10, 11, 30, 31 }));
+        Assert.That(Banks(console), Is.EqualTo(new[] { 3, 1, 30, 31 }));
+        Assert.That(Video(console, 0), Is.EqualTo(0x15));
+    }
+
+    [Test]
     public void mapper215_should_unscramble_mmc3_commands_and_override_the_program_window()
     {
         // Arrange

@@ -67,6 +67,14 @@ internal sealed class Mmc1(NromCartridge cartridge) : CartridgeMapper(cartridge)
 
     public override void DriveA12(bool high) => highPage = high;
 
+    internal void ResetProgram()
+    {
+        control = 0x0C;
+        program = 0;
+        shift = 0x10;
+        lastWrite = -2;
+    }
+
     public override void Write(ushort address, byte value, long cycle)
     {
         var consecutive = cycle == lastWrite + 1;
