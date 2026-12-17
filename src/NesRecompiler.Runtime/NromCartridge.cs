@@ -31,6 +31,7 @@ public sealed class NromCartridge
         }
         ProgramRamSize = (extended, MapperNumber, image[8]) switch
         {
+            (_, 5, _) => 65536,
             (true, 4, _) when Submapper == 1 => 1024,
             (true, _, _) when image[10] == 0 => 0,
             (true, _, _) => 64 << ((image[10] & 15) | (image[10] >> 4)),
@@ -69,7 +70,7 @@ public sealed class NromCartridge
             {
                 2 or 3 or 7 => submapper <= 2,
                 4 => submapper <= 5,
-                1 => submapper == 0,
+                1 or 5 => submapper == 0,
                 _ => false
             };
             if (!valid || (image[7] & 3) != 0 || image[9] != 0)
@@ -79,6 +80,7 @@ public sealed class NromCartridge
             var memory = (mapper, submapper) switch
             {
                 (4, 1) => image[10] is 0 or 4 or 0x40,
+                (5, _) => image[10] is 0x99 or 0xA0 or 0x0A,
                 (1, _) => image[10] is 0 or 7 or 8 or 9 or 0x70 or 0x80 or 0x90,
                 _ => image[10] is 0 or 7 or 0x70
             };

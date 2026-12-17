@@ -497,7 +497,7 @@ internal sealed partial class PictureUnit
 
     private int PatternAddress(int column, BackgroundFetch fetch)
     {
-        var tile = names[NameIndex(fetch.Name)];
+        var tile = ReadName(fetch.Name);
         if (column < prefetch.Length && prefetch[column].MissingName)
         {
             tile = 0xFF;
@@ -511,6 +511,13 @@ internal sealed partial class PictureUnit
         return new PatternFetch(pattern, offset, offset + 8);
     }
 
+    private PatternFetch MapBackground(Mmc5 banks, int column, BackgroundFetch fetch)
+    {
+        var pattern = PatternAddress(column, fetch);
+        var offset = banks.BackgroundOffset(pattern, fetch.Name);
+        return new PatternFetch(pattern, offset, offset + 8);
+    }
+
     private int Background(int x, out bool opaque)
     {
         var horizontal = fineX + x;
@@ -519,6 +526,7 @@ internal sealed partial class PictureUnit
         var pattern = mapper switch
         {
             Mmc3 => backgroundPatterns[column],
+            Mmc5 banks => MapBackground(banks, column, fetch),
             _ => MapPattern(PatternAddress(column, fetch))
         };
         var bit = 7 - (horizontal & 7);
@@ -540,7 +548,7 @@ internal sealed partial class PictureUnit
         var location = fetch.Attribute;
         var attribute = (location & 0xC00) | 0x3C0 | ((location >> 4) & 0x38) | ((location >> 2) & 7);
         var shift = ((location >> 4) & 4) | (location & 2);
-        var group = (names[NameIndex(attribute)] >> shift) & 3;
+        var group = (mapper as Mmc5)?.BackgroundPalette(fetch.Name) ?? ((ReadName(attribute) >> shift) & 3);
         if (missed.MissingAttribute)
         {
             group = 3;

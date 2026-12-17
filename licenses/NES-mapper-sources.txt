@@ -9,6 +9,8 @@ layouts were checked against the NESdev wiki.
 Mesen2 by Sour and contributors
   https://github.com/SourMesen/Mesen2  (Core/NES/Mappers)
   License: GNU General Public License v3.0
+  Mmc5.cs and its CPU and picture bus integration adapt
+  Core/NES/Mappers/Nintendo/MMC5.h at b9fa69ddc6d0a331fb103fdb5eef6904305703c2.
 
 BizHawk NesHawk by the BizHawk team
   https://github.com/TASEmulators/BizHawk

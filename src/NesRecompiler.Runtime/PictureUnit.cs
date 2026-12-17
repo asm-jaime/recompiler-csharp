@@ -126,6 +126,10 @@ internal sealed partial class PictureUnit
             {
                 status = 0;
             }
+            if (dot == 1 && line <= 240 && mapper is Mmc5 banks)
+            {
+                banks.BeginLine(line < 240 && (mask & 0x18) != 0);
+            }
             if (line < 240 || line == 311)
             {
                 RenderDot(tick == 0 && previousDisplayAddress.HasValue);
@@ -316,6 +320,10 @@ internal sealed partial class PictureUnit
         {
             case 0:
                 control = value;
+                if (mapper is Mmc5 banks)
+                {
+                    banks.LargeSprites = (value & 0x20) != 0;
+                }
                 temporary = (temporary & 0x73FF) | ((value & 3) << 10);
                 break;
             case 1:
@@ -428,10 +436,20 @@ internal sealed partial class PictureUnit
         return location & 0x1F;
     }
 
+    private byte ReadName(int location)
+    {
+        var index = NameIndex(location);
+        if (index >= 0x800 && mapper is Mmc5 banks)
+        {
+            return banks.ReadName(index);
+        }
+        return names[index];
+    }
+
     private byte ReadMemory(int location) => location switch
     {
         < 0x2000 => patterns[mapper?.CharacterOffset(location) ?? location],
-        < 0x3F00 => names[NameIndex(location)],
+        < 0x3F00 => ReadName(location),
         _ => palette[PaletteIndex(location)]
     };
 
@@ -446,7 +464,15 @@ internal sealed partial class PictureUnit
         }
         else if (location < 0x3F00)
         {
-            names[NameIndex(location)] = value;
+            var index = NameIndex(location);
+            if (index >= 0x800 && mapper is Mmc5 banks)
+            {
+                banks.WriteName(index, value);
+            }
+            else
+            {
+                names[index] = value;
+            }
         }
         else
         {

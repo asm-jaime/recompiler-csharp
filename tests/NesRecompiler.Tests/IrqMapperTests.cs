@@ -76,6 +76,196 @@ public sealed class IrqMapperTests
     }
 
     [Test]
+    public void mmc5_should_boot_from_the_last_bank_and_align_each_program_mode()
+    {
+        // Arrange
+        var console = Start(Image(5, 16, 1));
+        var resetBank = Bank(console, 0xE000);
+
+        // Act
+        console.Write(0x5114, 0x83);
+        console.Write(0x5115, 0x87);
+        console.Write(0x5116, 0x89);
+        console.Write(0x5117, 14);
+        var small = Banks(console);
+        console.Write(0x5100, 2);
+        var mixed = Banks(console);
+        console.Write(0x5100, 1);
+        var halves = Banks(console);
+        console.Write(0x5100, 0);
+
+        // Assert
+        Assert.That(resetBank, Is.EqualTo(31));
+        Assert.That(small, Is.EqualTo(new[] { 3, 7, 9, 14 }));
+        Assert.That(mixed, Is.EqualTo(new[] { 6, 7, 9, 14 }));
+        Assert.That(halves, Is.EqualTo(new[] { 6, 7, 14, 15 }));
+        Assert.That(Banks(console), Is.EqualTo(new[] { 12, 13, 14, 15 }));
+    }
+
+    [Test]
+    public void mmc5_should_share_protected_ram_between_low_and_high_windows()
+    {
+        // Arrange
+        var console = Start(Image(5, 16, 1));
+        console.Write(0x5113, 5);
+        console.Write(0x5114, 5);
+
+        // Act
+        console.Write(0x6001, 1);
+        var locked = console.Read(0x8001);
+        console.Write(0x5102, 2);
+        console.Write(0x5103, 1);
+        console.Write(0x8001, 0x52);
+        console.Write(0x5103, 0);
+        console.Write(0x8001, 0);
+        var shared = console.Read(0x6001);
+        console.Write(0x5113, 1);
+        console.Write(0x5114, 0x85);
+
+        // Assert
+        Assert.That(locked, Is.Zero);
+        Assert.That(shared, Is.EqualTo(0x52));
+        Assert.That(console.Read(0x6001), Is.Zero);
+        Assert.That(console.Read(0x8000), Is.EqualTo(5));
+    }
+
+    [Test]
+    public void mmc5_should_load_nes2_with_separate_work_and_save_ram()
+    {
+        // Arrange
+        var image = Image(5, 16, 1);
+        image[6] |= 2;
+        image[7] = 8;
+        image[10] = 0x99;
+
+        // Act
+        var console = Start(image);
+
+        // Assert
+        Assert.That(console.ProgramRam, Has.Length.EqualTo(65536));
+        Assert.That(Bank(console, 0xE000), Is.EqualTo(31));
+    }
+
+    [Test]
+    public void mmc5_should_select_character_pages_in_units_of_the_configured_size()
+    {
+        // Arrange
+        var console = Start(Image(5, 16, 16));
+
+        // Act
+        console.Write(0x5127, 3);
+        var whole = Video(console, 0x1C00);
+        console.Write(0x5101, 1);
+        console.Write(0x5123, 4);
+        var half = Video(console, 0x0C00);
+        console.Write(0x5101, 2);
+        console.Write(0x5121, 9);
+        var pair = Video(console, 0x0400);
+        console.Write(0x5101, 3);
+        console.Write(0x5120, 13);
+
+        // Assert
+        Assert.That(whole, Is.EqualTo(31));
+        Assert.That(half, Is.EqualTo(19));
+        Assert.That(pair, Is.EqualTo(19));
+        Assert.That(Video(console, 0), Is.EqualTo(13));
+    }
+
+    [Test]
+    public void mmc5_should_map_extended_ram_and_fill_tiles_into_separate_quadrants()
+    {
+        // Arrange
+        var console = Start(Image(5, 16, 1));
+        console.Write(0x5105, 0xE4);
+        console.Write(0x5106, 0x38);
+        console.Write(0x5107, 2);
+
+        // Act
+        var pages = Pages(console);
+        var color = Video(console, 0x2FC0);
+        console.Write(0x5104, 2);
+        var fromVideo = console.Read(0x5C00);
+        console.Write(0x5C00, 11);
+        console.Write(0x5104, 3);
+        console.Write(0x5C00, 12);
+        var readOnly = console.Read(0x5C00);
+        console.Write(0x5104, 0);
+
+        // Assert
+        Assert.That(pages, Is.EqualTo(new[] { 1, 2, 3, 0x38 }));
+        Assert.That(color, Is.EqualTo(0xAA));
+        Assert.That(fromVideo, Is.EqualTo(3));
+        Assert.That(readOnly, Is.EqualTo(11));
+        Assert.That(Video(console, 0x2800), Is.EqualTo(11));
+    }
+
+    [Test]
+    public void mmc5_should_render_each_extended_tile_with_its_own_bank_and_palette()
+    {
+        // Arrange
+        var image = Image(5, 16, 64);
+        var patterns = 16 + 16 * 16384;
+        image[patterns + 0x41000] = 0xFF;
+        image[patterns + 0x42000] = 0xFF;
+        var console = Start(image);
+        var samples = new List<TileSample>();
+        console.TileSampled = samples.Add;
+        console.Write(0x5104, 2);
+        console.Write(0x5C01, 0x81);
+        console.Write(0x5C02, 0xC2);
+        console.Write(0x5130, 1);
+
+        // Act
+        console.Write(0x5104, 1);
+        console.Write(0x2001, 8);
+        Run(console, DendyConsole.FirstFrameCycles + 2700);
+
+        // Assert
+        Assert.That(samples.Any(tile => tile is { X: 8, Y: 0, Offset: 0x41000, Palette: 2 }), Is.True);
+        Assert.That(samples.Any(tile => tile is { X: 16, Y: 0, Offset: 0x42000, Palette: 3 }), Is.True);
+    }
+
+    [Test]
+    public void mmc5_should_return_both_bytes_of_the_unsigned_product()
+    {
+        // Arrange
+        var console = Start(Image(5, 16, 1));
+
+        // Act
+        console.Write(0x5205, 255);
+        console.Write(0x5206, 254);
+
+        // Assert
+        Assert.That(console.Read(0x5205), Is.EqualTo(2));
+        Assert.That(console.Read(0x5206), Is.EqualTo(253));
+    }
+
+    [Test]
+    public void mmc5_should_latch_scanline_irq_until_status_is_read()
+    {
+        // Arrange
+        var console = Start(Image(5, 16, 1));
+        console.Write(0x5203, 3);
+        console.Write(0x2001, 8);
+
+        // Act
+        Run(console, DendyConsole.FirstFrameCycles + 3000);
+        var disabled = console.IrqAsserted;
+        console.Write(0x5204, 0x80);
+        var enabled = console.IrqAsserted;
+        var status = console.Read(0x5204);
+        var acknowledged = console.IrqAsserted;
+        Run(console, 28000);
+
+        // Assert
+        Assert.That(disabled, Is.False);
+        Assert.That(enabled, Is.True);
+        Assert.That(status, Is.EqualTo(0xC0));
+        Assert.That(acknowledged, Is.False);
+        Assert.That(console.Read(0x5204), Is.Zero);
+    }
+
+    [Test]
     public void namco163_should_bank_program_patterns_and_nametables()
     {
         // Arrange

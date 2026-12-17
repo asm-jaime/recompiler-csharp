@@ -76,7 +76,8 @@ public sealed partial class DendyConsole : IConsoleBus
     internal DeltaModulation Delta => audio.Delta;
     public bool IrqAsserted => audio.Interrupt || memory.Mapper is { Interrupt: true };
     public string ImageSha256 => memory.ImageSha256;
-    public bool IsProgramRom(ushort address) => memory.IsProgramRom(address);
+    public bool IsProgramRom(ushort address) => memory.IsProgramRom(address) &&
+        (memory.Mapper is not Mmc5 banks || banks.HighRamOffset(address) is null);
     public int ProgramOffset(ushort address) => memory.ProgramOffset(address);
 
     internal ReadOnlyMemory<byte> TransitionTable(ushort address)
@@ -101,6 +102,7 @@ public sealed partial class DendyConsole : IConsoleBus
     public byte Peek(ushort address) => address switch
     {
         < 0x2000 => memory.Peek(address),
+        >= 0x8000 when memory.Mapper is Mmc5 banks && banks.HighRamOffset(address) is int offset => ProgramRam[offset],
         _ when IsProgramRom(address) => memory.Peek(address),
         >= 0x4020 when memory.Mapper?.ReadLow(address) is byte register => register,
         >= 0x6000 when memory.Mapper is Mmc3 { InternalRam: true } internalRam =>
@@ -145,6 +147,10 @@ public sealed partial class DendyConsole : IConsoleBus
     public byte Read(ushort address)
     {
         Clock();
+        if (address is 0xFFFA or 0xFFFB && memory.Mapper is Mmc5 banks)
+        {
+            banks.ReadNmiVector();
+        }
         openBus = address switch
         {
             < 0x2000 or >= 0x6000 => Peek(address),
@@ -211,6 +217,12 @@ public sealed partial class DendyConsole : IConsoleBus
                 if (ProgramRam.Length > 0 && memory.Mapper?.RamWritable != false)
                 {
                     ProgramRam[RamBase + address - 0x6000] = value;
+                }
+                break;
+            case >= 0x8000 when memory.Mapper is Mmc5 banks && banks.HighRamOffset(address) is int offset:
+                if (banks.RamWritable)
+                {
+                    ProgramRam[offset] = value;
                 }
                 break;
             case >= 0x8000 when memory.Mapper is not null:
