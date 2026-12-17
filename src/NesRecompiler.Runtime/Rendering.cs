@@ -7,6 +7,7 @@ internal sealed partial class PictureUnit
 {
     public Action<TileSample>? Sampled { get; set; }
     public GraphicsOverrides Graphics { get; } = new();
+    private readonly int[] backgroundTables = new int[33];
     private readonly int[] spriteRow = new int[8];
     private int spriteCount;
     private bool spritesVisible;
@@ -20,6 +21,17 @@ internal sealed partial class PictureUnit
 
     private void RenderDot()
     {
+        if ((dot & 7) == 5)
+        {
+            if (dot is 325 or 333)
+            {
+                backgroundTables[(dot - 325) / 8] = (control & 16) << 8;
+            }
+            else if (dot <= 245)
+            {
+                backgroundTables[2 + dot / 8] = (control & 16) << 8;
+            }
+        }
         if (line < 240 && dot is >= 1 and <= 256)
         {
             if (dot == 1)
@@ -194,7 +206,7 @@ internal sealed partial class PictureUnit
             location ^= 0x400;
         }
         var tile = names[NameIndex(location)];
-        var pattern = ((control & 16) << 8) + tile * 16 + (address >> 12);
+        var pattern = backgroundTables[(fineX + x) >> 3] + tile * 16 + (address >> 12);
         var bit = 7 - (horizontal & 7);
         var color = Texel(Graphics.Backgrounds ?? patterns, pattern, bit);
         opaque = color != 0;

@@ -154,6 +154,13 @@ What to change
   scroll, OAM evaluation and clipping separate. Compare pixel positions,
   status reads and CPU bus timestamps.
 
+  For $2000 and its mirrors, sample the background pattern table bit
+  for each tile. Dots 325 and 333 select the first two tiles of the
+  next row. Start at dot 5 of the visible row for the third tile and
+  continue every eight dots. Use fine X when indexing the selected
+  tiles. This preserves table selection across a mid-line write.
+  CHR bank mapping, pattern bytes and mapper A12 are separate.
+
   ArithmeticRecovery recognizes fixed RAM sums and differences with explicit
   carry setup. ArithmeticWriter emits Add or Subtract over byte operands.
   The methods return full integers. The timed adapter preserves flags, memory

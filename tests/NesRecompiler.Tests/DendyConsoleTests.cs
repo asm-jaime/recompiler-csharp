@@ -5,6 +5,78 @@ namespace NesRecompiler.Tests;
 public sealed class DendyConsoleTests
 {
     [Test]
+    public void background_table_write_should_preserve_prefetched_tiles_with_fine_scroll()
+    {
+        // Arrange
+        foreach (var (cycle, scroll, start) in new[] { (29807, 0, 96), (29808, 7, 97), (29810, 5, 99) })
+        {
+            var console = BackgroundTableScene((byte)scroll);
+            console.Write(0x2000, 0x10);
+
+            // Act
+            SwitchBackgroundTable(console, cycle, 0x3FF8, 0);
+
+            // Assert
+            Assert.That(console.Pixels[..start], Is.All.EqualTo(0x16));
+            Assert.That(console.Pixels[start..256], Is.All.EqualTo(0x2A));
+        }
+    }
+
+    [Test]
+    public void background_table_write_should_select_the_first_two_tiles_on_the_previous_line()
+    {
+        // Arrange
+        foreach (var (cycle, line, start) in new[] { (29774, 0, 8), (29890, 1, 8), (29891, 1, 16),
+            (30001, 2, 0), (30115, 3, 8) })
+        {
+            var console = BackgroundTableScene(0);
+
+            // Act
+            SwitchBackgroundTable(console, cycle, 0x2000, 0x10);
+
+            // Assert
+            var row = console.Pixels[(line * 256)..((line + 1) * 256)];
+            if (start > 0)
+            {
+                Assert.That(row[..start], Is.All.EqualTo(0x2A));
+            }
+            Assert.That(row[start..], Is.All.EqualTo(0x16));
+        }
+    }
+
+    private DendyConsole BackgroundTableScene(byte scroll)
+    {
+        var image = new NromImage();
+        var characters = image.ProgramStart + 16384;
+        image.Bytes.AsSpan(characters, 8).Fill(0xFF);
+        image.Bytes.AsSpan(characters + 0x1008, 8).Fill(0xFF);
+        var console = DendyConsole.PowerOn(NromCartridge.FromINes(image.Bytes));
+        console.Write(0x2006, 0x3F);
+        console.Write(0x2006, 1);
+        console.Write(0x2007, 0x2A);
+        console.Write(0x2007, 0x16);
+        console.Write(0x2006, 0x20);
+        console.Write(0x2006, 0);
+        console.Write(0x2005, scroll);
+        console.Write(0x2005, 0);
+        console.Write(0x2001, 0x0A);
+        return console;
+    }
+
+    private void SwitchBackgroundTable(DendyConsole console, int cycle, ushort register, byte value)
+    {
+        while (console.Cycles < cycle - 1)
+        {
+            console.Read(0);
+        }
+        console.Write(register, value);
+        while (console.Cycles < 30230)
+        {
+            console.Read(0);
+        }
+    }
+
+    [Test]
     public void sprite_visibility_should_sample_the_delayed_mask_at_eight_pixel_boundaries()
     {
         // Arrange
