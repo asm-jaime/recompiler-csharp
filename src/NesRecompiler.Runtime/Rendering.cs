@@ -81,11 +81,11 @@ internal sealed partial class PictureUnit
         if (dot == 256)
         {
             address = pendingRow ?? address;
-            address = (address & 0x7BE0) | (temporary & 0x041F);
             fetchedColumns = 0;
         }
         if (dot == 258)
         {
+            address = (address & 0x7BE0) | (temporary & 0x041F);
             spriteAddress = 0;
         }
         if (line == 311 && dot is >= 280 and <= 304)

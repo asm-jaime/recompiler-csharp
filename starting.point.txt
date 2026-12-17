@@ -278,8 +278,9 @@ What to change
   Preserve the tile origin while earlier pixels finish drawing.
   At dot 255 latch the next row. If rendering stops before dot
   256, blanking sees that row and the completed columns. Otherwise
-  finish the final pixel before applying the row and reloading
-  the horizontal position. Keep the sprite address reset separate.
+  finish the final pixel before applying the row and clearing
+  the completed column count. Sample the horizontal scroll for
+  drawing at dot 258, including a write on that dot.
 
   A second $2006 write during rendering can split the background
   within a scanline. Keep the name location, attribute location and

@@ -3129,3 +3129,16 @@ End of line and indexed RAM transfers, 2026-12-17
   Added written, exact variants including the single pair,
   with page crossing, guard and mirrored destination tests.
   Replay from indexed57. Verify all outputs before promotion.
+
+Horizontal reload, 2026-12-17
+  The 673 tests passed at c70d3a9. On card 2, indexed57/race
+  completed the two-pad race route and all three control checks.
+  Rejected that build for release because its new horizontal
+  reload moved 63 pixels in card 1. See indexed57/loss.log.
+  The old two-pad and one-pad picture results are both required.
+  Stopped superseded inventory work and kept the private queue
+  unchanged. A red test isolated a horizontal scroll write at
+  dot 258. Reset the completed column count after the last pixel
+  while sampling scroll for drawing at its original time.
+  Both 6000 frame replays now match their own prior best outputs.
+  See indexed57/scroll-test.log. Regenerate from reload58.

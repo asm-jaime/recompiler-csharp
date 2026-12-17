@@ -50,6 +50,42 @@ public sealed class BackgroundPrefetchTests
     }
 
     [Test]
+    public void horizontal_scroll_at_dot_258_should_select_the_first_tile_on_the_next_line()
+    {
+        // Arrange
+        var image = new NromImage();
+        image.Bytes.AsSpan(image.ProgramStart + 16384 + 16, 8).Fill(0xFF);
+        var console = DendyConsole.PowerOn(NromCartridge.FromINes(image.Bytes));
+        console.Write(0x2006, 0x3F);
+        console.Write(0x2006, 0);
+        console.Write(0x2007, 0x0F);
+        console.Write(0x2007, 0x2A);
+        console.Write(0x2006, 0x20);
+        console.Write(0x2006, 2);
+        console.Write(0x2007, 1);
+        console.Write(0x2006, 0x20);
+        console.Write(0x2006, 0);
+        console.Write(0x2001, 0x0A);
+        var cycle = DendyConsole.FirstFrameCycles + (341 * 21 + 258) / 3;
+        while (console.Cycles < cycle - 1)
+        {
+            console.Read(0);
+        }
+
+        // Act
+        console.Write(0x2005, 16);
+        console.Write(0x2005, 0);
+        while (console.Cycles < cycle + 40)
+        {
+            console.Read(0);
+        }
+
+        // Assert
+        Assert.That(console.Pixels[256..264], Is.All.EqualTo(0x2A));
+        Assert.That(console.Pixels[264..272], Is.All.EqualTo(0x0F));
+    }
+
+    [Test]
     public void blanking_at_line_end_should_preserve_the_vertical_step_then_reload_the_column()
     {
         // Arrange
