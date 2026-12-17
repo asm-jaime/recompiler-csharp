@@ -1390,3 +1390,45 @@ RAM pointers, calls and cartridge readers, 2026-12-17
   29921 and 29927 produced an independent gap x88 through 103 vs x84
   through 101. Check tile fetch and sprite evaluation before changing
   sprite visibility. Keep the two-dot background check independent.
+
+Layer timing, 2026-12-17
+  b7cb924 and f0fea45. Three failing fixtures first. All 570 tests
+  passed. See ram32/final. Independent Dendy RAM and pictures matched
+  87 synthetic probes. Six standalone builds also matched bus events.
+  All 80 prior pixel differences in those six runs corrected.
+
+  scan-f0fea45. All 2343 images and 291 other paths reconciled.
+  Same stage counts as scan-0103d2c. One response count changed.
+  ram32/changed/report.json. Frame 264 now matches between inputs.
+  Both 480-frame runs now match every independent picture, up from
+  418 and 407. Same 215 response frames as independent replay.
+  14 prior standalone pairs repeated. Only two pixels changed, both
+  fixed in the active script at patch-14. See check32/replay.json.
+  All 39 prior cases generated and built again outside the repository.
+  8477 sources. Only PictureUnit.cs and Rendering.cs changed from
+  0103d2c. All maps, coverage, RAM, frame logs, audio and bus events
+  unchanged over 6000 frames. 28 unchanged picture runs. Compared all
+  87 changed pixels in the other 11 against independent recordings.
+  86 corrected, one new mismatch. See ram32/review.log and match32.
+  Flow-12 frame 2552. Line 83 already diverged at x131. Now x142 also
+  differs. $FED4 PRG $1FED4 blanked at 90472461, same in both cores.
+  Check $2000 at 90472457 and pattern fetch before changing the mask
+  timing again. See ram32/bus-flow-12/review.json and generated.log.
+
+  Patch-23 clean32 and match32. Two fresh builds matched 308 sources,
+  maps, coverage and outputs. All 6000 pictures and RAM now matched
+  NesHawk, including both pixels at 2338. Inspected early, middle and
+  late frames. Both withheld movement pairs matched RAM and pictures
+  throughout. Launch from checkout
+    bash artifacts/nes-proof/patch-23/play32/command.play.sh --no-terminal
+  Xvfb with dummy audio. Enter at 138, Left from 397 to 429 and Space
+  pause and resume. Window RGB matched frames 433 and 434. Replayed
+  with and without Left. Both matched independent pictures and RAM
+  for all 480 frames. First RAM change at 397 and pixels at 399.
+  At 420 sprite X 136 vs 160 with Y 96 and gauge unchanged.
+  See clean32/live/result.json, visible.txt and ram32/packed.log.
+  OAM DMA first write at 169316 vs 169315. PCM differs from sample
+  4277 at frame 6. Still 68972048 fallback visits, 643070 hardware,
+  18836 timed RAM instructions. Reset and later progression open.
+  143 records, 39 reproducible across revisions, 35 limited gameplay
+  checks, four blocked. 502 pending slots. Fully verified 0.
