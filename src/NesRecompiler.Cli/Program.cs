@@ -14,6 +14,8 @@ if (args is ["--help"])
 {
     Console.WriteLine("""
         nes-recompile [--target nes] IMAGE OUT [hex-entry ...] [--names FILE] [--ram-trace FRAMES FILE]... [--movement-trace FRAMES FILE]... [--trace FRAMES [--probe-frame N] [--input FILE] | --static]
+        nes-recompile [--target nes] IMAGE OUT --full
+        Compile every PRG offset and generate live instruction handling for RAM and split operands.
         nes-recompile IMAGE OUT --split-camerica GROUP[@RESET] ...
         Write numbered mapper 71 images from verified 256 KiB PRG groups in menu order.
         Groups start at zero. Supply a four-digit hex reset only for a verified direct entry.
@@ -108,41 +110,63 @@ try
         probeFrame = int.Parse(start);
         options = [.. options[..2], .. options[4..]];
     }
-    Replay? replay = options switch
+    var full = args is [_, _, "--full"];
+    Dictionary<string, string> CompileSources()
     {
-        ["--trace", var frames, .. var changes] => Replay.Parse(frames, changes),
-        ["--static"] => null,
-        [] when cartridge.HasBankedProgram => new Replay(120, []),
-        [] => null,
-        _ => throw new FormatException("Expected --trace frames [frame=buttons ...] or --static.")
-    };
-    var compilation = new NesPipeline().CompileGame(cartridge, entries, forTrace: replay is not null);
-    var map = new ExecutionMap(cartridge, compilation.Instructions);
-    if (replay is null)
-    {
-        map.UseStaticEntries();
+        if (full)
+        {
+            Console.WriteLine($"Compiling {cartridge.ProgramRom.Length} PRG offsets with live RAM execution");
+            return new Dictionary<string, string>
+            {
+                ["RecompiledProgram.cs"] = new NesPipeline().CompileFullGame(cartridge),
+                ["editing.txt"] = """
+                    This project binds each PRG byte offset to a generated C# method and its operand.
+                    Read RecompiledProgram.cs for the method table and StepLive for RAM and bank boundaries.
+                    Run command.play.sh or command.play.ps1 with the original image saved as rom.nes.
+                    Use --trace in a separate output folder for trace-specific maps and gameplay rules.
+                    See resources/graphics.txt for graphics and palette edits.
+                    """
+            };
+        }
+        Replay? replay = options switch
+        {
+            ["--trace", var frames, .. var changes] => Replay.Parse(frames, changes),
+            ["--static"] => null,
+            [] when cartridge.HasBankedProgram => new Replay(120, []),
+            [] => null,
+            _ => throw new FormatException("Expected --trace frames [frame=buttons ...] or --static.")
+        };
+        var compilation = new NesPipeline().CompileGame(cartridge, entries, forTrace: replay is not null);
+        var map = new ExecutionMap(cartridge, compilation.Instructions);
+        if (replay is null)
+        {
+            map.UseStaticEntries();
+        }
+        else
+        {
+            Console.WriteLine($"Tracing generated C# for {replay.Frames} Dendy frames");
+            var program = new TraceCompiler().Compile(cartridge, compilation.Instructions);
+            map.Run(program, replay.Frames, replay.Changes, replay.Second, probeFrame, replay.Keyboard, replay.Resets);
+            foreach (var additional in ramTraces)
+            {
+                Console.WriteLine($"Tracing RAM copies for {additional.Frames} Dendy frames");
+                map.RunRamTrace(program, additional.Frames, additional.Changes, additional.Second, additional.Keyboard, additional.Resets);
+            }
+            foreach (var additional in movementTraces)
+            {
+                Console.WriteLine($"Tracing movement for {additional.Frames} Dendy frames");
+                map.RunMovementTrace(program, additional.Frames, additional.Changes, additional.Second, additional.Keyboard, additional.Resets);
+            }
+            foreach (var failure in map.IncompleteProbes)
+            {
+                Console.Error.WriteLine($"Input experiment incomplete: {failure}");
+            }
+        }
+        Console.WriteLine($"Generating {map.Visited.Count} instructions in {map.Routines().Count()} routines with {map.Data.Count} data bytes and {compilation.Instructions.Count - map.Visited.Count} fallback candidates in {output}");
+        return new ProjectSource().Write(compilation, cartridge, map, names, includeModTemplate: true);
     }
-    else
-    {
-        Console.WriteLine($"Tracing generated C# for {replay.Frames} Dendy frames");
-        var program = new TraceCompiler().Compile(cartridge, compilation.Instructions);
-        map.Run(program, replay.Frames, replay.Changes, replay.Second, probeFrame, replay.Keyboard, replay.Resets);
-        foreach (var additional in ramTraces)
-        {
-            Console.WriteLine($"Tracing RAM copies for {additional.Frames} Dendy frames");
-            map.RunRamTrace(program, additional.Frames, additional.Changes, additional.Second, additional.Keyboard, additional.Resets);
-        }
-        foreach (var additional in movementTraces)
-        {
-            Console.WriteLine($"Tracing movement for {additional.Frames} Dendy frames");
-            map.RunMovementTrace(program, additional.Frames, additional.Changes, additional.Second, additional.Keyboard, additional.Resets);
-        }
-        foreach (var failure in map.IncompleteProbes)
-        {
-            Console.Error.WriteLine($"Input experiment incomplete: {failure}");
-        }
-    }
-    var files = new ProjectSource().Write(compilation, cartridge, map, names, includeModTemplate: true);
+
+    var files = CompileSources();
     Directory.CreateDirectory(output);
     File.WriteAllText(Path.Combine(output, ".gitignore"), "*\n");
     if (selected)
@@ -195,7 +219,7 @@ try
 
         return new GameHost().Run(args, new RecompiledProgram(), "{{cartridge.ImageSha256}}");
         """);
-    File.WriteAllText(Path.Combine(output, "editing.txt"), """
+    files.TryAdd("editing.txt", """
         Read map.txt first. It summarizes this Dendy trace. For static projects regenerate
         into an empty folder with --trace FRAMES and input changes to collect runtime evidence.
         Use hexadecimal addresses and PRG offsets. Counts and frame numbers are decimal.
@@ -293,14 +317,13 @@ try
         For example, machine.LoadAccumulatorImmediate(0x03, replacement: 0x05);
         LoadXImmediate and machine.Immediate accept the same named argument.
         Remove the argument to undo. Keep a private backup of edited files.
-        """ + Environment.NewLine);
+        """);
     foreach (var (relative, content) in files)
     {
         var path = Path.Combine(output, relative);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content + Environment.NewLine);
     }
-    Console.WriteLine($"Generated {map.Visited.Count} instructions in {map.Routines().Count()} routines with {map.Data.Count} data bytes and {compilation.Instructions.Count - map.Visited.Count} fallback candidates in {output}");
     Console.WriteLine($"Image SHA-256 {cartridge.ImageSha256}");
     return 0;
 }

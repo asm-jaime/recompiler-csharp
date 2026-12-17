@@ -103,3 +103,27 @@ Hardware assumptions
   T9552 permutations use submapper 5 ROM order, with pattern 2 unscrambled.
   The tests use synthetic banks. Header-only detection cannot distinguish
   every pirate board or unlabelled revision.
+
+Full program generation and standalone checks
+  From a current source build, pass --full as the only generation option
+  for compact static bindings at every physical PRG offset. For example
+
+    artifacts/nes-proof/one-job dotnet build -c Release src/NesRecompiler.Cli
+    artifacts/nes-proof/one-job dotnet src/NesRecompiler.Cli/bin/Release/net10.0/nes-recompile.dll IMAGE GAME --full
+    artifacts/nes-proof/one-job dotnet build GAME/Game.csproj -c Release
+    artifacts/nes-proof/one-job dotnet GAME/bin/Release/net10.0/Game.dll IMAGE --record CAPTURE 120 --original
+
+  Run from the checkout root. Pick fresh private directories for GAME
+  and CAPTURE. Check frames.log and split pixels.bin into 61440-byte
+  frames. Record the first frame with at least two palette values.
+  Remove the generated project and capture after recording the result.
+
+  RecompiledProgram.cs binds one C# method and constant operand for each
+  possible instruction start. A generated switch reads live code bytes
+  in mapped RAM and near bank boundaries. It uses the timed runtime
+  operations, including interrupts, bus cycles and JAM stops. No reference
+  CPU is shipped. Use --trace separately for gameplay recovery and maps.
+
+  To exercise the full program in the Dendy compatibility probe, append
+  --full in place of --pages. This compiles the generated C# in memory.
+  A Release build of Game.csproj and its run remain separate checks.

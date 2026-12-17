@@ -40,6 +40,11 @@ nes-recompile game.nes ../MyNesGame --trace 600
 dotnet run -c Release --project ../MyNesGame -- game.nes --play
 ```
 
+From a current source build, use `nes-recompile game.nes ../FullGame --full`
+to compile all PRG offsets and execute code copied into RAM. This mode
+generates a compact C# project without collecting a gameplay trace.
+Use `--trace` for editable routine maps and gameplay recovery.
+
 **Genesis** · 68000 games, with approximate timing
 
 ```sh

@@ -6,13 +6,14 @@ using NesRecompiler;
 using NesRecompiler.Cli;
 
 var pages = args is [.., "--pages"];
-if (pages)
+var full = args is [.., "--full"];
+if (pages || full)
 {
     args = args[..^1];
 }
 if (args.Length is < 2 or > 5)
 {
-    Console.Error.WriteLine("Usage: Compatibility COLLECTION OUTPUT.jsonl [workers [boot-frames [play-frames]]] [--pages]");
+    Console.Error.WriteLine("Usage: Compatibility COLLECTION OUTPUT.jsonl [workers [boot-frames [play-frames]]] [--pages|--full]");
     return 2;
 }
 
@@ -29,10 +30,11 @@ output.AutoFlush = true;
 var count = 0;
 var summary = new CompatibilitySummary();
 var defaults = new CompatibilitySummary();
-var backend = pages switch
+var backend = (pages, full) switch
 {
-    true => "C# pages",
-    false => "C# trace methods"
+    (_, true) => "C# full program",
+    (true, _) => "C# pages",
+    _ => "C# trace methods"
 };
 Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = workers }, path =>
 {
@@ -57,8 +59,15 @@ Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = workers }
         var result = probe.Check(image, cartridge =>
         {
             var started = watch.ElapsedMilliseconds;
-            var game = new NesPipeline().CompileGame(cartridge, forTrace: true);
             var compiler = new TraceCompiler();
+            var pipeline = new NesPipeline();
+            if (full)
+            {
+                var program = compiler.Compile(pipeline.CompileFullGame(cartridge), context);
+                compileMs = watch.ElapsedMilliseconds - started;
+                return program;
+            }
+            var game = pipeline.CompileGame(cartridge, forTrace: true);
             var compiled = pages switch
             {
                 true => compiler.Compile(game.Source, context),

@@ -2,6 +2,8 @@ namespace NesRecompiler.Runtime;
 
 public sealed partial class DendyConsole
 {
+    internal bool HasHighRam => memory.Mapper is Mmc5;
+
     internal int WritableRamOffset(ushort address)
     {
         if (CanFetchProgramRam && memory.Mapper?.RamWritable != false && memory.Mapper is not Mmc3 { InternalRam: true })
@@ -20,6 +22,17 @@ public sealed partial class DendyConsole
 
 public sealed partial class RecompiledMachine
 {
+    public byte CodeByte(int displacement)
+    {
+        var address = (ushort)(ProgramCounter + displacement);
+        if (bus.IsProgramRom(address) || HasRamBytes(address, 1) ||
+            address >= 0x8000 && console is DendyConsole { HasHighRam: true })
+        {
+            return bus.Peek(address);
+        }
+        throw new InvalidOperationException($"Execution outside PRG at CPU ${address:X4}.");
+    }
+
     public int WritableProgramRamOffset(ushort address) => console switch
     {
         DendyConsole system when address is >= 0x6000 and < 0x8000 => system.WritableRamOffset(address),

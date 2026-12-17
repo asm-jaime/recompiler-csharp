@@ -9,6 +9,8 @@ public sealed record Compilation(string Source, IReadOnlyList<Instruction> Instr
 
 public sealed class NesPipeline
 {
+    public string CompileFullGame(NromCartridge cartridge) => new FullProgramWriter().Write(cartridge);
+
     public Compilation CompileGame(NromCartridge cartridge, IEnumerable<ushort>? additionalEntries = null, bool forTrace = false)
     {
         if (forTrace && !cartridge.HasBankedProgram)
