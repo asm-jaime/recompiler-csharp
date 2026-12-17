@@ -1,7 +1,73 @@
 TASK  Recover readable C# gameplay and prove it for every NES image
 STATUS  Active. Started 2026-12-17 on nes-readable-proof.
 
-Goal
+Current priority for the next thread, 2026-12-17
+  Leave starting.point.txt unchanged. Record progress here.
+  Work on phase one. Find which ROMs the recompiler cannot load,
+  translate, build or start. Fix shared causes one cartridge at a time.
+  Defer full gameplay equivalence and readable rule work for now.
+
+  Use artifacts/nes-proof/queue.jsonl and scan-ea93688/summary.json
+  under the same directory. This is the last promoted inventory.
+  2,343 distinct NES images, plus 291 other files. Track the 507
+  known menu slots separately. Five extracted games came from one
+  multicart. Keep the parent failure and each child result separate.
+
+  Short Dendy check with 120 boot frames and 360 replay frames
+    837 rejected by the loader
+    1,506 loaded, all 1,506 compiled with the trace backend
+    26 stopped during boot, 1,480 finished boot, 1,445 showed a picture
+    27 more stopped in replay, 1,453 completed both runs
+    987 responded visibly to input, 466 had no confirmed response
+  This scan uses tests.e2e/compatibility with TraceCompiler. The
+  count of standalone C# projects that generate and build across
+  the collection remains unknown. Menus can respond to input.
+  Separate longer checks covered 41 images. Of these, 37 passed
+  the gameplay check and four were blocked. None passed every gate.
+
+Next phase-one case
+  Mapper 11 accounts for 29 loader rejections in queue.jsonl.
+  No mapper 11 code or tests added yet. Start with one ordinary
+  CHR ROM case. Preserve the original header and confirm its error.
+  Add a failing in-memory NUnit test first. Check PRG and CHR bank
+  selection, bus conflicts, fixed mirroring and size limits.
+  Inspect NromCartridge, DiscreteMapper and DendyConsole. Check the
+  one CHR RAM case separately. Board reference
+  https://www.nesdev.org/wiki/Color_Dreams
+  Verify actual CLI generation and dotnet build of Game.csproj
+  on a private copy. Record the first failing stage and error.
+  Then check the affected images sequentially. Use fresh output
+  paths. Keep the existing queue intact until results are reconciled.
+
+Resource limits in this LXC
+  Previous runs exhausted disk and overloaded CPU. Use one job
+  at a time, one low-priority CPU. No parallel batch scripts or
+  background scans. Check disk before creating captures. The
+  local wrapper below pins its children to one CPU and refuses
+  a second concurrent job. Use one compatibility worker as well.
+    artifacts/nes-proof/one-job dotnet test
+  The container restarted. Old /dev/shm paths are gone. No project
+  jobs were running at handoff. The partial dma62 scan wrote 510
+  of 2,632 main rows. Its short and long replay logs are empty.
+  Do not promote this scan or resume the old parallel launchers.
+
+Checkout at handoff
+  8e6eee5 fixed sprite writes during rendering. Its full suite
+  passed 700 tests. See dma62/suite.log. The current working tree
+  also has two uncommitted changes made before the phase-one pivot.
+  Preserve them. They have only focused test results so far.
+    SpriteUploadTests and runtime/discovery changes prevent ignored
+    writes from creating false sprite links. Two tests failed before
+    the fix. Seven related tests passed afterward.
+    IndexedTransitionTests, GameplayWriter, IndexedTransitionWriter
+    and IndexedTransitionExecution link a table lookup to editable
+    C#. Six tests reproduced missing behavior. Ten focused tests
+    passed together, including mapping changes and interrupt handling.
+  See trace63 under artifacts/nes-proof for logs. Run the full suite
+  with the wrapper before committing these changes. The two existing
+  untracked resources.history/imp.* files are unrelated.
+
+Long-term goal
   Generate standalone C# games whose gameplay runs as functions over ordinary
   values and state. Prove the generated game calls those functions. A reader
   must be able to change a rule and test it without simulating a NES.
@@ -32,8 +98,8 @@ Scope and starting evidence
   No image has passed every check below. Never infer a pass from its mapper,
   another revision, a successful trace, menu response or the absence of a crash.
 
-Next work, in order
-  1. Use scan-ea93688. Continue one cartridge at a time.
+Deferred gameplay and verification backlog
+  1. Resume only after the current phase-one work.
      For five51 card 2 see sprites61 and dma62. Keep both
      discovery inputs in generate.sh. Check held-out input with
      run.py. The seven steering routes pass picture and RAM checks.
@@ -41,13 +107,11 @@ Next work, in order
      after both sprite changes. See dma62/refresh.py for staging.
      Check all changed pixels and bus events against the independent
      reference, including the transfer during rendering in sprites61/video.
-     Next check the indexed lookup after releasing steering. See
-     sprites61/neutral and sprites61/transition/trial.diff. This
-     experiment is separate from production. Bring the failing test
-     into the checkout first. Verify table overrides, remapping,
-     interrupts and frame cuts. Check the edit and restore on both
-     generated projects and the independent playthroughs. Movement,
-     audio and controller reads still need separate work.
+     See sprites61/neutral and sprites61/transition for the earlier
+     isolated steering release experiment. The implementation is now
+     in the working tree. Recheck edits and restoration on a fresh
+     generated project. The previous restore run was interrupted.
+     Movement, audio and controller reads still need separate work.
      Preserve all 6000 RAM frames, both short picture runs
      and the dot 258 horizontal scroll sample on card 1.
      Card 1 has a live counter and score rule. Its bonus still
@@ -3380,8 +3444,9 @@ Automatic steering and five separate projects, 2026-12-17
   Regenerated five51. Two fresh card 2 builds agreed. Compared
   18900 frames across seven driving routes. All pictures and RAM
   match the independent runs. Corrected 195 pixels on 27 frames.
-  Other streams and coverage unchanged. Drive used 179 steering
-  calls and 437 indexed RAM copies. Doubling the steering step
+  Other streams and coverage unchanged. Across the routes there
+  were 179 steering calls. Drive used 437 indexed RAM copies and
+  made no steering calls. Doubling the steering step
   changed RAM on frame 1680 and the screen on 1681 for right
   and 1683 for left. Restore matched. For the other four cards
   the only change was five pixels corrected on card 3 idle frame
@@ -3397,3 +3462,10 @@ Automatic steering and five separate projects, 2026-12-17
   and 53 writes during rendering. The isolated correction matched
   all 6000 pictures. Compared with match60, 1332 pixels and 16
   status reads improved with no losses. See report.json and events.json.
+
+  2026-12-17. Verified both private downloads after the restart.
+  All five entries in five51/five-cards.zip matched the corresponding
+  rom.nes files in prefetch60/csharp.zip. Each project has Game.csproj.
+  These archives predate the latest runtime changes. The newer
+  sprites61 build matched all 18900 RAM frames and pictures on
+  seven card 2 routes. Bus events and audio still differ.
