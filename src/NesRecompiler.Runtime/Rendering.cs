@@ -13,6 +13,15 @@ internal sealed partial class PictureUnit
     private bool splitBackground;
     private int? pendingRow;
     private int fetchedColumns;
+    private readonly Prefetch[] prefetch = new Prefetch[2];
+    private int skippedPrefetchColumns;
+
+    private struct Prefetch
+    {
+        public bool MissingName;
+        public bool MissingAttribute;
+        public int MissingPlanes;
+    }
 
     private readonly record struct BackgroundFetch(int Name, int Attribute, int Row);
     private readonly record struct PatternFetch(int Address, int Low, int High);
@@ -38,6 +47,16 @@ internal sealed partial class PictureUnit
         {
             splitBackground = false;
             pendingRow = null;
+            skippedPrefetchColumns = 0;
+        }
+        if (dot is >= 319 and <= 335 && (dot & 1) != 0)
+        {
+            TrackPrefetch();
+        }
+        if (dot == 340 && (mask & 0x18) == 0)
+        {
+            Array.Clear(prefetch);
+            skippedPrefetchColumns = 0;
         }
         if ((dot & 7) is 5 or 7)
         {
@@ -91,6 +110,35 @@ internal sealed partial class PictureUnit
         if (line == 311 && dot is >= 280 and <= 304)
         {
             address = (address & 0x041F) | (temporary & 0x7BE0);
+        }
+    }
+
+    private void TrackPrefetch()
+    {
+        var blank = (mask & 0x18) == 0;
+        if (blank && dot is 327 or 335)
+        {
+            skippedPrefetchColumns++;
+        }
+        if (dot == 335)
+        {
+            return;
+        }
+        ref var tile = ref prefetch[(dot - 319) / 8];
+        switch ((dot - 319) % 8)
+        {
+            case 0:
+                tile = new Prefetch { MissingName = blank };
+                break;
+            case 2:
+                tile.MissingAttribute = blank;
+                break;
+            case 4 when blank:
+                tile.MissingPlanes |= 1;
+                break;
+            case 6 when blank:
+                tile.MissingPlanes |= 2;
+                break;
         }
     }
 
@@ -243,7 +291,7 @@ internal sealed partial class PictureUnit
         {
             return splitTiles[column];
         }
-        var location = BackgroundLocation(address, column);
+        var location = BackgroundLocation(address, Math.Max(0, column - skippedPrefetchColumns));
         return new BackgroundFetch(location, location, address >> 12);
     }
 
@@ -333,6 +381,10 @@ internal sealed partial class PictureUnit
     private int PatternAddress(int column, BackgroundFetch fetch)
     {
         var tile = names[NameIndex(fetch.Name)];
+        if (column < prefetch.Length && prefetch[column].MissingName)
+        {
+            tile = 0xFF;
+        }
         return backgroundTables[column] + tile * 16 + fetch.Row;
     }
 
@@ -353,11 +405,16 @@ internal sealed partial class PictureUnit
             _ => MapPattern(PatternAddress(column, fetch))
         };
         var bit = 7 - (horizontal & 7);
-        var color = Texel(Graphics.Backgrounds ?? patterns, pattern, bit);
+        var missed = column switch
+        {
+            0 or 1 => prefetch[column],
+            _ => default
+        };
+        var color = Texel(Graphics.Backgrounds ?? patterns, pattern, bit) | missed.MissingPlanes;
         opaque = color != 0;
         if (Graphics.Backgrounds is not null)
         {
-            opaque = Texel(patterns, pattern, bit) != 0;
+            opaque = (Texel(patterns, pattern, bit) | missed.MissingPlanes) != 0;
         }
         if (color == 0)
         {
@@ -367,6 +424,10 @@ internal sealed partial class PictureUnit
         var attribute = (location & 0xC00) | 0x3C0 | ((location >> 4) & 0x38) | ((location >> 2) & 7);
         var shift = ((location >> 4) & 4) | (location & 2);
         var group = (names[NameIndex(attribute)] >> shift) & 3;
+        if (missed.MissingAttribute)
+        {
+            group = 3;
+        }
         if (Sampled is not null)
         {
             Capture(pattern, group, x, -1, 0, x - (horizontal & 7), line - (pattern.Address & 7), 1);

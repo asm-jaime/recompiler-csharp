@@ -280,6 +280,16 @@ What to change
   can mix two banks in one tile. Tile samples identify the low plane.
   Pattern bytes and mapper A12 timing remain separate.
 
+  For a display restart during the two background prefetches,
+  sample rendering at dots 319, 321, 323 and 325 for the name,
+  attribute and two pattern reads. Repeat eight dots later for
+  the second tile. A missed read supplies $FF. This can select
+  tile 255, palette group 3 or set a pattern plane. A blanked
+  horizontal advance at 327 or 335 leaves later columns one
+  position earlier. Preserve already fetched tiles on a new
+  address write. These samples apply when rendering is on at
+  dot 340. Starts inside a visible line need separate timing.
+
   Keep the tile origin for drawing separate from the PPU address
   used during forced blanking. Count completed horizontal fetches
   through the visible line and both prefetches. Reset the count on
