@@ -61,14 +61,14 @@ public sealed class NromTests
     {
         // Arrange
         var image = new NromImage();
-        image.Bytes[6] = 0x21;
-        image.Bytes[7] = 0x10;
+        image.Bytes[6] = 0x91;
+        image.Bytes[7] = 0xF0;
 
         // Act
         Action load = () => NromCartridge.FromINes(image.Bytes);
 
         // Assert
-        Assert.That(load, Throws.TypeOf<NotSupportedException>().With.Message.Contains("mapper 18"));
+        Assert.That(load, Throws.TypeOf<NotSupportedException>().With.Message.Contains("mapper 249"));
     }
 
     [Test]
