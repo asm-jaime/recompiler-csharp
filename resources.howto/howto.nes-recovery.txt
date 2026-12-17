@@ -6,7 +6,7 @@ starting.point.txt and current.task.txt to find the active work.
 
 Multicart extraction
   Use IMAGE OUT --split-camerica GROUP[@RESET] ... for verified
-  independent 256 KiB groups with CHR RAM. See NES.md for constraints.
+  independent 256 KiB groups with CHR RAM.
   The CLI writes numbered mapper 71 cartridges in the supplied order.
   Keep bank and reset choices in private evidence. Track the parent
   separately from generated children. Never count them as new inputs.

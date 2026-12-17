@@ -8,7 +8,7 @@ original ROM at launch and leaves it untouched.
 
 | Console | Guide | AI agent skill |
 | --- | --- | --- |
-| NES · Famicom · Dendy | [NES guide](NES.md) | [`nes-recompiler`](skills/nes-recompiler/SKILL.md) |
+| NES · Famicom · Dendy | [Recompile and play](#recompile-and-play) | [`nes-recompiler`](skills/nes-recompiler/SKILL.md) |
 | Sega Genesis · Mega Drive | [Genesis guide](resources.howto/howto.genesis-reference.txt) | [`genesis-recompiler`](skills/genesis-recompiler/SKILL.md) |
 
 ## Recompile and play
@@ -33,7 +33,7 @@ Run these examples with the extracted command on your PATH and fresh output fold
 To build from source, replace `nes-recompile` with
 `dotnet run --project src/NesRecompiler.Cli --` from the repository root.
 
-**NES** · The source build covers NROM, MMC1, UxROM, CNROM, MMC3 and AxROM. See [board limits](NES.md#cartridge-support).
+**NES**
 
 ```sh
 nes-recompile game.nes ../MyNesGame --trace 600
@@ -77,6 +77,6 @@ now pairs each request with a first command and a runnable example. Start with
 [enemy speed](skills/nes-recompiler/references/example-motion.md).
 Both `trial.py` and `check.py` verify undo and report a `RESULT` line.
 
-In [independent trials](NES.md#release-201), local Qwen4 passed all
+In independent trials, local Qwen4 passed all
 starting lives, backdrop color and enemy rise speed runs and five of six
 guard behavior runs. Check every result against your request.

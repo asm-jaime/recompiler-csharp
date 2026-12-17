@@ -34,7 +34,7 @@ def write_cli(archive, published, prefix):
     for path in sorted(published.rglob("*")):
         if path.is_file():
             archive.write(path, prefix / path.relative_to(published))
-    archive.write(root / "NES.md", prefix / "README.md")
+    archive.write(root / "README.md", prefix / "README.md")
 
 
 def add(archive, name, data, mode=0o644, link=False):
