@@ -33,10 +33,15 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-5a72706 and routes44. For slots-1 use play44.
-     Finish the reset45 replays and inventory. See the soft reset
-     timing checks below. Verify the $2006 palette display delay in
-     forced blanking. Check pulse timing separately. See motion42/pulse/report.json.
+  1. Focus on slots-1, using play45 and reset45. See scan-bd10c3a.
+     Check the palette46 changes against the independent traces.
+     Investigate pulse timing and sprite DMA separately. See
+     motion42/pulse/report.json and pilot/dma/trace. Preserve both
+     observed DMA phases. Trace the request logic at $8778 and
+     callers, including the mutually exclusive held directions,
+     both masks, the action latch and the release paths. Check the
+     state of the preceding frame before extracting input rules.
+     Keep other cartridge issues below in the queue.
      Check patch-36 line 154 on frame 25 at $2001 cycle
      863022 and frames 143 and 284. Use address37/enable.py.
      Check the extra IRQ on frame 6 in bank40 and the case differing
@@ -2396,3 +2401,78 @@ Soft reset timing, 2026-12-17
   PCM still differs from frame 164, and the first $2004 DMA write
   differs by one cycle. Both differences precede the button press.
   Full suite passed 617 tests with zero skipped. See reset45/tests.log.
+
+Standalone and reset checks on bd10c3a, 2026-12-17
+  See reset45/proof.json, standalone.json and window/manifest.json.
+  Two fresh external builds agreed on code, maps, coverage and
+  five outputs across five scripts, 16800 frames per build. The
+  6000-frame route had 2426 active calls to six movement rules.
+  Inspected twelve frames from 120 through 5900, including two
+  environments, score changes, a transition and the scanner.
+  The image declares no battery. Replayed checkpoints on the
+  reset frames between builds. All five suffixes matched for
+  179 frames after each reset. The reset discovery build passed
+  29 facts. F11 in the SDL window under Xvfb with dummy audio
+  recorded one press at 213. Replayed all 480 frames with
+  independent RAM and pixel agreement. Window and standalone
+  checks cover the tested routes. Other routes, later progression,
+  endings and physical devices remain unverified. Standalone
+  passed for this route. Full recovery still pending.
+
+  Independent RAM and pixels matched 1124 and 2629 frames.
+  DMA writes were one cycle late and PCM differed from frame
+  164. Four additional $2002 reads after the earlier reset
+  returned $80 instead of $88. See reset45/decay for the
+  synthetic probe, palette46/preflight.json and events.json.
+
+  Disk interruption. Verified the 122 complete main records
+  and resumed the remaining 2510 after rebuilding and checking
+  the scanner DLL hashes. Both local rows were complete. Used
+  temporary capture folders, checked archived reference hashes
+  before replay, retained compact verified zstd copies of new
+  reset evidence. Keep large scratch recordings off the project
+  filesystem. Do not depend on temporary paths surviving a restart.
+  See reset45/categories.json for the breakdown. Filename clues
+  suggest 354 multicarts of which 306 failed load. This is a
+  heuristic. There are 502 identified slots across 16 loaded
+  images. Neither counts as subgame verification.
+
+  scan-bd10c3a matched all 2634 prior results. No paths or digests
+  changed. 1500 compiled, 984 showed input response, 463 unconfirmed.
+  Of 53 runtime stops, 48 left PRG, 4 reached JAM and 1 lacked
+  compiled code. See reset45/map-comparisons.json for the 41 long
+  checks. Used saved map hashes when temporary originals no longer
+  existed. Outputs, maps and coverage matched 5a72706 for all 41
+  and all 24 short pairs. One limited standalone pass, 37 gameplay
+  checks passed. None fully verified.
+
+PPU latch and forced blanking, 2026-12-17
+  See palette46/worktree-red.log, preflight.json and events.json.
+  Reset now restarts the PPU data latch decay counters. In the
+  fixture a reset at 40 leaves the low bits until 91, instead
+  of losing them at 51. Presses at 40, 48 and 52 matched all
+  330 RAM and pixel frames. Corrected four $2002 reads at cycles
+  33993838 through 34100226. Both reset runs still match the
+  independent RAM and pictures. Only the one-cycle OAM writes
+  differ among selected events. Audio differences remain.
+
+  During forced blanking display the previous address for three
+  dots after a second $2006 write. Keep CPU access and $2007
+  increments immediate. Six synthetic traces went from 1/8
+  to 8/8 matching pictures each. Both ram27/changed cases went
+  from 479 to 480. For patch-12, 21 fewer different pixels each,
+  still 469 and 472 matching pictures. Recheck the first remaining
+  difference before another timing change.
+  Full suite passed 619 tests with none skipped. See palette46/tests.log.
+
+  See palette46/request/prediction.txt, check.py and report.json.
+  At $8778 PRG $00778 the only observed caller was $8774.
+  Verified every direction and action write and its order in
+  1998 discovery, 4288 extended and 137 conflict visits. Live
+  masks observed 2 and 1. Prior right suppresses left. Left
+  suppresses right. A held action with latch set leaves both
+  action fields untouched, including a previously cleared output.
+  Of 30 simultaneous requests, 24 went left and 6 right.
+  Next, prove the path on an in-memory fixture with other masks,
+  aliases, interruptions and frame cuts before lifting. Keep
+  the timed fallback for unverified callers and changed mappings.

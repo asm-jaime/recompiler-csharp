@@ -582,4 +582,31 @@ public sealed class DendyConsoleTests
         Assert.That(initial & 31, Is.EqualTo(8));
         Assert.That(after & 31, Is.Zero);
     }
+
+    [Test]
+    public void forced_blanking_should_delay_palette_address_selection_but_not_data_increments()
+    {
+        // Arrange
+        var image = new NromImage();
+        image.Bytes[0x400D] = 0x80;
+        Convert.FromHexString("A93F8D0620A9018D0620A9228D0720A9338D07204C0080").CopyTo(image.Bytes, image.ProgramStart);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var console = DendyConsole.PowerOn(cartridge);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+
+        // Act
+        console.RunFrame(program);
+        console.ResetPressed = true;
+        console.RunFrame(program);
+        var cold = console.Pixels[..100];
+        console.RunFrame(program);
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(cold[..17], Is.All.EqualTo(0x33));
+        Assert.That(cold[17..65], Is.All.EqualTo(1));
+        Assert.That(cold[65..80], Is.All.EqualTo(0x22));
+        Assert.That(cold[80..98], Is.All.EqualTo(0x33));
+        Assert.That(console.Pixels[..99], Is.EqualTo(cold[1..]));
+    }
 }

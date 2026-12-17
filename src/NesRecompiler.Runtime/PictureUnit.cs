@@ -23,6 +23,7 @@ internal sealed partial class PictureUnit
     private int highDecay = DecayCycles;
     private byte buffer;
     private int address;
+    private int? previousDisplayAddress;
     private int temporary;
     private int fineX;
     private bool second;
@@ -75,6 +76,8 @@ internal sealed partial class PictureUnit
             dot += 341;
         }
         control = mask = layerMask = status = latch = buffer = 0;
+        lowDecay = middleDecay = highDecay = DecayCycles;
+        previousDisplayAddress = null;
         temporary = fineX = 0;
         second = nmiSignal = nmiPending = false;
         spriteCount = 0;
@@ -135,6 +138,7 @@ internal sealed partial class PictureUnit
                 }
             }
         }
+        previousDisplayAddress = null;
     }
 
     public void ClockLatch()
@@ -238,6 +242,7 @@ internal sealed partial class PictureUnit
                 {
                     temporary = (temporary & 0x7F00) | value;
                     SplitBackground(temporary);
+                    previousDisplayAddress = address;
                     address = temporary;
                     DriveAddress();
                 }

@@ -313,4 +313,29 @@ public sealed class SoftResetTests
         Assert.That(irq.IrqAsserted, Is.False);
         Assert.That(nmi.TakeNmi(), Is.False);
     }
+
+    [Test]
+    public void soft_reset_should_restart_the_decay_interval_for_ppu_status_low_bits()
+    {
+        // Arrange
+        var image = new NromImage();
+        image.Bytes[0x400D] = 0x80;
+        Convert.FromHexString("A9088D0020AD022085024C0580").CopyTo(image.Bytes, image.ProgramStart);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var console = DendyConsole.PowerOn(cartridge);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+        var values = new List<int>();
+
+        // Act
+        for (var frame = 1; frame <= 91; frame++)
+        {
+            console.ResetPressed = frame == 40;
+            console.RunFrame(program);
+            values.Add(console.Peek(2) & 31);
+        }
+
+        // Assert
+        Assert.That(values.Take(90), Is.All.EqualTo(8));
+        Assert.That(values[90], Is.Zero);
+    }
 }

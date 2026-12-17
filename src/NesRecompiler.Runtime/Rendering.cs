@@ -196,9 +196,13 @@ internal sealed partial class PictureUnit
         {
             index = Sprite(x, index, backgroundOpaque);
         }
-        if ((mask & 0x18) == 0 && (address & 0x3F00) == 0x3F00)
+        if ((mask & 0x18) == 0)
         {
-            index = PaletteIndex(address);
+            var displayAddress = previousDisplayAddress ?? address;
+            if ((displayAddress & 0x3F00) == 0x3F00)
+            {
+                index = PaletteIndex(displayAddress);
+            }
         }
         var color = Graphics.Color(index, palette[index]);
         if ((mask & 1) != 0)
