@@ -34,9 +34,9 @@ internal sealed partial class GameplayWriter
             {
                 lines.Add("  ActorRoster.Updating lists slots now. A slot can have a different occupant later.");
             }
-            if (bindings.Any(binding => binding.Name == actor && binding.Member == "Movement.Move"))
+            if (movementBoundaries.ContainsKey(actor))
             {
-                lines.Add($"  Open Rules/{actor}/Movement.cs at Movement.Move for the boundary check and object shifts.");
+                lines.Add($"  Open Rules/{actor}/Movement.cs at Movement.Move for the step and boundary check.");
                 lines.Add("  Implement AdjustStep in a partial class to change the step before the boundary.");
             }
             if (files.ContainsKey($"{live}/LiveActors.cs"))

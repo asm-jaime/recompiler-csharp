@@ -1,4 +1,5 @@
 using NesRecompiler.Decoding;
+using NesRecompiler.Discovery;
 
 namespace NesRecompiler.Writing;
 
@@ -287,10 +288,22 @@ internal sealed partial class GameplayWriter
                     guide.Add($"  {live}/LiveActor.cs");
                     guide.Add("    LiveActor.Requested gives the position and direction. Finished reports the actual result.");
                 }
-                else if (bindings.Any(binding => binding.Name == name && binding.Member == "Movement.Move"))
+                else if (movementBoundaries.TryGetValue(name, out var boundary))
                 {
-                    guide.Add("    Move takes a position and ObjectCount object positions for an active request.");
-                    guide.Add("    It returns the next position or shifts the objects in place and returns null at the boundary.");
+                    switch (boundary)
+                    {
+                        case StopAtBoundary:
+                            guide.Add("    Move takes a position and stops at the boundary. Null means no write.");
+                            break;
+                        case ChangeOffset:
+                            guide.Add("    Move takes a position and an offset. A null position selects the new offset at the boundary.");
+                            guide.Add("    Implement AdjustOffset in a partial class to change that offset step.");
+                            break;
+                        case ShiftObjects:
+                            guide.Add("    Move takes a position and ObjectCount object positions for an active request.");
+                            guide.Add("    It returns the next position or shifts the objects in place and returns null at the boundary.");
+                            break;
+                    }
                     guide.Add($"    See {live}/MovementAdapter.cs for mapped calls. Hooks and interrupted steps use timed code.");
                 }
                 else

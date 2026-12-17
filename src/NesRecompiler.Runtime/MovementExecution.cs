@@ -2,19 +2,19 @@ namespace NesRecompiler.Runtime;
 
 public sealed partial class RecompiledMachine
 {
-    public void RunMovement(IRecompiledProgram program, ushort pc, int offset, ushort request, ushort position,
-        byte limit, bool increasing, byte first, byte stride, byte end, Func<byte, Span<byte>, byte?> move, string rule)
+    private bool ReadMovement(IRecompiledProgram program, ushort pc, int offset, ushort request, ushort position,
+        byte limit, byte skip, string rule)
     {
         if (!CanContinue(program) || ProgramCounter != pc || ProgramOffset(0) != offset)
         {
-            return;
+            return false;
         }
         LoadAccumulatorAbsolute(request);
         if (!ContinueRule(program, pc, offset, rule))
         {
-            return;
+            return false;
         }
-        BranchIfEqual(27);
+        BranchIfEqual(skip);
         if (Zero)
         {
             RuleCompleted?.Invoke(new RuleVisit(pc, offset, rule, "Inactive input"));
@@ -22,19 +22,72 @@ public sealed partial class RecompiledMachine
             {
                 ReturnFromSubroutine();
             }
-            return;
+            return false;
         }
         if (!ContinueRule(program, pc, offset, rule))
         {
-            return;
+            return false;
         }
         LoadAccumulatorAbsolute(position);
         if (!ContinueRule(program, pc, offset, rule))
         {
-            return;
+            return false;
         }
         CompareAccumulator(Immediate(0xC9, limit));
-        if (!ContinueRule(program, pc, offset, rule))
+        return ContinueRule(program, pc, offset, rule);
+    }
+
+    public void RunBoundaryStep(IRecompiledProgram program, ushort pc, int offset, ushort request, ushort position,
+        byte limit, bool increasing, ushort? edgeField, Func<byte, byte, (byte? Position, byte Offset)> move, string rule)
+    {
+        var (skip, distance) = edgeField switch
+        {
+            null => (10, 3),
+            _ => (16, 6)
+        };
+        if (!ReadMovement(program, pc, offset, request, position, limit, (byte)skip, rule))
+        {
+            return;
+        }
+        var current = edgeField switch
+        {
+            ushort field => InternalRamFrom(field)[0],
+            _ => (byte)0
+        };
+        var next = move(Accumulator, current);
+        var (branch, step) = increasing switch
+        {
+            true => (0xB0, 0xEE),
+            false => (0x90, 0xCE)
+        };
+        Branch((byte)branch, (byte)distance, next.Position is null);
+        CompleteRule(pc, offset, rule);
+        if (!CanContinue(program))
+        {
+            return;
+        }
+        if (next.Position is byte value)
+        {
+            ModifyMemory(Absolute((byte)step, position), _ => ApplyUpdate(value));
+            if (edgeField.HasValue && CanContinue(program))
+            {
+                JumpAbsolute((ushort)(pc + 21));
+            }
+        }
+        else if (edgeField is ushort destination)
+        {
+            ModifyMemory(Absolute((byte)step, destination), _ => ApplyUpdate(next.Offset));
+        }
+        if (CanContinue(program))
+        {
+            ReturnFromSubroutine();
+        }
+    }
+
+    public void RunMovement(IRecompiledProgram program, ushort pc, int offset, ushort request, ushort position,
+        byte limit, bool increasing, byte first, byte stride, byte end, Func<byte, Span<byte>, byte?> move, string rule)
+    {
+        if (!ReadMovement(program, pc, offset, request, position, limit, 27, rule))
         {
             return;
         }

@@ -20,14 +20,16 @@ What to change
   original instruction path. Use --coverage to check live calls and fallbacks.
   Identify callers, inputs, effects and exits before lifting further routines.
 
-  MovementRecovery recognizes a requested step with a fixed boundary
-  and a counted loop shifting disjoint internal RAM fields at the edge.
-  BoundaryMovementWriter emits Movement.Move over a byte and a Span<byte>.
-  A null return means the position stays put and the objects were shifted.
+  MovementRecovery recognizes a requested step with a fixed boundary.
+  At the edge the routine can stop, change a separate offset or shift
+  a counted set of disjoint internal RAM fields. BoundaryMovementWriter
+  emits Movement.Move taking a position and, when needed, a byte offset
+  or a Span<byte> of object positions. A null next position leaves it
+  unchanged. At that boundary use the returned offset or updated span.
   The adapter checks the live call target and applies the writes in order.
   Use --movement-trace FRAMES FILE before --trace for each additional
   cold boot. One trace must show the complete routine including both
-  branches and the loop. Link only shared mapped callers. See
+  branches and any loop. Link only shared mapped callers. See
   movement-traces.tsv for the additional visits. recovery.tsv still
   counts the primary trace alone. Hooks and interrupted execution use
   the timed path.

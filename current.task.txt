@@ -2162,3 +2162,13 @@ Movement proof on c05e452, 2026-12-17
   Check actual sprite assignments. For all four routines require
   active, inactive and edge traces. Verify delayed turns and changed
   steps. Use new input scripts for validation.
+
+Later boundary recovery, 2026-12-17
+  See movement43/red.log and tests.log. Extended the existing
+  movement pass for stop and offset paths. Match the target, both
+  stores when present, the common exit, and the active and idle
+  branches before binding. Keep read-modify-write pairs and check
+  for interrupted execution. The offset must be separate from
+  position and request. See generate.sh and prediction.txt for the
+  combined trace and planned changes. Verify cold builds, controls,
+  rollback, the 12000-frame continuation and the full queue.

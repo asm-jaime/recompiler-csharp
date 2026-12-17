@@ -4,6 +4,8 @@ namespace NesRecompiler.Writing;
 
 internal sealed partial class GameplayWriter
 {
+    private readonly Dictionary<string, MovementBoundary> movementBoundaries = [];
+
     private IEnumerable<MovementRoutine> Movements(Dictionary<string, string> files)
     {
         var recovery = new MovementRecovery();
@@ -60,7 +62,41 @@ internal sealed partial class GameplayWriter
                 true => ("<", "+", "-", "true"),
                 false => (">=", "-", "+", "false")
             };
-            var count = (routine.End - routine.First) / routine.Stride;
+            movementBoundaries.Add(name, routine.Boundary);
+            var method = routine.Boundary switch
+            {
+                StopAtBoundary => $$"""
+                        public byte? Move(byte position)
+                        {
+                            if (position {{comparison}} {{routine.Limit}})
+                            {
+                                var next = unchecked((byte)(position {{step}} 1));
+                                AdjustStep(position, ref next);
+                                return next;
+                            }
+                            return null;
+                        }
+                    """,
+                ChangeOffset => $$"""
+                        public (byte? Position, byte Offset) Move(byte position, byte offset)
+                        {
+                            if (position {{comparison}} {{routine.Limit}})
+                            {
+                                var next = unchecked((byte)(position {{step}} 1));
+                                AdjustStep(position, ref next);
+                                return (next, offset);
+                            }
+                            var shifted = unchecked((byte)(offset {{step}} 1));
+                            AdjustOffset(offset, ref shifted);
+                            return (null, shifted);
+                        }
+
+                        partial void AdjustOffset(byte offset, ref byte shifted);
+                    """,
+                ShiftObjects objects => ObjectMovement((objects.End - objects.First) / objects.Stride,
+                    comparison, routine.Limit, step, shift),
+                _ => throw new InvalidOperationException()
+            };
             files[$"Rules/{name}/Movement.cs"] = $$"""
                 using System;
 
@@ -68,30 +104,18 @@ internal sealed partial class GameplayWriter
 
                 public sealed partial class Movement
                 {
-                    public const int ObjectCount = {{count}};
-
-                    public byte? Move(byte position, Span<byte> objects)
-                    {
-                        if (position {{comparison}} {{routine.Limit}})
-                        {
-                            var next = unchecked((byte)(position {{step}} 1));
-                            AdjustStep(position, ref next);
-                            return next;
-                        }
-                        if (objects.Length != ObjectCount)
-                        {
-                            throw new ArgumentException("Expected {{count}} object positions.", nameof(objects));
-                        }
-                        for (var index = 0; index < objects.Length; index++)
-                        {
-                            objects[index] = unchecked((byte)(objects[index] {{shift}} 1));
-                        }
-                        return null;
-                    }
+                {{method}}
 
                     partial void AdjustStep(byte position, ref byte next);
                 }
                 """;
+            var (adapter, arguments) = routine.Boundary switch
+            {
+                StopAtBoundary => ("RunBoundaryStep", $"null, (position, _) => (Rule_{entry.Id}.Move(position), 0)"),
+                ChangeOffset offset => ("RunBoundaryStep", $"0x{offset.Update.Code.Operand:X4}, Rule_{entry.Id}.Move"),
+                ShiftObjects objects => ("RunMovement", $"{objects.First}, {objects.Stride}, {objects.End}, Rule_{entry.Id}.Move"),
+                _ => throw new InvalidOperationException()
+            };
             files[$"Recompiled/{name}/MovementAdapter.cs"] = $$"""
                 using NesRecompiler.Runtime;
 
@@ -102,8 +126,8 @@ internal sealed partial class GameplayWriter
                     private void Call_{{entry.Id}}(RecompiledMachine machine)
                     {
                         machine.JumpToSubroutine(0x{{entry.Pc:X4}});
-                        machine.RunMovement(this, 0x{{entry.Pc:X4}}, 0x{{entry.Code.ProgramOffset:X5}}, 0x{{entry.Code.Operand:X4}}, 0x{{routine.Position:X4}},
-                            {{routine.Limit}}, {{increasing}}, {{routine.First}}, {{routine.Stride}}, {{routine.End}}, Rule_{{entry.Id}}.Move, "{{rule}}");
+                        machine.{{adapter}}(this, 0x{{entry.Pc:X4}}, 0x{{entry.Code.ProgramOffset:X5}}, 0x{{entry.Code.Operand:X4}}, 0x{{routine.Position:X4}},
+                            {{routine.Limit}}, {{increasing}}, {{arguments}}, "{{rule}}");
                     }
                 }
                 """;
@@ -124,4 +148,27 @@ internal sealed partial class GameplayWriter
             }
         }
     }
+
+    private string ObjectMovement(int count, string comparison, ushort limit, string step, string shift) => $$"""
+            public const int ObjectCount = {{count}};
+
+            public byte? Move(byte position, Span<byte> objects)
+            {
+                if (position {{comparison}} {{limit}})
+                {
+                    var next = unchecked((byte)(position {{step}} 1));
+                    AdjustStep(position, ref next);
+                    return next;
+                }
+                if (objects.Length != ObjectCount)
+                {
+                    throw new ArgumentException("Expected {{count}} object positions.", nameof(objects));
+                }
+                for (var index = 0; index < objects.Length; index++)
+                {
+                    objects[index] = unchecked((byte)(objects[index] {{shift}} 1));
+                }
+                return null;
+            }
+        """;
 }
