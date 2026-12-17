@@ -331,6 +331,11 @@ internal sealed partial class PictureUnit
                 spriteAddress = value;
                 break;
             case 4:
+                if ((line < 240 || line == 311) && (mask & 0x18) != 0)
+                {
+                    spriteAddress = unchecked((byte)(spriteAddress + 4));
+                    break;
+                }
                 sprites[spriteAddress++] = value;
                 break;
             case 5:

@@ -34,21 +34,20 @@ Scope and starting evidence
 
 Next work, in order
   1. Use scan-ea93688. Continue one cartridge at a time.
-     For five51 card 2 use prefetch60. Keep both discovery
-     routes in generate.sh and check held-out inputs with run.py.
-     The two background prefetches now pass. For the remaining
-     line 238 sprite pixels see sprite/predictions.json, fixture.txt,
-     pairs.py, trial.diff and experiment.json. Bring the failing
-     test into the checkout before a production fix. Probe each
-     sprite slot and both pattern planes separately. Shift the
-     blanking boundary through the fetches and vary horizontal
-     flip, secondary OAM, clipping and the last column. Check
-     sprites with and without prior rendering. Verify soft reset,
-     8 by 16 tiles, mapper changes, graphics overrides, capture
-     and collision timing. The trial samples all slots at dot 257.
-     Keep it isolated until validated. Run the full collection
-     again before updating the five-project ZIP. Follow up the
-     remaining timed movement, audio and controller reads separately.
+     For five51 card 2 see sprites61 and dma62. Keep both
+     discovery inputs in generate.sh. Check held-out input with
+     run.py. The seven steering routes pass picture and RAM checks.
+     Keep the prefetch60 ZIP until the full collection is checked
+     after both sprite changes. See dma62/refresh.py for staging.
+     Check all changed pixels and bus events against the independent
+     reference, including the transfer during rendering in sprites61/video.
+     Next check the indexed lookup after releasing steering. See
+     sprites61/neutral and sprites61/transition/trial.diff. This
+     experiment is separate from production. Bring the failing test
+     into the checkout first. Verify table overrides, remapping,
+     interrupts and frame cuts. Check the edit and restore on both
+     generated projects and the independent playthroughs. Movement,
+     audio and controller reads still need separate work.
      Preserve all 6000 RAM frames, both short picture runs
      and the dot 258 horizontal scroll sample on card 1.
      Card 1 has a live counter and score rule. Its bonus still
@@ -3370,3 +3369,31 @@ Automatic steering and five separate projects, 2026-12-17
   reproduced drive. Only Runtime/Rendering.cs differs in the
   project. Restore that file from csharp.zip to undo. This
   experiment is separate from the production sources and scan.
+
+  2026-12-17. sprites61, ac153d1. Added SpriteRestartTests after
+  reproducing the missing patterns. Of 414 independent synthetic
+  rows, 323 had differences. Corrected all 4907 pixels. Checked both
+  planes, slot boundaries, prior blanking, reversed patterns, offsets,
+  8 by 16 sprites, banking, overrides, collision, reset and capture.
+  All 696 tests passed. See slots/release.json and suite.log.
+
+  Regenerated five51. Two fresh card 2 builds agreed. Compared
+  18900 frames across seven driving routes. All pictures and RAM
+  match the independent runs. Corrected 195 pixels on 27 frames.
+  Other streams and coverage unchanged. Drive used 179 steering
+  calls and 437 indexed RAM copies. Doubling the steering step
+  changed RAM on frame 1680 and the screen on 1681 for right
+  and 1683 for left. Restore matched. For the other four cards
+  the only change was five pixels corrected on card 3 idle frame
+  541. Still 455 of 1120 matching pictures. Verified five builds,
+  window launches and byte comparisons against five-cards.zip.
+
+  Checked both roots, 87 diagnostics, 507 slots, 48 short and 41
+  extended replays against scan-ea93688. No inventory metric changed.
+  Extended patch-3 and patch-4 gained five exact frames combined.
+  On video-5 one status read and 35 pixels improved but eight
+  pixels on frame 2228 regressed. Kept scan-ac153d1/inventory
+  separate. See sprites61/video for independent traces of late DMA
+  and 53 writes during rendering. The isolated correction matched
+  all 6000 pictures. Compared with match60, 1332 pixels and 16
+  status reads improved with no losses. See report.json and events.json.

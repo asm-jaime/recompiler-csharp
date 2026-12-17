@@ -284,6 +284,14 @@ What to change
   with an in-range non-Y byte and writes during evaluation still
   need separate checks. See SpriteRestartTests.
 
+  During rendering on visible and pre-render lines, writes to
+  $2004 leave sprite memory intact and advance the address by four.
+  This also applies to the writes within a DMA transfer that starts
+  during blanking and runs into rendering. Reset the address on each
+  sprite fetch dot from 257 through 320. Keep the horizontal scroll
+  update at dot 258. Outside rendering a write stores one byte and
+  advances by one. See RenderedSpriteWriteTests.
+
   For $2000 and its mirrors, sample the background pattern table bit
   for each tile. Dots 325 and 333 select the first two tiles of the
   next row. Start at dot 5 of the visible row for the third tile and
