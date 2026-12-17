@@ -14,6 +14,9 @@ if (args is ["--help"])
 {
     Console.WriteLine("""
         nes-recompile [--target nes] IMAGE OUT [hex-entry ...] [--names FILE] [--ram-trace FRAMES FILE]... [--movement-trace FRAMES FILE]... [--trace FRAMES [--probe-frame N] [--input FILE] | --static]
+        nes-recompile IMAGE OUT --split-camerica GROUP[@RESET] ...
+        Write numbered mapper 71 images from verified 256 KiB PRG groups in menu order.
+        Groups start at zero. Supply a four-digit hex reset only for a verified direct entry.
         Repeat --ram-trace before --trace to discover additional copied RAM code from separate cold boots.
         Repeat --movement-trace before --trace to find complete movement and slot action paths on separate cold boots.
         nes-recompile [--target genesis] IMAGE OUT [NAME]
@@ -43,6 +46,19 @@ try
         throw new IOException($"Output directory must be empty to preserve edits. Choose another directory: {output}");
     }
 
+    if (args is [_, _, "--split-camerica", .. var slots])
+    {
+        var games = new CamericaSplit().Extract(File.ReadAllBytes(args[0]), slots);
+        Directory.CreateDirectory(output);
+        for (var index = 0; index < games.Length; index++)
+        {
+            var path = Path.Combine(output, $"{index + 1:D2}.nes");
+            using var stream = File.Open(path, FileMode.CreateNew, FileAccess.Write);
+            stream.Write(games[index]);
+            Console.WriteLine($"Slot {index + 1} from group {slots[index]} -> {path}");
+        }
+        return 0;
+    }
     var entries = args.Skip(2).TakeWhile(value => !value.StartsWith("--")).Select(value => Convert.ToUInt16(value, 16)).ToArray();
     var options = args.Skip(2 + entries.Length).ToArray();
     var image = File.ReadAllBytes(args[0]);

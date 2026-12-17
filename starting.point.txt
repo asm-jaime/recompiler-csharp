@@ -11,6 +11,13 @@ Where to resume
   Follow AGENTS.md. Keep progress in current.task.txt and per-image evidence
   in the private artifacts/nes-proof/ directory.
 
+Multicart extraction
+  Use IMAGE OUT --split-camerica GROUP[@RESET] ... for verified
+  independent 256 KiB groups with CHR RAM. See NES.md for constraints.
+  The CLI writes numbered mapper 71 cartridges in the supplied order.
+  Keep bank and reset choices in private evidence. Track the parent
+  separately from generated children. Never count them as new inputs.
+
 What to change
   The timed program still dispatches individual instructions and simulates
   CPU and device state. Keep it as a comparison baseline. FeedbackRecovery identifies

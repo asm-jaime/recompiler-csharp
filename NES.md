@@ -210,6 +210,22 @@ Omit `--play` for a one-frame smoke test or use
 The [comparator](resources.howto/howto.comparator.txt) checks the generated project
 against NesHawk with the same input script.
 
+## Split a Camerica collection into individual cartridges
+
+Use `nes-recompile IMAGE OUT --split-camerica GROUP[@RESET] ...` with
+a verified classic mapper 104 or legacy mapper 71 collection. Each game
+must occupy one independent 256 KiB PRG group and use CHR RAM. Trace
+the menu's bank writes and the first instruction after each selection.
+List the zero-based decimal groups in menu order. For example, `1 0`
+extracts the second group to `01.nes` and the first to `02.nes`.
+
+Each output has a new mapper 71 header and the original mirroring bit.
+If a group's reset starts the menu, append `@` and the four hexadecimal
+digits of the observed direct entry in the fixed bank. This changes
+only the two reset vector bytes in that copy. Verify every output from
+cold boot against the menu selection, including input. Games that need
+shared banks or setup performed by the menu need separate analysis.
+
 ## Select one game from a multicart
 
 Generate one editable project for the base game. Keep parameter variants as

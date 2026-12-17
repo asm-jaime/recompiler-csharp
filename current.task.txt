@@ -33,9 +33,11 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Focus on slots-1, using contact50 and flight49/contact.
-     See scan-cbb2820 for the previous inventory. Verify the window
-     replay. Trace the award at $A994, the digit loop at $A9CC and
+  1. Check the five independent cards in five51 against the mapper
+     probe and both input routes. Then resume slots-1, using
+     contact50 and flight49/contact.
+     See scan-cbb2820 for the previous inventory. Repeat the full
+     inventory after this batch. Trace the award at $A994, the digit loop at $A9CC and
      its callers. Check carries on frames 3406 and 3554 of extended
      and the non-awards at 3004 and 3520. Check mode changes separately.
      Investigate pulse timing and sprite DMA separately. See
@@ -2668,3 +2670,30 @@ Two-slot actions, 2026-12-17
   on those exact frames. Restoring the source reproduced all
   five recordings and coverage for all three inputs. See
   vertical.sh, edit.txt, change.diff, prove.py and preflight.log.
+
+  play50 accepted F11 at 219. Independent RAM and pictures
+  matched on all 480 frames. The window replay did not reach
+  contact. The 6000 frame replay from that project reproduced
+  all five outputs and 8547 contact calls. See contact50/play.sh,
+  proof.json, packed.json, extend.py and scratch-copy-map.json.
+
+2026-12-17  Separate menu choices
+  See five51/menu.sh, trace.sh and proof.json. Preserved the
+  source image. The legacy mapper 71 header and actual outer
+  board differ. NesHawk 2.11 identified mapper 104 by digest.
+  Traced the actual group selection and following instruction
+  fetch for all five choices. Four start through the reset
+  vector. One starts at a direct jump. Its copied vector alone
+  changed. No automatic layout guess or parent header override.
+
+  See five51/red.log, before.log, green.log, tests.log and
+  split.sh. Three new tests failed then passed. Full suite
+  passed 647, none skipped. Two CLI runs produced identical
+  images. Invalid group left no output and existing files
+  survived a repeat invocation. See controls.sh and verify.py.
+  All five boot directly on NesHawk as mapper 71 with matching
+  title frames. Aligned menu transitions differ in some frames.
+  In 1120 frame active and idle pairs, each card first differed
+  on frame 400 or 401. These are input responses only. Keep the
+  five identities separate from the parent and from the full
+  inventory. Private outputs in five51/cards and five-cards.zip.
