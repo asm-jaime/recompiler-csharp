@@ -137,6 +137,14 @@ internal sealed partial class GameplayWriter
                 guide.Add($"    See {live}/DecimalAwardAdapter.cs for fields and the sound call.");
                 guide.Add("");
             }
+            if (files.ContainsKey($"{rules}/Steering.cs"))
+            {
+                guide.Add($"  {rules}/Steering.cs");
+                guide.Add("    Direction checks left first. Pass its result to Turn with the current heading.");
+                guide.Add("    Turn returns the intermediate byte and the wrapped heading. Change step to turn faster.");
+                guide.Add($"    See {live}/SteeringAdapter.cs for the indexed fields and button masks.");
+                guide.Add("    Hooks, stepping and interrupted updates can use timed code. Check --coverage.");
+            }
             if (files.ContainsKey($"{rules}/BoundedCounter.cs"))
             {
                 guide.Add($"  {rules}/BoundedCounter.cs");

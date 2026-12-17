@@ -6,7 +6,7 @@ internal sealed partial class GameplayWriter
 
     private bool IsGameplay(Dictionary<string, string> files, string name) =>
         files.ContainsKey($"Rules/{name}/Movement.cs") || files.ContainsKey($"Rules/{name}/ActionRule.cs") ||
-        files.ContainsKey($"Rules/{name}/DecimalAward.cs") ||
+        files.ContainsKey($"Rules/{name}/DecimalAward.cs") || files.ContainsKey($"Rules/{name}/Steering.cs") ||
         files.ContainsKey($"Rules/{name}/Contact.cs") || files.ContainsKey($"Rules/{name}/BoundedCounter.cs") ||
         files.ContainsKey($"Rules/{name}/SlotMotion.cs") || files.ContainsKey($"Rules/{name}/SlotAction.cs") ||
         files.ContainsKey($"Rules/{name}/InputChoice.cs") || files.ContainsKey($"Rules/{name}/IndexedStep.cs");
@@ -40,6 +40,10 @@ internal sealed partial class GameplayWriter
             if (files.ContainsKey($"Rules/{actor}/DecimalAward.cs"))
             {
                 lines.Add($"  Open Rules/{actor}/DecimalAward.cs at DecimalAward.Apply for digit carries and bonus lives.");
+            }
+            if (files.ContainsKey($"Rules/{actor}/Steering.cs"))
+            {
+                lines.Add($"  Open Rules/{actor}/Steering.cs at Steering.Turn to change the turn step and wrap.");
             }
             if (files.ContainsKey($"Rules/{actor}/BoundedCounter.cs"))
             {

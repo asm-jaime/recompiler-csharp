@@ -85,6 +85,18 @@ What to change
   on a frame boundary or interrupt. Stepping, hooks and partial entries
   keep the original instructions. Check actual calls with --coverage.
 
+  SteeringRecovery follows both indexed turn paths in one 8 KiB bank.
+  It requires two distinct single-bit tests, opposite unit steps on
+  the same RAM field, a shared reload, a low-bit mask and a return.
+  Use a trace that turns both ways. A neutral input can be unobserved.
+  Steering.Direction gives the subtracting input priority. Pass that
+  direction and the current heading to Steering.Turn to get both the
+  intermediate byte and the wrapped heading. The adapter preserves
+  the second button read, both writes, flags and page crossings.
+  A changed byte on reload goes through Steering.Wrap. Check coverage
+  for live calls and timed exits. A steering label describes the
+  arithmetic pattern. Verify its meaning with independent controls.
+
   ContactRecovery recognizes two consecutive absolute distance tests
   on separate internal RAM fields. The trace must show both orders of
   subtraction on each axis, both rejection paths, the hit write and a
