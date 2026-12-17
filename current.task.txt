@@ -33,10 +33,11 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-67ed82b and ram33. Check flow-12 at frame 2552.
-     Compare the $2000 pattern table change with background fetch
-     before blanking. See ram32/bus-flow-12 and match32/pixels.json.
-     Check patch-30 frame 6 and patch-31 frame 174. See check33.
+  1. See scan-6da9d5c and ram34. Check background enable and fetch
+     after $2001 at 190557 and $2006 at 6143473. See bus-patch-30
+     and bus-patch-31 under ram34. Check remaining flow-12 pictures.
+     Check ram34/changed stack at frames 386 and 246, changed2 frame
+     211 and changed3 beyond 480 with alternate controls.
      Verify the controller matrix in ram33/probe-32. Check the
      53 remaining transfers in diagnostic.jsonl and groups.txt.
      See ram30/moved. Check $015C unwritten operands without
@@ -1494,3 +1495,47 @@ Written returns and inline data, 2026-12-17
   Its external project folder is game. Use match33 for the prior 39.
   144 records. 40 reproducible across revisions. 36 limited gameplay
   checks, four blocked. No fully verified images. Task stays active.
+
+
+Background pattern table prefetch, 2026-12-17
+  6da9d5c. Two named tests failed at fine scroll and on the first
+  tiles of the next row. See ram34/red.log. Swept 102 two-frame
+  synthetic images against NesHawk. Before, 1073 pixels differed
+  in 84 probes. All 102 now exact in RAM and pictures. Three external
+  builds also matched selected bus events. See probe.py, align.py,
+  before.log, after.log and standalone.log. All 578 tests passed.
+  The renderer samples the table select bit at the pattern fetch.
+  It still uses live nametable, CHR bank, scroll and pattern data.
+
+  match34. All 40 fresh 6000-frame builds matched previous maps,
+  coverage and outputs except pictures in four. Only Rendering.cs
+  changed among C# files since 67ed82b. Compared every changed pixel
+  to independent recordings. All 57222 now exact. See ram34/review.log.
+  flow-12 frames 2552 and 3577 exact, 5996 to 5998 matching pictures.
+  patch-3 went from 1039 to 4859, patch-4 from 1161 to 4780 and
+  cart-2 from 5997 to 5998. Use match34/pixels.bin.zst for those
+  four, match32 or original proof for the rest. All 19 paired short
+  builds match previous outputs, maps and coverage. See check34.
+
+  ram34/bus-patch-30 and bus-patch-31. In each harness folder see
+  generated.log, active.json and control.json. Both scripts differ
+  identically. Same nearby bus writes as independent core. Patch-30
+  frame 6 x161..175 line 166 after $C4B2 PRG $1C4B2 writes $1A to
+  $2001 at 190557. Patch-31 first differs at frame 174 x59..71 line
+  122 after $C1C1 PRG $041C1 writes $E0 to $2006 at 6143473. 376
+  differences over 38 frames. No change in RAM.
+
+  scan-6da9d5c and refresh34.py. Verified all 2343 images and 291
+  other files. All 87 diagnostics agree. Same 843 rejected, 1500
+  compiled, 1469 booted, 1442 finished both scripts, 53 transfers
+  outside PRG, five other stops, 175 write warnings and 502 pending
+  slots. Visible response down to 979. Three changed results.
+  ram34/changed, changed2, changed3. Rebuilt both revisions and
+  repeated both scripts on independent core. Response counts now
+  exactly 285, 244 and 0 vs 286, 247 and 26. All 8148 changed pixels
+  match. Last case had a false response at x238 y95. Both scripts
+  now exact in pictures and RAM. First case has stack differences at
+  $01E9 and $01F0 and second differs at x32 y206 on frame 211.
+  See checked.json, report.json, sources.json and game.tar.zst.
+  144 historical records, 40 reproducible, 36 limited gameplay checks,
+  four blocked. None fully verified. Keep the task active.
