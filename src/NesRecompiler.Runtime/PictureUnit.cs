@@ -12,6 +12,7 @@ internal sealed partial class PictureUnit
     private readonly bool vertical;
     private byte spriteAddress;
     public byte SpriteAddress => spriteAddress;
+    public bool SpriteWritesEnabled => line is >= 240 and < 311 || (mask & 0x18) == 0;
     private byte control;
     private byte mask;
     private byte layerMask;
@@ -331,7 +332,7 @@ internal sealed partial class PictureUnit
                 spriteAddress = value;
                 break;
             case 4:
-                if ((line < 240 || line == 311) && (mask & 0x18) != 0)
+                if (!SpriteWritesEnabled)
                 {
                     spriteAddress = unchecked((byte)(spriteAddress + 4));
                     break;

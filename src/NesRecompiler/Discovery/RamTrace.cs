@@ -79,7 +79,7 @@ public sealed partial class ExecutionMap
         }
         if (access is { Address: >= 0x2000 and < 0x4000, Kind: BusAccessKind.Write } && (access.Address & 7) == 4)
         {
-            ObserveSprite();
+            ObserveSprite(access.Value);
         }
         if (access is { Kind: BusAccessKind.Write, Address: >= 0x2000 and < 0x4000 } &&
             (access.Address & 7) == 7 && copySource != null && dmaRemaining == 0)
@@ -119,7 +119,6 @@ public sealed partial class ExecutionMap
         if (dma)
         {
             dmaByte = address;
-            Actors.Upload(frame, console.SpriteAddress, address, access.Value);
         }
         else if (active != null)
         {

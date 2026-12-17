@@ -70,6 +70,7 @@ public sealed partial class DendyConsole : IConsoleBus
     public void DefineCharacters(ReadOnlySpan<byte> source) => picture.DefineCharacters(source);
     public GraphicsOverrides Graphics => picture.Graphics;
     public byte SpriteAddress => picture.SpriteAddress;
+    public bool SpriteWritesEnabled => picture.SpriteWritesEnabled;
     public byte[] Pixels => picture.Pixels;
     public ReadOnlySpan<short> Samples => audio.Samples;
     internal DeltaModulation Delta => audio.Delta;

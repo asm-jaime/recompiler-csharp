@@ -12,27 +12,37 @@ public sealed partial class ExecutionMap
     private int? dmaByte;
     public HashSet<SpriteLink> Sprites { get; } = [];
 
-    private void ObserveSprite()
+    private void ObserveSprite(byte value)
     {
+        var buffer = dmaByte;
+        dmaByte = null;
+        var dma = dmaRemaining > 0;
+        if (dma)
+        {
+            dmaRemaining--;
+        }
+        if (!console.SpriteWritesEnabled)
+        {
+            return;
+        }
         var destination = (byte)(console.SpriteAddress - 1);
         var component = (destination % 4) switch { 0 => "Y", 1 => "Tile", 2 => "Flags", _ => "X" };
         var source = copySource?.Address;
         var site = active;
-        if (dmaRemaining > 0)
+        if (dma)
         {
-            dmaRemaining--;
             site = dmaSource;
-            source = dmaByte;
-            if (dmaByte is int address)
+            source = buffer;
+            if (buffer is int address)
             {
+                Actors.Upload(frame, destination, address, value);
                 source = lastSource[address] ?? address;
             }
         }
         if (source is int origin && site != null)
         {
-            Sprites.Add(new SpriteLink(destination / 4, component, dmaByte, origin, site.ProgramOffset));
+            Sprites.Add(new SpriteLink(destination / 4, component, buffer, origin, site.ProgramOffset));
         }
-        dmaByte = null;
     }
 
     private void ObserveIndex(Instruction instruction, int address)
