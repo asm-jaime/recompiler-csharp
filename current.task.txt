@@ -33,14 +33,14 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Focus on slots-1, using play45 and reset45. See scan-bd10c3a.
-     Check the palette46 changes against the independent traces.
+  1. Focus on slots-1, using requests47 and palette46. See scan-8e05fdd.
+     Trace the consumers of the action request at $042B, including
+     every writer that clears it before a held button is released.
+     Confirm callers, modes and exits before lifting further rules.
      Investigate pulse timing and sprite DMA separately. See
      motion42/pulse/report.json and pilot/dma/trace. Preserve both
-     observed DMA phases. Trace the request logic at $8778 and
-     callers, including the mutually exclusive held directions,
-     both masks, the action latch and the release paths. Check the
-     state of the preceding frame before extracting input rules.
+     observed DMA phases. Check the remaining video-2 pixels on
+     line 224. See video-2/match46/pixels.json.
      Keep other cartridge issues below in the queue.
      Check patch-36 line 154 on frame 25 at $2001 cycle
      863022 and frames 143 and 284. Use address37/enable.py.
@@ -2476,3 +2476,46 @@ PPU latch and forced blanking, 2026-12-17
   Next, prove the path on an in-memory fixture with other masks,
   aliases, interruptions and frame cuts before lifting. Keep
   the timed fallback for unverified callers and changed mappings.
+
+Picture checks on 8e05fdd, 2026-12-17
+  See palette46/proof.json, packed.json and window/manifest.json.
+  Both fresh projects and play46 reproduced all five extended
+  outputs and coverage. The reset cases agreed across projects
+  and matched independent RAM and pictures on all 3753 frames.
+  Replay from the first build's checkpoints in the second project
+  reproduced both 179-frame suffixes. Checked the 29 generated
+  facts. The window session with F11 at 216 matched all 480 RAM
+  and picture frames. Only OAM writes differed in selected events
+  across the reset cases, 272896 and 653568 one cycle late.
+  PCM differs. Retained compressed captures with verified hashes.
+
+  scan-8e05fdd matched all 2634 prior results, including the
+  291 other files. All 87 diagnostic results agreed. All 41
+  long checks kept their maps and coverage. Of those, 39 kept
+  all outputs. See palette46/pixels.py and both match46/pixels.json
+  files. For video-2, 12 of 15 changed pixels now match and
+  matching frames rose from 5992 to 5996. For video-5, all
+  12 changed pixels now match, 5977 to 5980 frames. No lost
+  matches. All 24 short pairs kept the same outputs. Preserved
+  the separate standalone evidence on bd10c3a. No full passes.
+
+Input selection, 2026-12-17
+  See requests47/worktree-red.log, worktree-green.log and tests.log.
+  Reproduced the missing rule. Six tests cover standalone selection,
+  live edits, hooks, field aliases, frame cuts, an alternate bank
+  and an APU interrupt. All 625 tests passed, none skipped.
+
+  See requests47/fresh.sh, preflight.json, experiment.json and
+  edit.diff. Two independent builds agreed on source, maps,
+  coverage and all recordings on three scripts, 9000 frames per
+  build. PlayerInput.InputChoice.Select ran 137, 1998 and 4288
+  times as predicted. No fallback visits for this rule. Extended
+  outputs matched palette46. On 300 conflict frames, RAM and
+  pixels matched NesHawk 2.11. PCM still differs.
+  Allowing the first direction to win simultaneous requests
+  even after the second was held changed $0341, $0427 and
+  $0428 on frame 191. First visible change on frame 192.
+  Movement calls changed from 29 left and 22 right to 36 left
+  and 16 right. Reverting restored all five outputs and coverage.
+  The primary trace shows a consumer at $8BE9 and clear at $8C21.
+  Verify indexed accesses and other modes before recovery.

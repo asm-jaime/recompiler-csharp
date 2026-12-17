@@ -276,6 +276,12 @@ internal sealed partial class GameplayWriter
                 guide.Add("    Requests.Idle means no direction was selected. An unscheduled frame has no event.");
                 guide.Add("    Movement.Run tries each selection in order. Check Requested for actual calls if later input changes.");
             }
+            if (files.ContainsKey($"{rules}/InputChoice.cs"))
+            {
+                guide.Add($"  {rules}/InputChoice.cs");
+                guide.Add("    Select uses both direction masks and the previous second request to choose one direction.");
+                guide.Add("    Action is true on press, null to keep the current state while held, and false on release.");
+            }
             if (files.ContainsKey($"{rules}/Movement.cs"))
             {
                 guide.Add($"  {rules}/Movement.cs");
@@ -350,9 +356,9 @@ internal sealed partial class GameplayWriter
             }
             foreach (var binding in bindings.Where(binding => binding.Name == name))
             {
-                if (binding.Member == "Movement.Move")
+                if (binding.Member is "Movement.Move" or "InputChoice.Select")
                 {
-                    guide.Add($"  Game calls Movement.Move through {live}/MovementAdapter.cs");
+                    guide.Add($"  Game calls {binding.Member} through {live}/{binding.Member.Split('.')[0]}Adapter.cs");
                     foreach (var caller in sites.Where(item => item.Name == name && item.Role == "Caller"))
                     {
                         guide.Add($"    Caller {locations[caller.Site.Code]}");

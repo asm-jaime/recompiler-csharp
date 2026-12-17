@@ -20,6 +20,15 @@ What to change
   original instruction path. Use --coverage to check live calls and fallbacks.
   Identify callers, inputs, effects and exits before lifting further routines.
 
+  InputChoiceRecovery recognizes two mutually exclusive direction
+  requests and a latched action. The trace must show both sides of
+  the decisions, distinct internal RAM fields, a contiguous mapping
+  and a direct caller. InputChoice.Select takes buttons, both live
+  masks, the previous second request and the latch. A null action
+  preserves the action and latch. The timed adapter reads the live
+  fields, follows the selected branches and preserves write order.
+  Hooks, changed banks and interrupted calls keep timed execution.
+
   MovementRecovery recognizes a requested step with a fixed boundary.
   At the edge the routine can stop, change a separate offset or shift
   a counted set of disjoint internal RAM fields. BoundaryMovementWriter
