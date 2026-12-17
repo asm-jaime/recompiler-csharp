@@ -33,11 +33,11 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-5a72706 and movement43. For slots-1 use play43b.
-     Extend tap-east and tap-south through the next scanner. Try
-     to reach modes 4 and 6 on a single primary trace. Check both
-     caller pairs in a single build. Verify soft reset. Check
-     pulse timing separately. See motion42/pulse/report.json.
+  1. See scan-5a72706 and routes44. For slots-1 use play44.
+     Check soft reset against routes44/reset/report.json. Start
+     with a synthetic fixture and the observed reset bus cycles.
+     Verify RAM, timing, palette, audio, controller and mapper
+     state. Check pulse timing separately. See motion42/pulse/report.json.
      Check patch-36 line 154 on frame 25 at $2001 cycle
      863022 and frames 143 and 284. Use address37/enable.py.
      Check the extra IRQ on frame 6 in bank40 and the case differing
@@ -2285,3 +2285,63 @@ Scanner routes on 5a72706, 2026-12-17
   verifying archive and file digests. Use scratch.py restore to
   rehydrate these in the original temporary workspace. extend.py
   added the reports to the private queue. No stage promotions.
+
+Both scanner destinations on 14c7a6a, 2026-12-17
+  Private routes44. Same compiler as 5a72706. No source changes.
+  Commands in explore.py, both.py, single.py, build.sh, replay.py,
+  proof.py, flow/run.sh, predict.py, edits.py, verify-play.py,
+  window.sh and window-check.py. See proof.json and predictions.json.
+    bash artifacts/nes-proof/slots-1/play44/command.play-no-mods.sh --no-terminal
+  Enter Start, Z A, arrows move. Rebuilt the playable copy and
+  checked five recordings and coverage through 6000. Window in
+  Xvfb with SDL dummy audio, pause and resume. The recorded keys
+  replayed with exact independent RAM and pictures through 480.
+  Physical sound unchecked.
+
+  Use discover.txt, --trace 2700 and --names names.json. No extra
+  traces. Take the right choice at 550. In mode 6 hold left from
+  856, then right from 972 to 1161. Second scanner at 1946.
+  Tap left at 1990, down at 2016 and 2042, A at 2077. Hold left
+  from 2090 to 2184. Mode 4 at 2339. Left then right from 2330
+  and 2446. This single trace reached both boundaries of all six
+  rules and all ten callers. The two clean builds matched on 314
+  C# files and 15 TSVs. Saw 241 routine files. Six rule entries,
+  3996 visits including idle. 68 adapter sites with 17925 visits,
+  206 device sites with 4201539 and 4339 fallback sites with
+  24716924. Most execution is still timed.
+
+  Seven 2700-frame scripts and one 6000-frame extension matched
+  play43b on all five outputs. Each had 2212 unlinked entries in
+  play43b. None for the six movement rules in either new build.
+  On the extension saw 2426 active calls. All 24900 independent
+  frames exact in RAM and pictures. Sprite DMA writes still one
+  cycle late. PCM still differs on frame 164. No stage promotions.
+
+  Predicted each request, position and offset in 10220 frames.
+  Verified 728 old and new write pairs at the edges. $B65D
+  wrote object fields another 23 times per run. At 966 it wrote
+  70 to $0359 before $8BBB read-modify-write gave 71. Removing
+  opening left input isolated the later left step. Doubled it.
+  RAM changed at 857, pixels at 859. Same 24 by 16 craft at X
+  120, 98 and 76 at 880 for idle, normal and doubled. Doubling
+  only the negative offset step changed RAM at 2427 and pixels
+  at 2428. At 2446 offset 216 instead of 236. All control outputs
+  unchanged. Restored DLL digest, all five outputs and coverage.
+
+  Reset observations only. See reset/run.sh, next.sh, report.py
+  and report.json. NesHawk 2.11 Dendy reset or power pressed for
+  one frame at 945 or 2450, buttons released. Reset took effect
+  after the button frame. Two reads at the current PC, three
+  stack reads descending from $01FD, vector $FFFC and $FFFD.
+  Next frame 27392 cycles, S=$FA. Power restarted the clock and
+  gave S=$FD. Its next 120 RAM and picture frames matched cold
+  boot. Reset instead kept the last picture for the first frame.
+  The first RAM comparison with power differed in 810 and 799
+  bytes. At four frames only $0317 differed, 132 and 231 versus
+  90. The generated replay has no soft reset operation yet.
+  Check instruction overshoot at the frame boundary. See the
+  generated and independent frames.log at 945 and 2450.
+
+  See packed.json and packed-reset.json for compressed outputs
+  checked by digest. scratch.py restore rehydrates temporary
+  replay copies. extend.py attached the evidence to the queue.
