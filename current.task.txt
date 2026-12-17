@@ -33,9 +33,11 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-d998dcc, request35 and ram34. Check background enable and fetch
+  1. See scan-e3c0b3c, request36 and ram34. Check background enable and fetch
      after $2001 at 190557 and $2006 at 6143473. See bus-patch-30
-     and bus-patch-31 under ram34. Check remaining flow-12 pictures.
+     and bus-patch-31 under ram34. Use request36/fetch.py to test
+     nonuniform tiles and horizontal position changes before changing
+     the background fetch delay. Check remaining flow-12 pictures.
      Check ram34/changed stack at frames 386 and 246, changed2 frame
      211 and changed3 beyond 480 with alternate controls.
      Verify the controller matrix in ram33/probe-32. Check the
@@ -65,10 +67,11 @@ Next work, in order
      with XDG_DATA_HOME set to a fresh private directory.
   2. For the banked case trace the first stack difference on frame 931 and
      the first scanline after late mask writes at frames 3560 and 3566.
-     For the pilot lift Left and Up, including the reversal paths and
-     the extra reload for Left. See request35/operands/verified.json.
-     Extend discovery with the held direction paths. Keep separate
-     controls withheld. Check boundary stops after movement at $C4F7.
+     For the pilot use clean36 as the baseline. Recover the four
+     boundary checks from $C4F7. See request36/stops/verified.json.
+     Keep the $CA90 call timed and preserve the post-call checks.
+     Verify first with both fixed and live bounds, differing zero
+     and nonzero tests, aliasing, interrupts and frame cuts.
      Compare PCM and exercise reset and progression.
      Use the latest private evidence by revision.
   3. Automate the evidence checks and resume queue by image, compiler revision
@@ -1605,3 +1608,83 @@ Direction requests and position boundaries, 2026-12-17
   Its match35 uses clean18 names. Use clean35 as the next baseline.
   145 historical records, 40 reproducible, 36 limited gameplay passes,
   four blocked, none fully verified. Keep the task active.
+
+Direction reversals and boundary traces, 2026-12-17
+  e3c0b3c. Both new bypass_request tests failed before implementation.
+  See request36/red.log, focused.log and all.log. Four focused tests,
+  582 total passed, none skipped. Covered both exits, skipped position
+  reads, optional reload, veto and replacement, CPU and bus at frame
+  cuts. Require observed bypass and position paths with a shared store.
+
+  request36/original. Replacing discovery inputs lost five earlier
+  rules. Extended the old script instead. See extended.txt, extended.sh,
+  verify_prior.py and extended/baseline.json. Compared d998dcc with
+  e3c0b3c for the same 1950 frames. Identical visits, device access
+  counts and recorded outputs. Only decisions.tsv and recovery.tsv
+  changed among maps. 22411722 observed PRG instructions. Fallback
+  fell from 11870525 to 11861449. Hardware 1511306, adapter 39910,
+  rule 8999057. Twelve selected bindings account for 47133 visits
+  in four of 66 routines. Include adapters. Other rules include
+  low-level loops. Movement and device timing still need recovery.
+
+  Pilot clean36. Two fresh external builds matched all 189 C# files,
+  maps, coverage and five recorded outputs over 6000 frames. Outputs
+  equal clean35. Verified independent RAM and pixels for the long
+  run, extended discovery and six short controls. DMA and PCM still
+  differ. See clean36/proof.json, controls.json, stages.json, views
+  and request36/proof.py. Xvfb ran 120 frames. Use
+  bash artifacts/nes-proof/pilot/play36/command.play.sh --no-terminal
+  No progression or reset proof.
+
+  request36/operands. See paths.json and extra.py. In discovery Left
+  called 274 times, 234 allowed by position, 31 blocked and 9 bypassed
+  with current direction 2. Left still reloads at $C3BF. Up called
+  190 times, 104 allowed, 74 blocked and 12 bypassed with direction 4.
+  Left and Up cover 5043 and 4033 visits respectively. Right called
+  104 times and Down 94. During 6000 frames Left called 570 times,
+  Right 496, Down 254. Up inactive for all 2231 checks in this replay.
+
+  pilot/request36. Tested all 16777216 triples per method outside
+  the runtime, plus 65536 missing-position calls per bypass. Those repeat
+  256 distinct button values at the matching heading. See Program.cs
+  and commands.log. Veto Left on two scripts changed RAM
+  at 260 and 268, pixels at 272, X at 405 from 1 to 14. First Up
+  attempt in run.py reused the Left build. Excluded result.json.
+  Reproduced its outputs with Left. See verify.py, verified.json,
+  verified.log and prediction.txt. Separate clean builds with
+  --no-incremental. Veto Up changed RAM at 440 and 450, pixels at
+  442 and 459, Y at 605 from 3 to 13. Down and neutral unchanged
+  with both edits. Clean undo matched all five outputs and coverage
+  over 6000 frames. See request36/save.py for packed recordings.
+
+  request36/stops. See aligned.py, aligned.log, verify.py and
+  verified.json. Sample RAM on the exact console boundary as Record
+  does. First probe sampled after RunFrame. At frame 2626 $043B was
+  zero at console cycle 93120392 and written with $0C at 93120396.
+  CPU cycle numbers start seven earlier. Aligned samples matched all
+  RAM and pictures in eight runs. Verified 5336 checks and 1029 stops.
+  Discovery 903 checks. Left at X 0 writes 1, Right at X limit
+  writes the live limit, Up at Y 2 writes 3, Down at Y 13 writes 13.
+  Stops 15, 9, 63 and 17 in that order. Each calls $CA90 to clear
+  $E9, $E7, $D9, $DA and $E6 before further state updates. Long run
+  2238 checks, 225 stops, none for Up. See *-aligned.tsv.
+
+  request36/fetch.py. 48 synthetic Dendy probes. RAM exact. At
+  frame 2, 360 differing pixels over 24 mid-line $2001 cases and
+  376 over 24 second $2006 writes. See fetch.log and fetch-diff.log.
+  For $2006 writes at console cycles 29800 through 29811 the new
+  color started at x = 8 * floor((3 * cycle - 89338 + 22) / 8)
+  minus fine X for fine X 0 and 5. Only uniform tiles with different
+  pattern rows tested. Do not generalize to all fetches.
+
+  scan-e3c0b3c and refresh36.py. Initial main scan exited 143 after
+  1406 results. Verified identities, resumed the remaining 1226 in
+  request36/resume-main.py, reconciled all files against disk. Two
+  local results. No changed inputs or scan results. 2343 NES, 291
+  others. 843 load failures, 1500 compiled, 1469 booted, 1442 finished
+  both short scripts, 979 visible responses. All 87 diagnostics agree.
+  53 outside PRG, 175 warnings, 502 pending slots. All 40 match36
+  and 19 check36 pairs matched the prior revision. match36 for the
+  pilot uses clean35 inputs. 146 historical records, 40 reproducible,
+  36 limited gameplay passes, four blocked, none fully verified.
+  Keep the task active.
