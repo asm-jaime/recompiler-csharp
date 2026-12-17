@@ -35,9 +35,10 @@ Scope and starting evidence
 Next work, in order
   1. See scan-e3c0b3c, request36 and ram34. Check background enable and fetch
      after $2001 at 190557 and $2006 at 6143473. See bus-patch-30
-     and bus-patch-31 under ram34. Use request36/fetch.py to test
-     nonuniform tiles and horizontal position changes before changing
-     the background fetch delay. Check remaining flow-12 pictures.
+     and bus-patch-31 under ram34. Use request36/lower.py and
+     probe-summary.json for a failing in-memory test of $2006 on
+     visible lines. Check tile, attribute and pattern timing separately.
+     Check remaining flow-12 pictures.
      Check ram34/changed stack at frames 386 and 246, changed2 frame
      211 and changed3 beyond 480 with alternate controls.
      Verify the controller matrix in ram33/probe-32. Check the
@@ -1688,3 +1689,36 @@ Direction reversals and boundary traces, 2026-12-17
   pilot uses clean35 inputs. 146 historical records, 40 reproducible,
   36 limited gameplay passes, four blocked, none fully verified.
   Keep the task active.
+
+Mid-line address probes, 2026-12-17
+  request36. Additional synthetic NROM scenes with distinct tile
+  identities, pattern rows and attribute groups. See patterns.py,
+  reversed.py, lower.py, groups.py, compare/Check.csproj and the
+  four *-diff.log files. probe-summary.py verified all 288 cases
+  against the independent Dendy recordings and saved digests in
+  probe-summary.json. RAM exact. Frame 2 discrepancies in e3c0b3c
+  total 23792 pixels over 272 address cases and 1220 over 16 enable
+  cases. No production picture change in this experiment.
+
+  For a second $2006 write on frame 2 at console cycle c and visible
+  line y, let x = 3*c - 89338 - 341*y. In PictureUnit after Clock this
+  is dot minus one. Count output tiles from zero, adding fine X to the
+  pixel column before dividing by eight. First output tile with the new
+  fine Y is floor((x+22)/8), new attribute floor((x+24)/8), new tile
+  identity n = floor((x+26)/8). For output tile k the new horizontal
+  tile position is coarse X plus 1 plus k minus n. Honor nametable wrap.
+  Both bitplanes changed row together. Using +24 for the low plane
+  missed 192 pixels. See patterncheck.py, joint.py, lowercheck.py and
+  palettecheck.py. Corrected model matched all 139264 measured pixels
+  on the affected and following scanlines in these 272 cases.
+
+  lower/c43665s0a480. Same phase as patch-31 at cycle 6143473.
+  $2006 writes at 43659 and 43665 set $21E0. $2005 writes at 43681
+  and 43685 set zero. Line 122 x=55, first new tile identity at
+  pixel 80, fetched column 1. Runtime differs by 67 pixels. Test
+  several phases, fine scroll, first and last visible tiles, repeated
+  writes and horizontal reload. The equations describe measurements
+  on lines 0 and 122, with one address change and rendering enabled.
+  They do not cover $2001, $2007, mapper changes or blanking. Keep
+  register and mapper effects separate from pixels. Compare against
+  independent frames for both scripts, including patch-30 and patch-31.
