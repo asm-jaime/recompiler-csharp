@@ -38,6 +38,7 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
 
     public CpuState State { get; private set; } = initialState;
     public ushort ProgramCounter => State.ProgramCounter;
+    public bool ExecutingProgramRom => bus.IsProgramRom(ProgramCounter);
     public byte Accumulator => State.Accumulator;
     public bool Negative => (State.Status & 0x80) != 0;
     public bool Zero => (State.Status & 0x02) != 0;
@@ -66,7 +67,7 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
 
     public InvalidOperationException MissingInstruction()
     {
-        if (ProgramCounter < 0x8000)
+        if (!ExecutingProgramRom)
         {
             return new InvalidOperationException($"Execution outside PRG at CPU ${ProgramCounter:X4}.");
         }

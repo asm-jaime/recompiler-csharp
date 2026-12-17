@@ -1,5 +1,5 @@
 TASK  NES / Dendy recompiler, mapper coverage and standalone builds
-STATUS  In progress. Work from main. Nothing from 2026-12-18 is committed yet.
+STATUS  In progress on main. User set a bounded mapper milestone on 2026-12-18.
 
 Goal (see starting.point.txt)
   One command turns any Dendy / NES ROM into a standalone C# game.
@@ -7,7 +7,7 @@ Goal (see starting.point.txt)
   emulators (Mesen2 GPL-3 and BizHawk NesHawk MIT, both approved).
   Only the 6502 code is recompiled per ROM.
 
-Done on 2026-12-18 (uncommitted, in the working tree)
+Shared runtime and boards in commit 1c2c55a
   Runtime interface, src/NesRecompiler.Runtime/
     CartridgeMapper.cs  new hooks: WriteLow/ReadLow for $4020-$7FFF,
       Interrupt, ClockCpu (once per CPU cycle), LineRendered (dot 257
@@ -42,7 +42,7 @@ Done on 2026-12-18 (uncommitted, in the working tree)
     batch3 latch boards        118 images  106 picture  49 input
   Mapper 243 appears in batch1 and batch3 (12 images).
 
-IRQ boards, finished by a helper agent (unit tested, not yet probed)
+IRQ boards in 1c2c55a, probed in batch4
   NamcoBoards.cs  Namco163 (19), Namco108 (76, 88, 95, 154, 206)
   BandaiBoards.cs  BandaiFcg (16, 153, 159), EEPROM reads return 0
   TaitoBoards.cs  TC0190 (33), TC0690 (48, Mmc3 subclass), X1-005
@@ -59,39 +59,49 @@ IRQ boards, finished by a helper agent (unit tested, not yet probed)
   replaced by console nametable pages, NES 2.0 submappers for these
   boards are still rejected by the loader.
 
-  One existing test now fails. AGENTS.md now allows this change because
-  the checked behavior changed on purpose (mapper 18 became supported):
-  NromTests.cartridge_should_combine_both_mapper_nibbles
-  (tests/NesRecompiler.Tests/NromTests.cs:60-72) uses mapper 18 as an
-  unsupported example. Mapper 18 is now supported. Proposed equally
-  strict fix: header [6]=0x91, [7]=0xF0 and expect "mapper 249".
-  Make that change and state the reason in the commit message.
-  Everything else passed.
+Steps 1 to 3, 2026-12-18
+  1d340e7 preserves the mapper nibble assertion using unsupported
+  mapper 249 because 18 now loads. Reproduced the failure first.
+  The original suite then passed all 777 tests, none skipped.
+  After the IRQ fixes all 780 tests passed, none skipped.
+  Commit 1c2c55a already contains all previously listed board ports.
 
-Next steps, in order
-  1. Apply the NromTests change above, then run the whole solution
-     once from the root:
-       artifacts/nes-proof/one-job dotnet test
-     It was 713 tests before this work across all test projects
-     (NesRecompiler.Tests alone now has 544). Everything must pass.
-  2. Probe the IRQ board images the same way as batch1-3. Build a
-     folder of symlinks for those mapper numbers from
-     artifacts/nes-proof/queue.jsonl, then run
-       artifacts/nes-proof/one-job dotnet tests.e2e/compatibility/bin/
-       Release/net10.0/Compatibility.dll DIR OUT.jsonl 1 120 360
-     Fix boards whose images fail at load or boot.
-  3. Commit the mapper work in small commits (interface, each board
-     file with its tests) once the full suite passes.
-  4. Port the next largest unsupported mappers. Count them with
-     queue.jsonl (load failed, mapper not in CartridgeMapper.Ported).
-     Left after this session, by image count: 5 MMC5 (17), 116 (6),
-     118 TxSROM (6), 164 (6), 215 (6), 185 (5, needs CHR disable),
-     220, 150-series Sachen, and a long tail of 1-3 image boards.
-     Mesen2 Core/NES/MapperFactory.cpp maps numbers to classes.
-     Sources: git clone --depth 1 --filter=blob:none --sparse
-     https://github.com/SourMesen/Mesen2 then sparse-checkout
-     Core/NES/Mappers. Expansion audio (VRC6/VRC7/N163/5B/MMC5) is
-     not done; add it after banking works.
+  All 143 previously rejected IRQ images in queue.jsonl were probed.
+  Counts below are for Dendy C# trace methods, one worker, 120 idle
+  frames and 360 replay frames. A picture means a nonuniform frame.
+  Boot picture requires both runs to finish boot. Any picture includes
+  late first frames and frames observed before a subsequent failure.
+  Input response is a frame difference under the probe script.
+
+                   files load trace boot boot-picture any-picture replay input
+  batch4             143  143   143  135          128         134    132   106
+  with retry1        143  143   143  136          129         135    133   107
+
+  Probe evidence is in artifacts/nes-proof/mappers-2026-12-18/.
+  retry1 reran the affected 21 images. Use the latest row per SHA-256.
+  FME-7 and JY Company now dispatch compiled code when ROM is mapped at
+  $6000-$7FFF. This fixed one FME-7 boot at $61BA. Two more at $7DF5
+  and $6000 stopped on written RAM with a 16-byte CHR match. This is
+  not proof of the source of the copy. No generated fallback added.
+  Mapper 16 with 512 KiB PRG and CHR RAM now uses a separate save
+  window following BizHawk. The failing image still hits JAM.
+  Other stops before a picture were mapper 23 at $00CC, 32 at $0001
+  and 90 at $0300. One each on 33 and 90 stayed blank for 480 frames.
+
+  Before step 4, 2089 of 2343 queue images loaded and trace compiled.
+  2034 completed boot, 1989 showed a boot picture, 2030 showed any
+  picture, 1919 completed replay and 1300 showed input response.
+  This combines the original scan, mapper11-64/results.jsonl, batches
+  1 to 4 and retry1. The 12 mapper 243 repeats count once.
+  These are not standalone builds. Standalone generation, Release
+  build, run and picture were not measured in the IRQ probe.
+
+Step 4 milestone
+  User requested stopping at the first of 150 additional loads,
+  15 additional ported mapper numbers or four hours. Count from
+  the 2089 loads above. Run the full suite, commit verified changes
+  and update these counts before handing off.
+
   5. Shared runtime gap, now the biggest stop: code run from RAM
      outside the trace ("Execution outside PRG at $6800/$0400/$0200").
      Many Nanjing (163) games execute from $6800 in cartridge RAM.

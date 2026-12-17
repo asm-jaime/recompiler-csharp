@@ -42,7 +42,7 @@ public sealed partial class ExecutionMap
         public void Step(RecompiledMachine machine)
         {
             var pc = machine.ProgramCounter;
-            if (pc >= 0x8000)
+            if (machine.ExecutingProgramRom)
             {
                 program.Step(machine);
                 return;

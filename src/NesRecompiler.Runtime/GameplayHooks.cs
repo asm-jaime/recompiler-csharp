@@ -49,7 +49,7 @@ public sealed partial class DendyConsole
     private void RunWithHooks(IRecompiledProgram program)
     {
         var pc = Cpu.ProgramCounter;
-        if (pc < 0x8000 || Cpu.InterruptPending)
+        if (!IsProgramRom(pc) || Cpu.InterruptPending)
         {
             program.Step(Cpu);
             return;

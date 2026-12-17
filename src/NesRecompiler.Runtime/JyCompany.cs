@@ -33,6 +33,11 @@ internal sealed class JyCompany : QuadrantMapper
 
     public override bool Interrupt => interrupt;
     public override bool RamEnabled => false;
+    public override int? LowProgramBank => programAtLow switch
+    {
+        true => lowBank % ProgramBankCount8,
+        false => null
+    };
 
     private bool AdvancedNames => Cartridge.MapperNumber switch
     {
@@ -69,7 +74,6 @@ internal sealed class JyCompany : QuadrantMapper
             0x5803 => scratch,
             _ => (byte)(address >> 8)
         },
-        _ when programAtLow => Cartridge.ProgramRom.Span[((lowBank % ProgramBankCount8) << 13) | (address & 0x1FFF)],
         _ => (byte)(address >> 8)
     };
 

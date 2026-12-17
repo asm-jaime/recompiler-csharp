@@ -119,15 +119,11 @@ internal sealed class SunsoftFme7(NromCartridge cartridge) : BankedMapper(cartri
         }
     }
 
-    public override byte? ReadLow(ushort address)
+    public override int? LowProgramBank => RomAtLow switch
     {
-        if (address < 0x6000 || !RomAtLow)
-        {
-            return null;
-        }
-        var bank = (ram & 0x3F) % ProgramBankCount8;
-        return Cartridge.ProgramRom.Span[(bank << 13) | (address & 0x1FFF)];
-    }
+        true => (ram & 0x3F) % ProgramBankCount8,
+        false => null
+    };
 
     public override bool WriteLow(ushort address, byte value) => address >= 0x6000 && RomAtLow;
 

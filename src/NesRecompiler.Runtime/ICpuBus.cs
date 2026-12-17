@@ -3,6 +3,7 @@ namespace NesRecompiler.Runtime;
 public interface ICpuBus
 {
     string ImageSha256 { get; }
+    bool IsProgramRom(ushort address) => address >= 0x8000;
     int ProgramOffset(ushort address);
     byte Read(ushort address);
     void Write(ushort address, byte value);

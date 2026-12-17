@@ -76,6 +76,7 @@ public sealed partial class DendyConsole : IConsoleBus
     internal DeltaModulation Delta => audio.Delta;
     public bool IrqAsserted => audio.Interrupt || memory.Mapper is { Interrupt: true };
     public string ImageSha256 => memory.ImageSha256;
+    public bool IsProgramRom(ushort address) => memory.IsProgramRom(address);
     public int ProgramOffset(ushort address) => memory.ProgramOffset(address);
 
     internal ReadOnlyMemory<byte> TransitionTable(ushort address)
@@ -99,7 +100,8 @@ public sealed partial class DendyConsole : IConsoleBus
 
     public byte Peek(ushort address) => address switch
     {
-        < 0x2000 or >= 0x8000 => memory.Peek(address),
+        < 0x2000 => memory.Peek(address),
+        _ when IsProgramRom(address) => memory.Peek(address),
         >= 0x4020 when memory.Mapper?.ReadLow(address) is byte register => register,
         >= 0x6000 when memory.Mapper is Mmc3 { InternalRam: true } internalRam =>
             internalRam.ReadInternal(address, ProgramRam, openBus),
@@ -123,7 +125,7 @@ public sealed partial class DendyConsole : IConsoleBus
     internal byte ReadData(ushort address)
     {
         Read(address);
-        if (address >= 0x8000 && data is not null)
+        if (data is not null && IsProgramRom(address))
         {
             openBus = data[ProgramOffset(address)];
         }

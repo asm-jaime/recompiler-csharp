@@ -1,3 +1,4 @@
+using NesRecompiler.Discovery;
 using NesRecompiler.Runtime;
 
 namespace NesRecompiler.Tests;
@@ -215,6 +216,56 @@ public sealed class CartridgeBankTests
         Assert.That(upper, Is.EqualTo(31 * 16384));
         Assert.That(console.ProgramRam[3 * 8192], Is.EqualTo(91));
         Assert.That(console.Peek(0x6000), Is.EqualTo(42));
+    }
+
+    [Test]
+    public void jy_company_should_report_physical_offsets_only_while_low_rom_is_enabled()
+    {
+        // Arrange
+        var image = Image(90, 8);
+        image[7] = 0x50;
+        var console = Start(image);
+
+        // Act
+        console.Write(0xD000, 0x86);
+        console.Write(0x8003, 9);
+        var offset = console.ProgramOffset(0x7FFF);
+        console.Write(0xD000, 6);
+
+        // Assert
+        Assert.That(offset, Is.EqualTo(10 * 8192 - 1));
+        Assert.That(() => console.ProgramOffset(0x6000), Throws.TypeOf<NotSupportedException>());
+    }
+
+    [Test]
+    public void fme7_should_trace_and_execute_rom_at_6000_until_switched_to_ram()
+    {
+        // Arrange
+        var image = Image(69, 2);
+        image[7] = 0x40;
+        new byte[] { 0xA9, 8, 0x8D, 0, 0x80, 0xA9, 1, 0x8D, 0, 0xA0, 0x4C, 0, 0x60 }.CopyTo(image, 16 + 0x6000);
+        new byte[] { 0xA9, 42, 0x85, 2, 0x4C, 4, 0x60 }.CopyTo(image, 16 + 0x2000);
+        image[16 + 0x7FFC] = 0;
+        image[16 + 0x7FFD] = 0xE0;
+        var cartridge = NromCartridge.FromINes(image);
+        var compilation = new NesPipeline().CompileGame(cartridge);
+        var program = new SourceCompiler().Compile(compilation.Source);
+        var map = new ExecutionMap(cartridge, compilation.Instructions);
+        var console = DendyConsole.PowerOn(cartridge);
+
+        // Act
+        console.RunFrame(program);
+        map.Run(program, 1, []);
+        var offset = console.ProgramOffset(0x6000);
+        console.Write(0xA000, 0xC0);
+        console.Write(0x6000, 0x72);
+
+        // Assert
+        Assert.That(console.Peek(2), Is.EqualTo(42));
+        Assert.That(offset, Is.EqualTo(0x2000));
+        Assert.That(map.Visited.Any(pair => pair.Key.ProgramOffset == 0x2000 && pair.Value.Contains(0x6000)), Is.True);
+        Assert.That(console.Read(0x6000), Is.EqualTo(0x72));
+        Assert.That(() => console.ProgramOffset(0x6000), Throws.TypeOf<NotSupportedException>());
     }
 
     [Test]

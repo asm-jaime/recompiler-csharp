@@ -128,7 +128,7 @@ public sealed partial class ExecutionMap
     private void ObserveData(ushort address)
     {
         operandRead = true;
-        if (address < 0x8000 || current is null)
+        if (current is null || !console.IsProgramRom(address))
         {
             return;
         }
@@ -144,7 +144,7 @@ public sealed partial class ExecutionMap
 
     private Instruction? At(ushort address)
     {
-        if (address < 0x8000 || !candidates.TryGetValue(console.ProgramOffset(address), out var choices))
+        if (!console.IsProgramRom(address) || !candidates.TryGetValue(console.ProgramOffset(address), out var choices))
         {
             return null;
         }
@@ -368,7 +368,7 @@ public sealed partial class ExecutionMap
                 return;
             }
             var pc = machine.ProgramCounter;
-            if (pc < 0x8000)
+            if (!machine.ExecutingProgramRom)
             {
                 map.site = null;
                 map.current = null;
@@ -384,7 +384,7 @@ public sealed partial class ExecutionMap
                     var write = (pc, port);
                     map.RamAudio[write] = map.RamAudio.GetValueOrDefault(write) + 1;
                 }
-                if (machine.ProgramCounter >= 0x8000 && map.console.Peek(pc) is 0x4C or 0x6C)
+                if (machine.ExecutingProgramRom && map.console.Peek(pc) is 0x4C or 0x6C)
                 {
                     var jump = (pc, machine.ProgramCounter, machine.ProgramOffset(0));
                     map.RamJumps[jump] = map.RamJumps.GetValueOrDefault(jump) + 1;

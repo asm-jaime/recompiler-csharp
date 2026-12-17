@@ -48,7 +48,7 @@ internal sealed class ProgramWriter
                     {
                         return;
                     }
-                    if (machine.ProgramCounter < 0x8000)
+                    if (!machine.ExecutingProgramRom)
                     {
                         {{ram}}
                         return;

@@ -11,8 +11,11 @@ internal sealed class NromBus(NromCartridge cartridge) : ICpuBus
 
     public string ImageSha256 => cartridge.ImageSha256;
     public bool IrqAsserted => false;
+    public bool IsProgramRom(ushort address) => address >= 0x8000 ||
+        (address >= 0x6000 && Mapper?.LowProgramBank is not null);
     public int ProgramOffset(ushort address) => address switch
     {
+        >= 0x6000 and < 0x8000 when Mapper?.LowProgramBank is int bank => (bank << 13) | (address & 0x1FFF),
         >= 0x8000 when Mapper is not null => Mapper.ProgramOffset(address),
         _ => cartridge.ProgramOffset(address)
     };
@@ -25,7 +28,7 @@ internal sealed class NromBus(NromCartridge cartridge) : ICpuBus
     public byte Peek(ushort address) => address switch
     {
         < 0x2000 => ram[address & 0x07FF],
-        >= 0x8000 => cartridge.ProgramRom.Span[ProgramOffset(address)],
+        _ when IsProgramRom(address) => cartridge.ProgramRom.Span[ProgramOffset(address)],
         _ => throw new NotSupportedException($"Unsupported NROM read at CPU ${address:X4}.")
     };
 

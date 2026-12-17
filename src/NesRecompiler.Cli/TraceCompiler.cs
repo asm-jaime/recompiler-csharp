@@ -148,7 +148,7 @@ internal sealed class TraceCompiler
             {
                 return;
             }
-            if (machine.ProgramCounter < 0x8000)
+            if (!machine.ExecutingProgramRom)
             {
                 if (StepCopy(machine) is null)
                 {
