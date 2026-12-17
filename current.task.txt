@@ -33,18 +33,19 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Use scan-3cd7cdc. Continue one cartridge at a time.
-     For five51 card 1
-     see counter54/award. Recover the decimal award at $F379
-     separately from the now live counter at $9CC0. Check digit
-     carries, the life cap, mode 2, the sound call at $F398 and
-     side effects for non-decimal input. Include $9CBD and any
-     other observed callers. Validate flags, interrupts, banking,
-     hooks, partial entry and frame cuts before binding.
-     Check the second controller on a DMC halt against a third
-     cycle-accurate source. See counter54/ports. Preserve tests.
-     Check card 2 frame 272 at (173,108) and the active route
-     separately. For card 3 build a synthetic
+  1. Use scan-db47ea9. Continue one cartridge at a time.
+     For five51 card 2 use award55/second-card. Test horizontal
+     advances at the two background prefetches before forced
+     blanking. Check the late $2006 load at dots 327 and 328.
+     Preserve the existing fetch origin for visible drawing,
+     mapper and scroll behavior. Verify wrap and address changes.
+     Check frame 272 at (173,108) and both routes independently.
+     Card 1 has a live counter and score rule. Its bonus still
+     transfers to timed sound code. Check the differing sample and
+     stack reads. See award55/award. The second controller was
+     checked with a third source in award55/ports. Resolve the
+     model disagreement before changing the halt. Preserve tests.
+     For card 3 build a synthetic
      background restart test, including pixels already in flight.
      See five51/edge/report.json. Keep the five proof rows separate.
      For slots-1 resume from contact50 and flight49/contact.
@@ -3005,3 +3006,88 @@ Two-slot actions, 2026-12-17
   bank switch and frame cuts. Sound control returns to timed code.
   First unnamed generation finds caller $9CBD and entry $F379.
   Compare replays and verify actual calls before crediting this slot.
+
+2026-12-17  Two live rules in the first separate cartridge
+  See award55/proof.py, check.py, verified.json and resplit.log.
+  Repeated extraction matches all five images in five51. Build
+  db47ea9 recovered the only observed call at $9CBD PRG $29CBD.
+  The unnamed run and two fresh named builds reproduce all five
+  replay files from counter54 on extended. The named builds also
+  agree on 322 C# files, 187 routines and 11479 mapped instructions.
+  The score routine and a region in its caller now use two rules.
+  In extended, 6 rule visits, 62 adapter visits, 71704075 timed
+  fallback visits and 1664893 hardware visits. The 11 bonus-only
+  instructions have source mappings but no visits in this trace.
+  See first-long.tsv and the separate control files. Each rule ran
+  3 times in 6000 frames, once in each of walk and delay, zero in
+  stand and jump and once on the 2990 frame keyboard and reset
+  route. No partial calls in those runs. Four withheld 2190 frame
+  recordings, keyboard and resume from 2394 all match counter54.
+  Cards 2 through 5 also retain both 1120 frame recordings.
+
+  In the copied score rule doubled the amount before the loop.
+  See edit.sh, controlled.diff, edit2.log and edit.json. Scores
+  changed from 50, 100, 150 to 100, 200, 300 at frames 2063, 2656
+  and 2841. First different picture at 2065. Pickup count and
+  lives unchanged. Restored file, coverage and all five recordings
+  match. See package.log, bundle.json and csharp.zip. Extracted,
+  checked all five projects, ran both independent tests, launched
+  project 01 under Xvfb with dummy audio through 520 frames and
+  matched the two long replays. See pack.py and packed.json.
+  Reused verified compressed files and released 5400817111 bytes
+  of temporary recordings. No original input was changed.
+
+  See award55/award/score.log and exhaustive. Compared generated
+  Apply to independent arithmetic and timed instructions in 1050000
+  cases, 25000 bonuses. Same sweep limits as counter54. See live2.log
+  and verified.json. Setting mode 2 at frame start advanced the
+  entry by 90 cycles. Retained that run in early. Repeated the nine
+  probes at the actual opcode fetch at 73134176 without installing
+  an instruction hook. All nine bus traces match the prior timed
+  game. All writes match NesHawk. Six exact traces and the same
+  three bonus read differences as counter54. Confirmed six Called
+  and three Bonus call visits. The machine compares lives with 9
+  for equality. Above 9, invalid digits, other register inputs and
+  interrupts still lack independent hardware proof.
+
+2026-12-17  Controller halt comparison
+  See award55/ports/run.sh, compare.py, verified.json and matrix.log.
+  Pinned Mesen 2.1.1 Linux x64 from its GitHub release. See tag
+  137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1, Core/NES/NesCpu.cpp
+  ProcessPendingDma and Core/Debugger/LuaApi.cpp SetInput. This
+  version reads the port from the third argument. Used two NES
+  controllers, checked Dendy and the final two bits. The same
+  synthetic images and ten values as counter54/ports. All 20
+  no-fetch controls match. With a sample fetch Mesen loses one
+  bit on both ports. NesHawk loses one on $4017 only. Generated
+  code keeps both bits as required by the passing NUnit test.
+  Nine distinct results per affected port. These are emulator
+  observations. Do not infer which device is correct from votes.
+
+2026-12-17  Second separate cartridge palette diagnosis
+  See award55/second-card/differences.py, active.json and idle.json.
+  All mismatches on both routes have exactly 83 pixels on y=108,
+  x=173 through 255, color 1 instead of 17. Idle 849 affected
+  frames, active 246. See inspect.sh, ref.log and live.log.
+  On frame 272 the low address write at cycle 9617327 selects
+  $3F0F. Rendering stops at cycle 9617331. NesHawk advances to
+  $3F10 by 9617332. We retain $3F0F. At 9617335 the palette write
+  goes to different entries. With increment 32 the addresses then
+  read $3F30 and $3F2F. After selecting $3F20 at 9617392 palette
+  index 0 differs until the next write at 9617426.
+  See synthetic.py, matrix.py, blank*.json and verify_extra.py.
+  Six NROM fixtures, 126 writes at visible line dots 320 to 340.
+  With rendering already off, no advances. With either layer on
+  and the low address set six or eight cycles before blanking,
+  one advance by dot 328 and two by 336. With four cycles the
+  writes at 339 and 340 show only one advance. No fix yet.
+
+2026-12-17  Award regression checks
+  See award55/scan.sh, recheck.sh, refresh.py, scan-db47ea9.
+  Verified 2634 paths and hashes, 2343 NES inputs, 291 other
+  formats and 507 known slots. No short result changes. Checked
+  87 diagnostics, including the same 48 outside PRG. Regenerated
+  41 long runs and 24 short pairs. All match the previous revision
+  including coverage and long maps. Only 26 long runs match the
+  original proof revisions on all five files. queue.jsonl matches
+  the refreshed scan. No input passes every required stage.
