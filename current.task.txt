@@ -33,11 +33,15 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Check the five independent cards in five51 against the mapper
-     probe and both input routes. Then resume slots-1, using
-     contact50 and flight49/contact.
-     See scan-cbb2820 for the previous inventory. Repeat the full
-     inventory after this batch. Trace the award at $A994, the digit loop at $A9CC and
+  1. Continue one cartridge at a time. See scan-29d534a for the
+     inventory. For five51 card 1, trace the first timing drift
+     before the stack difference at $01FE and the $2005 write on
+     frame 527. See loader/events.json and loader/pixels.json.
+     Check card 2 timing separately. For card 3 build a synthetic
+     background restart test, including pixels already in flight.
+     See five51/edge/report.json. Keep the five proof rows separate.
+     For slots-1 resume from contact50 and flight49/contact.
+     Trace the award at $A994, the digit loop at $A9CC and
      its callers. Check carries on frames 3406 and 3554 of extended
      and the non-awards at 3004 and 3520. Check mode changes separately.
      Investigate pulse timing and sprite DMA separately. See
@@ -2723,3 +2727,41 @@ Two-slot actions, 2026-12-17
   differences. No complete compatibility claim. See csharp.zip
   for private sources with each matching ROM. Verified archives
   and compressed recordings in five51/packed.json.
+
+
+2026-12-17  Check the independent projects and collection
+  five51/window.sh and window/manifest.json. Launched each
+  unpacked project with its own cartridge under Xvfb and dummy
+  audio. All recorded Start and A. The 480 frame launcher check
+  and 720 frame direct run completed for all five. Verified
+  nonblank later captures and repeated the direct check with
+  screen.sh. Each unpacked build reproduced the active 1120
+  frame outputs and coverage. Verified the compressed copies
+  before releasing duplicate scratch recordings. See trim.py.
+
+  See five51/loader/events.json and pixels.json. On the active
+  route card 1 writes $2005 at cycle 18662190 vs 18662192.
+  Earlier $2000 at 18632872 vs 18632875. Card 2 writes $2000
+  at 9617306 vs 9617311. For card 3 both routes have matching
+  PPU write timing. See edge/inspect.sh, compare.py and report.json.
+  On line 197, pixels from two dots after the recorded enable
+  position through x=209 fit a background origin offset of
+  floor(dot / 8) + 2 tiles for all 687 active samples. Generated
+  pixels fit offset zero. Idle line 191 disagrees on 609 of 612
+  samples and the same model fails. Check the first two tile
+  fetches and earlier buffered data before changing rendering.
+
+  scan-29d534a, refresh51.py. All 2343 NES images unchanged.
+  Accounted for 291 other files separately. Six newly loaded
+  mapper 71 images finished both short runs. Three responded.
+  837 load failures, 1506 compiled, 1480 completed boot, 1453
+  completed both runs, 987 visible responses. 26 boot stops,
+  27 later stops, 175 unmapped write warnings. All 87 probes
+  agreed with the scan. 48 transfers outside PRG. 507 known
+  subgames, including the five copies excluded from parent totals.
+
+  All 41 long replays matched prior recordings. Only slots-1
+  gained rules and changed coverage. All 24 short pairs preserved
+  outputs and coverage. 147 evidence records. 41 reproducible,
+  37 gameplay passes, one standalone pass. No full verification.
+  Private queue.jsonl matches scan-29d534a/queue.jsonl.
