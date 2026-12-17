@@ -160,7 +160,7 @@ internal sealed partial class PictureUnit
     {
         var index = 0;
         var backgroundOpaque = false;
-        if ((mask & 8) != 0 && (x >= 8 || (mask & 2) != 0))
+        if (backgroundVisible && (x >= 8 || (mask & 2) != 0))
         {
             index = Background(x, out backgroundOpaque);
         }

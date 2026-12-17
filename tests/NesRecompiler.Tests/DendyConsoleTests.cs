@@ -5,6 +5,50 @@ namespace NesRecompiler.Tests;
 public sealed class DendyConsoleTests
 {
     [Test]
+    public void background_visibility_should_change_two_dots_after_the_mask_write()
+    {
+        // Arrange
+        var image = new NromImage();
+        image.Bytes.AsSpan(image.ProgramStart + 16384, 8).Fill(0xFF);
+        var console = DendyConsole.PowerOn(NromCartridge.FromINes(image.Bytes));
+        console.Write(0x2006, 0x3F);
+        console.Write(0x2006, 0);
+        console.Write(0x2007, 0x0F);
+        console.Write(0x2007, 0x2A);
+        console.Write(0x2006, 0x20);
+        console.Write(0x2006, 0);
+        console.Write(0x2001, 0x0A);
+
+        // Act
+        foreach (var cycle in new[] { 29807, 29921, 30034 })
+        {
+            while (console.Cycles < cycle - 1)
+            {
+                console.Read(0);
+            }
+            console.Write(0x2001, 2);
+            while (console.Cycles < cycle + 29)
+            {
+                console.Read(0);
+            }
+            console.Write(0x3FF9, 0x0A);
+        }
+        while (console.Cycles < 30125)
+        {
+            console.Read(0);
+        }
+
+        // Assert
+        foreach (var (line, start) in new[] { (0, 85), (1, 86), (2, 84) })
+        {
+            var row = console.Pixels[(line * 256)..((line + 1) * 256)];
+            Assert.That(row[..start], Is.All.EqualTo(0x2A));
+            Assert.That(row[start..(start + 90)], Is.All.EqualTo(0x0F));
+            Assert.That(row[(start + 90)..], Is.All.EqualTo(0x2A));
+        }
+    }
+
+    [Test]
     public void grayscale_write_should_change_the_last_two_dots_of_the_write_cycle()
     {
         // Arrange
