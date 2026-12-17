@@ -547,6 +547,28 @@ Step 7, automatic splitting and standalone builds
     dedicated mapper 176 launch routines, then continue measuring
     split games and singles. Root suite passed 1053, none skipped.
 
+  Shared graphics and launch settings on mappers 235, 45 and 176
+    Mapper 235 reads each chip's directory and brings shared pattern
+    streams, edits and helper routines into the selected game. Three
+    inputs yielded 560 games, 260 distinct. Seven more mapper 45
+    cartridges yielded 98 using variable records and indexed pages.
+    Mapper 176 preserves dedicated launch code including the frame IRQ
+    setting and stack arguments. Five changed slots rebuilt, all five
+    showed a picture by frame 48. This fixed three stops and one blank.
+
+    inventory-wide2 accepted 2331 of 2343 inputs, still including
+    unresolved menus. 182 multicarts yielded 8094 loadable games,
+    3375 distinct. 11 inputs failed to load and one failed to split.
+    Through frameirq-retry, standalone results by latest image
+    group             load generate build run picture120 by480 by900
+    301 singles        301      301   301 297        284   293   293
+    854 children       854      854   854 854        848   849   850
+    all               1155     1155  1155 1151       1132  1142  1143
+    distinct          1060     1060  1060 1056       1037  1047  1048
+
+    Root suite passed 1072, none skipped. Next finish measuring these
+    layouts and inspect grouped MMC3 selectors on 37, 44, 47 and 52.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

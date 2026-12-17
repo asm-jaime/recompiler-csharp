@@ -19,16 +19,23 @@ public sealed class CartridgeSplitter
                 mapper |= (image[8] & 15) << 8;
                 submapper = image[8] >> 4;
             }
-            if (!Collection(mapper, image[4] * 16384))
+            var programBanks = (int)image[4];
+            var large = mapper == 235 && (image[7] & 12) == 8 && image[9] == 1;
+            if (large || mapper == 235 && (image[7] & 15) == 0 && programBanks == 0 &&
+                image[5] == 0 && image.Length == 16 + 4194304)
+            {
+                programBanks += 256;
+            }
+            if (!Collection(mapper, programBanks * 16384))
             {
                 return [];
             }
-            if ((image[7] & 15) is not (0 or 8) || (image[7] & 8) != 0 && image[9] != 0)
+            if ((image[7] & 15) is not (0 or 8) || (image[7] & 8) != 0 && image[9] != 0 && !large)
             {
                 throw new InvalidDataException("Unsupported collection header.");
             }
-            layout = new CartridgeLayout(16, image[4] * 16384, image[5] * 8192, mapper, submapper, 0, 0, image[6],
-                image.Length - 16 - image[4] * 16384 - image[5] * 8192);
+            layout = new CartridgeLayout(16, programBanks * 16384, image[5] * 8192, mapper, submapper, 0, 0, image[6],
+                image.Length - 16 - programBanks * 16384 - image[5] * 8192);
         }
         if (!Collection(layout.Mapper, layout.ProgramSize))
         {
@@ -76,6 +83,7 @@ public sealed class CartridgeSplitter
             232 when characters.IsEmpty && layout.Submapper is 0 or 1 =>
                 new Bf9096Split().Extract(program, vertical, layout.Submapper),
             234 when layout.Submapper == 0 => new MaxiSplit().Extract(program, characters),
+            235 when characters.IsEmpty => new ChipDirectorySplit(NromCartridge.FromImage(image, layout)).Extract(),
             _ => throw new InvalidDataException($"Unsupported collection on mapper {layout.Mapper}.{layout.Submapper}.")
         };
     }
@@ -89,6 +97,7 @@ public sealed class CartridgeSplitter
         71 => size > 262144,
         104 or 232 => true,
         234 => size > 65536,
+        235 => size is 2097152 or 4194304,
         _ => false
     };
 

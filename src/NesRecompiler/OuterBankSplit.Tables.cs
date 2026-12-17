@@ -13,12 +13,14 @@ internal sealed partial class OuterBankSplit
             int stride;
             int address;
             byte buffer;
+            byte page = 0;
             if (code is [0xA5, _, 0x0A, 0x0A, 0x0A, 0xAA, 0xA0, 0, 0xBD, _, >= 0x80, 0x99, var destination,
-                0, 0xE8, 0xC8, 0xC0, 8, 0xD0, 0xF4, ..])
+                < 8, 0xE8, 0xC8, 0xC0, 8, 0xD0, 0xF4, ..])
             {
                 stride = 8;
                 address = Word(code[9..]);
                 buffer = destination;
+                page = code[13];
             }
             else if (code is [0xAD, _, _, 0x18, 0x69, var low, 0x85, var pointer, 0xAD, _, _, 0x69, >= 0x80,
                 0x85, var high, 0xA0, 0, 0xB1, var source, 0x99, var target, 0, 0xB9, _, _, 0x99, _, 0,
@@ -32,7 +34,11 @@ internal sealed partial class OuterBankSplit
             {
                 continue;
             }
-            ReadOnlySpan<byte> transfer = [0xB5, buffer, 0x8D, 0, 0x60, 0xE8, 0xE0, 5, 0xD0, 0xF6];
+            ReadOnlySpan<byte> transfer = page switch
+            {
+                0 => [0xB5, buffer, 0x8D, 0, 0x60, 0xE8, 0xE0, 5, 0xD0, 0xF6],
+                _ => [0xBD, buffer, page, 0x8D, 0, 0x60, 0xE8, 0xE0, 5, 0xD0, 0xF5]
+            };
             if (code[..Math.Min(code.Length, 160)].IndexOf(transfer) < 0)
             {
                 continue;
@@ -72,6 +78,10 @@ internal sealed partial class OuterBankSplit
             {
                 chosen = launches;
             }
+        }
+        if (chosen.Count == 0)
+        {
+            chosen = IndexedTables(program);
         }
         if (chosen.Count == 0)
         {

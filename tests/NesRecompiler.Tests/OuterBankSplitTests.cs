@@ -387,6 +387,97 @@ public sealed class OuterBankSplitTests : BoardFixture
         Assert.That(games.Select(game => game.ResetVector), Is.EqualTo(new[] { 0xF312, 0xF899 }));
     }
 
+    [Test]
+    public void mapper_45_should_follow_eight_byte_rows_copied_to_an_absolute_ram_buffer()
+    {
+        // Arrange
+        var image = Image(45, 16, 32);
+        image[16 + 128 * 1024 - 4] = 0x64;
+        image[16 + 128 * 1024 - 3] = 0xF4;
+        byte[] setup = [0xA5, 4, 0x0A, 0x0A, 0x0A, 0xAA, 0xA0, 0, 0xBD, 0, 0xBD, 0x99, 0x80, 7,
+            0xE8, 0xC8, 0xC0, 8, 0xD0, 0xF4, 0x4C, 0, 7, 0xA2, 0, 0xBD, 0x80, 7, 0x8D, 0, 0xA0,
+            0xA0, 0x64, 0xA2, 1, 0xBD, 0x80, 7, 0x8D, 0, 0x60, 0xE8, 0xE0, 5, 0xD0, 0xF5];
+        setup.CopyTo(image, 16 + 0x3C80);
+        byte[] rows = [1, 0x80, 16, 14, 0xF0, 0xEA, 0x42, 0, 0, 0, 0, 14, 0xF0, 0xFF, 0xFC, 1];
+        rows.CopyTo(image, 16 + 0x3D00);
+
+        // Act
+        var games = Games(image);
+
+        // Assert
+        Assert.That(games.Select(game => game.ResetVector), Is.EqualTo(new[] { 0xEA42, 0xF464 }));
+        Assert.That(games.Select(game => game.ProgramRom.Span[0]), Is.EqualTo(new[] { 16, 0 }));
+    }
+
+    [Test]
+    public void fk23c_should_use_the_matching_copied_launcher_when_it_overrides_an_indexed_entry()
+    {
+        // Arrange
+        var image = Image(176, 32, 64, 1);
+        byte[] table = [0x8D, 0xF2, 0x5F, 0x6C, 0x35, 0, 0x10, 0xE3, 0x15, 0xE3,
+            0x12, 0, 0, 0xAB, 0xFF, 0x12, 8, 0x10, 0, 0xE0];
+        table.CopyTo(image, 16 + 0x2306);
+        byte[] copy = [0xA2, 0, 0xBD, 0x91, 0xE2, 0x9D, 0, 2, 0xE8, 0xE0, 0x20, 0xD0, 0xF5,
+            0x4C, 0, 2, 0x60, 0xA9, 0x44, 0x8D, 0xF3, 0x5F];
+        copy.CopyTo(image, 16 + 0x2280);
+        Configure(image, 16 + 0x2296, [0x12, 8, 0x10], [0x4C, 0x42, 0xEA]);
+        Configure(image, 16 + 0x22C0, [0x12, 0, 0], [0x4C, 0x80, 0xFB]);
+
+        // Act
+        var games = Games(image);
+
+        // Assert
+        Assert.That(games.Select(game => game.ResetVector), Is.EqualTo(new[] { 0xFFAB, 0xEA42 }));
+    }
+
+    [Test]
+    public void fk23c_should_keep_the_frame_irq_inhibit_write_before_jumping_to_a_copied_launcher()
+    {
+        // Arrange
+        var image = Image(176, 32, 64, 1);
+        byte[] table = [0x8D, 0xF2, 0x5F, 0x6C, 0x35, 0, 0x10, 0xE3, 0x15, 0xE3,
+            0x12, 0, 0, 0xAB, 0xFF, 0x12, 8, 0x10, 0, 0xE0];
+        table.CopyTo(image, 16 + 0x2306);
+        byte[] copy = [0xA2, 0, 0xBD, 0x91, 0xE2, 0x9D, 0, 2, 0xE8, 0xE0, 0x20, 0xD0, 0xF5,
+            0x4C, 0, 2, 0x60, 0xA9, 0x44, 0x8D, 0xF3, 0x5F];
+        copy.CopyTo(image, 16 + 0x2280);
+        Configure(image, 16 + 0x2296, [0x12, 8, 0x10], [0x4C, 0x42, 0xEA]);
+        byte[] caller = [0x78, 0xD8, 0xA9, 0x40, 0x8D, 0x17, 0x40, 0xA2, 0, 0x4C, 0x80, 0xE2];
+        caller.CopyTo(image, 16 + 0x23C0);
+
+        // Act
+        var games = Games(image);
+
+        // Assert
+        Assert.That(games[0].Trainer.IsEmpty, Is.True);
+        Assert.That(games[1].Trainer.Span[..8].ToArray(),
+            Is.EqualTo(new byte[] { 0xA9, 0x40, 0x8D, 0x17, 0x40, 0x4C, 0x42, 0xEA }));
+    }
+
+    [Test]
+    public void fk23c_should_preserve_stack_argument_for_a_dedicated_launch_path()
+    {
+        // Arrange
+        var image = Image(176, 32, 64, 1);
+        byte[] table = [0x8D, 0xF2, 0x5F, 0x6C, 0x35, 0, 0x10, 0xE3, 0x15, 0xE3,
+            0x12, 0, 0, 0xAB, 0xFF, 0x12, 8, 0x10, 0, 0xEA];
+        table.CopyTo(image, 16 + 0x2306);
+        byte[] copy = [0xA2, 0, 0xBD, 0x91, 0xE2, 0x9D, 0, 2, 0xE8, 0xE0, 0x20, 0xD0, 0xF5,
+            0x4C, 0, 2, 0x60, 0xA9, 0x44, 0x8D, 0xF3, 0x5F];
+        copy.CopyTo(image, 16 + 0x2280);
+        Configure(image, 16 + 0x2296, [0x12, 8, 0x10], [0x4C, 0, 0xEA]);
+        byte[] argument = [0xA9, 3, 0x48, 0xA9, 0x0E, 0x8D, 0x20, 7, 0x20, 0xF0, 0xE3, 0x4C, 0x80, 0xE2];
+        argument.CopyTo(image, 16 + 0x23C0);
+
+        // Act
+        var games = Games(image);
+
+        // Assert
+        Assert.That(games[0].Trainer.IsEmpty, Is.True);
+        Assert.That(games[1].ResetVector, Is.EqualTo(0x7000));
+        Assert.That(games[1].Trainer.Span[..6].ToArray(), Is.EqualTo(new byte[] { 0xA9, 3, 0x48, 0x4C, 0, 0xEA }));
+    }
+
     private NromCartridge[] Games(byte[] image) =>
         new CartridgeSplitter().Split(image).Select(game => NromCartridge.FromINes(game)).ToArray();
 

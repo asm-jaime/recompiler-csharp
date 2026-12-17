@@ -34,7 +34,7 @@ internal sealed class GameImage
         program.CopyTo(data.AsSpan(16));
         characters.CopyTo(data.AsSpan(16 + program.Length));
         var end = program.Length;
-        if (mapper is 141 or 234)
+        if (mapper is 141 or 234 or 235)
         {
             end = 32768;
         }

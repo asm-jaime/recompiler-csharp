@@ -5,7 +5,8 @@ namespace NesRecompiler;
 
 internal sealed partial class OuterBankSplit(NromCartridge cartridge)
 {
-    private sealed record Launch(byte[] Registers, bool Vertical, int? Entry, int Vector = 0xFFFC);
+    private sealed record Launch(byte[] Registers, bool Vertical, int? Entry, int Vector = 0xFFFC,
+        byte[]? Startup = null, int? PatternPage = null);
 
     public byte[][] Extract()
     {
@@ -35,6 +36,17 @@ internal sealed partial class OuterBankSplit(NromCartridge cartridge)
                 mapper.Write(0xA000, 1, 0);
             }
             var game = new Mmc3Game(cartridge).Extract(mapper, launch.Entry, launch.Vector);
+            if (launch.PatternPage is int page)
+            {
+                var programSize = game[4] * 16384;
+                game = new GameImage().Create(0, launch.Vertical, game.AsSpan(16, programSize),
+                    program.Slice(page * 8192, 8192));
+            }
+            if (launch.Startup is { Length: > 0 } startup)
+            {
+                var reset = Word(game.AsSpan(16 + game[4] * 16384 - 4));
+                game = new RamLaunch().WithStartup(game, [.. startup, 0x4C, (byte)reset, (byte)(reset >> 8)]);
+            }
             if (!games.Any(other => other.AsSpan().SequenceEqual(game)))
             {
                 games.Add(game);
@@ -67,8 +79,9 @@ internal sealed partial class OuterBankSplit(NromCartridge cartridge)
                 if (prefix != 0)
                 {
                     var list = PointerTable(code[prefix..], position + prefix);
-                    if (list.Count >= indexed.Count)
+                    if (list.Count >= 2 && list.Count >= indexed.Count)
                     {
+                        DedicatedLaunchers(program, position & ~8191, list);
                         indexed = list;
                     }
                 }
@@ -126,6 +139,66 @@ internal sealed partial class OuterBankSplit(NromCartridge cartridge)
             return [];
         }
         return best;
+    }
+
+    private void DedicatedLaunchers(ReadOnlySpan<byte> program, int bank, List<Launch> launches)
+    {
+        var menu = program.Slice(bank, 8192);
+        for (var index = 0; index + 40 <= menu.Length; index++)
+        {
+            if (menu[index..] is not [0xA2, 0, 0xBD, _, >= 0x80, 0x9D, 0, var page, 0xE8, 0xE0, >= 23, 0xD0, 0xF5,
+                0x4C, 0, var target, 0x60, 0xA9, 0x44, 0x8D, 0xF3, 0x5F, 0xA9, var mode, 0x8D, 0xF0, 0x5F,
+                0xA9, var programBank, 0x8D, 0xF1, 0x5F, 0xA9, var graphics, 0x8D, 0xF2, 0x5F, 0x4C, _, >= 0x80, ..] ||
+                page != target || page >= 8 || (Word(menu[(index + 3)..]) & 8191) != index + 17)
+            {
+                continue;
+            }
+            var address = Word(menu[(index + 3)..]) - 17;
+            var setup = new List<byte>(FrameSetup(menu, index, address));
+            for (var offset = 0; offset + 14 <= menu.Length; offset++)
+            {
+                if (menu[offset..] is [0xA9, var value, 0x48, 0xA9, _, 0x8D, _, < 8, 0x20, _, _, 0x4C, ..] &&
+                    Word(menu[(offset + 12)..]) == address)
+                {
+                    setup.AddRange([0xA9, value, 0x48]);
+                    break;
+                }
+            }
+            for (var slot = 0; slot < launches.Count; slot++)
+            {
+                var launch = launches[slot];
+                if (launch.Registers.AsSpan().SequenceEqual([mode, programBank, graphics]))
+                {
+                    launches[slot] = launch with { Entry = Word(menu[(index + 38)..]), Startup = setup.ToArray() };
+                }
+            }
+        }
+    }
+
+    private byte[] FrameSetup(ReadOnlySpan<byte> bank, int loader, int address)
+    {
+        for (var position = 0; position + 3 <= bank.Length; position++)
+        {
+            if (position != loader && (bank[position] != 0x4C || Word(bank[(position + 1)..]) != address))
+            {
+                continue;
+            }
+            var start = Math.Max(0, position - 128);
+            var caller = bank[start..position];
+            var reset = caller.LastIndexOf((ReadOnlySpan<byte>)[0x78, 0xD8]);
+            if (reset < 0)
+            {
+                continue;
+            }
+            for (var index = reset + 2; index + 5 <= caller.Length; index++)
+            {
+                if (caller[index..] is [0xA9, 0x40 or 0xC0, 0x8D, 0x17, 0x40, ..])
+                {
+                    return caller.Slice(index, 5).ToArray();
+                }
+            }
+        }
+        return [];
     }
 
     private Launch? Jump(ReadOnlySpan<byte> code, byte[] registers, bool vertical)
