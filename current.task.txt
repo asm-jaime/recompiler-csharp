@@ -33,10 +33,11 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-c05e452 and motion42. For slots-1 use play42.
-     Recover the later boundary checks at $8FCB, $8FF1, $8FE1
-     and $9007. See late-flow. Check the alternate callers, reset
-     and later progression. Keep the pulse discrepancy separate.
+  1. See scan-5a72706 and movement43. For slots-1 use play43b.
+     Extend tap-east and tap-south through the next scanner. Try
+     to reach modes 4 and 6 on a single primary trace. Check both
+     caller pairs in a single build. Verify soft reset. Check
+     pulse timing separately. See motion42/pulse/report.json.
      Check patch-36 line 154 on frame 25 at $2001 cycle
      863022 and frames 143 and 284. Use address37/enable.py.
      Check the extra IRQ on frame 6 in bank40 and the case differing
@@ -2172,3 +2173,115 @@ Later boundary recovery, 2026-12-17
   position and request. See generate.sh and prediction.txt for the
   combined trace and planned changes. Verify cold builds, controls,
   rollback, the 12000-frame continuation and the full queue.
+
+Later movement proof on 5a72706, 2026-12-17
+  All 608 tests passed, none skipped. Reconciled scan-5a72706
+  using refresh43.py. After interruption, checked 557 completed
+  rows by digest and ran the remaining 2075 main files with the
+  same binary. See movement43/resume.py. Use main.jsonl for the
+  full set. main.md describes only the resumed part. Two local
+  files. Same 2343 NES and 291 other files, no changed results.
+  1500 compiled, 984 responded to input. 41 fresh 6000-frame
+  recordings had the same five outputs, coverage and maps as
+  match42. Same for the 24 short pairs against check42.
+  Verified 87 transfer and 12 power probes. Still 175 unmapped
+  write warnings, 48 transfers outside PRG, 0 fully verified.
+
+  Private movement43/proof.json, evidence.py and packed.json.
+    bash artifacts/nes-proof/slots-1/play43/command.play-no-mods.sh --no-terminal
+  Enter Start, Z A, arrows move. Window test in Xvfb with SDL
+  dummy audio, pause and resume. Replayed the recorded keys.
+  Opening calls 32 left and 23 right, then 56 offset left.
+  Independent RAM and pictures matched through frame 480.
+  Physical sound unchecked. See window/manifest.json.
+
+  See generate.sh, proof.sh, pure.sh and predict.py. The clean
+  named generations agree on all 260 C# files and 16 TSVs.
+  Six movement methods passed 262656 standalone checks with
+  overflow checking. Primary 780-frame trace saw 187 routine
+  files and 3329 instruction sites. Six rule entries, 836 visits
+  including idle. 42 adapter sites with 3906 visits, 187 device
+  sites with 1298598, 3094 fallback sites with 7084660.
+  Two clean builds, default names and rollback agreed with the
+  prior baseline on all five outputs for 13 scripts. No recorded
+  fallback for these six bindings. The 12000-frame input gave
+  4379 active calls, 84 opening, 2436 offset and 1859 stop.
+  Most other work still uses the timed path.
+
+  All six withheld 780-frame replays matched independent RAM and
+  pictures. Selected events differed only at sprite DMA writes
+  one cycle late. PCM first differed at frame 164 sample 144310.
+  See predictions.json. Checked position, offset and both input
+  fields for 103 frames on each script in all three configurations.
+  Left then right gave 88 and 9 calls. Right then left gave 88
+  and 8. Neutral controls unchanged. The external EditOffset.cs
+  doubled the left edge step. Offset changed at 447 and pixels
+  at 448. At 453, position 39 and offset 242 instead of 249.
+  EditStop.cs doubled rightward movement in stop mode. East
+  changed position at 595, sprite at 596 and pixels at 597.
+  West first changed after the turn at 686, 688 and 689.
+  On frame 610 the same 24 by 16 picture appeared at X=120,
+  134 and 148 for quiet, east and edited east. Removed edits,
+  rebuilt and verified the original DLL digest.
+
+  See flow/stop-east.tsv.zst. On frame 675, $8048 read $0359
+  as 107. Adding 8 produced 115 at $0207. On 676 the source
+  was $0341 with 198. Checked all six sprite positions on 540
+  frames where this read picked up the craft. See state.json for
+  cross-build checkpoint resumes at 450 and 675 with later inputs.
+  All five outputs joined exactly. This replays from power-on.
+  No battery flag. power/run.sh started four fresh consoles using
+  one host and program, reproducing recordings and coverage.
+  Soft reset remains untested.
+
+Scanner routes on 5a72706, 2026-12-17
+  Private movement43/further.sh and further.json. Two clean builds
+  reproduced the 12000-frame prefix and agreed on all five outputs
+  through 24000. Independent RAM and pictures exact throughout.
+  1409721 selected events exact, 5903616 sprite DMA writes one
+  cycle late. PCM still differs. 8660 active movement calls.
+  Saw score 17600 at 24000. Only modes 0 through 3, all 50
+  exits from 3 led to 1 with $0781 and $0782 both 255.
+
+  See tap.py, mode6/run.sh, alt.sh and bind.sh. $F261 selects
+  by $0334 through the table at $8331. From the extended prefix
+  release at 535, press Down at 550 and 576 for five frames each,
+  press A at 605. $0781 is 2. Mode 4 starts at 834 and reaches
+  $A5BE and $A5C1 at 841. Each caller ran 310 times by 1150.
+  play43 reported 620 unlinked entries. Adding a secondary trace
+  alone still left these entries unlinked. Used alt-west as the
+  primary and alt-east for the other direction. Both callers now
+  use OffsetLeft and OffsetRight without recorded fallback here.
+
+  See binding.json. Two clean builds matched 302 C# files and
+  16 TSVs. Primary trace 229 routine files, 6 rule sites with
+  1462 visits, 45 adapter sites with 6286, 196 device sites with
+  1836061 and 3888 fallback sites with 10501198. All seven
+  1150-frame replays matched the prior five outputs and independent
+  RAM and pictures. Six mode 4 scripts checked against predicted
+  requests, position and offset each frame from 841. Left ends
+  at 39 and 221, right 200 and 36, idle 120 and 0. Withheld
+  reversals end at 110 and 11, and 130 and 246. The seventh
+  script shows 620 unlinked entries for mode 6 in this build.
+  For the mode 4 build see play-b.json. Rebuilt and replayed
+  six scripts including the mode 6 fallback.
+    bash artifacts/nes-proof/slots-1/play43b/command.play-no-mods.sh --no-terminal
+
+  Press Right at 550 instead and release at 555. Keep A at 605.
+  $0781 is 7. Mode 6 reaches $B5D7 and $B5DA at 841. See
+  mode6/build.sh and land.json. A separate pair of generations
+  with land-west primary and land-east secondary matched on 275
+  C# files and 16 TSVs. All three scripts matched all five prior
+  outputs and independent RAM and pictures through 1150. No
+  recorded movement fallback on those scripts. Left and right
+  gave 116 additional active calls each. At the first left edge
+  step on 938, three object positions changed from 32,82,178
+  to 33,83,179. Check later object writes independently. Do not
+  assume all movement of those objects comes from this rule.
+  PRG $037C6, $037C9, $03A12 and $03A15 remain candidates only.
+
+  See packed-further.json, packed-binding.json and packed-land.json
+  for compressed recordings. Released temporary copies after
+  verifying archive and file digests. Use scratch.py restore to
+  rehydrate these in the original temporary workspace. extend.py
+  added the reports to the private queue. No stage promotions.
