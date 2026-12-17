@@ -181,6 +181,27 @@ public sealed class IrqMapperTests
     }
 
     [Test]
+    public void bandai_16_with_512k_program_and_character_ram_should_keep_save_writes_out_of_bank_registers()
+    {
+        // Arrange
+        var console = Start(Image(16, 32, 0));
+        console.Write(0x800D, 0x20);
+        console.Write(0x8008, 3);
+
+        // Act
+        console.Write(0x6000, 1);
+        console.Write(0x6008, 7);
+        var before = Banks(console);
+        console.Write(0x8000, 1);
+
+        // Assert
+        Assert.That(console.Read(0x6000), Is.EqualTo(1));
+        Assert.That(console.Read(0x6008), Is.EqualTo(7));
+        Assert.That(before, Is.EqualTo(new[] { 6, 7, 30, 31 }));
+        Assert.That(Banks(console), Is.EqualTo(new[] { 38, 39, 62, 63 }));
+    }
+
+    [Test]
     public void bandai_153_should_take_the_outer_program_bit_from_pattern_registers()
     {
         // Arrange

@@ -14,7 +14,9 @@ internal sealed class BandaiFcg : BankedMapper
     public BandaiFcg(NromCartridge cartridge) : base(cartridge) => SetProgram16(1, 0x0F);
 
     private bool DirectCounter => Cartridge.MapperNumber == 16 && Cartridge.Submapper == 4;
-    private bool LowRegisters => Cartridge.MapperNumber == 16 && Cartridge.Submapper != 5;
+    private bool HasSaveRam => Cartridge.MapperNumber == 153 ||
+        (Cartridge.MapperNumber == 16 && Cartridge.ProgramRom.Length == 512 * 1024 && Cartridge.CharacterRom.IsEmpty);
+    private bool LowRegisters => Cartridge.MapperNumber == 16 && Cartridge.Submapper != 5 && !HasSaveRam;
     private bool HighRegisters => !DirectCounter;
     private bool OuterProgram => Cartridge.MapperNumber == 153 || Cartridge.ProgramRom.Length >= 0x20 * 16384;
 
@@ -36,7 +38,7 @@ internal sealed class BandaiFcg : BankedMapper
 
     public override byte? ReadLow(ushort address) => address switch
     {
-        >= 0x6000 when Cartridge.MapperNumber != 153 => 0,
+        >= 0x6000 when !HasSaveRam => 0,
         _ => null
     };
 
@@ -98,7 +100,7 @@ internal sealed class BandaiFcg : BankedMapper
             case 0x0C:
                 reload = (reload & 0xFF) | (value << 8);
                 break;
-            case 0x0D when Cartridge.MapperNumber == 153:
+            case 0x0D when HasSaveRam:
                 ramEnabled = (value & 0x20) != 0;
                 break;
         }

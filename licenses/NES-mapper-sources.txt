@@ -14,6 +14,8 @@ BizHawk NesHawk by the BizHawk team
   https://github.com/TASEmulators/BizHawk
   (src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES/Boards)
   License: MIT for the C# work of the BizHawk team
+  BandaiBoards.cs uses the mapper 16 save RAM detection from
+  BANDAI-FCG-1.cs at fc90c78bc63a41b6af394e32d019d0e15d04c4d3.
 
 Because code derived from Mesen2 is included, these files are distributed
 under the terms of the GNU General Public License v3.0.
