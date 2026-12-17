@@ -5,6 +5,13 @@ using System.Text.Json;
 using NesRecompiler;
 using NesRecompiler.Cli;
 
+CartridgeDatabase? database = null;
+if (args is [.., "--database", var databaseFile])
+{
+    using var xml = File.OpenRead(databaseFile);
+    database = new CartridgeDatabase(xml);
+    args = args[..^2];
+}
 var pages = args is [.., "--pages"];
 var full = args is [.., "--full"];
 if (pages || full)
@@ -13,7 +20,7 @@ if (pages || full)
 }
 if (args.Length is < 2 or > 5)
 {
-    Console.Error.WriteLine("Usage: Compatibility COLLECTION OUTPUT.jsonl [workers [boot-frames [play-frames]]] [--pages|--full]");
+    Console.Error.WriteLine("Usage: Compatibility COLLECTION OUTPUT.jsonl [workers [boot-frames [play-frames]]] [--pages|--full] [--database NES20DB.xml]");
     return 2;
 }
 
@@ -21,7 +28,7 @@ var root = Path.GetFullPath(args[0]);
 var workers = Positive(2, 1);
 var boot = Positive(3, 120);
 var play = Positive(4, 360);
-var probe = new CompatibilityProbe(boot, play);
+var probe = new CompatibilityProbe(boot, play, database);
 var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".nes", ".fds", ".unf", ".unif", ".fcn", ".bin" };
 var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
     .Where(path => extensions.Contains(Path.GetExtension(path))).Order(StringComparer.Ordinal).ToList();
@@ -58,6 +65,11 @@ Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = workers }
     {
         var result = probe.Check(image, cartridge =>
         {
+            if (database is not null)
+            {
+                mapper = cartridge.MapperNumber;
+                submapper = cartridge.Submapper;
+            }
             var started = watch.ElapsedMilliseconds;
             var compiler = new TraceCompiler();
             var pipeline = new NesPipeline();

@@ -5,13 +5,21 @@ Use these notes when investigating the relevant subsystem. Read
 starting.point.txt and current.task.txt to find the active work.
 
 Multicart extraction
+  With IMAGE OUT --full or no flags, Camerica collections on mapper
+  104 and oversized mapper 71 split before compilation. The splitter
+  looks up the indexed menu table, follows the branch to an indirect
+  reset or a direct entry and checks for a unique order covering every
+  PRG group. Unsupported or conflicting selections stop before writing.
+  Each slot gets OUT/01/Game.csproj, OUT/01/rom.nes and so on. Use the
+  child image when launching. A single game keeps the original path.
+
   Use IMAGE OUT --split-camerica GROUP[@RESET] ... for verified
   independent 256 KiB groups with CHR RAM.
   The CLI writes numbered mapper 71 cartridges in the supplied order.
   Keep bank and reset choices in private evidence. Track the parent
   separately from generated children. Never count them as new inputs.
-  The runtime accepts classic mapper 71 with 256 KiB PRG, CHR RAM
-  and fixed mirroring. Writes in the upper 16 KiB switch the lower
+  The runtime accepts mapper 71 with 64, 128 or 256 KiB PRG and CHR RAM.
+  NES 2.0 submapper 1 supports single-screen switching. Writes in the upper 16 KiB switch the lower
   bank without bus conflicts. Other board variants remain unverified.
 
 Gameplay recovery passes

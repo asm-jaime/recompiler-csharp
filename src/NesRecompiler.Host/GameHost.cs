@@ -2,7 +2,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler.Host;
 
-public sealed class GameHost(string? instructionMap = null)
+public sealed class GameHost(string? instructionMap = null, CartridgeLayout? layout = null)
 {
     public int Run(string[] args, IRecompiledProgram program, string expectedImage)
     {
@@ -17,14 +17,14 @@ public sealed class GameHost(string? instructionMap = null)
         try
         {
             var image = File.ReadAllBytes(args[0]);
-            var cartridge = NromCartridge.FromINes(image);
+            var cartridge = NromCartridge.FromImage(image, layout);
             var console = DendyConsole.PowerOn(cartridge);
             console.Cpu.RequireImage(expectedImage);
             if (args is [_, "--pack-cartridge", var destination])
             {
                 if (!original)
                 {
-                    image = new GraphicsResources().Pack(ResourceFolder(), image);
+                    image = new GraphicsResources().Pack(ResourceFolder(), image, layout);
                 }
                 using var file = new FileStream(destination, FileMode.CreateNew, FileAccess.Write);
                 file.Write(image);

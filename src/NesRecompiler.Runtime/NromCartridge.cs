@@ -12,6 +12,7 @@ public sealed class NromCartridge
     public bool UsesMmc3 => MapperNumber == 4;
     public bool HasBankedProgram => MapperNumber is not (0 or 3);
     public int ProgramRamSize { get; }
+    public int CharacterRamSize { get; }
     private readonly CartridgeMapper? initialMapper;
     public string ImageSha256 { get; }
     public ReadOnlyMemory<byte> CharacterRom { get; }
@@ -27,6 +28,7 @@ public sealed class NromCartridge
         var extended = (image[7] & 12) == 8;
         if (extended)
         {
+            MapperNumber |= (image[8] & 15) << 8;
             Submapper = image[8] >> 4;
         }
         ProgramRamSize = (extended, MapperNumber, image[8]) switch
@@ -41,7 +43,6 @@ public sealed class NromCartridge
         };
         ImageSha256 = Convert.ToHexString(SHA256.HashData(image));
         CharacterRom = characters;
-        initialMapper = CartridgeMapper.Create(this);
         VerticalMirroring = (image[6] & 1) != 0;
         FourScreen = (image[6] & 8) != 0;
         BatteryBacked = (image[6] & 2) != 0 || (extended && image[10] >= 16);
@@ -49,6 +50,44 @@ public sealed class NromCartridge
         {
             Trainer = image.Slice(16, 512).ToArray();
         }
+        initialMapper = CartridgeMapper.Create(this);
+    }
+
+    private NromCartridge(ReadOnlySpan<byte> image, CartridgeLayout layout)
+    {
+        program = image.Slice(layout.HeaderSize, layout.ProgramSize).ToArray();
+        CharacterRom = image.Slice(layout.HeaderSize + layout.ProgramSize, layout.CharacterSize).ToArray();
+        MapperNumber = layout.Mapper;
+        Submapper = layout.Submapper;
+        ProgramRamSize = MapperNumber switch
+        {
+            5 => Math.Max(65536, layout.ProgramRamSize),
+            _ => layout.ProgramRamSize
+        };
+        CharacterRamSize = layout.CharacterRamSize;
+        VerticalMirroring = (layout.Flags & 1) != 0;
+        FourScreen = (layout.Flags & 8) != 0;
+        BatteryBacked = (layout.Flags & 2) != 0;
+        ImageSha256 = Convert.ToHexString(SHA256.HashData(image));
+        initialMapper = CartridgeMapper.Create(this);
+    }
+
+    public static NromCartridge FromImage(ReadOnlySpan<byte> image, CartridgeLayout? layout)
+    {
+        if (layout is null)
+        {
+            return FromINes(image);
+        }
+        if (layout.HeaderSize is not (0 or 16) || layout.FooterSize < 0 ||
+            (long)layout.HeaderSize + layout.ProgramSize + layout.CharacterSize + layout.FooterSize != image.Length ||
+            layout.ProgramSize <= 0 || layout.ProgramSize % 8192 != 0 ||
+            layout.CharacterSize < 0 || layout.CharacterSize % 1024 != 0 ||
+            layout.ProgramRamSize is < 0 or > 2097152 || layout.CharacterRamSize is < 0 or > 2097152 ||
+            layout.Mapper is < 0 or > 4095 || layout.Submapper is < 0 or > 15)
+        {
+            throw new InvalidDataException("Invalid database cartridge layout or image size.");
+        }
+        return new NromCartridge(image, layout);
     }
 
     public static NromCartridge FromINes(ReadOnlySpan<byte> image)
@@ -70,7 +109,8 @@ public sealed class NromCartridge
             {
                 2 or 3 or 7 => submapper <= 2,
                 4 => submapper <= 5,
-                1 or 5 => submapper == 0,
+                0 or 1 or 5 or 104 or 521 => submapper == 0,
+                71 => submapper <= 1,
                 _ => false
             };
             if (!valid || (image[7] & 3) != 0 || image[9] != 0)
@@ -106,7 +146,7 @@ public sealed class NromCartridge
             7 => programBanks is 2 or 4 or 8 or 16 or 32 && characterBanks <= 1,
             11 => programBanks is 2 or 4 or 8 && characterBanks is 0 or 1 or 2 or 4 or 8 or 16 &&
                 (image[6] & 14) == 0,
-            71 => programBanks == 16 && characterBanks == 0 && (image[6] & 14) == 0,
+            71 => programBanks is 4 or 8 or 16 && characterBanks == 0 && (image[6] & 14) == 0,
             _ => CartridgeMapper.Ported.Contains(mapper) && programBanks > 0
         };
         if (!supported)

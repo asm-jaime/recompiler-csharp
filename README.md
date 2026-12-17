@@ -45,6 +45,20 @@ to compile all PRG offsets and execute code copied into RAM. This mode
 generates a compact C# project without collecting a gameplay trace.
 Use `--trace` for editable routine maps and gameplay recovery.
 
+Supported multicarts split automatically with `--full` or the default
+command. Each detected game has its own numbered folder, `Game.csproj`
+and `rom.nes`. Use the image from that folder when launching the game.
+
+```sh
+nes-recompile collection.nes ../Games --full
+dotnet run -c Release --project ../Games/01 -- ../Games/01/rom.nes --play
+```
+
+For an incorrect cartridge header, append `--database /path/to/nes20db.xml`
+after `--full`. The optional NES 2.0 database supplies board details only
+for matching ROM payloads. For headerless images, also put `--target nes`
+before the image path. The resulting project works without the database.
+
 **Genesis** · 68000 games, with approximate timing
 
 ```sh

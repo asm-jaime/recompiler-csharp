@@ -108,7 +108,7 @@ public sealed partial class DendyConsole : IConsoleBus
         >= 0x6000 when memory.Mapper is Mmc3 { InternalRam: true } internalRam =>
             internalRam.ReadInternal(address, ProgramRam, openBus),
         >= 0x6000 when ProgramRam.Length == 0 || memory.Mapper?.RamEnabled == false => openBus,
-        >= 0x6000 => ProgramRam[RamBase + address - 0x6000],
+        >= 0x6000 => ProgramRam[(RamBase + address - 0x6000) % ProgramRam.Length],
         _ => throw new NotSupportedException($"No side-effect-free view at ${address:X4}.")
     };
 
@@ -216,7 +216,7 @@ public sealed partial class DendyConsole : IConsoleBus
             case >= 0x6000 and < 0x8000:
                 if (ProgramRam.Length > 0 && memory.Mapper?.RamWritable != false)
                 {
-                    ProgramRam[RamBase + address - 0x6000] = value;
+                    ProgramRam[(RamBase + address - 0x6000) % ProgramRam.Length] = value;
                 }
                 break;
             case >= 0x8000 when memory.Mapper is Mmc5 banks && banks.HighRamOffset(address) is int offset:

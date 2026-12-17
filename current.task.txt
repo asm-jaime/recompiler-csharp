@@ -3,6 +3,12 @@ STATUS  In progress on main, 2026-12-18. User resumed after the 15-port
         milestone and asked to finish the collection through standalone
         builds. The original step 4 stop condition has been satisfied.
 
+User correction 2026-12-18 (see starting.point.txt Direction)
+  Multicarts are split first, one image per game, and each game is
+  recompiled into its own project. The earlier "recompile the whole
+  multicart" wording was wrong. Mapper ports stay useful: the splitter
+  needs the board's banking to cut each game out correctly.
+
 Goal (see starting.point.txt)
   One command turns any Dendy / NES ROM into a standalone C# game.
   Mappers, picture, sound and input are a shared runtime ported from
@@ -217,9 +223,53 @@ Step 6, headers and boards
      truncated. Check a NES 2.0 database for matching board data.
      BizHawk gamedb_goodnes.txt has no board data for them.
 
-Step 7
-  Return to the standalone build measurement in
-     starting.point.txt over all images that load.
+  Header and memory support
+    --full --database FILE accepts an optional NES 2.0 XML file.
+    Match exact payload length, SHA-1 and PRG/CHR sections, retaining the
+    source SHA-256 and offsets. Embedded layout works without the XML.
+    Added support for NES 2.0 NROM, mapper 71 smaller sizes and BF9097,
+    104, 521, short PRG RAM mirrors and MMC3 CHR RAM above 8 KiB.
+    The runtime keeps 64 KiB of addressable RAM for MMC5 as before.
+    Submapper wiring specific to mapper 4 stays on that board.
+    check-database.sh built and ran the corrected synthetic image and
+    packed it back byte for byte after removing the database.
+    All 827 root tests passed, none skipped. The private loader check
+    inventory-headers.jsonl tried all 2343 original images with and
+    without metadata. 2172 loaded directly, two split and 37 more
+    loaded with metadata. 2211 inputs reached load or split, 47 more
+    than step 4. The remaining 132 failed both ways. These are input
+    counts only, before identifying more multicarts.
+
+Step 7, automatic splitting and standalone builds
+  Preliminary RAM trial on edc9e92, before the multicart correction
+    47 inputs loaded, 47 generated, 47 Release builds, 45 runs completed
+    120 frames, 36 pictures within 120 and 39 by 480. All first-picture
+    frames agreed with the step 5 probe. This group includes unsplit
+    images. Exclude it from the per-game totals below.
+
+  Camerica, after the correction
+    The default CLI and --full find the menu selection table in PRG,
+    resolve the reset or direct jump and generate one numbered mapper
+    71 image and C# project per game. Reject ambiguous tables. No game
+    names, hashes, fixed entry addresses or per-game inputs required.
+    The two mapper 71 collections have the same payload. One includes
+    an extra 32 bytes. All ten outputs match the previously verified
+    five images from five51 in the same order, including the direct
+    entry. Both originals stayed unchanged.
+
+                           split    load generate build run picture
+    Camerica parents         2/2       -        -     -   -       -
+    game occurrences          10      10       10    10  10      10
+    distinct child images      5       5        5     5   5       5
+
+    Fresh Release Game.csproj builds, 120 recorded Dendy frames,
+    --original. First pictures on frames 21, 10, 5, 52 and 10 for each
+    parent. check-auto-split.sh covers two synthetic outputs, wrong
+    identity, absent menu and existing directory protection.
+    Private evidence in artifacts/nes-proof/full-2026-12-18/
+    ram-standalone/standalone.jsonl and camera-standalone/standalone.jsonl.
+    Generated projects and captures were removed after each check.
+    Continue board support, splitting and per-game measurement.
 
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.

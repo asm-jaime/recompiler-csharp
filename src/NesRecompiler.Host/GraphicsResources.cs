@@ -79,12 +79,12 @@ public sealed class GraphicsResources
             """ + Environment.NewLine);
     }
 
-    public byte[] Pack(string root, byte[] image)
+    public byte[] Pack(string root, byte[] image, CartridgeLayout? layout = null)
     {
-        var cartridge = NromCartridge.FromINes(image);
+        var cartridge = NromCartridge.FromImage(image, layout);
         var result = image.ToArray();
         var shared = LoadSheets(Path.Combine(root, "graphics", "shared"), cartridge, Installed(root));
-        shared?.CopyTo(result, 16 + cartridge.Trainer.Length + cartridge.ProgramRom.Length);
+        shared?.CopyTo(result, (layout?.HeaderSize ?? 16) + cartridge.Trainer.Length + cartridge.ProgramRom.Length);
         return result;
     }
 

@@ -44,7 +44,7 @@ internal sealed partial class PictureUnit
             _ when characterRomLength == 0 => 8192,
             _ => 0
         };
-        patterns = new byte[characterRomLength + characterRamLength];
+        patterns = new byte[characterRomLength + Math.Max(characterRamLength, cartridge.CharacterRamSize)];
         cartridge.CharacterRom.Span.CopyTo(patterns);
         fourScreen = cartridge.FourScreen;
         vertical = cartridge.VerticalMirroring;

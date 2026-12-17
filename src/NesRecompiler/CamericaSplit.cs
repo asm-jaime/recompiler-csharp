@@ -8,6 +8,116 @@ public sealed class CamericaSplit
     private const int HeaderSize = 16;
     private const int GroupSize = 16 * 16384;
 
+    internal byte[][] Discover(ReadOnlySpan<byte> program, byte flags)
+    {
+        if (program.Length is < 2 * GroupSize or > 8 * GroupSize || program.Length % GroupSize != 0)
+        {
+            throw new InvalidDataException("Expected complete 256 KiB Camerica groups.");
+        }
+        var count = program.Length / GroupSize;
+        string[]? slots = null;
+        for (var bank = 0; bank < 16; bank++)
+        {
+            var code = program.Slice(bank * 16384, 16384);
+            for (var offset = 3; offset + 6 <= code.Length; offset++)
+            {
+                if (code[offset] != 0x8D || code[offset + 2] is < 0x80 or > 0x9F)
+                {
+                    continue;
+                }
+                var address = SelectionTable(code[..offset]);
+                if (address < 0x8000 || (address & 0x3FFF) + count > 16384)
+                {
+                    continue;
+                }
+                var tableBank = bank;
+                if (address >= 0xC000)
+                {
+                    tableBank = 15;
+                }
+                var table = program.Slice(tableBank * 16384 + (address & 0x3FFF), count);
+                var order = ReadOrder(table, code[(offset + 3)..]);
+                if (order is null)
+                {
+                    continue;
+                }
+                if (slots is not null && !slots.SequenceEqual(order))
+                {
+                    throw new InvalidDataException("Conflicting Camerica menu dispatch tables.");
+                }
+                slots = order;
+            }
+        }
+        if (slots is null)
+        {
+            throw new InvalidDataException("Cannot establish independent Camerica entries from the menu dispatch.");
+        }
+        var image = new byte[HeaderSize + program.Length];
+        "NES\x1A"u8.CopyTo(image);
+        image[4] = (byte)(program.Length / 16384);
+        image[6] = (byte)(0x80 | (flags & 1));
+        image[7] = 0x60;
+        program.CopyTo(image.AsSpan(HeaderSize));
+        return Extract(image, slots);
+    }
+
+    private int SelectionTable(ReadOnlySpan<byte> code)
+    {
+        if (code is [.., 0xB9 or 0xBD, var low, var high])
+        {
+            return low | (high << 8);
+        }
+        if (code is [.., 0xA9, var lower, 0x85, var pointer, 0xA9, var upper, 0x85, var next,
+            0xAC, _, _, 0xB1, var source] && pointer == source && next == pointer + 1)
+        {
+            return lower | (upper << 8);
+        }
+        return -1;
+    }
+
+    private string[]? ReadOrder(ReadOnlySpan<byte> table, ReadOnlySpan<byte> dispatch)
+    {
+        var order = new string[table.Length];
+        var seen = new HashSet<int>();
+        for (var index = 0; index < table.Length; index++)
+        {
+            var value = table[index];
+            var group = value & 7;
+            if ((value & 8) == 0 || group >= table.Length || !seen.Add(group))
+            {
+                return null;
+            }
+            var jump = dispatch;
+            if (jump is [0xC9, var expected, 0xF0 or 0xD0, 3, ..])
+            {
+                if ((value == expected) == (jump[2] == 0xF0))
+                {
+                    if (jump.Length < 7)
+                    {
+                        return null;
+                    }
+                    jump = jump[7..];
+                }
+                else
+                {
+                    jump = jump[4..];
+                }
+            }
+            switch (jump)
+            {
+                case [0x6C, 0xFC, 0xFF, ..]:
+                    order[index] = group.ToString(CultureInfo.InvariantCulture);
+                    break;
+                case [0x4C, var low, >= 0xC0 and var high, ..]:
+                    order[index] = $"{group}@{high:X2}{low:X2}";
+                    break;
+                default:
+                    return null;
+            }
+        }
+        return order;
+    }
+
     public byte[][] Extract(ReadOnlySpan<byte> image, string[] slots)
     {
         if (image.Length < HeaderSize || !image.StartsWith("NES\x1A"u8) ||

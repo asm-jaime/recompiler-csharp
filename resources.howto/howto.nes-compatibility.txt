@@ -105,7 +105,7 @@ Hardware assumptions
   every pirate board or unlabelled revision.
 
 Full program generation and standalone checks
-  From a current source build, pass --full as the only generation option
+  From a current source build, pass --full
   for compact static bindings at every physical PRG offset. For example
 
     artifacts/nes-proof/one-job dotnet build -c Release src/NesRecompiler.Cli
@@ -127,3 +127,18 @@ Full program generation and standalone checks
   To exercise the full program in the Dendy compatibility probe, append
   --full in place of --pages. This compiles the generated C# in memory.
   A Release build of Game.csproj and its run remain separate checks.
+
+
+  For multicarts use the numbered project directories created by
+  --full. Repeat the build and recording with GAME set to each slot
+  and IMAGE set to its rom.nes. Report parent split counts and child
+  checks separately. Never count a parent menu as an extracted game.
+
+  To use an optional NES 2.0 XML database append --database PATH after
+  --full, for both the CLI and Compatibility.dll. The loader checks
+  the payload size and SHA-1, plus the PRG and CHR digests. A complete
+  declared payload followed by an extra trailer can match if the header
+  gives an exact length. Missing or ambiguous matches leave the original
+  loader in charge. Pass --target nes before a headerless input to the
+  CLI. Projects preserve the original file identity and carry the matched
+  layout in Program.cs. Keep game records and XML outside Git.

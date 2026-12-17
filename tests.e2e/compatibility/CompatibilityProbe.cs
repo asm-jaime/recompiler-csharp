@@ -15,7 +15,7 @@ internal sealed class CompatibilityResult
     public string Error { get; set; } = "";
 }
 
-internal sealed class CompatibilityProbe(int bootFrames, int playFrames)
+internal sealed class CompatibilityProbe(int bootFrames, int playFrames, CartridgeDatabase? database = null)
 {
     public CompatibilityResult Check(byte[] image, Func<NromCartridge, IRecompiledProgram> compile)
     {
@@ -23,7 +23,7 @@ internal sealed class CompatibilityProbe(int bootFrames, int playFrames)
         try
         {
             result.Load = "failed";
-            var cartridge = NromCartridge.FromINes(image);
+            var cartridge = NromCartridge.FromImage(image, database?.Find(image));
             result.Load = "passed";
             result.Compile = "failed";
             var program = compile(cartridge);

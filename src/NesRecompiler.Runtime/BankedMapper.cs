@@ -24,7 +24,7 @@ internal abstract class BankedMapper : CartridgeMapper
         characterCount = cartridge.CharacterRom.Length switch
         {
             0 when cartridge.MapperNumber == 6 => 32,
-            0 => 8,
+            0 => Math.Max(8, cartridge.CharacterRamSize / 1024),
             _ => cartridge.CharacterRom.Length / 1024
         };
     }

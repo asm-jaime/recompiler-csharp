@@ -2,32 +2,33 @@ namespace NesRecompiler.Runtime;
 
 internal class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
 {
-    private readonly byte[] banks = cartridge.Submapper switch
+    private readonly byte[] banks = (cartridge.MapperNumber, cartridge.Submapper) switch
     {
-        0 => [0, 2, 4, 5, 6, 7, 0, 1],
-        _ => new byte[8]
+        (4, > 0) => new byte[8],
+        _ => [0, 2, 4, 5, 6, 7, 0, 1]
     };
     private byte select;
     private byte reload;
     private byte counter;
     private bool reloadPending;
     private bool enabled;
-    private byte ramControl = cartridge.Submapper switch
+    private byte ramControl = (cartridge.MapperNumber, cartridge.Submapper) switch
     {
-        1 => 0,
+        (4, 1) => 0,
         _ => 0x80
     };
     private int divider;
     private int scrambling;
     private bool a12;
     private int lowCycles = 3;
-    public bool InternalRam => Cartridge.Submapper == 1;
-    public bool Scrambled => Cartridge.Submapper == 5;
+    private int Revision => Cartridge.MapperNumber switch { 4 => Cartridge.Submapper, _ => 0 };
+    public bool InternalRam => Revision == 1;
+    public bool Scrambled => Revision == 5;
 
     private bool interrupt;
     public override bool Interrupt => interrupt;
     private bool vertical = true;
-    public override bool Vertical => Cartridge.Submapper switch
+    public override bool Vertical => Revision switch
     {
         2 => Cartridge.VerticalMirroring,
         _ => vertical
@@ -181,7 +182,7 @@ internal class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
             return;
         }
         a12 = high;
-        if (Cartridge.Submapper == 3)
+        if (Revision == 3)
         {
             if (!high)
             {
@@ -216,6 +217,6 @@ internal class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
         {
             counter--;
         }
-        interrupt |= enabled && counter == 0 && (Cartridge.Submapper != 4 || transition);
+        interrupt |= enabled && counter == 0 && (Revision != 4 || transition);
     }
 }

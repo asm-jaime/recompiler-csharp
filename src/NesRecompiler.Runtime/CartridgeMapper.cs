@@ -3,7 +3,11 @@ namespace NesRecompiler.Runtime;
 internal abstract class CartridgeMapper(NromCartridge cartridge)
 {
     protected NromCartridge Cartridge { get; } = cartridge;
-    protected int CharacterMask { get; } = Math.Max(8192, cartridge.CharacterRom.Length) - 1;
+    protected int CharacterMask { get; } = cartridge.CharacterRom.Length switch
+    {
+        0 => Math.Max(8192, cartridge.CharacterRamSize) - 1,
+        var size => size - 1
+    };
 
     public virtual bool Vertical => Cartridge.VerticalMirroring;
     public virtual int? SingleScreen => null;
@@ -24,6 +28,7 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
 
     public static IReadOnlySet<int> Ported { get; } = new HashSet<int>
     {
+        104, 521,
         5, 6, 10, 64, 68, 74, 83, 116, 118, 156, 162, 164, 185, 187, 215,
         15, 37, 44, 45, 47, 49, 52, 58, 66, 70, 79, 113, 115, 137, 138, 139, 141, 146, 152, 163, 176, 203, 205, 212, 225, 227, 241, 243, 255,
         34, 41, 46, 57, 61, 62, 87, 93, 133, 140, 150, 184, 200, 201, 202, 204, 226, 228, 231, 232, 240,
@@ -106,6 +111,8 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
         69 => new SunsoftFme7(cartridge),
         32 => new IremG101(cartridge),
         65 => new IremH3001(cartridge),
+        104 => new GoldenFive(cartridge),
+        521 => new DreamTech(cartridge),
         _ => throw new NotSupportedException($"Unsupported iNES mapper {cartridge.MapperNumber}.")
     };
 }
@@ -113,10 +120,12 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
 internal sealed class DiscreteMapper(NromCartridge cartridge) : CartridgeMapper(cartridge)
 {
     private byte selection;
+    private int? camericaPage;
 
     public override int? SingleScreen => Cartridge.MapperNumber switch
     {
         7 => (selection >> 4) & 1,
+        71 => camericaPage,
         _ => null
     };
 
@@ -144,6 +153,10 @@ internal sealed class DiscreteMapper(NromCartridge cartridge) : CartridgeMapper(
     {
         if (Cartridge.MapperNumber == 71 && address < 0xC000)
         {
+            if (Cartridge.Submapper == 1 || address == 0x9000)
+            {
+                camericaPage = 1 - ((value >> 4) & 1);
+            }
             return;
         }
         if (Cartridge.Submapper == 2 || (Cartridge.Submapper == 0 && Cartridge.MapperNumber is 2 or 3 or 11))

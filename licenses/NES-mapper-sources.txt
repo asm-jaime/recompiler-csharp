@@ -21,6 +21,10 @@ Mesen2 by Sour and contributors
       Nintendo/CnromProtect.h, Sunsoft/Sunsoft4.h, Waixing/Waixing162.h,
       Waixing/Waixing164.h and Unlicensed/DaouInfosys.h.
 
+    CollectionBoards.cs uses Codemasters/GoldenFive.h and
+      Unlicensed/DreamTech01.h. Mapper 71 single-screen switching
+      in CartridgeMapper.cs follows Codemasters/BF909x.h.
+
 BizHawk NesHawk by the BizHawk team
   https://github.com/TASEmulators/BizHawk
   (src/BizHawk.Emulation.Cores/Consoles/Nintendo/NES/Boards)
