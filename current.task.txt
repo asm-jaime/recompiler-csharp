@@ -33,12 +33,13 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-83381a4, ram29 and clean29. Start with the 72 transfers
-     in diagnostic.jsonl and groups.txt. See ram29/four. Test JSR to PRG
-     followed by RTS at $001D and $068E, then LDA absolute X and RTS
-     at $0130. Keep both instructions guarded, preserve all timed reads
-     and require observed writes for synthesized code. Check later variants
-     and entry changes from JMP at $0085. Keep all other guards.
+  1. See scan-b19b944, ram30 and clean30. Start with the 58 transfers
+     in diagnostic.jsonl and groups.txt. See ram30/moved for the four
+     that reached later code. Verify direct calls to a written RTS at
+     $06A1 alternating with JMP. Keep guard on the return byte. Check
+     $015C unwritten operands without assuming initial zeroes were CPU
+     writes. Trace changes to scroll code at $071B and nested calls at
+     $056B. Check ram30/bus-19, 21, 23 and 27 before timing changes.
      Check patch-8 DMC halt at $E135 on frame 1977, patch-10 last line
      and patch-12 frame 2 palette timing. See ram29/diff.log and early2.sh.
      See ram27/moved for a verified MMC3A board discrepancy. Check an
@@ -1282,3 +1283,55 @@ RAM pointers, calls and cartridge readers, 2026-12-17
   precede JSR $DA24 at 13369981.
   See per-address result.json, trace.log and ref/events.log. Do not
   relax the five-byte PRG or CHR prefix check for arbitrary matches.
+
+  b19b944. Four-byte routines discovered from CPU writes in RAM
+  and mapped cartridge RAM. Three failing fixtures at $0340 and
+  $7FFC before the change. Nested call rewrites its target, return
+  checks current bytes. Indexed page crossing, alternating opcodes,
+  timed INC writes, rejection of device stores, unknown targets and
+  missing bytes. 566 tests passed. Fresh standalone 120 frames with
+  94 calls and returns. Kept five-byte ROM matching separate.
+
+  scan-b19b944 and refresh30.py. Rechecked all 2634 paths and digests.
+  2343 distinct NES and 291 other. 843 rejected, 1500 compiled, 1467
+  boot, 1437 both short replays, 978 responses including menus.
+  175 warnings, 58 outside PRG and five other stops. 502 pending slots.
+  ram30/moved. At $015C only opcode and return written. At $06A1
+  direct JSR at $CBB8 reached RTS at 6054387 and returned at 6054393.
+  Two further stops at $071B and $056B. No other results changed.
+
+  Fourteen newly completed short runs in patch-14 through patch-27.
+  Each built outside the checkout and repeated the short picture
+  metrics. Verified generated RAM source lines and coverage. NesHawk
+  comparison on 28 runs of 480 frames each. 23 matched all RAM frames,
+  14 matched all pictures, 11 both. Two PCM matches. No exact event
+  matches. See check30/report.json, verified.json and ram30/verified.log.
+  At 5169718 patch-19 halted on $CAF7 vs $CAF8, sample at 5169720
+  vs 5169721. $0048 differs on frame 147. Patch-21 control first
+  differs at $0039 on frame 470. Patch-27 first differs at $01FA
+  on frame 4. Generated IRQ saved $7B at 115337. Independent read
+  $2002 at 115337 then saved $7E at 115341. See ram30/bus-*/diff.json.
+
+  Patch-23 clean30, ram30/proof.py and controls.py. Two fresh builds,
+  308 C# sources, maps, coverage and all five 6000-frame outputs
+  identical. Launched play30 with Xvfb and dummy audio. Inspected
+  frames 405, 480, 900, 1500, 3000 and 6000. Crossed bridge, later
+  text and item list. Two withheld movement pairs from power-on.
+  All four matched independent RAM and pictures for 450 frames each.
+  Left at 380 and Right at 389 changed pictures at 382 and 390.
+  At 405 sprite X was 134 vs 160 and 178 vs 160. Y 96, gauges
+  unchanged. 53 RAM variants, all 106 rows reached. 18836 RAM
+  instructions, 68972048 PRG fallback and 643070 hardware visits.
+  No editable gameplay or reset proof. RAM matched all 6000 frames,
+  pictures 5997. First PCM difference sample 4277 frame 6. First
+  $2004 write late by one at 169316. On frame 179 $DFAA at PRG
+  $1DFAA wrote $1F to $2001 at 6308299 in both. Generated grayscale
+  late by two pixels at x81 line 12, also x90 line 12 frame 420.
+  Frame 2338 x178 line 35 after $2001 disable at 82877721.
+
+  38 earlier games regenerated, built and replayed for 6000 frames.
+  8169 source files, changes confined to four runtime files, no
+  changes to maps or recordings. See match30/replay.json. 141 records,
+  39 reproducible across revisions, 35 limited gameplay checks,
+  four blocked. Fully verified 0. See ram30/packed.log, packed-rest.log
+  and ram25/restore.sh for compressed recordings.
