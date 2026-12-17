@@ -34,8 +34,8 @@ Scope and starting evidence
 
 Next work, in order
   1. See scan-5a72706 and routes44. For slots-1 use play44.
-     Check soft reset against routes44/reset/report.json. Start
-     with a synthetic fixture and the observed reset bus cycles.
+     Implement soft reset. See routes44/synthetic/report.json and
+     routes44/reset/report.json. Start with the stack wrap test.
      Verify RAM, timing, palette, audio, controller and mapper
      state. Check pulse timing separately. See motion42/pulse/report.json.
      Check patch-36 line 154 on frame 25 at $2001 cycle
@@ -2345,3 +2345,27 @@ Both scanner destinations on 14c7a6a, 2026-12-17
   See packed.json and packed-reset.json for compressed outputs
   checked by digest. scratch.py restore rehydrates temporary
   replay copies. extend.py attached the evidence to the queue.
+
+Soft reset fixture, 2026-12-17
+  See routes44/synthetic/Fixture.cs, run.sh, check.py and
+  report.json. Built a small NROM in memory for NesHawk 2.11
+  Dendy. Compared Power and Reset at 2, 3 and 4 during JMP
+  $804E. At the end of those input frames PC was $8050, $804E
+  and $804F respectively. Each soft reset read that PC twice,
+  $0101, $0100, $01FF and the vector. The program saved A, X,
+  Y, PHP result and S before changing them. Got A1 45 76 BD FE
+  on reset and 00 00 00 34 FD on power. Before reset the loop
+  had carry, decimal and negative set and interrupts enabled.
+  Prior RAM counter advanced to 2 and $6000 retained A5 on
+  reset. On power the counter was 1 and $6000 was zero. The
+  first $4015 and $2002 reads both gave zero in these cases.
+  All six post-button frames took 27392 cycles. See
+  pack-synthetic.py for the archived outputs.
+
+  Use a named failing NUnit test for the seven reads and wrap.
+  Verify the interrupt mask, pending NMI and IRQ, and PC phase
+  on a frame cut. An instruction that straddles a reset boundary
+  can also write RAM after the last cycle of a frame. Check for
+  that explicitly. Include a replay checkpoint taken on the
+  reset input frame. Keep ordinary power-on and input scripts
+  unchanged.
