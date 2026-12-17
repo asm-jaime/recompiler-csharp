@@ -33,13 +33,16 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Use scan-fcace5b. Continue one cartridge at a time.
-     For five51 card 1, automate the reset53/trial proof. Check
-     the bounded increment at $9CC0 through the exit at $9CCD.
-     See first52/behavior and reset53/counter. Verify callers,
-     branches, mapping, writes, flags, interrupts and frame cuts
-     before generating a rule. Check the separate award at $F379.
-     Recheck the $4017 shift on a DMC halt against another source.
+  1. Use scan-3cd7cdc. Continue one cartridge at a time.
+     For five51 card 1
+     see counter54/award. Recover the decimal award at $F379
+     separately from the now live counter at $9CC0. Check digit
+     carries, the life cap, mode 2, the sound call at $F398 and
+     side effects for non-decimal input. Include $9CBD and any
+     other observed callers. Validate flags, interrupts, banking,
+     hooks, partial entry and frame cuts before binding.
+     Check the second controller on a DMC halt against a third
+     cycle-accurate source. See counter54/ports. Preserve tests.
      Check card 2 frame 272 at (173,108) and the active route
      separately. For card 3 build a synthetic
      background restart test, including pixels already in flight.
@@ -2908,3 +2911,86 @@ Two-slot actions, 2026-12-17
   carry and store controls, a crossing branch, live register resume,
   hooks, single step, mapping change, interrupt and frame cuts.
   Compare plain and named builds to reset53 before crediting live use.
+
+2026-12-17  First automatic counter in the separate game
+  See counter54/plain.sh, proof.py, all.sh and check.py.
+  The unnamed trace located the load at $9CC0 PRG $29CC0,
+  immediately following the call at $9CBD. The trace observed
+  the store but never took the skip branch. Its destination
+  is the same mapped exit at $9CCD. See plain.json, names.json
+  and verified.json. Named the rule PickupCount. Two fresh named
+  builds match each other, including 319 C# files, 187 routines
+  and 11479 mapped instructions. One region inside one routine
+  recovered. 3 rule visits and 15 adapter visits replace 18 timed
+  visits in extended. Still 71704125 fallback and 1664893 hardware.
+
+  Both builds reproduce all five recordings from reset53 for
+  6000 extended frames, four held-out runs of 2190 and the 2990
+  keyboard and reset run. RAM and pictures retain their independent
+  matches. Calls by route in that order, extended 3, walk 1,
+  delay 1, stand 0, jump 0, keyboard 1. No counter fallback
+  in coverage. Cross-build resume from 2394 also matches.
+  Cards 2 through 5 retain both short runs and prior coverage.
+
+  See bounds.sh and bounds.log. At the start of frame 2063
+  seeded the count and compared hooked and unhooked runs through
+  2064. Every access, registers, RAM and last picture match.
+  0 and 98 increment in 16 cycles. 99, 100 and 255 skip the
+  write in 9, 9 and 13 cycles with live sample timing.
+  See edit.sh and edit.json. In a copy changed just the returned
+  count to add two capped at the limit. The three counts become
+  2, 4 and 6. Score and lives stay unchanged. All files match
+  the prior manual experiment on this route. Rollback restores
+  source, coverage and all five outputs. See package.sh and
+  csharp.zip. Verified extraction, isolated tests, a 520-frame
+  window in Xvfb with dummy audio and both long recordings.
+  See packed.json and pack.py for 26 recording sets. Verified
+  compressed contents and released 5400817111 temporary bytes.
+
+2026-12-17  Controlled award and controller probes
+  See counter54/award. Nine cases from one independent state just
+  before frame 2063. Seeded the mode, lives and six score digits
+  at $F379 in NesHawk and in a separate generated run with hooks.
+  See setup.py, live.sh and verified.json. All writes match in
+  order, cycle, address and data through $9CCD. Six complete
+  bus sequences match. In three extra life cases the reference
+  reads $F39A and $FE1A during JSR where we read stack addresses
+  $01F3 and $01EE. At cycle 73134494 it reports the $C049 sample
+  read. We read $90E2 again and fetch the sample one cycle later.
+  Separate callback timing from hardware before changing timing.
+
+  With A=5, X=4 and decimal digits at $03CD through $03D2,
+  add 50 modulo one million. Mode $03F4=2 skips this award
+  but the pickup still increments. On carry to X=1 an odd
+  prior digit and lives below 9 add one life and request $1A
+  via $FE00. 19950 to 20000 earns one, 29950 to 30000 does
+  not. 999950 wraps to zero and earns one. Score.cs predicts
+  all nine reference outcomes. See score.sh and score.log.
+  1050000 comparisons against timed instructions agree, including
+  all million decimal totals with mode 0 and three lives. For
+  every threshold repeat with 0 through 9 lives in modes 1 and 2.
+  The sweep sets $0367 to 1 to stop after the sound request.
+  This is a prediction only. Invalid digits, arbitrary registers,
+  interrupt cases and sound effects still need independent proof.
+
+  See counter54/ports/matrix.sh, audit.py and verified.json.
+  Ten pad patterns per port with and without a sample fetch.
+  All 20 controls and all ten $4016 cases match. On $4017 the
+  pinned core skips one bit during the halt, changing RAM in nine
+  cases. The old independent test covers only $4016. The NUnit test
+  requires both ports to preserve the first bit. FCEUX 11a99d9
+  src/sound.cpp DMCDMA performs four reads from the sample address
+  and cannot resolve this controller timing question.
+
+2026-12-17  Counter regression checks
+  See counter54/scan.sh, recheck.sh, refresh.py and scan-3cd7cdc.
+  Verified 2634 files and unchanged short scan results. Still 2343
+  NES inputs, 291 other files and 507 known slots. All 87 diagnostics
+  agree with the scan. The 48 outside PRG match prior diagnostics.
+  Regenerated 41 previous long cases in match54 and 24 short pairs
+  in check54. Replay files, coverage and maps match match52 and
+  check52 respectively. For comparison with original proof revisions
+  only 26 of the 41 match all five files. No new counter binding in
+  those prior cases. Track the first separate cartridge on its own
+  slot row. queue.jsonl matches the refreshed inventory. No input
+  passes every required stage.
