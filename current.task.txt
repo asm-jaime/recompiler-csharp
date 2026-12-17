@@ -33,7 +33,8 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Continue one cartridge at a time. For five51 card 1, check
+  1. Use scan-fcace5b. Continue one cartridge at a time.
+     For five51 card 1, automate the reset53/trial proof. Check
      the bounded increment at $9CC0 through the exit at $9CCD.
      See first52/behavior and reset53/counter. Verify callers,
      branches, mapping, writes, flags, interrupts and frame cuts
@@ -2864,3 +2865,35 @@ Two-slot actions, 2026-12-17
   Restore scratch recordings using first52 and reset53 packed.json
   and scratch-copy-map.json. Locations relative to artifacts/nes-proof.
   See reset53/trim.py for checks before releasing temporary copies.
+
+2026-12-17  Manual pickup adapter and collection checks
+  See reset53/trial. The unmodified coverage fails
+  pickup_should_use_rule_on_each_collection in red.log.
+  In a separate generated copy, trial.py wires Pickup.Accept
+  at $9CC5 via CompareForBranch and BranchOnComparison and
+  Pickup.Increment at $9CC8 via ApplyRegisterUpdate. See
+  stock.tsv and double.tsv. Each method called three times.
+  The stock rule reproduces all five files through 6000 frames.
+  Changing only the increment to two gives counts 2, 4, 6 at
+  the same frames. Score digits and life changes stay identical.
+  See effect.json. First different picture at 2065. This edit
+  can exceed the original limit when starting at 98.
+  The isolated project checks all 65536 count and limit pairs
+  without a console. Fresh extraction of reset53/pickup-demo.zip
+  passed that check and reproduced the stock run and coverage.
+  This manual example leaves the generated maps unchanged.
+  Automate recognition and emission only with proof of data flow
+  and correct behavior for partial entries and changed state.
+  Keep the five generated projects as the unmodified baseline.
+
+  See scan-89b0cda for 41 prior long replays and 24 short pairs.
+  See reset53/scan.sh, refresh.py and audit53.py for scan-fcace5b.
+  On the reset revision reran the collection and 87 diagnostics.
+  All 2634 paths, digests and short results unchanged. 2343 NES
+  images, 291 other files. 837 load failures, 1506 compiled,
+  1480 finished boot, 1453 finished both short runs, 987 with
+  an input response. Keep 507 known slots separate. 48 matching
+  diagnostics outside PRG across 37 groups. The private queue
+  matches scan-fcace5b/queue.jsonl. Retain prior long replay
+  revisions. Fresh targeted checks cover the five children and
+  slots-1. No image has passed all stages.
