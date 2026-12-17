@@ -33,8 +33,13 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-b19b944, ram30 and clean30. Start with the 58 transfers
-     in diagnostic.jsonl and groups.txt. See ram30/moved for the four
+  1. See scan-0103d2c, ram31 and clean31. Reproduce the two-dot
+     background enable and disable delay in ram31/mask first. Check
+     patch-23 frame 2338. Keep grayscale, sprite timing, mapper A12,
+     OAM and scroll updates separate. Verify changed pixels against
+     independent recordings. See ram31/review.py and short.py.
+     Then check the 58 transfers in diagnostic.jsonl and groups.txt.
+     See ram30/moved for the four
      that reached later code. Verify direct calls to a written RTS at
      $06A1 alternating with JMP. Keep guard on the return byte. Check
      $015C unwritten operands without assuming initial zeroes were CPU
@@ -1335,3 +1340,53 @@ RAM pointers, calls and cartridge readers, 2026-12-17
   39 reproducible across revisions, 35 limited gameplay checks,
   four blocked. Fully verified 0. See ram30/packed.log, packed-rest.log
   and ram25/restore.sh for compressed recordings.
+
+  0103d2c. Tested $2001 grayscale in ram30/gray with background
+  enabled and disabled. Independent writes at 29807, 29813, 29819
+  and 29825. First row changed at x81, 99, 117 and 135. Named test
+  first failed at x81 and x82. Apply only bit 0 beginning on the
+  second PPU dot of the CPU write, including mirrors. 567 tests passed.
+  Both generated synthetic games matched independent RAM, pictures
+  and bus events. See ram31/fixture.sh, gray and blank.
+
+  scan-0103d2c and refresh31.py. All 2634 paths and digests checked.
+  Same short results as scan-b19b944. 2343 images, 291 other paths,
+  843 rejected, 1500 compiled, 1467 boot, 1437 both short replays,
+  978 visible responses including menus. 175 warnings, 58 outside PRG,
+  five other stops. Still 502 pending slots. 142 records, 39 reproducible
+  across revisions, 35 limited gameplay checks, four blocked. Fully
+  verified 0. See ram31/packed.log and ram25/restore.sh.
+
+  Reran 14 standalone pairs for 480 frames each. 23 exact RAM runs,
+  15 exact pictures, 12 both. Same PCM and bus results. All 39 long
+  cases generated, built and replayed for 6000 frames each. 8477 C#
+  sources. Only DendyConsole.cs and PictureUnit.cs changed from b19b944.
+  All maps, coverage, RAM, audio, frame logs and bus events unchanged.
+  Only patch-23 pictures changed. All four pixels corrected in both
+  short and long runs. See match31/pixels.json and check31/replay.json.
+
+  Patch-23 clean31 and match31. Both fresh builds matched all 308
+  sources, maps, coverage and outputs. Inspected early, middle and
+  late frames. Repeated both withheld movement pairs with same results.
+  Launch from checkout
+    bash artifacts/nes-proof/patch-23/play31/command.play.sh --no-terminal
+  ram31/live.sh. Xvfb, dummy audio, Enter at 141, Left from 400 to
+  430, Space pause and resume. Paused RGB matched frames 436 and 437.
+  Replayed with and without Left. RAM first changed at 400, pixels at
+  402. At 423 sprite X 136 vs 160, Y 96 and unchanged gauge. Both
+  scripts matched independent RAM and pictures for all 480 frames.
+  See clean31/live/result.json and visible.txt. For future replays
+  use clean31 as prior evidence for this case and match31 for hashes.
+
+  Long run now matches all RAM and 5999 pictures. At frame 2338,
+  $AA64 PRG $1AA64 wrote $06 to $2001 at 82877721 in both cores.
+  Generated x178 and x179 on line 35 were $0F vs $18. See ram31/bus-23.
+  PCM, OAM DMA, progression, reset and readable recovery still open.
+  ram31/mask/make.py and rows.log. Synthetic $2001 bit 3 off at 29807
+  and on at 29837. Background $2A, backdrop $0F. First row independent
+  x85 through 174 blank vs generated x83 through 172. Rows 1 and 2
+  also two dots early. RAM and bus events identical. See ram31/masks.py,
+  both, bg, sprite, spritesonly and graytoggle. Sprite-only writes at
+  29921 and 29927 produced an independent gap x88 through 103 vs x84
+  through 101. Check tile fetch and sprite evaluation before changing
+  sprite visibility. Keep the two-dot background check independent.
