@@ -20,6 +20,7 @@ public sealed class NromCartridge
     public bool VerticalMirroring { get; }
     public bool FourScreen { get; }
     public bool BatteryBacked { get; }
+    public bool HasSuborKeyboard { get; }
     public ReadOnlyMemory<byte> Trainer { get; }
 
     private NromCartridge(byte[] program, byte[] characters, ReadOnlySpan<byte> image)
@@ -31,6 +32,7 @@ public sealed class NromCartridge
         {
             MapperNumber |= (image[8] & 15) << 8;
             Submapper = image[8] >> 4;
+            HasSuborKeyboard = (image[15] & 63) is 0x26 or 0x27 or 0x28;
         }
         ProgramRamSize = (extended, MapperNumber, image[8]) switch
         {
@@ -76,6 +78,7 @@ public sealed class NromCartridge
         VerticalMirroring = (layout.Flags & 1) != 0;
         FourScreen = (layout.Flags & 8) != 0;
         BatteryBacked = (layout.Flags & 2) != 0;
+        HasSuborKeyboard = layout.HeaderSize == 16 && (image[7] & 12) == 8 && (image[15] & 63) is 0x26 or 0x27 or 0x28;
         ImageSha256 = Convert.ToHexString(SHA256.HashData(image));
         initialMapper = CartridgeMapper.Create(this);
     }

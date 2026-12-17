@@ -52,7 +52,7 @@ internal sealed partial class OuterBankSplit
         var load = code.IndexOf(store);
         if (load < 3 || code[..load] is not [.., 0xA5, _, 0xA8] || code.Length < 66)
         {
-            return [];
+            return RamColumns(code);
         }
         for (var offset = 66; offset + 22 <= code.Length; offset++)
         {
@@ -78,6 +78,99 @@ internal sealed partial class OuterBankSplit
             }
         }
         return [];
+    }
+
+    private List<Launch> RamColumns(ReadOnlySpan<byte> code)
+    {
+        for (var index = 18; index + 18 <= code.Length; index++)
+        {
+            var load = code[index..];
+            if (load is not [0x20, _, < 8, 0xA5, var cursor, 0xA8, 0xB9, _, < 8, 0x8D, 6, 3,
+                0xB9, _, < 8, 0x8D, 11, 3, ..])
+            {
+                continue;
+            }
+            var modeOffset = Word(load[1..]) - 0x300;
+            var prg = Word(load[7..]) - 0x300;
+            if (modeOffset < 18 || modeOffset >= code.Length || prg < 32 || prg + 32 > code.Length ||
+                Word(load[13..]) != 0x300 + prg + 16)
+            {
+                continue;
+            }
+            var mode = code[modeOffset..];
+            if (mode is not [0xA9, 0, 0x8D, 0, 0x20, 0x8D, 1, 0x20, 0xA5, _, 0xA8,
+                0xB9, _, < 8, 0x8D, 0, 0xA0, 0xB9, _, < 8, 0x8D, 1, 3, 0x60, ..] ||
+                mode[9] != cursor || Word(mode[12..]) != 0x300 + prg - 32 ||
+                Word(mode[18..]) != 0x300 + prg - 16)
+            {
+                continue;
+            }
+            for (var offset = 18; offset < 96 && offset + 3 <= load.Length; offset++)
+            {
+                if (load[offset] != 0x20)
+                {
+                    continue;
+                }
+                var parameters = Word(load[(offset + 1)..]) - 0x300;
+                if (parameters < 18 || parameters >= code.Length ||
+                    code[parameters..] is not [0xA5, _, 0xC9, _, 0xD0, ..] || code[parameters + 1] != cursor)
+                {
+                    continue;
+                }
+                return RamColumnGames(code, prg, parameters + 2);
+            }
+        }
+        return [];
+    }
+
+    private List<Launch> RamColumnGames(ReadOnlySpan<byte> code, int prg, int parameters)
+    {
+        var games = new List<Launch>();
+        for (var index = 0; index < 16 && code[prg - 16 + index] != 255; index++)
+        {
+            int? entry = null;
+            var startup = new List<byte>();
+            var position = parameters;
+            for (var step = 0; step < 32 && position < code.Length; step++)
+            {
+                var command = code[position..];
+                if (command is [0xC9, _, 0xD0, < 128, ..])
+                {
+                    if (index != command[1])
+                    {
+                        position += command[3];
+                    }
+                    position += 4;
+                }
+                else if (command is [0xA9, 0x4C, 0x8D, 15, 3, 0xA9, _, 0x8D, 16, 3, 0xA9, >= 0x80, 0x8D, 17, 3, ..])
+                {
+                    entry = command[6] | (command[11] << 8);
+                    break;
+                }
+                else if (command is [0xA9, _, 0x8D, _, < 8, ..])
+                {
+                    startup.AddRange(command[..5].ToArray());
+                    position += 5;
+                }
+                else if (command is [0xA9, _, 0x85, _, ..])
+                {
+                    startup.AddRange(command[..4].ToArray());
+                    position += 4;
+                }
+                else if (command is [0x4C, _, < 8, ..] && Word(command[1..]) > position + 0x300)
+                {
+                    position = Word(command[1..]) - 0x300;
+                }
+                else
+                {
+                    break;
+                }
+            }
+            var slot = prg + index;
+            games.Add(new Launch([code[slot - 16], code[slot], code[slot + 16]], code[slot - 32] == 0,
+                entry, Startup: startup.ToArray()));
+        }
+        return games;
     }
 
     private List<Launch> RegisterRows(ReadOnlySpan<byte> bank, ReadOnlySpan<byte> code)

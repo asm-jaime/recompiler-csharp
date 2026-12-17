@@ -88,7 +88,12 @@ internal class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
     public override int CharacterOffset(int address)
     {
         var bank = CharacterBank(address);
-        return (bank * 1024 + (address & 1023)) & CharacterMask;
+        var offset = bank * 1024 + (address & 1023);
+        if ((CharacterMask & (CharacterMask + 1)) != 0)
+        {
+            return offset % (CharacterMask + 1);
+        }
+        return offset & CharacterMask;
     }
 
     protected int CharacterPage(int address) => (address >> 10) ^ ((select >> 5) & 4);

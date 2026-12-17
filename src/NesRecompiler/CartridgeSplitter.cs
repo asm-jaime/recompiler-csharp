@@ -41,7 +41,7 @@ public sealed class CartridgeSplitter
         {
             return [];
         }
-        if (layout.Mapper is 15 or 37 or 44 or 45 or 47 or 52 or 141 or 176 or 215 or 221 or 226 or 233 &&
+        if (layout.Mapper is 0 or 15 or 37 or 44 or 45 or 47 or 52 or 141 or 176 or 178 or 215 or 221 or 226 or 233 or 241 or 265 &&
             (layout.Flags & 14) != 0)
         {
             return [];
@@ -57,6 +57,9 @@ public sealed class CartridgeSplitter
         var vertical = (layout.Flags & 1) != 0;
         return layout.Mapper switch
         {
+            0 or 265 when characters.IsEmpty && layout.Submapper == 0 =>
+                new LockedProgramSplit(NromCartridge.FromImage(image, layout with { Mapper = 265 })).Extract(),
+            0 or 265 => [],
             15 when characters.IsEmpty => new GraphicsTableSplit(NromCartridge.FromImage(image, layout)).Extract(),
             15 => [],
             37 or 44 or 47 => new GroupedMmc3Split(NromCartridge.FromImage(image, layout)).Extract(),
@@ -83,19 +86,25 @@ public sealed class CartridgeSplitter
             141 when !characters.IsEmpty => new SachenSplit(NromCartridge.FromImage(image, layout)).Extract(),
             141 => [],
             175 when layout.Submapper == 0 => new SelectorSplit(NromCartridge.FromImage(image, layout)).Kaiser(),
+            178 or 241 when characters.IsEmpty => new ProgramTableSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            178 or 241 => [],
             232 when characters.IsEmpty && layout.Submapper is 0 or 1 =>
                 new Bf9096Split().Extract(program, vertical, layout.Submapper),
             234 when layout.Submapper == 0 => new MaxiSplit().Extract(program, characters),
             235 when characters.IsEmpty => new ChipDirectorySplit(NromCartridge.FromImage(image, layout)).Extract(),
+            260 when !characters.IsEmpty => new HpSelectionSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            286 when !characters.IsEmpty => new Bs5SelectionSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            260 or 286 => [],
             _ => throw new InvalidDataException($"Unsupported collection on mapper {layout.Mapper}.{layout.Submapper}.")
         };
     }
 
     private bool Collection(int mapper, int size) => mapper switch
     {
+        0 or 265 => size is 524288 or 1048576,
         15 or 41 or 141 or 175 or 221 or 225 or 226 or 228 or 233 or 255 => size > 32768,
         37 or 44 or 47 => size >= 262144,
-        45 or 52 or 176 => size >= 65536,
+        45 or 52 or 176 or 178 or 241 => size >= 65536,
         57 or 58 or 59 or 200 or 203 or 204 or 212 or 236 or 288 or 338 => size > 16384,
         60 => size is 65536 or 524288,
         71 => size > 262144,
@@ -103,6 +112,8 @@ public sealed class CartridgeSplitter
         215 => size >= 524288,
         234 => size > 65536,
         235 => size is 2097152 or 4194304,
+        260 => size >= 262144,
+        286 => size == 131072,
         _ => false
     };
 

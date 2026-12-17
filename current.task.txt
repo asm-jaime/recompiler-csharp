@@ -597,6 +597,36 @@ Step 7, automatic splitting and standalone builds
     selection routines on 178 and 241 and the remaining MMC3 boards.
     Continue standalone measurement from the remaining inventory.
 
+  Study programs, outer bank groups and locked cartridges
+    inventory-ew14 accepted 2332 of 2343 sources. 236 split into 8449
+    loadable images, 3710 distinct. No previous split was lost. Ten
+    failed to load and one still failed while splitting. The oversized
+    mapper 0 source with a complete T-262 dispatcher yielded four
+    games. Its header alone was insufficient evidence to split it.
+    The 27 new collections include board numbers 45, 176, 178, 241,
+    260, 265 and 286. They yielded 234 games. The splitter follows RAM
+    and CHR launch tables, saved settings, bank calls, paired graphics
+    and jumps to shared routines. T-262 now models the CPU A14 line
+    and retains its conflict-free data latch. MMC3 wraps non-power-
+    of-two CHR lengths. The NES 2.0 input field connects a Subor
+    keyboard on power-up. Study images with a keyboard scanner set
+    that field. All 14 initially blank study games showed pictures
+    after recovering startup state, helper code and keyboard input.
+    The three first BS5 selections needed 135 frames for a picture.
+    ew-standalone built and ran all 234 images, 213 distinct. All
+    showed pictures, 231 by frame 120. remaining-standalone finished
+    60 collections with 333 builds, 332 runs and 318 pictures.
+    Through ew-standalone, 497 inputs including 196 collections
+    group             load generate build run picture120 by480 by900
+    301 singles        301      301   301 297        284   293   293
+    1790 children     1790     1790  1790 1786      1755  1769  1770
+    all               2091     2091  2091 2083      2039  2062  2063
+    distinct          1900     1900  1900 1893      1852  1873  1874
+
+    Root suite passed 1144, none skipped. Next check serial bank
+    selectors, RAM launchers and index tables. Continue measuring the
+    remaining collections and singles.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

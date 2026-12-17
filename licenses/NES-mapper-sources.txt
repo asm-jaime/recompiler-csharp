@@ -9,6 +9,8 @@ layouts were checked against the NESdev wiki.
 Mesen2 by Sour and contributors
   https://github.com/SourMesen/Mesen2  (Core/NES/Mappers)
   License: GNU General Public License v3.0
+  Core/NES/NesTypes.h supplies the NES 2.0 input identifiers for
+  Subor keyboards. Mouse functions on composite devices are not emulated.
   Mmc5.cs and its CPU and picture bus integration adapt
   Core/NES/Mappers/Nintendo/MMC5.h at b9fa69ddc6d0a331fb103fdb5eef6904305703c2.
   Other ports at the same revision use the following mapper files.
@@ -78,6 +80,7 @@ NESdev Wiki
     242 for multicart banking, write protection and the extra chip
   https://www.nesdev.org/wiki/NES_2.0_Mapper_281
   J.Y. Company 256 KiB groups. Other NES_2.0_Mapper_ pages used here
+    265 for the T-262 address latch and NROM-256 pairing
     268 for the alternate register window
     288 for the mirroring line
     291 and 432 for outer registers

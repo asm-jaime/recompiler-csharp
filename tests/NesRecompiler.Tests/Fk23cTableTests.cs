@@ -6,6 +6,47 @@ namespace NesRecompiler.Tests;
 public sealed class Fk23cTableTests : BoardFixture
 {
     [Test]
+    public void fk23c_should_resolve_registers_and_parameters_from_separate_ram_pages()
+    {
+        // Arrange
+        var image = Image(176, 32, 64);
+        for (var index = 1; index <= 4; index++)
+        {
+            Word(image, index * 131072 - 4, 0xE500 + index);
+        }
+        var offset = 16 + 0x3600;
+        byte[] loader = [0xA9, 0, 0x8D, 0xF0, 0x50, 0xA9, 0, 0x8D, 0xF1, 0x50,
+            0xA9, 0, 0x8D, 0xF2, 0x50, 0x6C, 0xFC, 0xFF];
+        byte[] copy = [0x20, 0, 7, 0xA5, 0x33, 0xA8, 0xB9, 0xC0, 7, 0x8D, 6, 3,
+            0xB9, 0xD0, 7, 0x8D, 11, 3, 0x20, 32, 7, 0x4C, 0, 3];
+        byte[] mode = [0xA9, 0, 0x8D, 0, 0x20, 0x8D, 1, 0x20, 0xA5, 0x33, 0xA8,
+            0xB9, 0xA0, 7, 0x8D, 0, 0xA0, 0xB9, 0xB0, 7, 0x8D, 1, 3, 0x60];
+        byte[] setup = [0xA5, 0x33, 0xC9, 1, 0xD0, 8, 0xA9, 2, 0x8D, 0xFE, 5, 0x4C, 0x37, 7,
+            0xC9, 2, 0xD0, 20, 0xA9, 0, 0x8D, 0xFE, 5, 0xA9, 0x4C, 0x8D, 15, 3,
+            0xA9, 0, 0x8D, 16, 3, 0xA9, 0xC0, 0x8D, 17, 3, 0x60];
+        loader.CopyTo(image, offset);
+        copy.CopyTo(image, offset + 550);
+        mode.CopyTo(image, offset + 1024);
+        setup.CopyTo(image, offset + 1056);
+        image.AsSpan(offset + 1184, 64).Fill(255);
+        new byte[] { 1, 0, 0 }.CopyTo(image, offset + 1184);
+        new byte[] { 18, 18, 18 }.CopyTo(image, offset + 1200);
+        new byte[] { 8, 0, 0 }.CopyTo(image, offset + 1216);
+        new byte[] { 16, 0, 0 }.CopyTo(image, offset + 1232);
+
+        // Act
+        var games = Games(image);
+
+        // Assert
+        Assert.That(games.Length, Is.EqualTo(3));
+        Assert.That(games[0].VerticalMirroring, Is.False);
+        Assert.That(games[0].ResetVector, Is.EqualTo(0xE502));
+        Assert.That(games[1].Trainer.Span[1], Is.EqualTo(2));
+        Assert.That(games[2].Trainer.Span[1], Is.Zero);
+        Assert.That(games[2].Trainer.Span.Slice(5, 3).ToArray(), Is.EqualTo(new byte[] { 0x4C, 0, 0xC0 }));
+    }
+
+    [Test]
     public void fk23c_should_find_parallel_columns_and_an_entry_patched_after_the_bank_copy()
     {
         // Arrange

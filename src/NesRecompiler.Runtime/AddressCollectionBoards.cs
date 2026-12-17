@@ -75,6 +75,7 @@ internal sealed class T262 : BankedMapper
     private bool locked;
     private int outer;
     private bool repeat;
+    private bool paired;
 
     public T262(NromCartridge cartridge) : base(cartridge) => SetProgram16(1, 7);
 
@@ -84,12 +85,19 @@ internal sealed class T262 : BankedMapper
         {
             outer = ((address & 0x60) >> 2) | ((address & 0x100) >> 3);
             repeat = (address & 0x80) != 0;
+            paired = (address & 1) != 0;
             locked = (address & 0x2000) != 0;
             Mirroring = (address & 2) switch { 0 => Mirroring.Vertical, _ => Mirroring.Horizontal };
         }
         var bank = outer | (value & 7);
+        var upper = repeat switch { true => bank, false => outer | 7 };
+        if (paired)
+        {
+            bank &= ~1;
+            upper |= 1;
+        }
         SetProgram16(0, bank);
-        SetProgram16(1, repeat switch { true => bank, false => outer | 7 });
+        SetProgram16(1, upper);
     }
 }
 

@@ -42,6 +42,10 @@ public sealed partial class DendyConsole : IConsoleBus
         memory = new NromBus(cartridge);
         ProgramRam = new byte[cartridge.ProgramRamSize];
         picture = new PictureUnit(cartridge, memory.Mapper);
+        if (cartridge.HasSuborKeyboard)
+        {
+            Keys = SuborKeys.Parse("-");
+        }
         if (!cartridge.Trainer.IsEmpty)
         {
             cartridge.Trainer.Span.CopyTo(ProgramRam.AsSpan(0x1000));

@@ -18,6 +18,14 @@ internal sealed partial class OuterBankSplit(NromCartridge cartridge)
             176 => FkLaunches(program),
             _ => throw new InvalidDataException("Unsupported outer bank layout.")
         };
+        if (launches.Count < 2 && cartridge.MapperNumber is 45 or 176)
+        {
+            launches = PatternLaunches(program);
+        }
+        if (launches.Count < 2 && cartridge.MapperNumber == 45)
+        {
+            launches = SizeColumns(program);
+        }
         var games = new List<byte[]>();
         foreach (var launch in launches)
         {
