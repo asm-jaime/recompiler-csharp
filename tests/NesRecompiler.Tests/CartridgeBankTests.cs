@@ -255,6 +255,105 @@ public sealed class CartridgeBankTests
     }
 
     [Test]
+    public void color_dreams_should_fetch_the_next_instruction_and_tiles_from_the_selected_banks()
+    {
+        // Arrange
+        var image = Image(11, 4, 8);
+        Convert.FromHexString("A9718D00C0").CopyTo(image, 16);
+        image[16 + 0x4000] = 0xFF;
+        image[16 + 0x7FFC] = 0;
+        image[16 + 0x7FFD] = 0x80;
+        Convert.FromHexString("A92A85024C0980").CopyTo(image, 16 + 0x8005);
+        var cartridge = NromCartridge.FromINes(image);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+        var console = DendyConsole.PowerOn(cartridge);
+
+        // Act
+        console.RunFrame(program);
+
+        // Assert
+        Assert.That(cartridge.HasBankedProgram, Is.True);
+        Assert.That(cartridge.ResetVector, Is.EqualTo(0x8000));
+        Assert.That(console.Peek(2), Is.EqualTo(42));
+        Assert.That(console.ProgramOffset(0x8000), Is.EqualTo(0x8000));
+        Assert.That(console.ProgramOffset(0xFFFF), Is.EqualTo(0xFFFF));
+        Assert.That(Video(console, 0x1000), Is.EqualTo(15));
+    }
+
+    [Test]
+    public void color_dreams_should_apply_conflicts_from_the_live_bank_and_keep_fixed_mirroring()
+    {
+        // Arrange
+        var image = Image(11, 8, 16);
+        image[6] |= 1;
+        image[16] = 0xFF;
+        image[16 + 0x18000] = 0xA1;
+        var console = Start(image);
+        SetAddress(console, 0x2000);
+        console.Write(0x2007, 42);
+
+        // Act
+        console.Write(0x8000, 0xFF);
+        var firstOffset = console.ProgramOffset(0x8000);
+        var firstTile = Video(console, 0);
+        console.Write(0x8000, 0x73);
+
+        // Assert
+        Assert.That(firstOffset, Is.EqualTo(0x18000));
+        Assert.That(firstTile, Is.EqualTo(30));
+        Assert.That(console.ProgramOffset(0x8000), Is.EqualTo(0x8000));
+        Assert.That(Video(console, 0), Is.EqualTo(4));
+        Assert.That(Video(console, 0x2800), Is.EqualTo(42));
+        Assert.That(Video(console, 0x2400), Is.Zero);
+    }
+
+    [Test]
+    public void color_dreams_should_keep_character_ram_and_leave_the_program_ram_window_open()
+    {
+        // Arrange
+        var image = Image(11, 8);
+        image[16 + 0x7FFF] = 0xFF;
+        var console = Start(image);
+        var warnings = new List<BusAccess>();
+        console.UnmappedWrite = warnings.Add;
+        SetAddress(console, 0x1234);
+        console.Write(0x2007, 37);
+
+        // Act
+        console.Write(0xFFFF, 0xF2);
+        console.Write(0x6000, 0x53);
+        console.Write(0x5FFF, 0x31);
+        var bus = console.Read(0x6000);
+
+        // Assert
+        Assert.That(warnings.Single().Address, Is.EqualTo(0x5FFF));
+        Assert.That(bus, Is.EqualTo(0x31));
+        Assert.That(console.ProgramOffset(0x8000), Is.EqualTo(0x10000));
+        Assert.That(Video(console, 0x1234), Is.EqualTo(37));
+    }
+
+    [Test]
+    public void color_dreams_should_reject_unsupported_bank_sizes_and_board_flags()
+    {
+        // Arrange
+        var fourScreen = Image(11, 4, 8);
+        fourScreen[6] |= 8;
+        var battery = Image(11, 4, 8);
+        battery[6] |= 2;
+        var boards = new[] { Image(11, 1, 2), Image(11, 6, 2), Image(11, 16, 2),
+            Image(11, 4, 3), Image(11, 4, 32), fourScreen, battery };
+
+        // Act
+        foreach (var image in boards)
+        {
+            void Load() => NromCartridge.FromINes(image);
+
+            // Assert
+            Assert.Throws<NotSupportedException>(Load);
+        }
+    }
+
+    [Test]
     public void axrom_should_switch_whole_program_and_select_one_nametable()
     {
         // Arrange

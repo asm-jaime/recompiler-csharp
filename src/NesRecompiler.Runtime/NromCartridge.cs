@@ -10,7 +10,7 @@ public sealed class NromCartridge
     public int MapperNumber { get; }
     public int Submapper { get; }
     public bool UsesMmc3 => MapperNumber == 4;
-    public bool HasBankedProgram => MapperNumber is 1 or 2 or 4 or 7 or 71;
+    public bool HasBankedProgram => MapperNumber is 1 or 2 or 4 or 7 or 11 or 71;
     public int ProgramRamSize { get; }
     private readonly CartridgeMapper? initialMapper;
     public string ImageSha256 { get; }
@@ -35,6 +35,7 @@ public sealed class NromCartridge
             (true, _, _) when image[10] == 0 => 0,
             (true, _, _) => 64 << ((image[10] & 15) | (image[10] >> 4)),
             (false, 1, 2 or 4) => image[8] * 8192,
+            (false, 11, _) => 0,
             _ => 8192
         };
         ImageSha256 = Convert.ToHexString(SHA256.HashData(image));
@@ -101,6 +102,8 @@ public sealed class NromCartridge
             2 => programBanks is 2 or 4 or 8 or 16 or 32 or 64 or 128 && characterBanks <= 1,
             3 => programBanks is 1 or 2 && characterBanks is 1 or 2 or 4 or 8 or 16 or 32,
             7 => programBanks is 2 or 4 or 8 or 16 or 32 && characterBanks <= 1,
+            11 => programBanks is 2 or 4 or 8 && characterBanks is 0 or 1 or 2 or 4 or 8 or 16 &&
+                (image[6] & 14) == 0,
             71 => programBanks == 16 && characterBanks == 0 && (image[6] & 14) == 0,
             _ => false
         };
