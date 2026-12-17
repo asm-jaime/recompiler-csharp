@@ -4,9 +4,10 @@ namespace NesRecompiler.Tests;
 
 public sealed class BackgroundPrefetchTests
 {
-    private DendyConsole BlankAt(int dot, int lead, byte low, byte mask)
+    private DendyConsole BlankAt(int dot, int lead, byte low, byte mask, NromImage? image = null)
     {
-        var console = DendyConsole.PowerOn(NromCartridge.FromINes(new NromImage().Bytes));
+        image ??= new NromImage();
+        var console = DendyConsole.PowerOn(NromCartridge.FromINes(image.Bytes));
         var line = 20;
         while ((341 * line + dot) % 3 != 0)
         {
@@ -46,6 +47,28 @@ public sealed class BackgroundPrefetchTests
         console.Write(0x2006, 0x3F);
         console.Write(0x2006, low);
         return console.Read(0x2007) & 63;
+    }
+
+    [Test]
+    public void blanking_at_line_end_should_preserve_the_vertical_step_then_reload_the_column()
+    {
+        // Arrange
+        var image = new NromImage();
+        var patterns = image.Bytes.AsSpan(image.ProgramStart + 16384);
+        patterns[0x0F12] = 17;
+        patterns[0x0F0F] = 23;
+        var observed = new List<byte>();
+
+        // Act
+        foreach (var dot in new[] { 256, 257, 258, 259 })
+        {
+            var console = BlankAt(dot, 6, 15, 8, image);
+            console.Read(0x2007);
+            observed.Add(console.Read(0x2007));
+        }
+
+        // Assert
+        Assert.That(observed, Is.EqualTo(new byte[] { 17, 23, 23, 23 }));
     }
 
     [Test]

@@ -30,6 +30,10 @@ internal sealed partial class PictureUnit
 
     private void RenderDot(bool addressLoaded)
     {
+        if (dot == 256 && (mask & 0x18) == 0 && pendingRow is int nextRow)
+        {
+            address = nextRow;
+        }
         if (dot == 257)
         {
             splitBackground = false;
@@ -70,14 +74,18 @@ internal sealed partial class PictureUnit
         {
             fetchedColumns++;
         }
+        if (dot == 255)
+        {
+            pendingRow ??= AdvanceRow(address);
+        }
         if (dot == 256)
         {
-            address = pendingRow ?? AdvanceRow(address);
+            address = pendingRow ?? address;
+            address = (address & 0x7BE0) | (temporary & 0x041F);
+            fetchedColumns = 0;
         }
         if (dot == 258)
         {
-            address = (address & 0x7BE0) | (temporary & 0x041F);
-            fetchedColumns = 0;
             spriteAddress = 0;
         }
         if (line == 311 && dot is >= 280 and <= 304)

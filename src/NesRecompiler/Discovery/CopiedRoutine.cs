@@ -34,6 +34,7 @@ public sealed class CopiedRoutine(ushort start, string region, ReadOnlyMemory<by
             => $"_Video_Jump_{jump.Replacement:X4}",
         _ when videoLoads is { Length: > 0 } => "_Video",
         _ when region is "RAM" or "WRAM" && bytes.Length is 1 or 4 or 6 => "_Written_" + Convert.ToHexString(bytes.Span),
+        _ when region == "RAM" && bytes.Span[0] == 0xB9 => "_Indexed_" + Convert.ToHexString(SHA256.HashData(bytes.Span)),
         _ when region == "WRAM" => $"_Reader_{bytes.Span[1]:X2}",
         { Count: > 0 } => "_Patch_" + Convert.ToHexString(SHA256.HashData(bytes.Span)),
         _ => ""
@@ -119,6 +120,10 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
             < 0x2000 when !known.Any(entry => entry.Region == "RAM") => InternalCopy(machine, pc),
             _ => null
         };
+        if (copy is null && pc < 0x2000 && (known is null || known.Any(entry => entry.Start == pc)))
+        {
+            copy = IndexedTransfer(machine, pc);
+        }
         copy ??= WrittenRoutine(machine, pc);
         if (copy is not null)
         {
@@ -137,6 +142,41 @@ public sealed partial class CopyDiscovery(NromCartridge cartridge)
 
     private bool WasWritten(RecompiledMachine machine, ushort start, ReadOnlySpan<byte> bytes) =>
         histories.TryGetValue(machine, out var history) && history.WasWritten(start, bytes);
+
+    private CopiedRoutine? IndexedTransfer(RecompiledMachine machine, ushort start)
+    {
+        var ram = machine.InternalRamFrom(start);
+        var end = 0;
+        var destination = 0;
+        while (ram[end..] is [0xB9, _, >= 0x80, 0x9D, var low, var high, ..])
+        {
+            var target = low | high << 8;
+            if (target > 0x1F00 || end > 0 && target != destination + 1)
+            {
+                return null;
+            }
+            destination = target;
+            end += 6;
+        }
+        if (end < 6 || ram[end..] is not [0x60, ..])
+        {
+            return null;
+        }
+        var first = destination - end / 6 + 1;
+        for (var index = 0; index <= end; index++)
+        {
+            if (((start + index - first) & 0x7FF) <= destination + byte.MaxValue - first)
+            {
+                return null;
+            }
+        }
+        var bytes = ram[..(end + 1)];
+        if (!WasWritten(machine, start, bytes))
+        {
+            return null;
+        }
+        return DecodeRoutine(start, "RAM", bytes, null);
+    }
 
     private CopiedRoutine? WrittenRoutine(RecompiledMachine machine, ushort start)
     {

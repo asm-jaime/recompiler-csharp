@@ -7,7 +7,7 @@ public sealed partial class CopyDiscovery
 {
     public IEnumerable<Instruction> RamOperations()
     {
-        foreach (var opcode in new byte[] { 0xA9, 0xA2, 0xA0, 0xA5, 0xAD, 0x8D, 0x8E, 0x8C, 0x60, 0xB1, 0x20, 0xBD, 0xEE })
+        foreach (var opcode in new byte[] { 0xA9, 0xA2, 0xA0, 0xA5, 0xAD, 0x8D, 0x8E, 0x8C, 0x60, 0xB1, 0x20, 0xBD, 0xEE, 0xB9, 0x9D })
         {
             yield return decoder.DecodeCopy(0, 0, new byte[] { opcode, 0, 0 })!;
         }
@@ -110,6 +110,11 @@ public sealed partial class CopyDiscovery
 
     private CopiedRoutine DecodeTransfer(ushort start, string region, ReadOnlySpan<byte> transfer, ushort[]? loads = null)
     {
+        return DecodeRoutine(start, region, transfer, loads ?? []);
+    }
+
+    private CopiedRoutine DecodeRoutine(ushort start, string region, ReadOnlySpan<byte> transfer, ushort[]? loads)
+    {
         var bytes = transfer.ToArray();
         var instructions = new Dictionary<ushort, Instruction>();
         for (var index = 0; index < bytes.Length;)
@@ -119,7 +124,7 @@ public sealed partial class CopyDiscovery
             instructions.Add(address, instruction);
             index = instruction.NextAddress - start;
         }
-        return new CopiedRoutine(start, region, bytes, instructions, videoLoads: loads ?? []);
+        return new CopiedRoutine(start, region, bytes, instructions, videoLoads: loads);
     }
 
     private CopiedRoutine VideoTransfer(CopiedRoutine routine)

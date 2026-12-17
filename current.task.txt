@@ -3108,3 +3108,24 @@ Two-slot actions, 2026-12-17
   for cards 3 through 5 against award55 with no changes.
   All 669 tests passed with none skipped in suite.log. Regenerate
   all projects and recheck the collection before updating the queue.
+
+End of line and indexed RAM transfers, 2026-12-17
+  Rejected prefetch56 as the final replay baseline. Its long
+  check found a loss on slots-1 at frame 821, 10241 pixels.
+  Stopped using those results as soon as the runtime changed.
+  The unfinished checks rejected the changed source as intended.
+  See loss.json, edge/ref.log and edge/reads.log. The last
+  background fetch latches the vertical advance before the
+  horizontal reload. Kept the final visible pixel in flight.
+  Verified 286 addresses and 1236 reads across 20 fixtures.
+  Recovered all 6000 pictures for slots-1. On video-2 the
+  preview corrected 47 pixels on frames 5157 and 5160 without
+  losing any. See edge/video-2/pixels.json.
+  A two-pad route on card 2 reaches racing in the independent
+  core. The earlier compiler stopped at frame 1298 when a
+  written indexed transfer ran from internal RAM. The first
+  change reached frame 1307 and a shorter transfer at the
+  same address. See prefetch56/race/stop.ram and attempt.ram.
+  Added written, exact variants including the single pair,
+  with page crossing, guard and mirrored destination tests.
+  Replay from indexed57. Verify all outputs before promotion.

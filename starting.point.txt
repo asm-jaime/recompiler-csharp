@@ -215,6 +215,15 @@ What to change
   There is no implied ROM source. ram-video.tsv has only its header if
   no immediate operands are live.
 
+  For an indexed row built in internal RAM, require a written
+  sequence of LDA absolute,Y from PRG and STA absolute,X into
+  consecutive internal RAM locations ending in RTS. Reject any
+  possible indexed destination in device space or overlapping
+  the routine through a mirror. Each observed length and set
+  of operands has its own exact guard through the return.
+  Look for _Indexed_ variants in ram-code.tsv. These are timed
+  instructions with offsets relative to the first load.
+
   ram-audio.tsv records absolute STA to an APU register followed by RTS in
   internal or cartridge RAM. Check the live bytes and destination on each use. The return
   is a separate timed step. Coverage leaves PRG blank for these device writes.
@@ -267,6 +276,10 @@ What to change
   with coarse X wrap and nametable selection for palette display
   and $2007 access. Consume the offset once on data increment.
   Preserve the tile origin while earlier pixels finish drawing.
+  At dot 255 latch the next row. If rendering stops before dot
+  256, blanking sees that row and the completed columns. Otherwise
+  finish the final pixel before applying the row and reloading
+  the horizontal position. Keep the sprite address reset separate.
 
   A second $2006 write during rendering can split the background
   within a scanline. Keep the name location, attribute location and
