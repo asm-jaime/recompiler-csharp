@@ -4,7 +4,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler;
 
-internal sealed class IndexedSettingsSplit(NromCartridge cartridge)
+internal sealed partial class IndexedSettingsSplit(NromCartridge cartridge)
 {
     private const int Page = 16384;
     private readonly MappedGame mapped = new(cartridge);
@@ -136,35 +136,51 @@ internal sealed class IndexedSettingsSplit(NromCartridge cartridge)
     public byte[][] VectorChoices()
     {
         var menu = Program[..Page];
-        for (var offset = 0; offset + 32 <= menu.Length; offset++)
+        var zeroBased = cartridge.MapperNumber == 261;
+        for (var offset = 0; offset + 29 <= menu.Length; offset++)
         {
-            var read = menu.Slice(offset, 32);
-            if (read is not [0xA5, _, 0xAA, 0xBD, _, _, 0x85, var option, 0xBD, _, _, 0x38, 0xE9, 1, 0x85,
-                var index, 0x0A, 0xAA, 0xBD, _, _, 0x85, 0, 0xE8, 0xBD, _, _, 0x85, 1, 0x6C, 0, 0])
+            var read = menu[offset..];
+            if (read is not [0xA5, _, 0xAA, 0xBD, _, _, 0x85, var option, 0xBD, _, _, ..])
+            {
+                continue;
+            }
+            var lookup = read[11..];
+            var firstIndex = 0;
+            if (!zeroBased)
+            {
+                if (lookup is not [0x38, 0xE9, 1, ..])
+                {
+                    continue;
+                }
+                lookup = lookup[3..];
+                firstIndex = 1;
+            }
+            if (lookup is not [0x85, var index, 0x0A, 0xAA, 0xBD, _, _, 0x85, 0, 0xE8, 0xBD, _, _, 0x85, 1, 0x6C, 0, 0, ..])
             {
                 continue;
             }
             var options = Offset(read[4..]);
             var choices = Offset(read[9..]);
-            var handlers = Offset(read[19..]);
+            var handlers = Offset(lookup[5..]);
             var count = choices - options;
-            if (count < 2 || count > 256 || choices + count != handlers || handlers != Offset(read[25..]))
+            if (count < 2 || count > 256 || choices + count != handlers || handlers != Offset(lookup[11..]))
             {
                 throw new InvalidDataException("Invalid game selection columns.");
             }
-            var slots = (int)menu[choices..handlers].ToArray().Max();
-            var end = SwitchCode(menu, index);
+            var slots = menu[choices..handlers].ToArray().Max() - firstIndex + 1;
+            var (end, mask) = SwitchCode(menu, index, zeroBased);
             if (end < 0 || handlers + 2 * slots > menu.Length)
             {
                 throw new InvalidDataException("Missing vector launch.");
             }
             var banks = Offset(menu[(end + 18)..]);
             var launcher = Offset(menu[(end + 3)..]);
-            if (launcher + 6 > menu.Length || menu.Slice(launcher, 6) is not [0x8D, _, _, 0x6C, 0xFE, 0xFF] ||
+            if (launcher + 6 > menu.Length || menu.Slice(launcher, 6) is not [0x8D, _, _, 0x6C, 0xFC or 0xFE, 0xFF] ||
                 banks + slots * 2 > menu.Length)
             {
                 throw new InvalidDataException("Invalid vector launch.");
             }
+            var vector = BinaryPrimitives.ReadUInt16LittleEndian(menu[(launcher + 4)..]);
             var start = end;
             for (var slot = 0; slot < slots; slot++)
             {
@@ -174,7 +190,7 @@ internal sealed class IndexedSettingsSplit(NromCartridge cartridge)
             var seen = new HashSet<(int, int)>();
             for (var item = 0; item < count; item++)
             {
-                var slot = menu[choices + item] - 1;
+                var slot = menu[choices + item] - firstIndex;
                 var setting = menu[options + item];
                 if (slot < 0)
                 {
@@ -191,17 +207,23 @@ internal sealed class IndexedSettingsSplit(NromCartridge cartridge)
                     throw new InvalidDataException("Invalid selection handler.");
                 }
                 var direct = DirectEntry(menu[action..end]);
+                var range = (Start: start, End: end);
+                if (zeroBased)
+                {
+                    range = HandlerRange(action, start, end);
+                    address |= AddressMask(menu[range.Start..range.End], option, mask, setting);
+                }
                 if (direct is { } write)
                 {
                     address = write.Address;
                 }
                 var mapper = mapped.CreateMapper();
                 mapper.Write(address, 0, 0);
-                var entry = direct?.Entry ?? BinaryPrimitives.ReadUInt16LittleEndian(Program[mapper.ProgramOffset(0xFFFE)..]);
+                var entry = direct?.Entry ?? BinaryPrimitives.ReadUInt16LittleEndian(Program[mapper.ProgramOffset(vector)..]);
                 var game = mapped.Extract(mapper, entry);
                 if (menu[action] != 0x4C || Offset(menu[(action + 1)..]) != end)
                 {
-                    var setup = Relocate(menu, start, end, action, entry);
+                    var setup = Relocate(menu, range.Start, range.End, action, entry, end);
                     setup[1] = setting;
                     setup[3] = option;
                     game = new RamLaunch().WithStartup(game, setup);
@@ -231,20 +253,36 @@ internal sealed class IndexedSettingsSplit(NromCartridge cartridge)
         return null;
     }
 
-    private int SwitchCode(ReadOnlySpan<byte> menu, byte index)
+    private (int Launch, byte Mask) SwitchCode(ReadOnlySpan<byte> menu, byte index, bool zeroBased)
     {
         for (var offset = 0; offset + 30 <= menu.Length; offset++)
         {
-            if (menu.Slice(offset, 30) is [0xA2, 0, 0xBD, _, _, 0x9D, 0, 4, 0xE8, 0xE0, 6, 0xD0, 0xF5, 0xA5,
-                var variable, 0x0A, 0xAA, 0xBD, _, _, 0x8D, 1, 4, 0xE8, 0xBD, _, _, 0x8D, 2, 4] && variable == index)
+            if (menu[offset..] is not [0xA2, 0, 0xBD, _, _, 0x9D, 0, 4, 0xE8, 0xE0, 6, 0xD0, 0xF5, 0xA5,
+                var variable, 0x0A, 0xAA, 0xBD, _, _, ..] || variable != index)
             {
-                return offset;
+                continue;
+            }
+            var store = menu[(offset + 20)..];
+            byte mask = 0;
+            if (zeroBased)
+            {
+                if (store is not [5, _, ..])
+                {
+                    continue;
+                }
+                mask = store[1];
+                store = store[2..];
+            }
+            if (store is [0x8D, 1, 4, 0xE8, 0xBD, _, _, 0x8D, 2, 4, ..] &&
+                Offset(store[5..]) == Offset(menu[(offset + 18)..]))
+            {
+                return (offset, mask);
             }
         }
-        return -1;
+        return (-1, 0);
     }
 
-    private byte[] Relocate(ReadOnlySpan<byte> menu, int start, int end, int action, ushort entry)
+    private byte[] Relocate(ReadOnlySpan<byte> menu, int start, int end, int action, ushort entry, int launch)
     {
         const int origin = 0x7007;
         var first = origin + action - start;
@@ -267,7 +305,11 @@ internal sealed class IndexedSettingsSplit(NromCartridge cartridge)
                 }
                 var target = instruction.Operand & 0x3FFF;
                 var relocated = origin + target - start;
-                if (instruction.Opcode == 0x20 && menu[target..] is
+                if (target == launch)
+                {
+                    relocated = origin + code.Length;
+                }
+                else if (instruction.Opcode == 0x20 && menu[target..] is
                     [0x85, _, 0x18, 0xA9, 0, 0x65, _, 0xCA, 0xD0, 0xFB, 0x60, ..])
                 {
                     helper = menu.Slice(target, 11);

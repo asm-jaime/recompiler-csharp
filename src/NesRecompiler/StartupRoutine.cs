@@ -14,6 +14,26 @@ internal sealed class StartupRoutine(NromCartridge cartridge)
     private int size;
     private ReadOnlySpan<byte> Menu => cartridge.ProgramRom.Span[..32768];
 
+    public byte[] MenuLaunch(ReadOnlyMemory<byte> menu, ushort entry, int jump, int write, ReadOnlySpan<byte> setup)
+    {
+        var instructions = FindCode(entry, menu, true, jump);
+        Append(setup);
+        foreach (var instruction in instructions.Values.OrderBy(item => item.Address < entry))
+        {
+            var address = instruction.Address;
+            var length = instruction.NextAddress - address;
+            targets.Add(address, Append(menu.Span.Slice(address - 0x8000, length)));
+        }
+        foreach (var instruction in instructions.Values)
+        {
+            if (instruction.Address != jump && instruction.Address != write)
+            {
+                Rebase(instruction);
+            }
+        }
+        return trainer[..size];
+    }
+
     public byte[] Relocate(int offset, byte cursor, byte index, ReadOnlySpan<byte> record)
     {
         var entry = offset + 0x8000;
@@ -66,7 +86,8 @@ internal sealed class StartupRoutine(NromCartridge cartridge)
         return trainer[..size];
     }
 
-    private SortedDictionary<int, Instruction> FindCode(int entry, ReadOnlyMemory<byte> source, bool requireLaunch)
+    private SortedDictionary<int, Instruction> FindCode(int entry, ReadOnlyMemory<byte> source, bool requireLaunch,
+        int exit = -1)
     {
         var origin = 0x10000 - source.Length;
         var decoder = new InstructionDecoder(cartridge);
@@ -96,6 +117,11 @@ internal sealed class StartupRoutine(NromCartridge cartridge)
                 throw new InvalidDataException("Unsupported game initialization instruction.");
             }
             instructions.Add(address, instruction);
+            if (address == exit)
+            {
+                launches = true;
+                continue;
+            }
             returns |= instruction.Operation == Operation.ReturnFromSubroutine;
             if (instruction.Mode == AddressMode.Relative)
             {
@@ -137,7 +163,7 @@ internal sealed class StartupRoutine(NromCartridge cartridge)
         }
         else if (operand >= 0x8000)
         {
-            if (instruction.Opcode != 0xBD)
+            if (instruction.Opcode is not (0xBD or 0xB9))
             {
                 throw new InvalidDataException("Unsupported reference into menu ROM.");
             }
@@ -153,6 +179,14 @@ internal sealed class StartupRoutine(NromCartridge cartridge)
     {
         var copy = Menu[offset..];
         var bytes = Menu[(address - 0x8000)..];
+        if (copy is [0xB9, _, _, 0x99, _, < 8, 0xC8, 0xC9, var terminator, 0xD0, 0xF5, ..])
+        {
+            var end = bytes[..Math.Min(256, bytes.Length)].IndexOf(terminator);
+            if (end >= 0)
+            {
+                return Append(bytes[..(end + 1)]);
+            }
+        }
         if (copy is [0xBD, _, _, 0x85, _, 0xBD, _, _, 0x85, _, 0xA0, 0, 0xB1, _, 0x99, _, < 8, 0xC8, 0xC9,
             var marker, 0xD0, 0xF6, 0x60, ..] && BinaryPrimitives.ReadUInt16LittleEndian(copy[6..]) == address + 1 &&
             bytes.Length >= 2)

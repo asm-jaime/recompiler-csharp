@@ -665,6 +665,36 @@ Step 7, automatic splitting and standalone builds
     Next finish serial2-standalone, then continue with page and
     setting tables, the outstanding single inputs and remaining groups.
 
+  Page directories, RAM routines and indirect launch settings
+    inventory-e5 accepted 2332 of 2343 sources for splitting or load.
+    Ten failed load and one failed splitting. 269 collections yielded
+    11028 loadable images, 5999 distinct. The 14 new collections added
+    2007 images. Page pointers on 200, 227, 236 and 242 yielded 963.
+    Another 331 came from 58, 61, 214, 231, 261 and 290, then 13 from
+    61 and 287. The 28 pages of 25 entries on 62 yielded 700 games.
+    This is the inventory. Some of the remaining sources may still
+    be menus. Do not count them as standalone successes.
+
+    In-process picture checks passed for 255 sampled selections after
+    preserving writes through STY, a page zero copy, shared graphics
+    service state and the selected MMC3 group. Mapper 62 uses launch
+    routines copied to RAM. Seven shifted calls required recovery from
+    the order and matching parameter stores, copy handlers, registers
+    and entry points in the source. This remains a heuristic.
+
+    Through serial2-standalone and the first 82 next-singles, 686
+    sources including 215 collections. All 487 additional Release
+    projects ran and showed pictures. One needed extra frames.
+    group             load generate build run picture120 by480 by900
+    471 singles        471      471   471 467        451   463   463
+    2362 children     2362     2362  2362 2358      2322  2341  2342
+    all               2833     2833  2833 2825      2773  2804  2805
+    distinct          2627     2627  2627 2620      2571  2600  2601
+
+    Root suite passed 1187, none skipped.
+    Next measure the new selections through real Release builds, check
+    the remaining board families and continue with the single games.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

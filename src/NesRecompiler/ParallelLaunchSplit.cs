@@ -3,7 +3,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler;
 
-internal sealed class ParallelLaunchSplit(NromCartridge cartridge)
+internal sealed partial class ParallelLaunchSplit(NromCartridge cartridge)
 {
     public byte[][] Extract()
     {
@@ -82,7 +82,7 @@ internal sealed class ParallelLaunchSplit(NromCartridge cartridge)
         if (position < 0 || position + 18 > menu.Length || menu.IndexOf(build) < 0 ||
             menu[(position + 9)..] is not [0x9D, 0x30, 4, 0xC8, 0xE8, 0xE0, 8, 0xD0, 0xF4, ..])
         {
-            return [];
+            return CursorSettings(menu);
         }
         var table = Word(menu[(position + 7)..]);
         var records = new List<(ushort, byte, ushort)>();

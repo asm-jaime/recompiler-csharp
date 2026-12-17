@@ -46,7 +46,8 @@ public sealed class CartridgeSplitter
         {
             unsupported &= ~2;
         }
-        if (layout.Mapper is 0 or 1 or 15 or 37 or 44 or 45 or 47 or 52 or 66 or 141 or 176 or 178 or 215 or 221 or 226 or 233 or 241 or 265 &&
+        if (layout.Mapper is 0 or 1 or 15 or 37 or 44 or 45 or 47 or 52 or 61 or 62 or 66 or 141 or 176 or 178 or
+            214 or 215 or 221 or 226 or 227 or 231 or 233 or 241 or 242 or 261 or 265 or 287 or 290 &&
             unsupported != 0)
         {
             return [];
@@ -74,13 +75,19 @@ public sealed class CartridgeSplitter
             46 when !characters.IsEmpty => new FixedGroupSplit(NromCartridge.FromImage(image, layout)).ColorDreams(),
             51 => new FixedGroupSplit(NromCartridge.FromImage(image, layout)).Bmc51(),
             58 or 212 when !characters.IsEmpty => new ParallelLaunchSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            61 or 231 when characters.IsEmpty => new TailGraphicsSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            61 or 231 => [],
+            62 when !characters.IsEmpty => new IndirectSettingsSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            62 => [],
             200 when layout.Submapper == 1 && !characters.IsEmpty =>
                 new InlineSplit(NromCartridge.FromImage(image, layout)).Extract(),
             201 when !characters.IsEmpty => new RamSelectorSplit(NromCartridge.FromImage(image, layout)).Extract(),
-            202 when !characters.IsEmpty => new IndexedSettingsSplit(NromCartridge.FromImage(image, layout)).VectorChoices(),
+            202 or 261 when !characters.IsEmpty => new IndexedSettingsSplit(NromCartridge.FromImage(image, layout)).VectorChoices(),
+            214 when !characters.IsEmpty => new RamRoutineSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            290 when !characters.IsEmpty => new ResetTableSplit(NromCartridge.FromImage(image, layout)).Extract(),
             204 when !characters.IsEmpty => new IndexedSettingsSplit(NromCartridge.FromImage(image, layout)).AddressRows(),
             300 when !characters.IsEmpty => new IndexedSettingsSplit(NromCartridge.FromImage(image, layout)).Columns(),
-            46 or 201 or 202 or 204 or 300 => [],
+            46 or 201 or 202 or 204 or 214 or 261 or 290 or 300 => [],
             203 when !characters.IsEmpty => new InlineSplit(NromCartridge.FromImage(image, layout)).Extract(),
             215 => new WiredMmc3Split(NromCartridge.FromImage(image, layout)).Extract(),
             221 when characters.IsEmpty => new IndexedVariantSplit(NromCartridge.FromImage(image, layout)).Extract(),
@@ -90,10 +97,13 @@ public sealed class CartridgeSplitter
             226 or 233 when characters.IsEmpty =>
                 new CompressedGraphicsSplit(NromCartridge.FromImage(image, layout)).Extract(),
             226 or 233 => [],
+            227 or 236 or 242 when characters.IsEmpty => new PagedSettingsSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            227 or 242 => [],
             57 when !characters.IsEmpty => new DualLatchSplit(NromCartridge.FromImage(image, layout)).Extract(),
-            59 or 200 or 236 or 288 or 338 when !characters.IsEmpty =>
+            200 when !characters.IsEmpty => new PagePointerSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            59 or 236 or 288 or 338 when !characters.IsEmpty =>
                 new LaunchTableSplit(NromCartridge.FromImage(image, layout)).Extract(),
-            57 or 236 => [],
+            57 => [],
             60 when layout.Submapper == 0 => ResetGames(program, characters, vertical),
             71 or 104 when characters.IsEmpty && layout.Submapper == 0 =>
                 new CamericaSplit().Discover(program, layout.Flags),
@@ -108,7 +118,8 @@ public sealed class CartridgeSplitter
             235 when characters.IsEmpty => new ChipDirectorySplit(NromCartridge.FromImage(image, layout)).Extract(),
             260 when !characters.IsEmpty => new HpSelectionSplit(NromCartridge.FromImage(image, layout)).Extract(),
             286 when !characters.IsEmpty => new Bs5SelectionSplit(NromCartridge.FromImage(image, layout)).Extract(),
-            260 or 286 => [],
+            287 when !characters.IsEmpty => new LowAddressSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            260 or 286 or 287 => [],
             _ => throw new InvalidDataException($"Unsupported collection on mapper {layout.Mapper}.{layout.Submapper}.")
         };
     }
@@ -123,15 +134,16 @@ public sealed class CartridgeSplitter
         45 or 52 or 176 or 178 or 241 => size >= 65536,
         46 => size > 65536,
         51 => size == 524288,
-        201 or 202 or 300 => size > 32768,
+        61 or 62 or 201 or 202 or 214 or 231 or 261 or 290 or 300 => size > 32768,
         57 or 58 or 59 or 200 or 203 or 204 or 212 or 236 or 288 or 338 => size > 16384,
         60 => size is 65536 or 524288,
         71 => size > 262144,
         104 or 232 => true,
         215 => size >= 524288,
+        227 or 242 => size >= 524288,
         234 => size > 65536,
         235 => size is 2097152 or 4194304,
-        260 => size >= 262144,
+        260 or 287 => size >= 262144,
         286 => size == 131072,
         _ => false
     };

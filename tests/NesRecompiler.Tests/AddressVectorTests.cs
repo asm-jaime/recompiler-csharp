@@ -1,0 +1,122 @@
+using System.Buffers.Binary;
+using NesRecompiler.Runtime;
+
+namespace NesRecompiler.Tests;
+
+public sealed class AddressVectorTests : BoardFixture
+{
+    private NromCartridge[] Games(byte[] image) =>
+        new CartridgeSplitter().Split(image).Select(game => NromCartridge.FromINes(game)).ToArray();
+
+    [Test]
+    public void mapper261_should_use_zero_based_choices_and_keep_the_settings_that_control_mirroring()
+    {
+        // Arrange
+        var image = Image(261, 16, 16);
+        byte[] choices = [0xA5, 0x52, 0xAA, 0xBD, 0, 0xC2, 0x85, 0x54, 0xBD, 3, 0xC2, 0x85, 0x55, 0x0A, 0xAA,
+            0xBD, 6, 0xC2, 0x85, 0, 0xE8, 0xBD, 6, 0xC2, 0x85, 1, 0x6C, 0, 0];
+        choices.CopyTo(image, 16 + 0x170);
+        new byte[] { 0, 1, 2, 0, 1, 1, 0x10, 0xC2, 0x10, 0xC5 }.CopyTo(image, 16 + 0x200);
+        new byte[] { 0x4C, 0x20, 0xC5 }.CopyTo(image, 16 + 0x210);
+        new byte[] { 0xA5, 0x54, 0x8D, 0x80, 1, 0xA5, 0x54, 0xC9, 2, 0x90, 4, 0xA9, 0x10, 0x85, 0x5D, 0xEA }
+            .CopyTo(image, 16 + 0x510);
+        byte[] launch = [0xA2, 0, 0xBD, 0x4C, 0xC5, 0x9D, 0, 4, 0xE8, 0xE0, 6, 0xD0, 0xF5, 0xA5, 0x55, 0x0A, 0xAA,
+            0xBD, 0x52, 0xC5, 5, 0x5D, 0x8D, 1, 4, 0xE8, 0xBD, 0x52, 0xC5, 0x8D, 2, 4,
+            0x78, 0xD8, 0xA2, 0xFF, 0xAD, 2, 0x20, 0x10, 0xFB, 0x4C, 0, 4,
+            0x8D, 0xFF, 0xFF, 0x6C, 0xFC, 0xFF, 0xC8, 0xF0, 0x41, 0xF1];
+        launch.CopyTo(image, 16 + 0x520);
+        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(16 + 4 * 16384 - 4), 0xA101);
+        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(16 + 6 * 16384 - 4), 0x8123);
+
+        // Act
+        var games = Games(image);
+
+        // Assert
+        Assert.That(games.Select(game => game.ResetVector), Is.EqualTo(new[] { 0xA101, 0x7000, 0x7000 }));
+        Assert.That(games.Select(game => game.VerticalMirroring), Is.EqualTo(new[] { true, true, false }));
+        Assert.That(games.Select(game => game.CharacterRom.Span[0]), Is.EqualTo(new[] { 64, 8, 8 }));
+        Assert.That(games[2].Trainer.Span[1], Is.EqualTo(2));
+        Assert.That(games[2].Trainer.Span.IndexOf(new byte[] { 0x4C, 0x23, 0x81 }), Is.GreaterThan(0));
+    }
+
+    [Test]
+    public void mapper214_should_follow_intermediate_bank_to_terminated_ram_routines()
+    {
+        // Arrange
+        var image = Image(214, 4, 4);
+        var page = 16 + 2 * 16384;
+        byte[] launcher = [0xA5, 10, 0x0A, 0xA8, 0xB9, 0x30, 0xF4, 0x85, 0, 0xC8, 0xB9, 0x30, 0xF4, 0x85, 1, 0xA0, 0,
+            0xA2, 0, 0xB1, 0, 0x9D, 0, 4, 0xC9, 0xFF];
+        launcher.CopyTo(image, page + 0x3400);
+        new byte[] { 0x34, 0xF4, 0x40, 0xF4, 0x8D, 5, 0x80, 0xA9, 16, 0x85, 0x73, 0x4C, 0, 0xC0, 0xFF, 0xFF,
+            0x8D, 10, 0x80, 0xA9, 0, 0x8D, 0xFF, 7, 0x4C, 3, 0xC0, 0xFF, 0xFF }.CopyTo(image, page + 0x3430);
+
+        // Act
+        var games = Games(image);
+
+        // Assert
+        Assert.That(games.Select(game => game.ProgramRom.Span[0]), Is.EqualTo(new[] { 2, 4 }));
+        Assert.That(games.Select(game => game.CharacterRom.Span[0]), Is.EqualTo(new[] { 8, 16 }));
+        Assert.That(games[1].Trainer.Span[..8].ToArray(), Is.EqualTo(new byte[] { 0xA9, 0, 0x8D, 0xFF, 7, 0x4C, 3, 0xC0 }));
+    }
+
+    [Test]
+    public void mapper58_should_resolve_cursor_aliases_and_retain_the_shared_ram_code_and_patches()
+    {
+        // Arrange
+        var image = Image(58, 8, 8);
+        var bank = 16 + 4 * 16384;
+        byte[] read = [0xA9, 0, 0x85, 0, 0xA9, 0xB0, 0x85, 1, 0xA4, 0x18, 0xB1, 0, 0x8D, 1, 4,
+            0xA2, 0, 0x86, 0, 0xA9, 0xAC, 0x85, 1, 0xA4, 0x18, 0xB1, 0, 0x0A, 0xA8,
+            0xB9, 6, 0xA1, 0x8D, 6, 4, 0xB9, 7, 0xA1, 0x8D, 7, 4, 0xB9, 12, 0xA1, 0x8D, 9, 4, 0xB9, 13, 0xA1, 0x8D,
+            10, 4, 0x98, 0xAA, 0xBC, 0, 0xA1, 0xBD, 1, 0xA1, 0x8C, 3, 4, 0x8D, 4, 4, 0xC9, 8, 0xB0, 5, 0xA9, 0x8D];
+        read.CopyTo(image, bank + 0x200);
+        new byte[] { 1, 2, 0, 1 }.CopyTo(image, bank + 0x2C00);
+        new byte[] { 1, 7, 0, 1 }.CopyTo(image, bank + 0x3000);
+        new byte[] { 0xFF, 7, 0x10, 0xB6, 0x90, 0xB6, 8, 0xB6, 0x12, 0xB6, 0x2C, 0xB6,
+            0, 0xC0, 5, 0x80, 0x20, 0xC5 }.CopyTo(image, bank + 0x2100);
+        new byte[] { 0x48, 0xA2, 1, 0xBD, 0x40, 0xB6, 0x9D, 0x80, 1, 0xCA, 0x10, 0xF7, 0x68, 0xAA,
+            0xA9, 0xB7, 0x48, 0xBD, 0x70, 0xB6, 0x48, 0x60 }.CopyTo(image, bank + 0x3610);
+        new byte[] { 0xA9, 0x40 }.CopyTo(image, bank + 0x3640);
+        image[bank + 0x3671] = 0x1F;
+        new byte[] { 0xA9, 5, 0x8D, 0x81, 1, 0x60 }.CopyTo(image, bank + 0x3720);
+        new byte[] { 9, 0x80, 0x8D, 0xB8, 1, 0x60 }.CopyTo(image, bank + 0x3690);
+
+        // Act
+        var games = Games(image);
+
+        // Assert
+        Assert.That(games.Select(game => game.CharacterRom.Span[0]), Is.EqualTo(new[] { 16, 40, 8 }));
+        Assert.That(games[0].Trainer.Span.IndexOf(new byte[] { 0xA9, 5, 0x8D, 0x81, 1 }), Is.GreaterThan(0));
+        Assert.That(games[1].Trainer.Span[..5].ToArray(), Is.EqualTo(new byte[] { 0xA9, 0x87, 0x8D, 0xB8, 1 }));
+        Assert.That(games[2].Trainer.Span[..5].ToArray(), Is.EqualTo(new byte[] { 0xA9, 0, 0x8D, 0xFF, 7 }));
+    }
+
+    [Test]
+    public void mapper290_should_keep_launch_variants_that_select_the_same_reset_bank()
+    {
+        // Arrange
+        var image = Image(290, 32, 32);
+        var menu = 16 + 32768;
+        new byte[] { 0xA5, 0x0B, 0xC9, 2, 0xB0, 0x13, 0xE6, 0x0B }.CopyTo(image, menu + 0x380);
+        new byte[] { 0xA9, 0, 0x85, 0x1B, 0xA9, 2, 0x85, 0x1C, 0xA9, 3, 0x85, 0x1D, 0xA5, 0x0B, 0x0A, 0xAA,
+            0xBD, 0x69, 0x88, 0x85, 12, 0xBD, 0x6A, 0x88, 0x85, 13, 0xA9, 0, 0x8D, 0x30, 1,
+            0xA5, 0x0B, 0xC9, 1, 0xF0, 4, 0xC9, 9, 0xD0, 5, 0xA9, 4, 0x8D, 0x30, 1,
+            0xA5, 0x0B, 0xC9, 2, 0xF0, 3, 0x4C, 0, 6, 0xA9, 0x80, 0x85, 0x1A, 0xA9, 1, 0x20, 0x54, 0x84,
+            0xA9, 3, 0x8D, 0x30, 1, 0x4C, 0, 6 }.CopyTo(image, menu + 0x7C);
+        new byte[] { 0xA9, 0, 0x8D, 0, 0x20, 0x8D, 1, 0x20, 0xA8, 0x91, 0x0C, 0xA2, 0xFF, 0x9A, 0x6C, 0xFC, 0xFF }
+            .CopyTo(image, menu + 0x435);
+        new byte[] { 0, 0xA1, 0, 0xA1, 0, 0xA1 }.CopyTo(image, menu + 0x869);
+        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(16 + 10 * 16384 - 4), 0x8400);
+
+        // Act
+        var games = Games(image);
+
+        // Assert
+        Assert.That(games.Length, Is.EqualTo(3));
+        Assert.That(games.Select(game => game.ProgramRom.Span[0]), Is.EqualTo(new[] { 16, 16, 16 }));
+        Assert.That(games[1].Trainer.Span.IndexOf(new byte[] { 0xA9, 4, 0x8D, 0x30, 1 }), Is.GreaterThan(0));
+        Assert.That(games[2].Trainer.Span.IndexOf(new byte[] { 0xA9, 0x80, 0x85, 0x1A }), Is.GreaterThan(0));
+        Assert.That(games[2].Trainer.Span.IndexOf(new byte[] { 0xA9, 3, 0x8D, 0x30, 1 }), Is.GreaterThan(0));
+    }
+}
