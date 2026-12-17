@@ -56,21 +56,27 @@ internal sealed partial class GameplayWriter
                     }
                 }
                 """;
-            foreach (var caller in routine.Callers)
-            {
-                Operations.TryAdd(caller.Code, $"Call_{entry.Id}(machine);");
-                Record(name, "Caller", caller);
-            }
-            Operations.Add(entry.Code, $"machine.ReportTimedEntry(this, 0x{entry.Code.ProgramOffset:X5}, \"{rule}\"); " +
-                $"machine.LoadAccumulatorAbsolute(0x{routine.Second:X4});");
-            routineEntries.Add(entry.Code, entry.Pc);
-            bindings.Add((name, "InputChoice.Select", entry.Code));
-            foreach (var site in routine.Body)
-            {
-                StaticSites.Add(site.Code);
-                routineBodies.Add(site.Code, rule);
-                Record(name, site.Code.Operation.ToString(), site);
-            }
+            BindCallers(name, "InputChoice.Select", entry, routine.Callers, routine.Body);
+        }
+    }
+
+    private void BindCallers(string name, string member, TraceSite entry, TraceSite[] callers, TraceSite[] body)
+    {
+        var rule = $"{name}.{member}";
+        foreach (var caller in callers)
+        {
+            Operations.TryAdd(caller.Code, $"Call_{entry.Id}(machine);");
+            Record(name, "Caller", caller);
+        }
+        Operations.Add(entry.Code, $"machine.ReportTimedEntry(this, 0x{entry.Code.ProgramOffset:X5}, \"{rule}\"); " +
+            $"machine.LoadAccumulatorAbsolute(0x{entry.Code.Operand:X4});");
+        routineEntries.Add(entry.Code, entry.Pc);
+        bindings.Add((name, member, entry.Code));
+        foreach (var site in body)
+        {
+            StaticSites.Add(site.Code);
+            routineBodies.Add(site.Code, rule);
+            Record(name, site.Code.Operation.ToString(), site);
         }
     }
 }

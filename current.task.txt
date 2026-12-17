@@ -33,13 +33,11 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Focus on slots-1, using requests47 and palette46. See scan-8e05fdd.
-     Use play47. Recover the two-slot action at $8BE9. See
-     requests47/action/report.json and proof.json. Use a synthetic
-     fixture with different addresses, stride, offsets and state.
-     Exercise both occupied with a held request and release. Retain
-     the timed $4015 write and prove the two earlier choices, caller
-     mapping, register state, interruptions and live edits.
+  1. Focus on slots-1, using actions48 and requests47. See scan-8e05fdd.
+     Check the new window build and inventory. Trace active slots
+     through their first update, motion and release. Check why a
+     delayed request becomes eligible on frame 189 of hold3. Prove
+     the controlling fields and changes on a second route.
      Investigate pulse timing and sprite DMA separately. See
      motion42/pulse/report.json and pilot/dma/trace. Preserve both
      observed DMA phases. Check the remaining video-2 pixels on
@@ -2549,3 +2547,28 @@ Action consumers on 7ec606d, 2026-12-17
   RAM and pixels, PCM still differs. Check the busy branch using
   the additional input trace. It was absent from the primary trace.
   Inventory revision remains 8e05fdd. Repeat after this batch.
+
+Two-slot actions, 2026-12-17
+  See actions48/red.log, red-all.log, green.log and tests.log.
+  Reproduced the missing rule. Seven tests exercise the two slots,
+  wrap, retained requests, alias rejection, hardware access, edits,
+  alternate mapping, hooks, a supplemental trace, frame cuts and
+  an interrupt between writes. All 632 tests passed, none skipped.
+
+  See actions48/build.sh, reset.sh and preflight.json. Used hold3
+  as an additional cold boot for the busy exit and discover for
+  the primary trace. Linked five mapped callers. Two fresh builds
+  matched on sources, maps, coverage and recordings across 13473
+  frames each. All five outputs matched previous builds across
+  all seven inputs. The slot rule ran 8979 times per build with
+  no reported fallback. This includes rapid3 withheld from
+  discovery and both reset routes. The $4015 write remains
+  hardware in recovery.tsv. Independent PCM and DMA differences
+  remain open.
+
+  See actions48/edit.txt, change.diff and edit.sh. Increasing
+  the initial horizontal offset from 8 to 12 changed only $0349
+  on frame 164, from 129 to 133. First picture change at 166,
+  68 changed pictures of 300. The control without the action
+  and the restored build both reproduced every output and
+  coverage. The temporary edit was confined to a private copy.

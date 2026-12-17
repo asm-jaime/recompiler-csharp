@@ -29,6 +29,17 @@ What to change
   fields, follows the selected branches and preserves write order.
   Hooks, changed banks and interrupted calls keep timed execution.
 
+  SlotActionRecovery recognizes a pending action with two possible
+  destinations. SlotAction.Start takes the request, two state bytes
+  and an origin. Null leaves the request unchanged. A result selects
+  a slot and supplies its new state and position. The adapter clears
+  the extra field and consumes the request on success. Audio and the
+  following trigger remain on the timed path. The primary trace must
+  show the idle path, both placements and the mapped callers. A full
+  --movement-trace may supply the busy exit when the entire routine
+  matches by instruction and mapping. See action-traces.tsv for those
+  visits and recovery.tsv for the primary trace.
+
   MovementRecovery recognizes a requested step with a fixed boundary.
   At the edge the routine can stop, change a separate offset or shift
   a counted set of disjoint internal RAM fields. BoundaryMovementWriter

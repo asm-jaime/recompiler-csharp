@@ -15,7 +15,7 @@ if (args is ["--help"])
     Console.WriteLine("""
         nes-recompile [--target nes] IMAGE OUT [hex-entry ...] [--names FILE] [--ram-trace FRAMES FILE]... [--movement-trace FRAMES FILE]... [--trace FRAMES [--probe-frame N] [--input FILE] | --static]
         Repeat --ram-trace before --trace to discover additional copied RAM code from separate cold boots.
-        Repeat --movement-trace before --trace to find complete movement paths on separate cold boots.
+        Repeat --movement-trace before --trace to find complete movement and slot action paths on separate cold boots.
         nes-recompile [--target genesis] IMAGE OUT [NAME]
         nes-recompile --target genesis --help
         Detect iNES and SEGA headers automatically. Specify the target for ambiguous images.
@@ -240,8 +240,11 @@ try
         Each starts from power-on. ram-code.tsv shows primary visits, ram-traces.tsv counts
         additional visits by trace number in command order. These paths only add RAM copies.
         Repeat --movement-trace FRAMES FILE before --trace to reach another movement boundary.
-        Each cold boot must show the entire routine. Only callers shared with the main trace
-        can be linked. See movement-traces.tsv for the additional visits in command order.
+        For movement, each cold boot must show the entire routine. Only callers shared
+        with the main trace can be linked. See movement-traces.tsv for additional visits.
+        The same option can prove the busy exit of a two-slot action. Both traces must
+        match throughout the routine. See action-traces.tsv for the additional visits.
+        Action callers and recovery.tsv counts come from the main trace.
         By default probes start at the first of the last 60 frames if P1 was read.
         --frames N or --frames N-M limits debug output and breaks. --ram dumps at
         the recorded boundary or just before a breakpoint. --watch-write keeps running.

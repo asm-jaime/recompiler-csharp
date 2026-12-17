@@ -15,6 +15,7 @@ public sealed partial class ExecutionMap
         var replay = new ExecutionMap(cartridge, candidates.Values.SelectMany(group => group).ToArray());
         replay.TraceFrames(program, frames, buttons, second, keyboard, resets);
         MovementTraces.Add(new MovementRecovery().Discover(replay).ToArray());
+        SlotActionTraces.Add(new SlotActionRecovery().Discover(replay).ToArray());
     }
 }
 

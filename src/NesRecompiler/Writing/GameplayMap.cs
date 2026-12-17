@@ -6,6 +6,7 @@ internal sealed partial class GameplayWriter
 
     private bool IsGameplay(Dictionary<string, string> files, string name) =>
         files.ContainsKey($"Rules/{name}/Movement.cs") || files.ContainsKey($"Rules/{name}/ActionRule.cs") ||
+        files.ContainsKey($"Rules/{name}/SlotAction.cs") ||
         files.ContainsKey($"Rules/{name}/InputChoice.cs") || files.ContainsKey($"Rules/{name}/IndexedStep.cs");
 
     private void WriteGameplayMap(Dictionary<string, string> files, IEnumerable<string> actors)
@@ -33,6 +34,10 @@ internal sealed partial class GameplayWriter
             if (files.ContainsKey($"{live}/ActorRoster.cs"))
             {
                 lines.Add("  ActorRoster.Updating lists slots now. A slot can have a different occupant later.");
+            }
+            if (files.ContainsKey($"Rules/{actor}/SlotAction.cs"))
+            {
+                lines.Add($"  Open Rules/{actor}/SlotAction.cs at SlotAction.Start for slot priority and initial position.");
             }
             if (files.ContainsKey($"Rules/{actor}/InputChoice.cs"))
             {
