@@ -33,21 +33,24 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-f31bdcc and power38. Test the initial MMC3 bank at
-     $A000 using prg.py and trial/Program.cs. Verify CPU and cartridge
-     mappings and inline operand guards. Recheck frame 12 at cycle
-     404216, both scripts, then recheck the separate sprite issue
-     on frame 144. See sprite-edge.py and sprite-mode.py. Check the
-     mapper 206 discrepancy before accepting the header profile.
-     Then test the two background pattern fetches across $8001 at
-     cycle 51493 in address37/bank.py. Check audio-1 frames 4595, 4615 and 4616.
+  1. See scan-64369c7 and program39. Test the two background pattern
+     fetches across $8001 at cycle 51493 in address37/bank.py. Use
+     program39/bank.py for prefetch and the right edge. Check audio-1
+     frames 4595, 4615 and 4616. Check patch-36 line 154 on frame 25
+     and control NMI at 11553202. See program39/shortcheck.log.
+     Recheck the separate sprite issue on frame 144. See power38
+     sprite-edge.py and sprite-mode.py. Check the mapper 206 discrepancy
+     before accepting the header profile. For slots-1 use clean39,
+     extended.txt and program39/extended/controls.json to trace the six
+     X coordinates. Check PCM at frame 164. Keep the startup mapping
+     separate from live writes. Verify later progression and reset.
      Check patch-30 $2001 at 190557 against ram34/bus-patch-30 and
      address37/enable.py. Recheck patch-31 with both scripts.
      Check remaining flow-12 pictures.
      Check ram34/changed stack at frames 386 and 246, changed2 frame
      211 and changed3 beyond 480 with alternate controls.
      Verify the controller matrix in ram33/probe-32. Check the
-     53 remaining transfers in diagnostic.jsonl and groups.txt.
+     48 remaining transfers in diagnostic.jsonl and groups.txt.
      See ram30/moved. Check $015C unwritten operands without
      assuming initial zeroes were CPU
      writes. Trace changes to scroll code at $071B and nested calls at
@@ -1872,3 +1875,86 @@ Standard MMC3 startup CHR mapping, 2026-12-17
   background only, all 26 additional runs agree without this delay.
   Test blanking across frames and sprite evaluation before changing
   sprite selection. No sprite timing change yet.
+
+Standard MMC3 startup PRG mapping, 2026-12-17
+  64369c7. New Mmc3Tests case observed $A000 offset zero instead of
+  8192 before bank selection. Standard MMC3 starts PRG register 7
+  at one. Cartridge decoding and live reads use the same initial map.
+  The first suite found one feedback fixture relying on both slots
+  starting at zero. Its program now explicitly maps the second slot
+  to zero before the calls. Kept every assertion and added physical
+  offset checks for both slots. program39/red.log, focused.log, all.log,
+  focused2.log and all2.log. All 591 tests passed, none skipped.
+  Release CLI built. Twelve independent PRG and CHR probes exact.
+
+  program39/run.sh, verify.sh, scan-64369c7 and refresh39.py. All
+  2343 images and 291 other files accounted for with no changes in
+  paths or digests. Repeated all 87 diagnostics. Nine changed results.
+  Five previous stops now finish both scripts. 843 rejected, 1500
+  compiled, 1474 booted, 1447 finished both scripts and 984 visible
+  responses. 48 remaining transfers outside PRG, five other runtime
+  stops, 175 unmapped write warnings and 502 pending menu slots.
+  All previous 40 external 6000-frame replays and 19 short pairs
+  have the same recordings, coverage and maps as f31bdcc. Generated
+  source differences limited to Runtime/Mmc3.cs. Include review38
+  for indirect-2 when comparing with that revision.
+
+  patch-33 through patch-37, check39. See newcases.py, new.py,
+  shortcheck.py and bus.json. All five generated projects built and
+  finished 480 frames on both scripts. Four match every independent
+  RAM and base pixel frame. Patch-37 shows no visible response.
+  Patch-36 has 477 exact pictures per script. First difference
+  frame 25 at x=200 y=154, expected $2C, got $09. Active RAM exact.
+  Control RAM matches 331 frames, first difference frame 328 offset
+  921. First event difference apart from DMA is $FFFA at 11553202
+  instead of 11553203. PCM differs for all five.
+
+  Four other changed images. See program39/change-*/report.json
+  and standalone.json. Both scripts on fresh standalone builds agree
+  with current traces. All eight picture series match all 480 frames
+  independently. Seven RAM series match throughout, one matches 476
+  with first difference at frame 326 offset 508. The previously
+  regressed CHR RAM case now matches all 480 pictures and RAM frames
+  on each script. Active and control differ on 316 frames as in
+  independent playback. Do not count response alone as gameplay.
+
+  slots-1/clean39. See program39/extended.sh, extended.py, controls.py,
+  controls2.py, verify-dma.py, extended-check.py and register.py. Two
+  fresh external generations have identical 256 C# files, maps,
+  coverage and recordings. Both match all 6000 RAM and picture frames
+  independently. Of 1835594 selected events 360266 match exactly and
+  1475328 DMA writes occur one cycle later. First at 184228 instead
+  of 184227. Resampled PCM first differs on frame 164 offset 765.
+  197 routines. 3373 banked fallback rows, 55169049 visits. 196
+  hardware rows, 8715128 visits. No live recovered calls.
+
+  Six new 240-frame scripts withheld from both builds. All match
+  independent RAM and pictures. Left, right or idle alone left the
+  craft at X=120. With A on frames 163 through 168, a direction on
+  185 through 204 changed all six sprite X coordinates by one each
+  frame from 187 through 206. At 210 the first X is 100, 140 or 120.
+  The first screen check at 205 assumed same-frame RAM. Measured
+  one frame of delay. Verified translated pixels at 205 and 210.
+  See extended/controls.json. Inspected ten frames through 5900,
+  including score progression. No later levels or reset verified.
+
+  Private launch from checkout
+    bash artifacts/nes-proof/slots-1/play39/command.play-no-mods.sh --no-terminal
+  Verified unchanged generated sources and original image. See
+  program39/window.sh and window/manifest.json. Xvfb, dummy audio,
+  fresh XDG_DATA_HOME. Enter, Z, right, pause and resume, left, clean
+  exit after 480 frames. Replaying window/keys.txt matches independent
+  RAM and pictures throughout. Speaker output untested.
+
+  program39/bank.py and checkbank.py. 124 more reference probes, fine X
+  zero and seven. For writes just before the scanline at x=-26..-1,
+  low and high first new tiles are floor((x+24)/8) and floor((x+22)/8)
+  respectively, each clamped to 0..2. At x=0..3 and 229..260 the
+  address37 visible-line model holds. These equations matched all
+  measured second-frame pixels. Runtime still differs in 94 probes,
+  876 pixels total. RAM exact.
+
+  147 evidence records, 41 reproducible, 37 limited gameplay passes,
+  four blocked and none fully verified. Packed private recordings
+  verified by digest. See program39/clean.py. Temporary run directories
+  are disposable. Keep the task active.
