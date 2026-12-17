@@ -33,11 +33,14 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-e3c0b3c, request36 and ram34. Check background enable and fetch
-     after $2001 at 190557 and $2006 at 6143473. See bus-patch-30
-     and bus-patch-31 under ram34. Use request36/lower.py and
-     probe-summary.json for a failing in-memory test of $2006 on
-     visible lines. Check tile, attribute and pattern timing separately.
+  1. See scan-5e7cb0f and address37. Test MMC3 power-on CHR mapping
+     with eight distinct pages before register writes. Compare CHR RAM
+     and ROM, inversion and explicit selection. See power.py. Check the
+     affected CHR RAM replay at frames 10 and 206 on both scripts.
+     Then test the two background pattern fetches across $8001 at
+     cycle 51493 in bank.py. Check audio-1 frames 4595, 4615 and 4616.
+     Check patch-30 $2001 at 190557 against ram34/bus-patch-30 and
+     address37/enable.py. Recheck patch-31 with both scripts.
      Check remaining flow-12 pictures.
      Check ram34/changed stack at frames 386 and 246, changed2 frame
      211 and changed3 beyond 480 with alternate controls.
@@ -1722,3 +1725,81 @@ Mid-line address probes, 2026-12-17
   They do not cover $2001, $2007, mapper changes or blanking. Keep
   register and mapper effects separate from pixels. Compare against
   independent frames for both scripts, including patch-30 and patch-31.
+
+Background address changes, 2026-12-17
+  5e7cb0f. BackgroundAddressTests. Six new failing tests in three
+  rounds. See address37/red.log, red2.log and red3.log. Full suite
+  passed 585, 587 and 588 respectively, none skipped in all3.log.
+  A second $2006 write now preserves already fetched tile addresses,
+  attribute groups and pattern rows, including prefetch across lines.
+  Pattern data still uses the bank selected when displaying the pixel.
+
+  address37/run.sh, final/, fixtures.py and fixtures.json. Compared
+  two frames with independent NesHawk Dendy. All 633 address probes
+  match RAM and pixels, including the original 272. The other 40
+  $2001 probes still differ by 1580 pixels. RAM exact throughout.
+  Extra enable.py cases on line 166. All 32 with rendering previously
+  active or sprites enabled match. All 16 cold starts differ, 750
+  pixels total. At cycle 48701 and fine X zero the reference shows
+  palette entry 15 at x=161..175. Verify which prior fetches survive
+  blanking before applying this to patch-30.
+
+  short.py, report.py and patch-*/check37. Rebuilt 19 cases, 480
+  frames per script. Only pictures changed. On each script patch-31
+  now matches all 480 frames, up from 442. Corrected 376 pixels,
+  first at x=59 y=122 frame 174. Patch-14 corrected 189 pixels on
+  frame 3, still 479 exact frames. No lost pixels on these 38 runs.
+  Patch-30 unchanged at 479. Maps and coverage unchanged.
+
+  rescan.py and match37/replay.json. Regenerated 40 external projects,
+  6000 frames each. Compared with match36 and pilot/clean36. Same
+  maps and coverage. Same recordings for 39. Only audio-1 pixels
+  changed. See long_diff.py and match37/independent.json. Of 1181
+  changed frames, 5170 pixels corrected, seven lost prior matches,
+  14 changed but still wrong. Exact pictures rose from 4594 to 5058.
+  First difference on frame 4595 x=10 y=191, $07 instead of $0F.
+  Both traces write $0A and $80 to $2006 at 162937630 and 162937638,
+  then $7E to $8001 at 162937645. Check both pattern fetches.
+
+  bank.py, bank.log and checkbank.py. Verified all write cycles in
+  128 MMC3 scenes with two bank orders, fine X 0 and 5, with and
+  without prior $2006 writes. Ignore bank-initial and bank-second
+  because a branch crossed a page. Runtime differs by 1648 pixels,
+  RAM exact. On frame 2 line 191 let x = 3*c - 89338 - 191*341
+  for the $8001 write at cycle c. First tile using the new low
+  plane is max(2, floor((x+19)/8)), high max(2, floor((x+17)/8)).
+  Subtract fine X after multiplying tile number by eight. This
+  matches all 32768 measured line pixels. At 51493 both start at
+  x=24 with fine X zero. At 51494 the high plane alone changes at
+  24, low at 32. Only one phase before x=0 measured. Test prefetch
+  and the next line separately.
+
+  scan-5e7cb0f and refresh37.py. Reconciled 2343 images and 291
+  other files by path and digest. No inventory changes. Seven
+  DifferentFrames changes only. Repeated all 87 transfer checks.
+  843 rejected, 1500 compiled, 1469 booted, 1442 finished both
+  scripts, 979 visible responses, 175 write warnings, 53 transfers
+  outside PRG. All 502 known slots pending. Preserved 146 records,
+  40 reproducible, 36 limited gameplay passes, four blocked and
+  none fully verified. Dry run and final summary agree.
+
+  address37/trace_cases.py and change-*/report.json. Both scripts
+  for all seven changed images compared to independent Dendy for
+  480 frames. Six improved, three now match every picture on both
+  scripts. RAM and events identical between compiler versions.
+  Two also checked as standalone builds on both revisions, matching
+  trace RAM, events and pictures. See changed-*/report.json and
+  save.py for packed recordings verified by digest. One mapper 0
+  case still differs in RAM at frame 57 offset 506.
+
+  MMC3 CHR RAM case matches only 11 pictures on either script, same
+  as before. From frame 206 lost 681 and 707 previously correct
+  pixels, fixed 97 and 94 respectively. RAM exact. Already wrong
+  on frame 10 at x=0 y=0, $0E instead of $0C. Through that frame
+  event logs differ only at $2004. No CHR bank data writes before
+  loading patterns through $2007. In power.py independent Dendy
+  maps pages 0 through 7 in sequence for both CHR RAM and ROM on
+  startup, inverted halves with bit 7 set. Runtime aliases pages.
+  Four probes differ, all four explicit initialization controls
+  match. See power-diff.log. This measures a reference startup
+  convention. Check board variants separately.
