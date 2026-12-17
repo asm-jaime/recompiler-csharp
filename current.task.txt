@@ -33,7 +33,7 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-6da9d5c and ram34. Check background enable and fetch
+  1. See scan-d998dcc, request35 and ram34. Check background enable and fetch
      after $2001 at 190557 and $2006 at 6143473. See bus-patch-30
      and bus-patch-31 under ram34. Check remaining flow-12 pictures.
      Check ram34/changed stack at frames 386 and 246, changed2 frame
@@ -65,8 +65,11 @@ Next work, in order
      with XDG_DATA_HOME set to a fresh private directory.
   2. For the banked case trace the first stack difference on frame 931 and
      the first scanline after late mask writes at frames 3560 and 3566.
-     For the pilot lift the direction request and boundary checks before
-     the turn decision. Compare PCM and exercise reset and progression.
+     For the pilot lift Left and Up, including the reversal paths and
+     the extra reload for Left. See request35/operands/verified.json.
+     Extend discovery with the held direction paths. Keep separate
+     controls withheld. Check boundary stops after movement at $C4F7.
+     Compare PCM and exercise reset and progression.
      Use the latest private evidence by revision.
   3. Automate the evidence checks and resume queue by image, compiler revision
      and script. Report the first failure per stage and next action. Work through
@@ -1539,3 +1542,66 @@ Background pattern table prefetch, 2026-12-17
   See checked.json, report.json, sources.json and game.tar.zst.
   144 historical records, 40 reproducible, 36 limited gameplay checks,
   four blocked. None fully verified. Keep the task active.
+
+Direction requests and position boundaries, 2026-12-17
+  d998dcc. Two named tests failed on missing Request.Choose. See
+  request35/red.log, focused.log and all.log. 580 tests passed,
+  none skipped. Tested fixed and live boundaries, masked input,
+  frame exits, CPU state, bus reads and writes, veto and replacement.
+  Both new bindings call standalone C# with buttons, position and
+  boundary. The timed adapter handles inactive input, flags, stores
+  and instruction exits. Do not infer player control from the mask.
+
+  Pilot clean35. Two new external builds with private names matched
+  all 180 C# files, 15 TSVs, coverage and five recorded outputs over
+  6000 frames. All outputs identical to clean18. RAM and pictures
+  still exact against independent core. First DMA and PCM differences
+  remain. Inspected frames 480, 3000 and 6000. Launcher verified for
+  120 frames under Xvfb with dummy audio. From this checkout run
+    bash artifacts/nes-proof/pilot/play35/command.play.sh --no-terminal
+  See baseline35.py, request35/launch.py, proof.py, save.py, and
+  pilot/clean35/proof.json, controls.json, stages.json and views.
+
+  RequestRight at $C3C5 tests bit $80 and $EA against $C9. RequestDown
+  at $C3EB tests bit $20 and $E8 against 13. Both update $E5. During
+  6000 frames 496 and 254 calls respectively. Inactive skips 1735 and
+  1977. In 1320 discovery frames the new bindings cover 3536 traced
+  instructions including adapters. Ten selected bindings now span
+  20285 instructions in four of 66 routines. Of 15171260 traced,
+  8025981 fall back, 1023923 access devices. Includes low-level loops
+  outside those ten bindings. No claim of complete routine recovery.
+
+  pilot/request35. Program.cs tested all 16777216 triples per method
+  without the runtime. See prediction.txt, run.py, Adjustment.cs and
+  result.json. Veto Down. At 292 pending direction stayed 2 instead of
+  4. Current direction stayed 2 at 305. First pixel change at 306.
+  Sprite Y at 320 was 127 vs 133. Held-out Down at 306 changed pixels
+  at 308 and Y at 335 was 127 vs 145. Three neutral runs and Up stayed
+  identical. Six base runs matched earlier outputs and independent RAM
+  and pictures. Undo matched all outputs and coverage for 6000 frames.
+  See recordings and bounds/recordings. Packed files use zstd.
+
+  bounds. Two more 535-frame scripts exact in RAM and pictures. Right
+  held from 260. First skipped store at 357 with X at 14, 97 writes
+  and 33 skips. Down held from 390. First skipped store at 476 with Y
+  at 13, 86 writes and 44 skips. Neutral ended at Y 8. See active.bus,
+  control.bus and Program.cs. Verified bus tracing against both outputs.
+
+  request35/edges. Two more 900-frame runs and one 535-frame run
+  matched independent RAM and pictures. Fuel ran out before Left
+  reached 1 in the longer case. Earlier reversal reached X 1 and Y 3.
+  Use request35/operands/*.bus and verified.json. The traces in edges
+  count dummy opcode reads after a taken branch. Operand reads show
+  $C3B3 bypasses $C3B9 12 times when facing 2. $C3BF still reloads
+  before $C3C3 writes 1. $C3DB bypasses $C3E1 twice when facing 4,
+  then $C3E9 writes 3. See edges.sh, left.sh and verify_edges.py.
+
+  scan-d998dcc and refresh35.py. Reconciled every path, digest and
+  short result. No results changed. All 87 diagnostics agreed.
+  2343 NES, 291 others. 1500 compiled, 1469 booted, 1442 completed
+  both short scripts, 979 visible responses. 175 warnings, 53 outside
+  PRG and 502 pending slots. All 40 match35 runs and 19 check35 pairs
+  matched previous outputs. Only the pilot changed maps and coverage.
+  Its match35 uses clean18 names. Use clean35 as the next baseline.
+  145 historical records, 40 reproducible, 36 limited gameplay passes,
+  four blocked, none fully verified. Keep the task active.
