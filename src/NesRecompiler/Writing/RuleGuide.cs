@@ -287,6 +287,12 @@ internal sealed partial class GameplayWriter
                     guide.Add($"  {live}/LiveActor.cs");
                     guide.Add("    LiveActor.Requested gives the position and direction. Finished reports the actual result.");
                 }
+                else if (bindings.Any(binding => binding.Name == name && binding.Member == "Movement.Move"))
+                {
+                    guide.Add("    Move takes a position and ObjectCount object positions for an active request.");
+                    guide.Add("    It returns the next position or shifts the objects in place and returns null at the boundary.");
+                    guide.Add($"    See {live}/MovementAdapter.cs for mapped calls. Hooks and interrupted steps use timed code.");
+                }
                 else
                 {
                     guide.Add("    Movement.Update takes one actor and returns the result of a requested step.");
@@ -331,6 +337,15 @@ internal sealed partial class GameplayWriter
             }
             foreach (var binding in bindings.Where(binding => binding.Name == name))
             {
+                if (binding.Member == "Movement.Move")
+                {
+                    guide.Add($"  Game calls Movement.Move through {live}/MovementAdapter.cs");
+                    foreach (var caller in sites.Where(item => item.Name == name && item.Role == "Caller"))
+                    {
+                        guide.Add($"    Caller {locations[caller.Site.Code]}");
+                    }
+                    continue;
+                }
                 guide.Add($"  Game calls {binding.Member} at {locations[binding.Code]}");
             }
         }

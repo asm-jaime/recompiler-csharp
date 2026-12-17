@@ -37,6 +37,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
             Operations[code] += $" machine.CompleteRule(0x{code.Address:X4}, 0x{code.ProgramOffset:X5}, \"{name}.{member}\");";
         }
         WriteFeedback(files);
+        WriteMovements(files);
         WriteTransitions(files);
         WriteArithmetic(files);
         WriteWordSums(files);

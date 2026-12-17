@@ -270,6 +270,29 @@ public sealed partial class ExecutionMap
         {
             throw new ArgumentOutOfRangeException(nameof(probeFrame));
         }
+        TraceFrames(program, frames, buttons, second, keyboard);
+        foreach (var storage in Actors.Find(this))
+        {
+            ActorTables.Add(storage);
+            var replay = DendyConsole.PowerOn(cartridge);
+            var movement = new MovementReplay(storage, program, replay, Sites);
+            foreach (var pads in Script)
+            {
+                replay.PlayerOne = pads.First;
+                replay.PlayerTwo = pads.Second;
+                replay.Keys = pads.Keys;
+                replay.RunFrame(movement);
+            }
+        }
+        if (ReadController && frames >= 2)
+        {
+            Experiment(program);
+        }
+    }
+
+    private void TraceFrames(IRecompiledProgram program, int frames, IReadOnlyDictionary<int, byte> buttons,
+        IReadOnlyDictionary<int, byte>? second, IReadOnlyDictionary<int, SuborKeys>? keyboard)
+    {
         var observer = new Observer(this, program);
         var interval = Math.Max(1, frames / 12);
         for (frame = 1; frame <= frames; frame++)
@@ -296,23 +319,6 @@ public sealed partial class ExecutionMap
                 }
                 scene = null;
             }
-        }
-        foreach (var storage in Actors.Find(this))
-        {
-            ActorTables.Add(storage);
-            var replay = DendyConsole.PowerOn(cartridge);
-            var movement = new MovementReplay(storage, program, replay, Sites);
-            foreach (var pads in Script)
-            {
-                replay.PlayerOne = pads.First;
-                replay.PlayerTwo = pads.Second;
-                replay.Keys = pads.Keys;
-                replay.RunFrame(movement);
-            }
-        }
-        if (ReadController && frames >= 2)
-        {
-            Experiment(program);
         }
     }
 

@@ -13,8 +13,9 @@ if (args is ["--version"])
 if (args is ["--help"])
 {
     Console.WriteLine("""
-        nes-recompile [--target nes] IMAGE OUT [hex-entry ...] [--names FILE] [--ram-trace FRAMES FILE]... [--trace FRAMES [--probe-frame N] [--input FILE] | --static]
+        nes-recompile [--target nes] IMAGE OUT [hex-entry ...] [--names FILE] [--ram-trace FRAMES FILE]... [--movement-trace FRAMES FILE]... [--trace FRAMES [--probe-frame N] [--input FILE] | --static]
         Repeat --ram-trace before --trace to discover additional copied RAM code from separate cold boots.
+        Repeat --movement-trace before --trace to find complete movement paths on separate cold boots.
         nes-recompile [--target genesis] IMAGE OUT [NAME]
         nes-recompile --target genesis --help
         Detect iNES and SEGA headers automatically. Specify the target for ambiguous images.
@@ -24,7 +25,7 @@ if (args is ["--help"])
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: nes-recompile image.nes output-directory [hex-entry ...] [--mmc3-banks first-prg count-prg first-chr count-chr] [--names FILE] [--ram-trace frames file]... [--trace frames [--probe-frame N] [--input FILE] [frame=buttons ...] | --static]");
+    Console.Error.WriteLine("Usage: nes-recompile image.nes output-directory [hex-entry ...] [--mmc3-banks first-prg count-prg first-chr count-chr] [--names FILE] [--ram-trace frames file]... [--movement-trace frames file]... [--trace frames [--probe-frame N] [--input FILE] [frame=buttons ...] | --static]");
     return 2;
 }
 
@@ -66,14 +67,24 @@ try
         options = options[2..];
     }
     var ramTraces = new List<Replay>();
-    while (options is ["--ram-trace", var ramFrames, var ramFile, ..])
+    var movementTraces = new List<Replay>();
+    while (options is [var option, ..] && option is "--ram-trace" or "--movement-trace")
     {
-        ramTraces.Add(Replay.Parse(ramFrames, ["--input", ramFile]));
+        if (options.Length < 3)
+        {
+            throw new FormatException($"Expected {option} FRAMES FILE before --trace FRAMES.");
+        }
+        var traces = option switch
+        {
+            "--ram-trace" => ramTraces,
+            _ => movementTraces
+        };
+        traces.Add(Replay.Parse(options[1], ["--input", options[2]]));
         options = options[3..];
     }
-    if (options is ["--ram-trace", ..] || ramTraces.Count > 0 && options is not ["--trace", _, ..])
+    if (ramTraces.Count + movementTraces.Count > 0 && options is not ["--trace", _, ..])
     {
-        throw new FormatException("Expected --ram-trace FRAMES FILE before --trace FRAMES.");
+        throw new FormatException("Additional traces require --trace FRAMES.");
     }
     int? probeFrame = null;
     if (options is ["--trace", _, "--probe-frame", var start, ..])
@@ -104,6 +115,11 @@ try
         {
             Console.WriteLine($"Tracing RAM copies for {additional.Frames} Dendy frames");
             map.RunRamTrace(program, additional.Frames, additional.Changes, additional.Second, additional.Keyboard);
+        }
+        foreach (var additional in movementTraces)
+        {
+            Console.WriteLine($"Tracing movement for {additional.Frames} Dendy frames");
+            map.RunMovementTrace(program, additional.Frames, additional.Changes, additional.Second, additional.Keyboard);
         }
         foreach (var failure in map.IncompleteProbes)
         {
@@ -221,6 +237,9 @@ try
         Repeat --ram-trace FRAMES FILE before --trace for other paths that load code into RAM.
         Each starts from power-on. ram-code.tsv shows primary visits, ram-traces.tsv counts
         additional visits by trace number in command order. These paths only add RAM copies.
+        Repeat --movement-trace FRAMES FILE before --trace to reach another movement boundary.
+        Each cold boot must show the entire routine. Only callers shared with the main trace
+        can be linked. See movement-traces.tsv for the additional visits in command order.
         By default probes start at the first of the last 60 frames if P1 was read.
         --frames N or --frames N-M limits debug output and breaks. --ram dumps at
         the recorded boundary or just before a breakpoint. --watch-write keeps running.

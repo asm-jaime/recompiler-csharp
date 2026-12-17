@@ -2068,3 +2068,17 @@ DMC final fetch and movement checks, 2026-12-17
   newdiff.log, probes.json and power-diff.log. See dmc41/cleanup.py
   for verified copies of temporary recordings. Use /dev/shm for new
   builds and recordings. The checkout filesystem is nearly full.
+
+Movement recovery, 2026-12-17
+  Private files in motion42. The two callers in slots-1 run 140
+  times each in this mode. Crossing from one edge to the other
+  takes 161 steps. In attempt2 the left edge shifts three objects
+  nine times. In attempt1 the right edge shifts them thirteen times.
+  Traced each from power-on. Keep the input latches and sprite
+  copies timed. See generate.sh for the two-trace command.
+  Long1 through long3 did not establish a reset.
+
+  Added the boundary and object loop pass. See starting.point.txt.
+  See red.log, red3.log, guide-red.log, tests.log in motion42.
+  Next verify both fresh builds on held-out inputs and the long run,
+  then compare the controlled change and rollback against each.
