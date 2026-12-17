@@ -148,7 +148,12 @@ public sealed partial class DendyConsole : IConsoleBus
 
     public void Write(ushort address, byte value)
     {
-        Clock();
+        byte? maskWrite = (address & 0xE007) switch
+        {
+            0x2001 => value,
+            _ => null
+        };
+        Clock(maskWrite);
         openBus = value;
         switch (address)
         {
@@ -213,14 +218,14 @@ public sealed partial class DendyConsole : IConsoleBus
         return value;
     }
 
-    private void Clock()
+    private void Clock(byte? maskWrite = null)
     {
         Cycles++;
         audio.Clock();
         picture.ClockLatch();
         if (Frame > 0)
         {
-            picture.Clock();
+            picture.Clock(maskWrite);
         }
         if (Cycles == nextFrame)
         {

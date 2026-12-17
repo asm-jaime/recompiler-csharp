@@ -82,11 +82,15 @@ internal sealed partial class PictureUnit
         nmiSignal = signal;
     }
 
-    public void Clock()
+    public void Clock(byte? maskWrite)
     {
         UpdateNmi();
         for (var tick = 0; tick < 3; tick++)
         {
+            if (tick == 1 && maskWrite is byte value)
+            {
+                mask = (byte)((mask & 0xFE) | (value & 1));
+            }
             if (line == 291 && dot == 1)
             {
                 status |= 0x80;

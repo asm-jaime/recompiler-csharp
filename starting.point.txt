@@ -132,6 +132,11 @@ What to change
   locations $3F00 through $3FFF. Check both the second $2006 write
   and the increment after $2007.
 
+  For $2001 and its mirrors, grayscale takes effect on the second
+  of three PPU dots in the CPU write cycle. Keep the other mask bits
+  on their existing schedule. Check transitions with and without
+  rendering. Compare pixel positions as well as CPU bus timestamps.
+
   ArithmeticRecovery recognizes fixed RAM sums and differences with explicit
   carry setup. ArithmeticWriter emits Add or Subtract over byte operands.
   The methods return full integers. The timed adapter preserves flags, memory

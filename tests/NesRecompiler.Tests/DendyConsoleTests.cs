@@ -5,6 +5,42 @@ namespace NesRecompiler.Tests;
 public sealed class DendyConsoleTests
 {
     [Test]
+    public void grayscale_write_should_change_the_last_two_dots_of_the_write_cycle()
+    {
+        // Arrange
+        var cartridge = NromCartridge.FromINes(new NromImage().Bytes);
+        foreach (var mask in new byte[] { 0, 0x1E })
+        {
+            var console = DendyConsole.PowerOn(cartridge);
+            console.Write(0x2006, 0x3F);
+            console.Write(0x2006, 0);
+            console.Write(0x2007, 0x2A);
+            console.Write(0x2006, 0x20);
+            console.Write(0x2006, 0);
+            console.Write(0x2001, mask);
+            while (console.Cycles < 29806)
+            {
+                console.Read(0);
+            }
+
+            // Act
+            console.Write(0x2001, (byte)(mask | 1));
+            while (console.Cycles < 29812)
+            {
+                console.Read(0);
+            }
+            console.Write(0x3FF9, mask);
+            console.Read(0);
+
+            // Assert
+            Assert.That(console.Cycles, Is.EqualTo(29814));
+            Assert.That(console.Pixels[..81], Is.All.EqualTo(0x2A));
+            Assert.That(console.Pixels[81..99], Is.All.EqualTo(0x20));
+            Assert.That(console.Pixels[99..104], Is.All.EqualTo(0x2A));
+        }
+    }
+
+    [Test]
     public void disabling_rendering_during_sprite_evaluation_should_advance_oam_address_once()
     {
         // Arrange
