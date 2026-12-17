@@ -80,6 +80,7 @@ internal sealed partial class PictureUnit
         lowDecay = middleDecay = highDecay = DecayCycles;
         previousDisplayAddress = null;
         temporary = fineX = 0;
+        fetchedColumns = 0;
         second = nmiSignal = nmiPending = false;
         spriteCount = 0;
         spritesVisible = false;
@@ -126,7 +127,7 @@ internal sealed partial class PictureUnit
             }
             if (line < 240 || line == 311)
             {
-                RenderDot();
+                RenderDot(tick == 0 && previousDisplayAddress.HasValue);
             }
             dot++;
             if (dot == 341)
@@ -165,6 +166,18 @@ internal sealed partial class PictureUnit
         }
     }
 
+    private int DataAddress
+    {
+        get
+        {
+            if ((mask & 0x18) != 0 || fetchedColumns == 0)
+            {
+                return address;
+            }
+            return (address & 0x7000) | BackgroundLocation(address, fetchedColumns);
+        }
+    }
+
     public byte ReadRegister(int register)
     {
         switch (register)
@@ -181,7 +194,7 @@ internal sealed partial class PictureUnit
                 break;
             case 7:
                 lowDecay = middleDecay = DecayCycles;
-                var location = address & 0x3FFF;
+                var location = DataAddress & 0x3FFF;
                 var latchBeforePaletteRead = latch;
                 latch = buffer;
                 if (location >= 0x3F00)
@@ -341,14 +354,15 @@ internal sealed partial class PictureUnit
                 {
                     temporary = (temporary & 0x7F00) | value;
                     SplitBackground(temporary);
-                    previousDisplayAddress = address;
+                    previousDisplayAddress = DataAddress;
                     address = temporary;
+                    fetchedColumns = 0;
                     DriveAddress();
                 }
                 second = !second;
                 break;
             case 7:
-                WriteMemory(address & 0x3FFF, value);
+                WriteMemory(DataAddress & 0x3FFF, value);
                 AdvanceAddress();
                 break;
         }
@@ -361,7 +375,11 @@ internal sealed partial class PictureUnit
         {
             increment = 32;
         }
-        address = (address + increment) & 0x7FFF;
+        address = (DataAddress + increment) & 0x7FFF;
+        if ((mask & 0x18) == 0)
+        {
+            fetchedColumns = 0;
+        }
         DriveAddress();
     }
 

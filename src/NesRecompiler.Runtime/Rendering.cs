@@ -12,6 +12,7 @@ internal sealed partial class PictureUnit
     private readonly BackgroundFetch[] splitTiles = new BackgroundFetch[33];
     private bool splitBackground;
     private int? pendingRow;
+    private int fetchedColumns;
 
     private readonly record struct BackgroundFetch(int Name, int Attribute, int Row);
     private readonly record struct PatternFetch(int Address, int Low, int High);
@@ -27,7 +28,7 @@ internal sealed partial class PictureUnit
         _ => 16
     };
 
-    private void RenderDot()
+    private void RenderDot(bool addressLoaded)
     {
         if (dot == 257)
         {
@@ -65,6 +66,10 @@ internal sealed partial class PictureUnit
         {
             mapper.DriveA12(FetchUpperTable());
         }
+        if (!addressLoaded && (dot & 7) == 7 && dot is <= 255 or 327 or 335)
+        {
+            fetchedColumns++;
+        }
         if (dot == 256)
         {
             address = pendingRow ?? AdvanceRow(address);
@@ -72,6 +77,7 @@ internal sealed partial class PictureUnit
         if (dot == 258)
         {
             address = (address & 0x7BE0) | (temporary & 0x041F);
+            fetchedColumns = 0;
             spriteAddress = 0;
         }
         if (line == 311 && dot is >= 280 and <= 304)
@@ -198,7 +204,7 @@ internal sealed partial class PictureUnit
         }
         if ((mask & 0x18) == 0)
         {
-            var displayAddress = previousDisplayAddress ?? address;
+            var displayAddress = previousDisplayAddress ?? DataAddress;
             if ((displayAddress & 0x3F00) == 0x3F00)
             {
                 index = PaletteIndex(displayAddress);
@@ -216,7 +222,7 @@ internal sealed partial class PictureUnit
     {
         var horizontal = (origin & 31) + column;
         var location = (origin & 0x0FE0) | (horizontal & 31);
-        if (horizontal >= 32)
+        if ((horizontal & 32) != 0)
         {
             location ^= 0x400;
         }

@@ -259,6 +259,15 @@ What to change
   can mix two banks in one tile. Tile samples identify the low plane.
   Pattern bytes and mapper A12 timing remain separate.
 
+  Keep the tile origin for drawing separate from the PPU address
+  used during forced blanking. Count completed horizontal fetches
+  through the visible line and both prefetches. Reset the count on
+  horizontal reload or a new address. A simultaneous address load
+  takes precedence over the fetch. During blanking, use that offset
+  with coarse X wrap and nametable selection for palette display
+  and $2007 access. Consume the offset once on data increment.
+  Preserve the tile origin while earlier pixels finish drawing.
+
   A second $2006 write during rendering can split the background
   within a scanline. Keep the name location, attribute location and
   pattern row separately for each of 33 tiles, including the two

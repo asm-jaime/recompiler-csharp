@@ -3091,3 +3091,20 @@ Two-slot actions, 2026-12-17
   including coverage and long maps. Only 26 long runs match the
   original proof revisions on all five files. queue.jsonl matches
   the refreshed scan. No input passes every required stage.
+
+2026-12-17  PPU address during forced blanking
+  See prefetch56/red.log and green.log. Three named failures and
+  a passing disabled control. The first version advanced the
+  drawing origin and fixed card 2, but lost previously matching
+  pixels on cards 3 and 5. See probe.json and inflight-red.log.
+  Rejected it and stopped its partial scan. Separated DataAddress
+  from the drawing origin. See green2.log, io.sh and retry.json.
+  Five focused tests pass. Matched 218 independent address samples
+  and 1032 reads over 16 synthetic images including the six from
+  award55. Checked coarse X wrap, late address loads, masks,
+  earlier pixels and the start of the next line. New card 2 runs
+  match all 1120 RAM and picture frames on both routes. Improved
+  20418 active pixels and 70467 idle pixels. Rechecked all files
+  for cards 3 through 5 against award55 with no changes.
+  All 669 tests passed with none skipped in suite.log. Regenerate
+  all projects and recheck the collection before updating the queue.
