@@ -627,6 +627,44 @@ Step 7, automatic splitting and standalone builds
     selectors, RAM launchers and index tables. Continue measuring the
     remaining collections and singles.
 
+  Serial, address and data selectors and a reusable runtime
+    inventory-ser8 accepted 2332 of 2343 sources. 255 split into 9021
+    loadable images, 4270 distinct. Nineteen more collections yielded
+    572 new selections on 1, 46, 51, 57, 66, 201, 202, 204 and 300.
+    Restored serial writes, inner PRG and CHR switches, low program
+    windows, IRQ-based startup and variant settings. Recognized 58
+    wiring from the menu and bank writes on a 204 header. Kept battery
+    storage on the affected MMC1 board. A keyboard scanner in a bank
+    selected by MMC1 needs the same input as the study cartridges.
+    The smaller mapper 46 source has the 15-game launch routine but
+    only the first 32 KiB of PRG and 8 KiB of CHR. Counted as a menu
+    fragment. The complete source yielded 15 independent projects.
+    One malformed CHR table had a byte offset in the high byte of the
+    entry. Accept this only for a mirrored 16 KiB program with a
+    matching SEI / CLD start. Startup recovery remains a heuristic.
+
+    Full projects bundle the runtime built by the CLI and keep the
+    C# source. Build with -p:BuildRuntimeFromSource=true or without
+    Contracts/NesRecompiler.Runtime.dll to compile those files again.
+    Six source versus DLL Release builds showed identical RAM and
+    pixels over 120 frames. Mean build time per game in this comparison
+    was 3.619 s from source, 2.113 s with the DLL. check-full.sh and
+    check-auto-split.sh passed. No parallel jobs or compiler server.
+    Root suite passed 1166, none skipped. library-singles checked
+    another 88 standalone projects. All 88 passed. serial-standalone
+    checked 82 games. serial2-standalone rebuilt the three changed
+    games, recovering the one blank, and matched the other 30 hashes
+    in those three collections. Its next 85 games all built, ran and
+    showed pictures. Through its first six sources, 596 inputs
+    group             load generate build run picture120 by480 by900
+    389 singles        389      389   389 385        370   381   381
+    1957 children     1957     1957  1957 1953      1917  1936  1937
+    all               2346     2346  2346 2338      2287  2317  2318
+    distinct          2140     2140  2140 2133      2085  2113  2114
+
+    Next finish serial2-standalone, then continue with page and
+    setting tables, the outstanding single inputs and remaining groups.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

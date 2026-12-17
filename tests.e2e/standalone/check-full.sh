@@ -27,3 +27,14 @@ run=(dotnet bin/Release/net10.0/Game.dll)
 if "${run[@]}" ../changed.nes > ../wrong-image.txt 2>&1; then exit 1; fi
 grep -F 'SHA-256 mismatch' ../wrong-image.txt
 test -z "$(find . -iname '*.nes' -print -quit)"
+
+function full_project_should_build_with_the_bundled_runtime_and_with_source_alone() {
+    test -f Runtime/NromCartridge.cs
+    cmp Contracts/NesRecompiler.Runtime.dll bin/Release/net10.0/NesRecompiler.Runtime.dll
+    mv Contracts/NesRecompiler.Runtime.dll ../runtime.dll
+    dotnet clean Game.csproj -c Release
+    dotnet build Game.csproj -c Release -warnaserror
+    "${run[@]}" ../original.nes | grep -F 'RAM[2]=42'
+}
+
+full_project_should_build_with_the_bundled_runtime_and_with_source_alone

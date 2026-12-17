@@ -34,7 +34,7 @@ internal sealed class GameImage
         program.CopyTo(data.AsSpan(16));
         characters.CopyTo(data.AsSpan(16 + program.Length));
         var end = program.Length;
-        if (mapper is 141 or 178 or 234 or 235 or 241)
+        if (mapper is 46 or 51 or 141 or 178 or 234 or 235 or 241)
         {
             end = 32768;
         }
@@ -50,5 +50,44 @@ internal sealed class GameImage
         }
         BinaryPrimitives.WriteUInt16LittleEndian(reset, (ushort)target);
         return data;
+    }
+
+    public void ConfigureInput(byte[] image, ReadOnlySpan<byte> program)
+    {
+        if (ScansKeyboard(program))
+        {
+            image[7] |= 8;
+            image[10] = 7;
+            if (image[5] == 0)
+            {
+                image[11] = 7;
+            }
+            image[15] = 0x26;
+        }
+    }
+
+    private bool ScansKeyboard(ReadOnlySpan<byte> program)
+    {
+        ReadOnlySpan<byte> lower = [0xA9, 4, 0x8D, 0x16, 0x40];
+        ReadOnlySpan<byte> read = [0xAD, 0x17, 0x40, 0x4A, 0x29, 15];
+        ReadOnlySpan<byte> upper = [0xA9, 6, 0x8D, 0x16, 0x40];
+        ReadOnlySpan<byte> combine = [0xAD, 0x17, 0x40, 0x2A, 0x2A, 0x2A, 0x29, 0xF0];
+        for (var offset = 0; offset + 29 <= program.Length; offset++)
+        {
+            if (program[offset..] is not [0xA9, 5, 0x8D, 0x16, 0x40, ..])
+            {
+                continue;
+            }
+            var scan = program.Slice(offset + 5, Math.Min(program.Length - offset - 5, 64));
+            var low = scan.IndexOf(lower);
+            var lowRead = scan.IndexOf(read);
+            var high = scan.IndexOf(upper);
+            var highRead = scan.IndexOf(combine);
+            if (low >= 0 && lowRead > low && high > lowRead && highRead > high)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

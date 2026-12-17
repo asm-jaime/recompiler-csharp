@@ -45,6 +45,12 @@ to compile all PRG offsets and execute code copied into RAM. This mode
 generates a compact C# project without collecting a gameplay trace.
 Use `--trace` for editable routine maps and gameplay recovery.
 
+Full projects include the compiled NES runtime and its C# source.
+To use edits in `Runtime/`, build from the generated project directory
+with `dotnet build Game.csproj -c Release -p:BuildRuntimeFromSource=true`.
+Removing `Contracts/NesRecompiler.Runtime.dll` also selects the source
+build for subsequent commands.
+
 Supported multicarts split automatically with `--full` or the default
 command. Each detected game has its own numbered folder, `Game.csproj`
 and `rom.nes`. Use the image from that folder when launching the game.

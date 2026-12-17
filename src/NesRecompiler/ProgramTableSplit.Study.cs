@@ -426,46 +426,12 @@ internal sealed partial class ProgramTableSplit
             launch.Startup.AddRange([0xA2, initial]);
         }
         var image = StudyImage(program, graphics, bank, entry, launch);
-        if (ScansKeyboard(program))
-        {
-            image[7] |= 8;
-            image[10] = 7;
-            if (graphics.IsEmpty)
-            {
-                image[11] = 7;
-            }
-            image[15] = 0x26;
-        }
+        new GameImage().ConfigureInput(image, program);
         if (launch.Startup.Count == 0)
         {
             return image;
         }
         launch.Startup.AddRange([0x4C, (byte)entry, (byte)(entry >> 8)]);
         return new RamLaunch().WithStartup(image, launch.Startup.ToArray());
-    }
-
-    private bool ScansKeyboard(ReadOnlySpan<byte> program)
-    {
-        ReadOnlySpan<byte> lower = [0xA9, 4, 0x8D, 0x16, 0x40];
-        ReadOnlySpan<byte> read = [0xAD, 0x17, 0x40, 0x4A, 0x29, 15];
-        ReadOnlySpan<byte> upper = [0xA9, 6, 0x8D, 0x16, 0x40];
-        ReadOnlySpan<byte> combine = [0xAD, 0x17, 0x40, 0x2A, 0x2A, 0x2A, 0x29, 0xF0];
-        for (var offset = 0; offset + 29 <= program.Length; offset++)
-        {
-            if (program[offset..] is not [0xA9, 5, 0x8D, 0x16, 0x40, ..])
-            {
-                continue;
-            }
-            var scan = program.Slice(offset + 5, Math.Min(program.Length - offset - 5, 64));
-            var low = scan.IndexOf(lower);
-            var lowRead = scan.IndexOf(read);
-            var high = scan.IndexOf(upper);
-            var highRead = scan.IndexOf(combine);
-            if (low >= 0 && lowRead > low && high > lowRead && highRead > high)
-            {
-                return true;
-            }
-        }
-        return false;
     }
 }

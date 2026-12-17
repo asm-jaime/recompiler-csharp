@@ -144,6 +144,8 @@ try
                     Read RecompiledProgram.cs for the method table and StepLive for RAM and bank boundaries.
                     Run command.play.sh or command.play.ps1 with the original image saved as rom.nes.
                     Use --trace in a separate output folder for trace-specific maps and gameplay rules.
+                    Builds use Contracts/NesRecompiler.Runtime.dll. For runtime edits, build with
+                    -p:BuildRuntimeFromSource=true or remove that DLL to compile the Runtime directory.
                     See resources/graphics.txt for graphics and palette edits.
                     """
             };
@@ -186,7 +188,7 @@ try
         return new ProjectSource().Write(compilation, cartridge, map, names, includeModTemplate: true);
     }
 
-    var project = new GameProject();
+    var project = new GameProject(full);
     if (games.Length > 0)
     {
         Console.WriteLine($"Split into {games.Length} games");

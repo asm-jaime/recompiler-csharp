@@ -41,13 +41,18 @@ public sealed class CartridgeSplitter
         {
             return [];
         }
-        if (layout.Mapper is 0 or 15 or 37 or 44 or 45 or 47 or 52 or 141 or 176 or 178 or 215 or 221 or 226 or 233 or 241 or 265 &&
-            (layout.Flags & 14) != 0)
+        var unsupported = layout.Flags & 14;
+        if (layout.Mapper == 1)
+        {
+            unsupported &= ~2;
+        }
+        if (layout.Mapper is 0 or 1 or 15 or 37 or 44 or 45 or 47 or 52 or 66 or 141 or 176 or 178 or 215 or 221 or 226 or 233 or 241 or 265 &&
+            unsupported != 0)
         {
             return [];
         }
         if (layout.HeaderSize is not (0 or 16) || layout.FooterSize < 0 || layout.ProgramSize <= 0 ||
-            layout.CharacterSize < 0 || (layout.Flags & 14) != 0 ||
+            layout.CharacterSize < 0 || unsupported != 0 ||
             (long)layout.HeaderSize + layout.ProgramSize + layout.CharacterSize + layout.FooterSize != image.Length)
         {
             throw new InvalidDataException("Invalid collection layout.");
@@ -60,14 +65,22 @@ public sealed class CartridgeSplitter
             0 or 265 when characters.IsEmpty && layout.Submapper == 0 =>
                 new LockedProgramSplit(NromCartridge.FromImage(image, layout with { Mapper = 265 })).Extract(),
             0 or 265 => [],
+            1 or 66 => new SerialProgramSplit(NromCartridge.FromImage(image, layout)).Extract(),
             15 when characters.IsEmpty => new GraphicsTableSplit(NromCartridge.FromImage(image, layout)).Extract(),
             15 => [],
             37 or 44 or 47 => new GroupedMmc3Split(NromCartridge.FromImage(image, layout)).Extract(),
             41 when layout.Submapper == 0 => new SelectorSplit(NromCartridge.FromImage(image, layout)).Caltron(),
             45 or 52 or 176 => new OuterBankSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            46 when !characters.IsEmpty => new FixedGroupSplit(NromCartridge.FromImage(image, layout)).ColorDreams(),
+            51 => new FixedGroupSplit(NromCartridge.FromImage(image, layout)).Bmc51(),
             58 or 212 when !characters.IsEmpty => new ParallelLaunchSplit(NromCartridge.FromImage(image, layout)).Extract(),
             200 when layout.Submapper == 1 && !characters.IsEmpty =>
                 new InlineSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            201 when !characters.IsEmpty => new RamSelectorSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            202 when !characters.IsEmpty => new IndexedSettingsSplit(NromCartridge.FromImage(image, layout)).VectorChoices(),
+            204 when !characters.IsEmpty => new IndexedSettingsSplit(NromCartridge.FromImage(image, layout)).AddressRows(),
+            300 when !characters.IsEmpty => new IndexedSettingsSplit(NromCartridge.FromImage(image, layout)).Columns(),
+            46 or 201 or 202 or 204 or 300 => [],
             203 when !characters.IsEmpty => new InlineSplit(NromCartridge.FromImage(image, layout)).Extract(),
             215 => new WiredMmc3Split(NromCartridge.FromImage(image, layout)).Extract(),
             221 when characters.IsEmpty => new IndexedVariantSplit(NromCartridge.FromImage(image, layout)).Extract(),
@@ -77,7 +90,8 @@ public sealed class CartridgeSplitter
             226 or 233 when characters.IsEmpty =>
                 new CompressedGraphicsSplit(NromCartridge.FromImage(image, layout)).Extract(),
             226 or 233 => [],
-            57 or 59 or 200 or 204 or 236 or 288 or 338 when !characters.IsEmpty =>
+            57 when !characters.IsEmpty => new DualLatchSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            59 or 200 or 236 or 288 or 338 when !characters.IsEmpty =>
                 new LaunchTableSplit(NromCartridge.FromImage(image, layout)).Extract(),
             57 or 236 => [],
             60 when layout.Submapper == 0 => ResetGames(program, characters, vertical),
@@ -102,9 +116,14 @@ public sealed class CartridgeSplitter
     private bool Collection(int mapper, int size) => mapper switch
     {
         0 or 265 => size is 524288 or 1048576,
+        1 => size is 131072 or 262144 or 524288,
+        66 => size == 65536,
         15 or 41 or 141 or 175 or 221 or 225 or 226 or 228 or 233 or 255 => size > 32768,
         37 or 44 or 47 => size >= 262144,
         45 or 52 or 176 or 178 or 241 => size >= 65536,
+        46 => size > 65536,
+        51 => size == 524288,
+        201 or 202 or 300 => size > 32768,
         57 or 58 or 59 or 200 or 203 or 204 or 212 or 236 or 288 or 338 => size > 16384,
         60 => size is 65536 or 524288,
         71 => size > 262144,

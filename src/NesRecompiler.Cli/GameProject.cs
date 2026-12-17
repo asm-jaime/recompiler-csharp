@@ -3,7 +3,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler.Cli;
 
-internal sealed class GameProject
+internal sealed class GameProject(bool full)
 {
     public void Write(string output, byte[]? selectedImage, NromCartridge cartridge, CartridgeLayout? layout,
         Dictionary<string, string> files)
@@ -17,6 +17,10 @@ internal sealed class GameProject
         new GraphicsResources().Export(Path.Combine(output, "resources"), cartridge);
         Directory.CreateDirectory(Path.Combine(output, "Contracts"));
         File.Copy(typeof(Retro.Modding.Modifier).Assembly.Location, Path.Combine(output, "Contracts", "Retro.Modding.dll"));
+        if (full)
+        {
+            File.Copy(typeof(NromCartridge).Assembly.Location, Path.Combine(output, "Contracts", "NesRecompiler.Runtime.dll"));
+        }
         var templates = Path.Combine(AppContext.BaseDirectory, "Templates");
         File.Copy(Path.Combine(templates, "gameplay-mods.txt"), Path.Combine(output, "gameplay-mods.txt"));
         foreach (var file in Directory.EnumerateFiles(templates, "*.cs", SearchOption.AllDirectories))
@@ -46,6 +50,10 @@ internal sealed class GameProject
                 <ImplicitUsings>enable</ImplicitUsings>
                 <Nullable>enable</Nullable>
               </PropertyGroup>
+              <ItemGroup Condition="Exists('Contracts/NesRecompiler.Runtime.dll') and '$(BuildRuntimeFromSource)' != 'true'">
+                <Compile Remove="Runtime/**/*.cs" />
+                <Reference Include="NesRecompiler.Runtime" HintPath="Contracts/NesRecompiler.Runtime.dll" />
+              </ItemGroup>
               <ItemGroup>
                 <Compile Remove="Facts/**/*.cs;Gameplay/**/*.cs;Contracts/**/*.cs" />
                 <Reference Include="Retro.Modding" HintPath="Contracts/Retro.Modding.dll" />
