@@ -5,6 +5,85 @@ namespace NesRecompiler.Tests;
 public sealed class DendyConsoleTests
 {
     [Test]
+    public void sprite_visibility_should_sample_the_delayed_mask_at_eight_pixel_boundaries()
+    {
+        // Arrange
+        foreach (var (cycle, start, end) in new[] { (29921, 88, 104), (29922, 96, 112) })
+        {
+            var console = SpriteMaskScene(76);
+            console.Write(0x2005, 3);
+            console.Write(0x2005, 0);
+
+            // Act
+            ToggleSprites(console, cycle);
+
+            // Assert
+            var row = console.Pixels[256..512];
+            Assert.That(row[76..start], Is.All.EqualTo(0x16));
+            Assert.That(row[start..end], Is.All.EqualTo(0x2A));
+            Assert.That(row[end..140], Is.All.EqualTo(0x16));
+        }
+    }
+
+    [Test]
+    public void sprite_zero_hit_should_require_both_visible_sprite_pixels_and_the_delayed_enable_bit()
+    {
+        // Arrange
+        foreach (var (left, cycle, expected) in new[] { (85, 29921, 64), (86, 29921, 0), (104, 29922, 0), (105, 29922, 64) })
+        {
+            var console = SpriteMaskScene(left);
+
+            // Act
+            ToggleSprites(console, cycle);
+
+            // Assert
+            Assert.That(console.Read(0x2002) & 0x40, Is.EqualTo(expected), $"Sprite at {left}");
+        }
+    }
+
+    private DendyConsole SpriteMaskScene(int left)
+    {
+        var image = new NromImage();
+        image.Bytes.AsSpan(image.ProgramStart + 16384, 8).Fill(0xFF);
+        var console = DendyConsole.PowerOn(NromCartridge.FromINes(image.Bytes));
+        console.Write(0x2006, 0x3F);
+        console.Write(0x2006, 1);
+        console.Write(0x2007, 0x2A);
+        console.Write(0x2006, 0x3F);
+        console.Write(0x2006, 0x11);
+        console.Write(0x2007, 0x16);
+        console.Write(0x2006, 0x20);
+        console.Write(0x2006, 0);
+        for (var offset = 0; offset < 64; offset += 8)
+        {
+            console.Write(0x2004, 0);
+            console.Write(0x2004, 0);
+            console.Write(0x2004, 0);
+            console.Write(0x2004, (byte)(left + offset));
+        }
+        console.Write(0x2001, 0x1E);
+        return console;
+    }
+
+    private void ToggleSprites(DendyConsole console, int cycle)
+    {
+        while (console.Cycles < cycle - 1)
+        {
+            console.Read(0);
+        }
+        console.Write(0x2001, 0x0E);
+        while (console.Cycles < cycle + 5)
+        {
+            console.Read(0);
+        }
+        console.Write(0x2001, 0x1E);
+        while (console.Cycles < 29945)
+        {
+            console.Read(0);
+        }
+    }
+
+    [Test]
     public void background_visibility_should_change_two_dots_after_the_mask_write()
     {
         // Arrange

@@ -14,7 +14,7 @@ internal sealed partial class PictureUnit
     public byte SpriteAddress => spriteAddress;
     private byte control;
     private byte mask;
-    private bool backgroundVisible;
+    private byte layerMask;
     private byte status;
     private byte latch;
     private const int DecayCycles = 1_786_841;
@@ -94,7 +94,7 @@ internal sealed partial class PictureUnit
             }
             if (tick == 2)
             {
-                backgroundVisible = (mask & 8) != 0;
+                layerMask = mask;
             }
             if (line == 291 && dot == 1)
             {

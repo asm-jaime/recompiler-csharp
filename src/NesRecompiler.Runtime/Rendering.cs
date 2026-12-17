@@ -9,6 +9,7 @@ internal sealed partial class PictureUnit
     public GraphicsOverrides Graphics { get; } = new();
     private readonly int[] spriteRow = new int[8];
     private int spriteCount;
+    private bool spritesVisible;
     private int spriteTables;
     private int lastVisibleSpriteTables;
     private int SpriteHeight => (control & 0x20) switch
@@ -160,11 +161,15 @@ internal sealed partial class PictureUnit
     {
         var index = 0;
         var backgroundOpaque = false;
-        if (backgroundVisible && (x >= 8 || (mask & 2) != 0))
+        if ((x & 7) == 0)
+        {
+            spritesVisible = (layerMask & 16) != 0;
+        }
+        if ((layerMask & 8) != 0 && (x >= 8 || (mask & 2) != 0))
         {
             index = Background(x, out backgroundOpaque);
         }
-        if ((mask & 16) != 0 && (x >= 8 || (mask & 4) != 0))
+        if (spritesVisible && (x >= 8 || (mask & 4) != 0))
         {
             index = Sprite(x, index, backgroundOpaque);
         }
@@ -238,7 +243,7 @@ internal sealed partial class PictureUnit
                 pattern = ((tile & 1) << 12) | ((tile & 0xFE) << 4) | ((row & 8) << 1);
             }
             var location = pattern + (row & 7);
-            if (offset == 0 && x < 255 && backgroundOpaque && Texel(patterns, location, column) != 0)
+            if (offset == 0 && x < 255 && backgroundOpaque && (layerMask & 16) != 0 && Texel(patterns, location, column) != 0)
             {
                 status |= 0x40;
             }
