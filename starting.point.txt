@@ -60,6 +60,18 @@ What to change
   leaves that field unchanged. The timed adapter preserves page crossing
   reads, read-modify-write cycles and the original routine exits.
 
+  BoundedCounterRecovery recognizes a mapped absolute load, comparison
+  against a byte limit and carry branch over a one-step increment and
+  store to the same internal RAM field. The trace must show the write
+  path and the common exit in one 8 KiB bank. A skipped write can be
+  unobserved if the branch targets that exact exit. See branches.tsv
+  for observed edges. PriorCall in decisions.tsv identifies a call
+  that returned to the load. It runs separately from the counter.
+  BoundedCounter.Increment takes the count and limit. Null means no
+  write. The timed adapter checks mapping and yields between instructions
+  on a frame boundary or interrupt. Stepping, hooks and partial entries
+  keep the original instructions. Check actual calls with --coverage.
+
   ContactRecovery recognizes two consecutive absolute distance tests
   on separate internal RAM fields. The trace must show both orders of
   subtraction on each axis, both rejection paths, the hit write and a

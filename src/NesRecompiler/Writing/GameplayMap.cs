@@ -6,7 +6,7 @@ internal sealed partial class GameplayWriter
 
     private bool IsGameplay(Dictionary<string, string> files, string name) =>
         files.ContainsKey($"Rules/{name}/Movement.cs") || files.ContainsKey($"Rules/{name}/ActionRule.cs") ||
-        files.ContainsKey($"Rules/{name}/Contact.cs") ||
+        files.ContainsKey($"Rules/{name}/Contact.cs") || files.ContainsKey($"Rules/{name}/BoundedCounter.cs") ||
         files.ContainsKey($"Rules/{name}/SlotMotion.cs") || files.ContainsKey($"Rules/{name}/SlotAction.cs") ||
         files.ContainsKey($"Rules/{name}/InputChoice.cs") || files.ContainsKey($"Rules/{name}/IndexedStep.cs");
 
@@ -35,6 +35,10 @@ internal sealed partial class GameplayWriter
             if (files.ContainsKey($"{live}/ActorRoster.cs"))
             {
                 lines.Add("  ActorRoster.Updating lists slots now. A slot can have a different occupant later.");
+            }
+            if (files.ContainsKey($"Rules/{actor}/BoundedCounter.cs"))
+            {
+                lines.Add($"  Open Rules/{actor}/BoundedCounter.cs at BoundedCounter.Increment to change how the count advances.");
             }
             if (files.ContainsKey($"Rules/{actor}/Contact.cs"))
             {

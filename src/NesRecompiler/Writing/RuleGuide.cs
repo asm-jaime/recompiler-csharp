@@ -128,6 +128,13 @@ internal sealed partial class GameplayWriter
                 guide.Add($"    See {live}/CrossingAdapter.cs for the previous and current fields.");
                 guide.Add("    Already below skips the second read and the call. Timed exits use the original code.");
             }
+            if (files.ContainsKey($"{rules}/BoundedCounter.cs"))
+            {
+                guide.Add($"  {rules}/BoundedCounter.cs");
+                guide.Add("    Increment returns the next count below the limit. A null result skips the write.");
+                guide.Add($"    See {live}/BoundedCounterAdapter.cs for the field and limit.");
+                guide.Add("    Hooks, stepping and interrupted updates can use timed code. Check --coverage.");
+            }
             if (files.ContainsKey($"{rules}/Spend.cs"))
             {
                 guide.Add($"  {rules}/Spend.cs");

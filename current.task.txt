@@ -2897,3 +2897,14 @@ Two-slot actions, 2026-12-17
   matches scan-fcace5b/queue.jsonl. Retain prior long replay
   revisions. Fresh targeted checks cover the five children and
   slots-1. No image has passed all stages.
+
+2026-12-17  Automatic bounded increments
+  See counter54/red.log and red-all.log. The missing generated rule
+  and coverage failed as expected. The first adapter run in initial.log
+  exposed a one-cycle error in the test setup for the last frame cut.
+  Account for the first bus read being numbered one. See focus.log and
+  suite.log. All six focused tests and all 659 suite tests pass, none
+  skipped. Includes 65536 independent count and limit combinations,
+  carry and store controls, a crossing branch, live register resume,
+  hooks, single step, mapping change, interrupt and frame cuts.
+  Compare plain and named builds to reset53 before crediting live use.
