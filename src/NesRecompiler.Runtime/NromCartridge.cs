@@ -10,7 +10,7 @@ public sealed class NromCartridge
     public int MapperNumber { get; }
     public int Submapper { get; }
     public bool UsesMmc3 => MapperNumber == 4;
-    public bool HasBankedProgram => MapperNumber is 1 or 2 or 4 or 7;
+    public bool HasBankedProgram => MapperNumber is 1 or 2 or 4 or 7 or 71;
     public int ProgramRamSize { get; }
     private readonly CartridgeMapper? initialMapper;
     public string ImageSha256 { get; }
@@ -23,7 +23,7 @@ public sealed class NromCartridge
     private NromCartridge(byte[] program, byte[] characters, ReadOnlySpan<byte> image)
     {
         this.program = program;
-        MapperNumber = image[6] >> 4;
+        MapperNumber = (image[6] >> 4) | (image[7] & 0xF0);
         var extended = (image[7] & 12) == 8;
         if (extended)
         {
@@ -101,6 +101,7 @@ public sealed class NromCartridge
             2 => programBanks is 2 or 4 or 8 or 16 or 32 or 64 or 128 && characterBanks <= 1,
             3 => programBanks is 1 or 2 && characterBanks is 1 or 2 or 4 or 8 or 16 or 32,
             7 => programBanks is 2 or 4 or 8 or 16 or 32 && characterBanks <= 1,
+            71 => programBanks == 16 && characterBanks == 0 && (image[6] & 14) == 0,
             _ => false
         };
         if (!supported)

@@ -17,6 +17,9 @@ Multicart extraction
   The CLI writes numbered mapper 71 cartridges in the supplied order.
   Keep bank and reset choices in private evidence. Track the parent
   separately from generated children. Never count them as new inputs.
+  The runtime accepts classic mapper 71 with 256 KiB PRG, CHR RAM
+  and fixed mirroring. Writes in the upper 16 KiB switch the lower
+  bank without bus conflicts. Other board variants remain unverified.
 
 What to change
   The timed program still dispatches individual instructions and simulates

@@ -2697,3 +2697,29 @@ Two-slot actions, 2026-12-17
   on frame 400 or 401. These are input responses only. Keep the
   five identities separate from the parent and from the full
   inventory. Private outputs in five51/cards and five-cards.zip.
+
+2026-12-17  Load independent mapper 71 cards
+  five51/wires.py and wires.log. NesHawk 2.11 on the fixed
+  256 KiB profile returned 00 01 01 01 01 01 01 07 08 09
+  after the initial read and nine writes. Writes below $C000
+  did not change the bank. The local FCEUX boards/71.cpp
+  handles $9000 mirroring and more bank addresses for other
+  board variants. Do not infer support for those variants.
+
+  See five51/loader/red.log, green.log and tests.log. Both
+  failing tests passed after the change. Full suite passed
+  649 with none skipped. The outer collection still fails
+  direct load. Extraction is a separate step.
+
+  See five51/loader/build-games.sh, check-games.py, store.py,
+  loader/proof.json and loader/differences.json. Generated and
+  built the five projects separately. All ten 1120 frame runs
+  completed. The first input responses and number of changed
+  frames in each pair matched NesHawk. Cards 4 and 5 matched
+  RAM and pictures on all frames. Cards 2 and 3 matched RAM
+  and first differed in pictures at frames 272 and 294. Card 1
+  first differed at frame 527 in the active run, on the stack
+  at $01FE and picture row 121. All five have audio and DMA
+  differences. No complete compatibility claim. See csharp.zip
+  for private sources with each matching ROM. Verified archives
+  and compressed recordings in five51/packed.json.

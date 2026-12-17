@@ -26,6 +26,7 @@ public sealed class CartridgeProfile
             case 3: return "CNROM";
             case 4: return "TxROM";
             case 7: return "AxROM";
+            case 71 when image[4] == 16 && image[5] == 0: return "Camerica_Mapper071";
             default: throw new NotSupportedException($"Unsupported comparison mapper {mapper}.");
         }
     }

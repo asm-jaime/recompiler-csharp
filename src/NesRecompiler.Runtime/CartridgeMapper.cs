@@ -20,7 +20,7 @@ internal abstract class CartridgeMapper(NromCartridge cartridge)
         0 => null,
         1 => new Mmc1(cartridge),
         4 => new Mmc3(cartridge),
-        2 or 3 or 7 => new DiscreteMapper(cartridge),
+        2 or 3 or 7 or 71 => new DiscreteMapper(cartridge),
         _ => throw new NotSupportedException($"Unsupported iNES mapper {cartridge.MapperNumber}.")
     };
 }
@@ -40,8 +40,8 @@ internal sealed class DiscreteMapper(NromCartridge cartridge) : CartridgeMapper(
         var mask = Cartridge.ProgramRom.Length - 1;
         return Cartridge.MapperNumber switch
         {
-            2 when address >= 0xC000 => (mask & ~0x3FFF) | (address & 0x3FFF),
-            2 => ((selection << 14) | (address & 0x3FFF)) & mask,
+            2 or 71 when address >= 0xC000 => (mask & ~0x3FFF) | (address & 0x3FFF),
+            2 or 71 => ((selection << 14) | (address & 0x3FFF)) & mask,
             7 => (((selection & 15) << 15) | (address & 0x7FFF)) & mask,
             _ => address & mask
         };
@@ -55,6 +55,10 @@ internal sealed class DiscreteMapper(NromCartridge cartridge) : CartridgeMapper(
 
     public override void Write(ushort address, byte value, long cycle)
     {
+        if (Cartridge.MapperNumber == 71 && address < 0xC000)
+        {
+            return;
+        }
         if (Cartridge.Submapper == 2 || (Cartridge.Submapper == 0 && Cartridge.MapperNumber is 2 or 3))
         {
             value &= Cartridge.ProgramRom.Span[ProgramOffset(address)];

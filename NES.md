@@ -147,6 +147,7 @@ checks actual fetches against the generated code.
 | 3 | CNROM | Fixed PRG with switchable 8 KiB CHR ROM |
 | 4 | MMC3 | Switch 8 KiB PRG and 1 or 2 KiB CHR pages, including 8 KiB writable CHR RAM, PRG RAM protection, mirroring and filtered PPU A12 interrupts |
 | 7 | AxROM | Switch 32 KiB PRG and choose a single nametable |
+| 71 | Camerica | Classic 256 KiB PRG with CHR RAM and fixed mirroring. Writes at $C000–$FFFF select the lower 16 KiB. The final 16 KiB stays fixed. |
 
 The loader checks power-of-two ROM sizes and section bounds. Classic iNES
 defaults to bus conflicts on mappers 2 and 3 and no conflict on mapper 7.
