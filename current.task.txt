@@ -33,12 +33,14 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. See scan-5e7cb0f and address37. Test MMC3 power-on CHR mapping
-     with eight distinct pages before register writes. Compare CHR RAM
-     and ROM, inversion and explicit selection. See power.py. Check the
-     affected CHR RAM replay at frames 10 and 206 on both scripts.
+  1. See scan-f31bdcc and power38. Test the initial MMC3 bank at
+     $A000 using prg.py and trial/Program.cs. Verify CPU and cartridge
+     mappings and inline operand guards. Recheck frame 12 at cycle
+     404216, both scripts, then recheck the separate sprite issue
+     on frame 144. See sprite-edge.py and sprite-mode.py. Check the
+     mapper 206 discrepancy before accepting the header profile.
      Then test the two background pattern fetches across $8001 at
-     cycle 51493 in bank.py. Check audio-1 frames 4595, 4615 and 4616.
+     cycle 51493 in address37/bank.py. Check audio-1 frames 4595, 4615 and 4616.
      Check patch-30 $2001 at 190557 against ram34/bus-patch-30 and
      address37/enable.py. Recheck patch-31 with both scripts.
      Check remaining flow-12 pictures.
@@ -1803,3 +1805,70 @@ Background address changes, 2026-12-17
   Four probes differ, all four explicit initialization controls
   match. See power-diff.log. This measures a reference startup
   convention. Check board variants separately.
+
+Standard MMC3 startup CHR mapping, 2026-12-17
+  f31bdcc. New Mmc3Tests reproduced both RAM aliasing and wrong ROM
+  pages before any bank selection. See power38/red.log, focused.log
+  and all.log. Full suite passed 590, none skipped. Changed only CHR
+  registers on submapper zero including legacy headers. No change to
+  PRG or specialized board initialization. All eight address37/power
+  probes now match Dendy RAM and pixels. Release CLI built.
+
+  power38/run.sh, scan-f31bdcc and refresh38.py. Checked 2343 images
+  by path and digest plus 291 other files. All 87 diagnostics unchanged.
+  843 rejected, 1500 compiled, 1469 booted, 1442 completed both
+  scripts. Twelve changed results, nine first picture changes and
+  three response counts. Two reclassified as unconfirmed, 977 visible
+  responses. 175 warnings, 53 outside PRG and 502 pending slots.
+  No stage promotions. 146 records, 40 reproducible, 36 limited
+  gameplay passes and four blocked. None fully verified.
+
+  All 19 check38 standalone pairs unchanged. Of 40 external builds
+  over 6000 frames, 39 unchanged including audio-1. Maps and coverage
+  unchanged throughout. rescan.py flagged an event change for
+  indirect-2. Repeated in review38 with matching sources and coverage.
+  See reviewcheck.py and independent.json. All 6000 pictures now
+  exact, corrected 64 pixels on frame 4. Sole event change at 134405,
+  $2002 reads $A0 instead of $E0, now matches independent. Remaining
+  controller and DMA discrepancies still open.
+
+  power38/change-*/report.json and packed.sha256. All twelve paired
+  with independent runs over 480 frames. The previous MMC3 CHR RAM
+  case now matches 479 pictures on each script instead of 11. RAM
+  exact. One different active versus control frame, as in reference.
+  Separate standalone build matches trace RAM, events and pictures.
+  All 34 remaining wrong pixels on frame 144 at line 99, including
+  31 lost prior matches. Rendering off at 4973532 and on at 5076909,
+  line 98 x=307. See standalone/report.json. Another pair improved
+  from six to 479 matching pictures. Some early pixels still regressed
+  on two other cases. Keep per-image comparisons in the queue.
+
+  One mapper 4 header selects Mapper206 in the reference database.
+  Kept the rejection and used the observed profile for diagnosis
+  separately. Lost 15810 previously matched pixels on frame 2 per
+  script with Mapper206. With the unchanged header and a private empty
+  NesCarts.xml forcing header discovery, reference chose TxROM and
+  all 480 pictures and RAM snapshots match on both scripts. See
+  rejected/, mapper206/, headers.sh and header.json. No board override
+  or header edit in production.
+
+  The other response reclassification lost previously matched RAM and
+  272251 active pixels. Active versus control fell from 127 to zero
+  different frames, independent has 316. Both versions already diverge
+  at frame 12 offset 72, $B9 instead of $A9. First different non-DMA
+  event at 404216 writes $F9 instead of $01 to $2007. PRG bank 7 not
+  selected before then. In prg.py independent initial slots read 0, 1,
+  last minus one and last, including both header formats and sizes.
+  Current reads bank 0 twice. Explicit selection of bank 0 matches.
+  Setting only register 7 to one before execution in the private
+  trial/Program.cs yields 480 matching RAM and picture frames on
+  both scripts. See compare-trial.py and trial.json.
+
+  sprites.py, sprite-edge.py and sprite-mode.py. Synthetic eight
+  sprites, Y 97..99. Cold enable on line Y minus one through x=318
+  shows all eight on line Y plus one. At x=319 or later they first
+  show on line Y plus two. All 36 edge recordings checked. The
+  runtime missed 21, 1344 pixels. With earlier rendering or prior
+  background only, all 26 additional runs agree without this delay.
+  Test blanking across frames and sprite evaluation before changing
+  sprite selection. No sprite timing change yet.
