@@ -2765,3 +2765,29 @@ Two-slot actions, 2026-12-17
   outputs and coverage. 147 evidence records. 41 reproducible,
   37 gameplay passes, one standalone pass. No full verification.
   Private queue.jsonl matches scan-29d534a/queue.jsonl.
+
+2026-12-17  Sprite evaluation reads
+  See first52/probe.sh, inspect.sh, ref.txt and run.txt. Card 1
+  at frame 526 reads $2004 at cycle 18632857, line 175 dot 151.
+  Both see $60 at $2002. The $2004 value $A4 instead of $00
+  changes the branch at $D82D and delays $2000 by three cycles.
+
+  Two named failures and a passing direct access control in
+  first52/red.log. See green.log and suite.log. 652 passed,
+  none skipped. The first suite and main scan stopped early.
+  Verified process exit before resuming in resume.sh.
+  Checked 184095 reads in nine synthetic images against NesHawk
+  2.11. See oracle.py, variants.py, validation and validated.log.
+  Sampled visible lines except the first two dots on line 0.
+  Reconstruct sprite evaluation on demand from current OAM.
+  Midline changes of mask, OAM contents or height, nonzero OAM
+  start offsets and prerender reads remain unverified.
+
+  See first52/build.sh, report.py and card-1.json through
+  card-5.json. All ten runs match 1120 RAM frames. Card 1 now
+  matches both full pictures and all 408 selected sprite reads.
+  Card 2 matches all 13424 such reads, and now matches 874
+  active pictures instead of 291. Still 271 idle. Trace the
+  remaining pixels starting at (173,108) on frame 272. Card
+  3 through 5 outputs unchanged. Only the one cycle DMA offset
+  remains in the selected events on all ten runs. PCM differs.

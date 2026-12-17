@@ -176,7 +176,7 @@ internal sealed partial class PictureUnit
                 break;
             case 4:
                 lowDecay = middleDecay = highDecay = DecayCycles;
-                latch = sprites[spriteAddress];
+                latch = ReadSpriteData();
                 break;
             case 7:
                 lowDecay = middleDecay = DecayCycles;
@@ -197,6 +197,104 @@ internal sealed partial class PictureUnit
                 break;
         }
         return latch;
+    }
+
+    private byte ReadSpriteData()
+    {
+        var scanline = line;
+        var position = dot;
+        if (position < 2)
+        {
+            scanline--;
+            position += 341;
+        }
+        if ((mask & 0x18) == 0 || scanline is < 0 or >= 240)
+        {
+            return sprites[spriteAddress];
+        }
+        if (position < 66)
+        {
+            return 0xFF;
+        }
+
+        Span<byte> secondary = stackalloc byte[32];
+        secondary.Fill(0xFF);
+        var next = 0;
+        var source = 0;
+        var phase = 66;
+        while (source < sprites.Length && next < secondary.Length)
+        {
+            var top = sprites[source];
+            secondary[next] = top;
+            if (position < phase + 2)
+            {
+                return top;
+            }
+            phase += 2;
+            if (scanline >= top && scanline - top < SpriteHeight)
+            {
+                secondary[next + 1] = sprites[source + 1];
+                secondary[next + 2] = (byte)(sprites[source + 2] & 0xE3);
+                secondary[next + 3] = sprites[source + 3];
+                if (position < phase + 6)
+                {
+                    return secondary[next + 1 + (position - phase) / 2];
+                }
+                next += 4;
+                phase += 6;
+            }
+            source += 4;
+        }
+
+        if (position < 258 && (position & 1) == 0)
+        {
+            return ReadOverflowData(scanline, source, (position - phase) / 2);
+        }
+        if (position is >= 258 and < 322)
+        {
+            var fetch = position - 258;
+            return secondary[fetch / 8 * 4 + Math.Min(fetch % 8, 3)];
+        }
+        return secondary[0];
+    }
+
+    private byte ReadOverflowData(int scanline, int source, int remaining)
+    {
+        while (source < sprites.Length)
+        {
+            var value = SpriteByte(source);
+            if (remaining == 0)
+            {
+                return value;
+            }
+            if (scanline < value || scanline - value >= SpriteHeight)
+            {
+                source += 5;
+                remaining--;
+                continue;
+            }
+            remaining--;
+            for (var field = 0; field < 3 && source < sprites.Length; field++)
+            {
+                if (remaining == 0)
+                {
+                    return SpriteByte(source);
+                }
+                source++;
+                remaining--;
+            }
+            source &= ~3;
+        }
+        return sprites[remaining * 4];
+    }
+
+    private byte SpriteByte(int source)
+    {
+        if ((source & 3) == 2)
+        {
+            return (byte)(sprites[source] & 0xE3);
+        }
+        return sprites[source];
     }
 
     public void WriteRegister(int register, byte value)
