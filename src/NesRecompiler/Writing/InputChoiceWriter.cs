@@ -68,8 +68,13 @@ internal sealed partial class GameplayWriter
             Operations.TryAdd(caller.Code, $"Call_{entry.Id}(machine);");
             Record(name, "Caller", caller);
         }
-        Operations.Add(entry.Code, $"machine.ReportTimedEntry(this, 0x{entry.Code.ProgramOffset:X5}, \"{rule}\"); " +
-            $"machine.LoadAccumulatorAbsolute(0x{entry.Code.Operand:X4});");
+        var operation = entry.Code.Opcode switch
+        {
+            0xAD => $"machine.LoadAccumulatorAbsolute(0x{entry.Code.Operand:X4});",
+            0xEE => $"machine.ModifyMemory(machine.Absolute(0xEE, 0x{entry.Code.Operand:X4}), machine.Increment);",
+            _ => throw new InvalidOperationException()
+        };
+        Operations.Add(entry.Code, $"machine.ReportTimedEntry(this, 0x{entry.Code.ProgramOffset:X5}, \"{rule}\"); {operation}");
         routineEntries.Add(entry.Code, entry.Pc);
         bindings.Add((name, member, entry.Code));
         foreach (var site in body)

@@ -127,7 +127,7 @@ public sealed partial class RecompiledMachine
                     return;
                 }
                 ModifyMemory(AbsoluteX((byte)shift, position, alwaysRead: true), _ => ApplyUpdate(shifted));
-                if (!AdvanceMovementIndex(program, stride, end))
+                if (!AdvanceMovementIndex(program, stride, end, 0xF4))
                 {
                     return;
                 }
@@ -139,7 +139,7 @@ public sealed partial class RecompiledMachine
         }
     }
 
-    private bool AdvanceMovementIndex(IRecompiledProgram program, byte stride, byte end)
+    private bool AdvanceMovementIndex(IRecompiledProgram program, byte stride, byte end, byte displacement)
     {
         if (!CanContinue(program))
         {
@@ -170,7 +170,7 @@ public sealed partial class RecompiledMachine
         {
             return false;
         }
-        BranchIfNotEqual(0xF4);
+        BranchIfNotEqual(displacement);
         return true;
     }
 }

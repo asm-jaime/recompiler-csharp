@@ -16,8 +16,9 @@ What to change
   CPU and device state. Keep it as a comparison baseline. FeedbackRecovery identifies
   executed byte feedback subroutines and mapped callers. FeedbackWriter emits
   standalone Advance methods under Rules/. The timed adapter runs them from
-  proven calls in unhooked frame execution. Step and bus observers take the
-  original instruction path. Use --coverage to check live calls and fallbacks.
+  proven calls in unhooked frame execution. Single steps and instruction
+  hooks use the original instructions. Bus observers can receive timed
+  adapter accesses. Use --coverage to check live calls and fallbacks.
   Identify callers, inputs, effects and exits before lifting further routines.
 
   InputChoiceRecovery recognizes two mutually exclusive direction
@@ -39,6 +40,15 @@ What to change
   --movement-trace may supply the busy exit when the entire routine
   matches by instruction and mapping. See action-traces.tsv for those
   visits and recovery.tsv for the primary trace.
+
+  SlotMotionRecovery recognizes a counter and a loop over slots. Both
+  branches and a contiguous mapping must be observed. The 256 possible
+  table reads must fit in one 8 KiB bank. SlotMotion.Advance takes the
+  counter, slot positions, ages, states and the live table. It returns
+  the next counter and whether the loop ran. The loop also updates free
+  slots. Ages wrap and only an exact match releases a slot. A null state
+  leaves that field unchanged. The timed adapter preserves page crossing
+  reads, read-modify-write cycles and the original routine exits.
 
   MovementRecovery recognizes a requested step with a fixed boundary.
   At the edge the routine can stop, change a separate offset or shift

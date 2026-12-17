@@ -33,11 +33,10 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Focus on slots-1, using actions48 and requests47. See scan-8e05fdd.
-     Check the new window build and inventory. Trace active slots
-     through their first update, motion and release. Check why a
-     delayed request becomes eligible on frame 189 of hold3. Prove
-     the controlling fields and changes on a second route.
+  1. Focus on slots-1, using flight49 and actions48. See scan-cbb2820.
+     Check play49 window and long replay. Trace how other routines
+     read moving slots. Check collision and scoring on two routes
+     before naming the next rule. Check mode changes separately.
      Investigate pulse timing and sprite DMA separately. See
      motion42/pulse/report.json and pilot/dma/trace. Preserve both
      observed DMA phases. Check the remaining video-2 pixels on
@@ -2572,3 +2571,49 @@ Two-slot actions, 2026-12-17
   68 changed pictures of 300. The control without the action
   and the restored build both reproduced every output and
   coverage. The temporary edit was confined to a private copy.
+
+2026-12-17  Motion and release
+  Window play48 accepted F11 on frame 227 and called SlotAction
+  46 times. Independent RAM and pixels matched for 480 frames.
+  See actions48/window, proof.json and packed.json.
+
+  scan-cbb2820 reproduced all 2634 results from scan-8e05fdd.
+  All 87 diagnostics agreed. Rebuilt 41 long and 24 short pairs
+  with unchanged recordings. Of the long checks, 40 retained
+  maps and coverage. In slots-1/match48 the earlier replay
+  gained 3401 InputChoice calls. That script differs from the
+  seven private checks. See actions48/refresh48.py and the queue.
+  The scan predates the slot motion rule.
+
+  See actions48/motion/prediction.txt, trace.sh, check.py and
+  report.json. Five routes reached $8C2F from five callers 8646
+  times with 1728 advances. The counter at $0431 wraps before
+  comparison with 5. For both offsets 8 and 16, even on free
+  slots, subtract 18 from Y, add the byte indexed by age at
+  $8C69, then increment age. Release only at age 5. Observed
+  2768 indices at least 5. On hold3 the busy check precedes
+  release on frame 188. The held request succeeds on 189.
+  Repeated at 204, 214, 239, 264 and 279.
+
+  See flight49/red.log, worktree-red.log, worktree-green.log
+  and tests.log. Seven failing tests then passed. Covered
+  wrapping counters and ages, free slots, live data, bank
+  switching, page crossing, aliases, hooks, frame boundaries
+  and interrupts. Full suite passed 639 with none skipped.
+
+  flight49/build.sh and preflight.json compare two fresh builds.
+  Used discover for 2700 frames and hold3 for 360 supplemental
+  frames. Held rapid3 out of discovery. Identical sources, maps,
+  coverage and all five outputs on seven scripts including two
+  resets. Each build called SlotMotion.Advance 11989 times with
+  no reported fallback. Recordings match cbb2820. Independent
+  NesHawk RAM and pixels match every frame of 13473. PCM differs
+  on every route. DMA timing still open. See independent.json.
+  Regenerated from the working tree with regenerate.sh. Sources
+  and maps matched and all 33 facts passed.
+
+  See flight49/edit.txt, edit.sh and change.diff. In a private
+  copy only, adding four to the rise in state 2 changed $0347
+  from 143 to 139 on frame 168 as predicted. Pictures changed
+  first on 170 and on 60 of 300 frames. The no-action control
+  and restored version both reproduced all outputs and coverage.
