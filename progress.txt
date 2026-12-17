@@ -1,0 +1,85 @@
+NES / Dendy recompiler                              Review, 2026-12-17
+======================================================================
+
+Can we turn a ROM into a standalone C# game?
+  Yes, for some cartridges. We have generated, built and run projects
+  and changed individual gameplay rules in C#. We still lack a count
+  of how many of the 2,343 images produce a working standalone build.
+
+  There are two different goals here. Running the generated C# can
+  still involve CPU registers, instruction timing and NES hardware.
+  Recovering the whole game as ordinary editable C# goes much further.
+  No image has passed all checks for that stronger goal.
+
+Where the images stopped
+  Each row below counts an image once. The first column comes from
+  the last complete inventory. The second replaces only the 29 mapper
+  11 results with the later retest. It combines different revisions.
+
+  Last outcome                         Full scan    With retest
+  -------------------------------------------------------------
+  Loader rejected the image                  837            808
+  Trace compilation failed                     0              0
+  Boot stopped                                26             28
+  Short replay stopped                        27             27
+  Finished, input response unconfirmed       466            470
+  Finished, visible input response           987          1,010
+  -------------------------------------------------------------
+  Distinct NES images                      2,343          2,343
+
+  The trace runner compiled 1,535 images in the combined results.
+  Of these, 1,507 completed boot and 1,480 finished both short runs.
+  Each run used 120 boot frames and 360 more frames. A menu can react
+  to input. This test never builds the standalone Game.csproj.
+
+  The largest measured obstacle is loading. The original 837 rejections
+  included 772 mapper or bank-count errors, 53 unsupported NROM or MMC3
+  sizes, six other header or format errors and six bad signatures or
+  short sections. The original 53 runtime stops included 48 transfers
+  outside PRG, four CPU halts and one missing compiled entry. The two
+  new boot stops also transferred outside PRG.
+
+What is worth keeping
+  * Mapper 11 support. All 29 previously rejected images loaded and
+    compiled in the trace runner. 27 finished both runs and 23 showed
+    an input response. One clean standalone project built and ran for
+    120 frames. It showed a picture on frame 4. The other 28 still need
+    separate project checks. All 713 automated tests passed.
+  * RAM execution and timing fixes. The compiler handles observed code
+    copied or patched into RAM and checks live bytes before running it.
+    Other changes fixed sprite transfers, scrolling, audio, reset and
+    controller timing in specific cases.
+  * Multicart extraction. We split one verified five-game cartridge
+    into five independent images and built five playable projects.
+    The five are a separate experiment. The inventory also tracks
+    507 menu slots across 17 parent images and 291 other input files.
+  * Editable rules. We changed steering, counters and score awards in
+    generated C# and checked live effects and rollback. On the second
+    extracted game, RAM and video matched an independent core across
+    18,900 frames on seven input routes. Audio and bus events differed.
+
+What the evidence cannot establish
+  Of 41 images with longer checks, 37 passed a specific gameplay check
+  and four were blocked. All 41 had differences against the independent
+  reference. A repeatable run can still repeat an error.
+
+  A ROM generally lacks the original names, types and source structure.
+  Traces cover only the paths exercised. Code can change in RAM and
+  game behavior can depend on exact hardware timing. We cannot promise
+  recovery of the original source or complete equivalence for every
+  input. A useful recompiler can still be measured and improved.
+
+Decision for the next phase
+  I recommend measuring standalone generation, build and startup first.
+  Record the first failure for each image. Fix a shared cause on one
+  cartridge, then retest the affected group. Keep readable gameplay
+  recovery as a separate goal. Repeating long equivalence checks before
+  measuring build coverage consumed CPU and disk without answering the
+  main question.
+
+Evidence
+  Under artifacts/nes-proof/ see scan-ea93688/summary.json, queue.jsonl,
+  mapper11-64/report.json, mapper11-64/suite.log and sprites61/verified.json.
+  The private downloads are five51/five-cards.zip and prefetch60/csharp.zip.
+  Both predate the latest fixes. The detailed work log is in
+  resources.history/task.nes-gameplay-recovery-2026-12-17.txt.
