@@ -33,11 +33,14 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Continue one cartridge at a time. See scan-29d534a for the
-     inventory. For five51 card 1, trace the first timing drift
-     before the stack difference at $01FE and the $2005 write on
-     frame 527. See loader/events.json and loader/pixels.json.
-     Check card 2 timing separately. For card 3 build a synthetic
+  1. Continue one cartridge at a time. For five51 card 1, check
+     the bounded increment at $9CC0 through the exit at $9CCD.
+     See first52/behavior and reset53/counter. Verify callers,
+     branches, mapping, writes, flags, interrupts and frame cuts
+     before generating a rule. Check the separate award at $F379.
+     Recheck the $4017 shift on a DMC halt against another source.
+     Check card 2 frame 272 at (173,108) and the active route
+     separately. For card 3 build a synthetic
      background restart test, including pixels already in flight.
      See five51/edge/report.json. Keep the five proof rows separate.
      For slots-1 resume from contact50 and flight49/contact.
@@ -2791,3 +2794,73 @@ Two-slot actions, 2026-12-17
   remaining pixels starting at (173,108) on frame 272. Card
   3 through 5 outputs unchanged. Only the one cycle DMA offset
   remains in the selected events on all ten runs. PCM differs.
+
+2026-12-17  First separate cartridge in play
+  See first52/long.sh, controls.sh, check-routes.sh, extended.py,
+  extended.json and bus.py. Trace 6000 with extended.txt. Two builds
+  produced identical project files, including 315 C# files. Across
+  187 routines and 11479 mapped instructions, 71704143 fallback and
+  1664893 hardware visits. No live recovered gameplay rule yet.
+
+  RAM and pictures match NesHawk 2.11 Dendy on all 6000 frames
+  and four held-out routes of 2190 frames each. Both builds match
+  each other on all five recordings and coverage for each route.
+  Walking right gives a pickup and 50 points on frame 2063.
+  Delay shifts this to 2087. Standing and jumping avoid it.
+  Extended repeats at 2656 with carry, then 2841. Lives decrease
+  at 4215. Watch $0301, $03D1 and $03D0 on the pickup frame,
+  $0563, $020D, $0229 and $0225 next frame. Lives at $03CB and $0215.
+
+  See first52/award/ref.log. From $9CB9 the award calls $F379
+  with X=4 and A=5. Check carry through $F3A7 and $F3B4.
+  Mode $03F4=2 and X=1 need separate checks. At PRG offset
+  $29CC0 the next block increments the counter below 99.
+  See first52/behavior.sh and both behavior logs. With APU IRQ
+  masked, each build matches the isolated prediction on all
+  65536 count and status combinations. Checked final CPU state,
+  cycles and writes. One write after 16 cycles below the limit,
+  none in 9 cycles at or above it. See reset53/counter.sh and
+  counter.log. At frame 2063 changed only the count at entry.
+  0 and 98 advance, 99, 100 and 255 stay unchanged. Score 50
+  in all five runs. The pure function predicts, the game still
+  executes instructions. These probes do not count as recovery.
+
+  Extended PCM first differs at sample 17480. See extended.json.
+  1477683 sprite DMA writes one cycle late, 1485 three late.
+  146 extra controller reads and 22 mismatches on $4017. Check
+  cycle 70779318 and the halt at 72233432 before cycle 72233504.
+  See first52/ports/start17.log. The synthetic second controller
+  on NesHawk gives $41 at cycles 28 and 29, $A0 at 32. This
+  conflicts with the passing test
+  dmc_halt_should_keep_both_controller_shift_registers_until_the_read_resumes.
+  Keep the test intact. Independently check the Dendy read sequence.
+
+2026-12-17  Dendy reset with rendering enabled
+  See first52/window.sh, window, keyboard.sh, reset.py and
+  keyboard.json. Played via keyboard in Xvfb with dummy audio,
+  including a pickup and F11. All 2990 RAM frames match. Reset
+  at 2394 left five different pictures on frames 2396 to 2400.
+  See checkpoint.sh. Cross-build resume at 2394 reproduces the
+  final 596 frames and at 2655 reproduces the remaining 3345.
+  Split input by absolute frame to avoid future input in the prefix.
+
+  See first52/residual and reset53/red.log, green.log, suite.log.
+  Expected sprite 52, got background 9 before the fix. Now 653
+  passed, none skipped. Keep only layer enable bits from $2001
+  across soft reset. See reset53/synthetic and probes.log.
+  All 35 synthetic mask and control cases match reference frames
+  2 through 6. See check.py and verified.json. The two fresh
+  builds each match RAM and pictures on all 17750 frames across
+  six routes. Only the keyboard route picture recording changed.
+  Resume still matches. Cards 2 through 5 retain prior outputs
+  and coverage for both short runs each.
+
+  See reset53/csharp.zip, bundle.json and package.sh. Verified
+  sources and images from the extracted archive. Launched 01
+  through frame 520 in Xvfb and compared its 2990 and 6000 frame
+  recordings and coverage byte for byte. See previous.json for
+  slots-1. Both reset routes and extended match prior recordings
+  and coverage and match reference RAM and pictures.
+  Restore scratch recordings using first52 and reset53 packed.json
+  and scratch-copy-map.json. Locations relative to artifacts/nes-proof.
+  See reset53/trim.py for checks before releasing temporary copies.

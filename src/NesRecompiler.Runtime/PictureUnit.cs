@@ -75,7 +75,8 @@ internal sealed partial class PictureUnit
             line--;
             dot += 341;
         }
-        control = mask = layerMask = status = latch = buffer = 0;
+        mask &= 0x18;
+        control = layerMask = status = latch = buffer = 0;
         lowDecay = middleDecay = highDecay = DecayCycles;
         previousDisplayAddress = null;
         temporary = fineX = 0;

@@ -237,6 +237,42 @@ public sealed class SoftResetTests
     }
 
     [Test]
+    public void soft_reset_should_keep_enabled_picture_layers_but_clear_grayscale_and_left_edge_visibility()
+    {
+        // Arrange
+        var image = new NromImage();
+        image.Bytes[0x400D] = 0x80;
+        new byte[] { 0x4C, 0, 0x80 }.CopyTo(image.Bytes, image.ProgramStart);
+        var characters = image.ProgramStart + 16384;
+        image.Bytes.AsSpan(characters, 8).Fill(0xFF);
+        image.Bytes.AsSpan(characters + 24, 8).Fill(0xFF);
+        var cartridge = NromCartridge.FromINes(image.Bytes);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileGame(cartridge).Source);
+        foreach (var (mask, sprite, background) in new[] { (31, 52, 1), (17, 52, 9), (9, 1, 1), (1, 9, 9) })
+        {
+            var console = DendyConsole.PowerOn(cartridge);
+            console.Write(0x2004, 32);
+            console.Write(0x2004, 1);
+            console.Write(0x2004, 0);
+            console.Write(0x2004, 24);
+            console.Write(0x2001, (byte)mask);
+            console.RunFrame(program);
+            console.RunFrame(program);
+
+            // Act
+            console.ResetPressed = true;
+            console.RunFrame(program);
+            console.RunFrame(program);
+            console.RunFrame(program);
+
+            // Assert
+            Assert.That(console.Pixels[39 * 256 + 28], Is.EqualTo(sprite), $"Mask {mask}");
+            Assert.That(console.Pixels[100 * 256 + 100], Is.EqualTo(background), $"Mask {mask}");
+            Assert.That(console.Pixels[100 * 256 + 4], Is.EqualTo(9), $"Mask {mask}");
+        }
+    }
+
+    [Test]
     public void soft_reset_should_preserve_the_fractional_dot_phase_across_repeated_restarts()
     {
         // Arrange

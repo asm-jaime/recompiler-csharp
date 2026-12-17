@@ -320,6 +320,9 @@ Keyboard input
   and --record. A separate line such as 945=reset can share its frame with
   a pad change. Held input continues. The following frame starts with the
   reset reads and uses startup timing. Checkpoints include these presses.
+  Dendy soft reset retains the background and sprite enable bits of
+  $2001 until the next mask write. It clears grayscale and left edge
+  visibility. Power on still starts with both layers off.
   Use LastFrameCycle for the actual frame boundary after resets.
   For example, use 1=00,00,- 180=00,00,F2 195=00,00,- to attach, press
   and release. Join simultaneous keys with +. A missing third field detaches.
