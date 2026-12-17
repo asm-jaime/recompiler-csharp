@@ -207,6 +207,29 @@ public sealed class OuterBankSplitTests : BoardFixture
     }
 
     [Test]
+    public void mapper_52_should_keep_the_last_selection_when_every_choice_jumps_to_a_handler()
+    {
+        // Arrange
+        var image = Image(52, 32, 64);
+        for (var group = 0; group < 4; group++)
+        {
+            image[16 + (group + 1) * 131072 - 4] = (byte)group;
+            image[16 + (group + 1) * 131072 - 3] = 0xF0;
+        }
+        byte[] routine = [0xA2, 0xC8, 0x4C, 0x26, 3, 0xA2, 0xD9, 0x4C, 0x40, 3, 0xA2, 0xFB, 0x4C, 0x26, 3,
+            0xA9, 0x80, 0x8D, 0x17, 0xA1, 0x8E, 0x20, 0x62, 0xA9, 0, 0x8D, 0x13, 0xA1,
+            0xAD, 0xFC, 0xFF, 0x85, 0xDD, 0xAD, 0xFD, 0xFF, 0x85, 0xDE, 0x6C, 0xDD, 0,
+            0xA9, 0x80, 0x8D, 1, 0xA2, 0x8E, 0x90, 0x68, 0xA9, 0, 0x8D, 0x61, 0xA6, 0x4C, 0x90, 0xF9];
+        routine.CopyTo(image, 16 + 0x8B2);
+
+        // Act
+        var games = Games(image);
+
+        // Assert
+        Assert.That(games.Select(game => game.ResetVector), Is.EqualTo(new[] { 0xF000, 0xF990, 0xF003 }));
+    }
+
+    [Test]
     public void mapper_45_should_follow_eight_byte_banked_records_with_big_endian_jump_targets()
     {
         // Arrange

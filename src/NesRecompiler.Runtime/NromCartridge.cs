@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 
 namespace NesRecompiler.Runtime;
@@ -96,6 +97,20 @@ public sealed class NromCartridge
     {
         if (layout is null)
         {
+            if (image.Length == 16384 && !image.StartsWith("NES\x1A"u8))
+            {
+                var vectors = image[^6..];
+                var nmi = BinaryPrimitives.ReadUInt16LittleEndian(vectors);
+                var reset = BinaryPrimitives.ReadUInt16LittleEndian(vectors[2..]);
+                var irq = BinaryPrimitives.ReadUInt16LittleEndian(vectors[4..]);
+                var code = image[(reset & 0x3FFF)..];
+                if (nmi is >= 0x8000 and < 0xFFFA && reset is >= 0x8000 and < 0xFFFA &&
+                    irq is >= 0x8000 and < 0xFFFA && code is [0x78, 0xD8, 0xA2, 0, 0x8E, 0, 0x20, 0x8E, 1, 0x20, ..] &&
+                    code[..Math.Min(code.Length, 48)].IndexOf((ReadOnlySpan<byte>)[0xAD, 2, 0x20]) >= 0)
+                {
+                    return new NromCartridge(image, new CartridgeLayout(0, image.Length, 0, 0, 0, 0, 8192, 0));
+                }
+            }
             return FromINes(image);
         }
         if (layout.HeaderSize is not (0 or 16) || layout.FooterSize < 0 ||

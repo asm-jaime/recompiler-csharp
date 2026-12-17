@@ -32,7 +32,7 @@ internal sealed class MappedGame(NromCartridge cartridge)
         return games.ToArray();
     }
 
-    public byte[] Extract(CartridgeMapper mapper, int? entry = null, int characterPages = 1)
+    public ReadOnlySpan<byte> Program(CartridgeMapper mapper)
     {
         var lower = mapper.ProgramOffset(0x8000);
         var upper = mapper.ProgramOffset(0xC000);
@@ -51,6 +51,12 @@ internal sealed class MappedGame(NromCartridge cartridge)
             program.Slice(upper, 16384).CopyTo(pair.AsSpan(16384));
             selected = pair;
         }
+        return selected;
+    }
+
+    public byte[] Extract(CartridgeMapper mapper, int? entry = null, int characterPages = 1)
+    {
+        var selected = Program(mapper);
         var characters = cartridge.CharacterRom.Span;
         if (!characters.IsEmpty)
         {

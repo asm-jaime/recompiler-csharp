@@ -93,11 +93,16 @@ internal sealed partial class OuterBankSplit
             targets.Add(Word(code[(offset + 3)..]));
             offset += 5;
         }
-        if (code[offset..] is not [0xA2, >= 0x80, ..] || targets.Count < 2)
+        if (targets.Count < 2)
         {
             return [];
         }
-        var body = code[(offset + 2)..];
+        var body = code[offset..];
+        var lastFallsThrough = body is [0xA2, >= 0x80, ..];
+        if (lastFallsThrough)
+        {
+            body = body[2..];
+        }
         if (body.Length < 42 || !SelectX(body) || !SelectX(body[26..]) || body[39] != 0x4C ||
             body[13..] is not [0xAD, 0xFC, 0xFF, 0x85, var low, 0xAD, 0xFD, 0xFF, 0x85, var high,
                 0x6C, var pointer, 0, ..] || low != pointer || high != low + 1)
@@ -120,7 +125,10 @@ internal sealed partial class OuterBankSplit
             }
             launches.Add(new Launch([code[index * 5 + 1]], true, entry));
         }
-        launches.Add(new Launch([code[offset + 1]], true, null));
+        if (lastFallsThrough)
+        {
+            launches.Add(new Launch([code[offset + 1]], true, null));
+        }
         return launches;
     }
 

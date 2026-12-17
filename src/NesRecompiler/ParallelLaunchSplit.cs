@@ -22,6 +22,10 @@ internal sealed class ParallelLaunchSplit(NromCartridge cartridge)
                 return games;
             }
         }
+        if (cartridge.MapperNumber == 212)
+        {
+            return new RangeLaunchSplit(cartridge).Extract();
+        }
         return [];
     }
 

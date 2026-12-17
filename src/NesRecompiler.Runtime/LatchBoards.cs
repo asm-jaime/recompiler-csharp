@@ -230,6 +230,10 @@ internal sealed class Mapper226 : BankedMapper
             _ => (registers[0] & 0x80) >> 2
         };
         var bank = (registers[0] & 0x1F) | group | ((registers[1] & 1) << 6);
+        if (Cartridge.MapperNumber == 226 && Cartridge.ProgramRom.Length == 3 * 512 * 1024 && bank >= 64)
+        {
+            bank -= 32;
+        }
         if ((registers[0] & 0x20) != 0)
         {
             SetProgram16(0, bank);

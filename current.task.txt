@@ -510,6 +510,43 @@ Step 7, automatic splitting and standalone builds
     Full suite passed 1026 tests, none skipped. Next run graphics-split
     with graphics-cli and continue work on compressed graphics.
 
+  Compressed graphics, range selectors and indexed variants
+    Mappers 226 and 233 decompress pattern data after choosing the
+    graphics and program banks separately. Mapper 212 uses directory
+    ranges and paged game lists. Mapper 52 handles launch choices that
+    use a common handler. Mapper 221 reads the bank directory and
+    carries in-game variant setup, graphics and startup writes into
+    each game. Duplicate menu links to the same setup are folded.
+    Mapper 141 now handles paired program banks. A 16 KiB headerless
+    input loaded using its interrupt vectors and PPU startup sequence.
+
+    inventory-range3 accepted 2331 of 2343 inputs including cartridges
+    still awaiting split support. Of the 179 old load failures, 168
+    now pass. 11 still failed to load and one failed to split.
+    172 multicarts yielded 7436 games, 3012 distinct byte images.
+    New games included 451 on 226 and 233, 299 on 212, 21 on 52 and
+    3535 on six 221 cartridges. Those 3535 include 1336 distinct
+    variants after comparing SHA-256 across cartridges.
+
+    For bulk Release checks standalone-quick.py disables build analyzers
+    for generated projects and tiered compilation for their recordings.
+    A clean comparison on one project produced identical DLL, RAM and
+    pixel hashes. Each slot still gets its own generated project, build
+    and recording. The repository suite runs with its regular settings.
+    All 52 mapper 141 games reached a picture by 120 after correcting
+    one paired bank. All 95 games on the first mapper 15 input did too.
+
+    Through recovered-standalone
+    group             load generate build run picture120 by480 by900
+    214 singles        214      214   214 211        199   207   207
+    720 children       720      720   720 717        712   713   714
+    all                934      934   934 928        911   920   921
+    distinct           843      843   843 837        820   829   830
+
+    The headerless project built but stopped at $5200. Next check
+    dedicated mapper 176 launch routines, then continue measuring
+    split games and singles. Root suite passed 1053, none skipped.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

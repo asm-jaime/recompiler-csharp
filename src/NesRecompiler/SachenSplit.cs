@@ -116,10 +116,25 @@ internal sealed class SachenSplit(NromCartridge cartridge)
                 0 => startup.Embedded(prefix),
                 _ => startup.Banked(prefix, setup, selected)
             };
+            if ((programs[index] & 1) != 0)
+            {
+                var pair = cartridge.ProgramRom.Span.Slice((programs[index] - 1) * 32768, 65536);
+                if (Switches(pair, programs[index]) && Switches(pair, programs[index] - 1))
+                {
+                    selected = pair;
+                }
+            }
             var game = new GameImage().Create(141, false, selected, tiles, entry);
             games[index] = new RamLaunch().WithStartup(game, trainer);
         }
         return games;
+    }
+
+    private bool Switches(ReadOnlySpan<byte> pair, int bank)
+    {
+        ReadOnlySpan<byte> select = [0xA9, 5, 0x8D, 0, 0x41, 0xA9, (byte)bank, 0x8D, 1, 0x41, 0x60];
+        var offset = pair[..32768].IndexOf(select);
+        return offset >= 0 && pair[(32768 + offset)..].StartsWith(select);
     }
 
     private int PackedTable(ReadOnlySpan<byte> setup)

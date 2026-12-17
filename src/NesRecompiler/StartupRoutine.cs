@@ -17,7 +17,7 @@ internal sealed class StartupRoutine(NromCartridge cartridge)
     public byte[] Relocate(int offset, byte cursor, byte index, ReadOnlySpan<byte> record)
     {
         var entry = offset + 0x8000;
-        var instructions = FindCode(entry);
+        var instructions = FindCode(entry, cartridge.ProgramRom[..32768], true);
         if (instructions.Values.Any(item => item.Mode == AddressMode.ZeroPage && item.Operand == cursor))
         {
             Append([0xA9, index, 0x85, cursor]);
@@ -46,16 +46,37 @@ internal sealed class StartupRoutine(NromCartridge cartridge)
         return trainer[..size];
     }
 
-    private SortedDictionary<int, Instruction> FindCode(int entry)
+    public byte[] Subroutine(ReadOnlyMemory<byte> menu, ushort entry, byte cursor, byte index, byte bank, ushort target)
     {
-        var source = cartridge.ProgramRom[..32768];
+        var instructions = FindCode(entry, menu, false);
+        var origin = 0x10000 - menu.Length;
+        Append([0xA9, index, 0x85, cursor]);
+        var call = Append([0x20, 0, 0]);
+        Append([0xA2, bank, 0x4C, (byte)target, (byte)(target >> 8)]);
+        foreach (var (address, instruction) in instructions)
+        {
+            var length = instruction.NextAddress - address;
+            targets.Add(address, Append(menu.Span.Slice(address - origin, length)));
+        }
+        Write(call + 1, targets[entry]);
+        foreach (var instruction in instructions.Values)
+        {
+            Rebase(instruction);
+        }
+        return trainer[..size];
+    }
+
+    private SortedDictionary<int, Instruction> FindCode(int entry, ReadOnlyMemory<byte> source, bool requireLaunch)
+    {
+        var origin = 0x10000 - source.Length;
         var decoder = new InstructionDecoder(cartridge);
         var instructions = new SortedDictionary<int, Instruction>();
         var pending = new Stack<int>([entry]);
         var launches = false;
+        var returns = false;
         while (pending.TryPop(out var address))
         {
-            if (address == Switch)
+            if (requireLaunch && address == Switch)
             {
                 launches = true;
                 continue;
@@ -64,17 +85,18 @@ internal sealed class StartupRoutine(NromCartridge cartridge)
             {
                 continue;
             }
-            if (address is < 0x8000 or >= 0xFFFA || instructions.Count >= trainer.Length)
+            if (address < origin || address >= 0xFFFA || instructions.Count >= trainer.Length)
             {
                 throw new InvalidDataException("Invalid game initialization path.");
             }
-            var instruction = decoder.DecodeCopy((ushort)address, address - 0x8000, source);
+            var instruction = decoder.DecodeCopy((ushort)address, address - origin, source);
             if (instruction is null || instruction.Operation is Operation.JumpIndirect or Operation.Break or
                 Operation.ReturnFromInterrupt)
             {
                 throw new InvalidDataException("Unsupported game initialization instruction.");
             }
             instructions.Add(address, instruction);
+            returns |= instruction.Operation == Operation.ReturnFromSubroutine;
             if (instruction.Mode == AddressMode.Relative)
             {
                 pending.Push(instruction.NextAddress + (sbyte)instruction.Operand);
@@ -88,7 +110,7 @@ internal sealed class StartupRoutine(NromCartridge cartridge)
                 pending.Push(instruction.NextAddress);
             }
         }
-        if (!launches)
+        if (requireLaunch && !launches || !requireLaunch && !returns)
         {
             throw new InvalidDataException("Initialization does not transfer to the game.");
         }

@@ -165,6 +165,27 @@ public sealed class SachenSplitTests : BoardFixture
     }
 
     [Test]
+    public void mapper_141_should_keep_the_adjacent_program_with_matching_bank_switch_subroutines()
+    {
+        // Arrange
+        var image = Menu();
+        byte[] calls = [0xA9, 5, 0x8D, 0, 0x41, 0xA9, 1, 0x8D, 1, 0x41, 0x60,
+            0xA9, 5, 0x8D, 0, 0x41, 0xA9, 0, 0x8D, 1, 0x41, 0x60];
+        calls.CopyTo(image, 16 + 39);
+        calls.CopyTo(image, 16 + 32768 + 39);
+
+        // Act
+        var games = Games(image);
+
+        // Assert
+        Assert.That(games[0].ProgramRom.Length, Is.EqualTo(65536));
+        Assert.That(games[0].ProgramRom.Span[0], Is.Zero);
+        Assert.That(games[0].ProgramRom.Span[32768], Is.EqualTo(4));
+        Assert.That(games[0].ResetVector, Is.EqualTo(0x7000));
+        Assert.That(games[0].Trainer.Span.IndexOf(new byte[] { 0x4C, 0x51, 0xA5 }), Is.GreaterThan(0));
+    }
+
+    [Test]
     public void mapper_141_should_reject_an_unusable_selected_vector()
     {
         // Arrange
