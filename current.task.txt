@@ -33,10 +33,11 @@ Scope and starting evidence
   another revision, a successful trace, menu response or the absence of a crash.
 
 Next work, in order
-  1. Focus on slots-1, using flight49 and actions48. See scan-cbb2820.
-     Check play49 window and long replay. Trace how other routines
-     read moving slots. Check collision and scoring on two routes
-     before naming the next rule. Check mode changes separately.
+  1. Focus on slots-1, using contact50 and flight49/contact.
+     See scan-cbb2820 for the previous inventory. Verify the window
+     replay. Trace the award at $A994, the digit loop at $A9CC and
+     its callers. Check carries on frames 3406 and 3554 of extended
+     and the non-awards at 3004 and 3520. Check mode changes separately.
      Investigate pulse timing and sprite DMA separately. See
      motion42/pulse/report.json and pilot/dma/trace. Preserve both
      observed DMA phases. Check the remaining video-2 pixels on
@@ -2617,3 +2618,53 @@ Two-slot actions, 2026-12-17
   from 143 to 139 on frame 168 as predicted. Pictures changed
   first on 170 and on 60 of 300 frames. The no-action control
   and restored version both reproduced all outputs and coverage.
+
+  The play49 window reset on frame 218. Its logged keys
+  reproduced independent RAM and pixels for 480 frames with
+  444 motion calls. The 6000 frame replay matched the other
+  builds. See flight49/play.sh, proof.json, packed.json and
+  extend.py. Verified both sets of compressed recordings
+  before removing only duplicate scratch captures from tmpfs.
+  See flight49/trim.py and both scratch-copy-map.json files.
+
+2026-12-17  Two-axis contact
+  See flight49/contact/prediction.txt, trace.sh, check.py
+  and report.json. Verified every read and write of $0410
+  through $0416 in the test at $AE30 from callers $A926 and
+  $AE9F. The 2700 frame route missed one subtraction path.
+  On extended there were 8547 calls including 98 horizontal
+  and three vertical ties. All ties missed. Fourteen projectile
+  hits freed both slots and copied target coordinates. Twelve
+  added 320 to the eight score digits. Type 12 skipped scoring
+  at frames 3004 and 3520. The other caller had seven hits.
+  The two routes share their first hit. See contact50/alternate.sh
+  for two different first hits and a control without that action.
+
+  See contact50/red.log, all-red.log, green.log and tests.log.
+  The first test failed on the missing rule. Five focused tests
+  passed including alias rejection, incomplete paths, an edit,
+  hooks, mapper changes, IRQ and frame cuts. Full suite passed
+  644 with none skipped.
+
+  contact50/build.sh generated twice from the 6000 frame route
+  and supplemental hold3. Both builds matched sources, maps,
+  coverage and outputs over ten scripts. The original seven
+  reproduced all five recordings and existing rule coverage
+  from 7153206. Contact.Test ran 13371 times per build without
+  reported fallback. All 31 generated facts passed. Independent
+  RAM and pixels matched all 14913 frames per build. See
+  independent.json for seven routes and preflight.json under
+  additional for the three new 480 frame checks. All ten PCM
+  comparisons differ. The three new checks first differed at
+  $2004 cycle 184228 versus 184227.
+
+  Halving the horizontal limit prevented both predicted hits
+  but also changed the control picture at frame 402 and stack
+  at 404. A horizontal rejection skips the vertical reads.
+  Keep that failed control in contact50/horizontal. In a fresh
+  copy, halving only the vertical limit preserved the control.
+  At 404 on early and 414 on late, both objects remained active
+  and the 320 award was absent. RAM and pixels first differed
+  on those exact frames. Restoring the source reproduced all
+  five recordings and coverage for all three inputs. See
+  vertical.sh, edit.txt, change.diff, prove.py and preflight.log.

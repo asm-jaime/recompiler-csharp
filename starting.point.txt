@@ -50,6 +50,15 @@ What to change
   leaves that field unchanged. The timed adapter preserves page crossing
   reads, read-modify-write cycles and the original routine exits.
 
+  ContactRecovery recognizes two consecutive absolute distance tests
+  on separate internal RAM fields. The trace must show both orders of
+  subtraction on each axis, both rejection paths, the hit write and a
+  common return. Contact.Test takes two points and two limits. WithinX
+  controls the vertical check. Hit requires both distances strictly
+  inside their limits. The adapter clears the result before comparison,
+  skips vertical reads on a horizontal miss and writes the recovered
+  hit value on success. The caller handles effects and scoring.
+
   MovementRecovery recognizes a requested step with a fixed boundary.
   At the edge the routine can stop, change a separate offset or shift
   a counted set of disjoint internal RAM fields. BoundaryMovementWriter

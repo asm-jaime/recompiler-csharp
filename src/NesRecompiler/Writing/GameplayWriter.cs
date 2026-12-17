@@ -41,6 +41,7 @@ internal sealed partial class GameplayWriter(ExecutionMap map, Dictionary<Instru
         WriteInputChoices(files);
         WriteSlotActions(files);
         WriteSlotMotion(files);
+        WriteContacts(files);
         WriteTransitions(files);
         WriteArithmetic(files);
         WriteWordSums(files);
