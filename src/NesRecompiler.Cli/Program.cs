@@ -92,9 +92,18 @@ try
     byte[][] games = [];
     if (full || args.Length == 2)
     {
-        games = new CartridgeSplitter().Split(image, layout);
+        var split = new CartridgeSplitter().Inspect(image, layout);
+        games = split.Games;
         if (games.Length > 0)
         {
+            if (split.FromController)
+            {
+                Console.WriteLine($"Controller menu, {split.Handoffs} handovers in {split.Frames} frames");
+            }
+            else
+            {
+                Console.WriteLine($"Fallback cartridge extraction. {split.Reason}");
+            }
             full = true;
         }
     }

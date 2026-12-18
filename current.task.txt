@@ -1,7 +1,7 @@
 TASK  NES / Dendy recompiler, mapper coverage and standalone builds
-STATUS  In progress on main, 2026-12-18. User resumed after the 15-port
-        milestone and asked to finish the collection through standalone
-        builds. The original step 4 stop condition has been satisfied.
+STATUS  Main, 2026-12-18. The full standalone campaign is paused.
+        See Runtime menu splitting below for the active request.
+        The original step 4 stop condition has been satisfied.
 
 User correction 2026-12-18 (see starting.point.txt Direction)
   Multicarts are split first, one image per game, and each game is
@@ -1149,6 +1149,100 @@ Runtime menu splitting, user request 2026-12-18
   Add no per-menu rules tied to mapper numbers and ROM lengths.
   Rerun all parents after every change and compare ordered outputs
   against the baseline. Report dynamic and fallback counts separately.
+
+  Baseline and comparison
+    Chose the working database layout where it split the parent,
+    otherwise the working raw header. This gives 368 parents and
+    12548 outputs. A further 1975 inputs had no extracted games.
+    tests.e2e/splitter checks the input hash, database choice, ordered
+    child hashes, mapper, sizes, reset and errors. Target lists are
+    private comparison inputs, never used for splitting.
+    First search used program and graphics identity to detect wrap.
+    All 368 rerun in d1. Seven changed, 361 identical. Four of the
+    seven stopped early on repeated banks, so this was rejected.
+
+    d2 added neutral input checks, delayed arguments in RAM and
+    switchable lower banks. Reran 368. The controller found 35
+    potential splits with 663 entries. 334 outputs matched exactly,
+    including every fallback. No changes outside the target group.
+    Fourteen counts differed. Navigation missed pages and some menus
+    offered many entries with repeated banks. These are experimental
+    counts, excluded from the standalone ledger.
+
+    d3 used launch reads to follow rows and pages, allowed clamped
+    cursor movement, replayed MMC3 registers and handled direct jumps.
+    Fourteen focused tests passed. All 368 rerun. 77 controller splits
+    with 955 selections. All 291 fallbacks matched the baseline.
+    One two-game collection changed outside the predicted set. A RAM
+    helper swapped graphics every frame and previously looked like a
+    launch. Waiting for the bank handover reached both games. Both
+    payloads, entry points, mirroring and order matched after removing
+    the startup code and restoring the original reset words. Include
+    this transfer in the next comparison. The 190, 50 and 66 entry
+    menus now produced 190, 50 and 66 distinct images respectively.
+
+    d4 probed the live mapper for the extent and order of program
+    and graphics banks. Replay the selected MMC3 register and window
+    modes. Reject an incomplete graphics range. All 21 focused tests
+    passed. Reran all 368 parents. Controller input extracted 969
+    selections on 82 parents, with 844 distinct images when deduplicated
+    within each parent. These parents formerly produced 883 outputs.
+    Six menus exposed additional slots, including repeated selections.
+    All 286 fallback parents and their 11665 children matched the
+    original ordered outputs. Zero unexpected changes. The full suite
+    passed 1415 tests with none skipped.
+
+    In the d4 startup replay all 844 distinct children reached the
+    observed PC with the expected mapped PRG and ROM graphics pages.
+    The replay found 474 mismatches in the status restore slot,
+    including dummy stack reads. Five children without a trainer
+    dropped CPU register values.
+    A further trace of two Camerica menus showed ROM subroutines
+    returning to the RAM launcher after 259 and 271 frames. Treating
+    the call as a transfer or waiting just 72 frames was incorrect.
+
+    d5 added seven failing fixtures for these cases, mixed buttons,
+    delayed RAM arguments and automatic movement. A replay with no
+    direction input must lead back to the initial selection. The
+    startup code keeps CPU registers and uses real stack pulls.
+    A call from RAM is followed to its return before accepting a
+    subsequent jump, up to 320 frames. A nonreturning call is
+    captured at its target. An opening button was first mistaken
+    for a page control. Excluding it after opening fixed that test.
+
+    Reran all 368 parents. d5 covered 81 parents with 959 controller
+    slots. All 287 fallbacks and their 11675 selections matched the
+    baseline. Zero changes outside the selected parents. The two
+    delayed Camerica menus produced four selections each. Three other
+    parents needed the byte used to restore CPU status at startup.
+    Those stayed on the original extraction path pending a safe fix.
+
+    Startup replay checked 959 ordered hashes, including 796 distinct
+    per-parent images. All reached the captured address. CPU registers,
+    15849 saved RAM values, mapped program bytes except the replaced
+    reset word, ROM graphics and mirroring agreed. This does not check
+    changes to graphics RAM after boot or subsequent gameplay.
+
+    Root dotnet test passed all 1422 tests. No skips. The legacy
+    split dispatcher moved intact behind the controller path.
+    Controller trials use the same generated CPU methods as --full
+    on the shared runtime. No interpreter from reference is used.
+
+    On three mapper 232 parents the first screen and successive Down
+    presses reached four different 64 KiB groups in order 0, 2, 1, 3.
+    After normalizing the reset word all 12 programs matched the
+    groups in the original ROMs. The old direct-jump path used storage
+    order. On one cartridge it also patched a startup routine inside
+    each group. The controller path puts the setup in a trainer.
+
+    The distinct program and graphics pairs matched the old sets on
+    79 of the 81 parents after normalizing reset words. Besides the
+    patched program above, one MMC3 parent selected different graphics
+    for two slots. The runtime at the jump confirmed those mappings.
+    Storage and cursor order differ on some targeted collections.
+    The synthetic CLI check loaded, generated, built in Release and
+    ran 3 of 3 projects after deleting the parent, with the expected
+    RAM arguments and graphics. This test does not draw a screen.
 
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.

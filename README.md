@@ -55,6 +55,13 @@ Supported multicarts split automatically with `--full` or the default
 command. Each detected game has its own numbered folder, `Game.csproj`
 and `rom.nes`. Use the image from that folder when launching the game.
 
+The splitter runs the menu on the shared runtime, saves its state and
+tries controller inputs from the same starting point. It follows rows and
+pages, then captures the selected banks, startup RAM and entry point as
+each game takes over. If it cannot verify a complete set of selections or
+reproduce the banking, it discards that attempt and tries the existing
+cartridge extractors. A successful split tells you which path ran.
+
 ```sh
 nes-recompile collection.nes ../Games --full
 dotnet run -c Release --project ../Games/01 -- ../Games/01/rom.nes --play

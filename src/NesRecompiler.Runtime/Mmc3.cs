@@ -10,6 +10,8 @@ internal class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
     private byte select;
     protected Span<byte> Registers => banks;
     protected byte Selection => select;
+    internal virtual ReadOnlySpan<byte> BankRegisters => banks;
+    internal virtual byte BankSelection => select;
     private byte reload;
     private byte counter;
     private bool reloadPending;

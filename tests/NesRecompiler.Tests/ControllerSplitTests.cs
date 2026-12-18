@@ -1,0 +1,724 @@
+using NesRecompiler.Runtime;
+using NesRecompiler.Splitting;
+
+namespace NesRecompiler.Tests;
+
+public sealed class ControllerSplitTests : BoardFixture
+{
+    [Test]
+    public void controller_menu_should_follow_cursor_order_and_keep_ram_consumed_after_the_bank_switch()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        var original = image.ToArray();
+
+        // Act
+        var games = new CartridgeSplitter().Split(image);
+
+        // Assert
+        Assert.That(image, Is.EqualTo(original));
+        Assert.That(games, Has.Length.EqualTo(3));
+        CheckGame(games[0], 2, 3, 0x5A);
+        CheckGame(games[1], 1, 2, 0x5B);
+        CheckGame(games[2], 3, 1, 0x58);
+    }
+
+    [Test]
+    public void controller_menu_should_use_the_observed_jump_even_when_the_game_has_another_reset_vector()
+    {
+        // Arrange
+        var image = Collection(66, [0x23, 0x31, 0x12]);
+        Put(image, 0x8203, [0x4C, 0x80, 0x80]);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            Put(image, 0x80C0, [0x4C, 0xC0, 0x80], bank);
+            Put(image, 0xFFFC, [0xC0, 0x80], bank);
+        }
+
+        // Act
+        var games = new CartridgeSplitter().Split(image);
+
+        // Assert
+        Assert.That(games, Has.Length.EqualTo(3));
+        CheckGame(games[0], 2, 3, 0x5A);
+        CheckGame(games[1], 3, 1, 0x5B);
+        CheckGame(games[2], 1, 2, 0x58);
+    }
+
+    [Test]
+    public void repeated_start_to_the_same_program_should_not_turn_a_title_screen_into_a_collection()
+    {
+        // Arrange
+        var image = Collection(11, [0x21, 0x21, 0x21]);
+        Put(image, 0x81A0, [0xA9, 0x41]);
+
+        // Act
+        var games = new CartridgeSplitter().Split(image);
+
+        // Assert
+        Assert.That(games, Is.Empty);
+    }
+
+    [Test]
+    public void repeated_banks_should_keep_distinct_menu_settings_until_the_cursor_wraps()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x32, 0x21, 0x13]);
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(5));
+        CheckGame(result.Games[2], 2, 3, 0x58);
+        CheckGame(result.Games[3], 1, 2, 0x59);
+        CheckGame(result.Games[4], 3, 1, 0x5E);
+    }
+
+    [Test]
+    public void clearing_an_indexed_page_should_not_turn_dummy_reads_into_required_startup_data()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0xFFFC, [0, 0x83]);
+        Put(image, 0x8300, [0xA2, 0, 0xA9, 0x55, 0x9D, 0, 5, 0xE8, 0xD0, 0xFA, 0x4C, 0, 0x81]);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            Put(image, 0xFFFC, [0, 0x83], bank);
+            Put(image, 0x8300, [0xA2, 0, 0xA9, 0, 0x9D, 0, 5, 0xE8, 0xD0, 0xFA, 0x4C, 0x80, 0x80], bank);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        CheckGame(result.Games[1], 1, 2, 0x5B);
+    }
+
+    [Test]
+    public void controller_handover_should_keep_switchable_lower_banks_and_restore_the_menu_argument()
+    {
+        // Arrange
+        var source = Collection(11, [16, 8, 24]);
+        var image = Image(232, 16, 0);
+        source.AsSpan(16, 16384).CopyTo(image.AsSpan(16));
+        Put(image, 0xFFFC, [0, 0x81], 1);
+        Put(image, 0x8200, [0x8D, 0, 0x90, 0x6C, 0xFC, 0xFF]);
+        for (var group = 1; group <= 3; group++)
+        {
+            var upper = 2 * group + 1;
+            Put(image, 0xFFFC, [0x80, 0xC0], upper);
+            Put(image, 0xC080, [
+                0xA5, 0x23, 0x85, 2, 0xA9, 1, 0x8D, 0, 0xC0, 0xAD, 0, 0x80, 0x85, 3,
+                0x4C, 0x8E, 0xC0], upper);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        var game = NromCartridge.FromINes(result.Games[0]);
+        Assert.That(game.ProgramRom.Length, Is.EqualTo(65536));
+        var console = DendyConsole.PowerOn(game);
+        console.RunFrame(new SourceCompiler().Compile(new NesPipeline().CompileFullGame(game)));
+        Assert.That(console.Peek(2), Is.EqualTo(0x5A));
+        Assert.That(console.Peek(3), Is.EqualTo(18));
+    }
+
+    [Test]
+    public void writing_the_selected_banks_again_should_keep_the_fixed_image()
+    {
+        // Arrange
+        var image = Collection(66, [0x23, 0x31, 0x12]);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            var selection = new byte[] { 0, 0x12, 0x23, 0x31 };
+            Put(image, 0xFFFC, [0, 0x83], bank);
+            Put(image, 0x8300, [0xA9, selection[bank], 0x8D, 0, 0x80, 0x4C, 0x80, 0x80], bank);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        CheckGame(result.Games[1], 3, 1, 0x5B);
+    }
+
+    [Test]
+    public void handover_should_keep_launch_arguments_even_when_the_game_reads_them_after_boot()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            Put(image, 0xFFFC, [0, 0x83], bank);
+            Put(image, 0x8300, [0xA0, 230, 0xA2, 0, 0xCA, 0xD0, 0xFD, 0x88, 0xD0, 0xF8, 0x4C, 0x80, 0x80], bank);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        var game = NromCartridge.FromINes(result.Games[1]);
+        var console = DendyConsole.PowerOn(game);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileFullGame(game));
+        var readFrame = -1;
+        console.Cpu.DataRead += address =>
+        {
+            if (address == 0x23)
+            {
+                readFrame = console.Frame;
+            }
+        };
+        for (var frame = 0; frame < 12; frame++)
+        {
+            console.RunFrame(program);
+            Assert.That(console.Peek(0x23), Is.EqualTo(0x5B), $"Frame {frame}, PC {console.Cpu.ProgramCounter:X4}");
+        }
+        Assert.That(readFrame, Is.EqualTo(8), $"PC {console.Cpu.ProgramCounter:X4}");
+        Assert.That(console.Peek(2), Is.EqualTo(0x5B));
+    }
+
+    [Test]
+    public void handover_should_restore_mmc3_bank_modes_graphics_and_the_selected_register_inside_each_group()
+    {
+        // Arrange
+        var source = Collection(11, [0xCA, 0xC8, 0xCB]);
+        var image = Image(52, 32, 64);
+        source.AsSpan(16, 8192).CopyTo(image.AsSpan(16));
+        Put(image, 0xFFFC, [0, 0x81], 7);
+        byte[] launcher = [
+            0x8D, 0, 0x60,
+            0xA9, 0xC6, 0x8D, 0, 0x80, 0xA9, 5, 0x8D, 1, 0x80,
+            0xA9, 0xC2, 0x8D, 0, 0x80, 0xA9, 15, 0x8D, 1, 0x80,
+            0xA9, 1, 0x8D, 0, 0xA0, 0x6C, 0xFC, 0xFF];
+        Put(image, 0x8103, [(byte)(launcher.Length - 1)]);
+        Put(image, 0x8200, launcher);
+        foreach (var group in new[] { 0, 2, 3 })
+        {
+            Put(image, 0xFFFC, [0x80, 0xE0], group * 4 + 3);
+            Put(image, 0xE080, [
+                0xA5, 0x23, 0x85, 2, 0xAD, 0, 0xC0, 0x85, 3, 0x4C, 0x89, 0xE0], group * 4 + 3);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        var game = NromCartridge.FromINes(result.Games[0]);
+        Assert.That(game.MapperNumber, Is.EqualTo(4));
+        Assert.That(game.ProgramRom.Length, Is.EqualTo(131072));
+        Assert.That(game.CharacterRom.Length, Is.EqualTo(131072));
+        var console = DendyConsole.PowerOn(game);
+        console.RunFrame(new SourceCompiler().Compile(new NesPipeline().CompileFullGame(game)));
+        Assert.That(console.Peek(2), Is.EqualTo(0x5A));
+        Assert.That(console.Peek(3), Is.EqualTo(37));
+        Assert.That(Banks(console), Is.EqualTo(new[] { 14, 1, 5, 15 }));
+        Assert.That(Video(console, 0), Is.EqualTo(15));
+        console.Write(0x8001, 29);
+        Assert.That(Video(console, 0), Is.EqualTo(29));
+        Assert.That(Pages(console), Is.EqualTo(new[] { 2, 2, 4, 4 }));
+    }
+
+    [Test]
+    public void right_should_reach_the_next_page_even_when_it_starts_with_the_same_game()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x32, 0x13]);
+        Put(image, 0x815E, [2]);
+        Put(image, 0x8156, [0x4C, 0x70, 0x81]);
+        Put(image, 0x8170, [
+            0xA5, 0x11, 0x29, 0x80, 0xF0, 6, 0xA5, 0x13, 0x49, 2, 0x85, 0x13, 0x4C, 0x20, 0x81]);
+        Put(image, 0x81A0, [
+            0xA5, 0x10, 0x05, 0x13, 0xAA, 0x49, 0x5A, 0x85, 0x23, 0xBD, 0xC0, 0x81, 0x4C, 0, 3]);
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(4));
+        CheckGame(result.Games[0], 2, 3, 0x5A);
+        CheckGame(result.Games[1], 1, 2, 0x5B);
+        CheckGame(result.Games[2], 2, 3, 0x58);
+        CheckGame(result.Games[3], 3, 1, 0x59);
+    }
+
+    [Test]
+    public void a_delayed_title_screen_should_not_hide_a_menu_that_uses_a_to_launch_and_select_to_move()
+    {
+        // Arrange
+        var image = Collection(66, [0x23, 0x31, 0x12]);
+        Put(image, 0x814A, [1]);
+        Put(image, 0x8153, [4]);
+        Put(image, 0xFFFC, [0, 0x84]);
+        Put(image, 0x8400, [
+            0xA9, 1, 0x8D, 0x16, 0x40, 0xA9, 0, 0x8D, 0x16, 0x40, 0xA2, 8, 0xAD, 0x16, 0x40,
+            0xCA, 0xD0, 0xFA, 0xA2, 12, 0x2C, 2, 0x20, 0x10, 0xFB, 0xCA, 0xD0, 0xF8, 0x4C, 0, 0x81]);
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        CheckGame(result.Games[2], 1, 2, 0x58);
+    }
+
+    [Test]
+    public void direct_launch_should_not_need_a_valid_reset_vector_in_the_selected_program()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x8203, [0x4C, 0x80, 0x80]);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            Put(image, 0xFFFC, [0, 0], bank);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        CheckGame(result.Games[0], 2, 3, 0x5A);
+    }
+
+    [Test]
+    public void a_menu_may_transfer_control_in_rom_when_the_bank_changes_under_the_next_instruction()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x81AB, [0x8D, 0xFF, 0x9F]);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            Put(image, 0x81AE, [0x4C, 0x80, 0x80], bank);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        CheckGame(result.Games[2], 3, 1, 0x58);
+    }
+
+    [Test]
+    public void a_table_copied_by_the_launcher_should_still_fit_in_the_startup_area()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x814D, [0x4C, 0, 0x85]);
+        Put(image, 0x8500, [0xA2, 0, 0x8A, 0x9D, 0, 6, 0xE8, 0xD0, 0xF9, 0x4C, 0xA0, 0x81]);
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        var game = NromCartridge.FromINes(result.Games[0]);
+        var console = DendyConsole.PowerOn(game);
+        console.RunFrame(new SourceCompiler().Compile(new NesPipeline().CompileFullGame(game)));
+        Assert.That(console.Peek(2), Is.EqualTo(0x5A));
+        for (var index = 0; index < 256; index++)
+        {
+            Assert.That(console.Peek((ushort)(0x0600 + index)), Is.EqualTo(index));
+        }
+    }
+
+    [Test]
+    public void a_locked_group_should_keep_bank_selection_writes_at_the_bottom_of_the_program_window()
+    {
+        // Arrange
+        var source = Collection(11, [0x40, 0x20, 0x60]);
+        var image = Image(265, 32, 0);
+        source.AsSpan(16, 16384).CopyTo(image.AsSpan(16));
+        Put(image, 0xFFFC, [0, 0x81], 3);
+        Put(image, 0x8103, [8]);
+        Put(image, 0x8200, [0xAA, 0xA9, 0, 0x9D, 0, 0xA0, 0x6C, 0xFC, 0xFF]);
+        for (var group = 1; group <= 3; group++)
+        {
+            var upper = 4 * group + 3;
+            Put(image, 0xFFFC, [0x80, 0xC0], upper);
+            Put(image, 0xC080, [
+                0xA9, 1, 0x8D, 0, 0x80, 0xAD, 0, 0x80, 0x85, 3, 0x4C, 0x8A, 0xC0], upper);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        var game = NromCartridge.FromINes(result.Games[0]);
+        var console = DendyConsole.PowerOn(game);
+        console.RunFrame(new SourceCompiler().Compile(new NesPipeline().CompileFullGame(game)));
+        Assert.That(console.Peek(3), Is.EqualTo(34));
+        Assert.That(game.ProgramRom.Length, Is.EqualTo(131072));
+    }
+
+    [Test]
+    public void navigation_should_stop_at_a_clamped_last_row()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x8161, [0xA9, 2]);
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        CheckGame(result.Games[2], 3, 1, 0x58);
+    }
+
+    [Test]
+    public void a_menu_that_ignores_start_during_cursor_animation_should_retry_after_release()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x8147, [0x4C, 0, 0x85]);
+        Put(image, 0x8165, [0x4C, 0x20, 0x85]);
+        Put(image, 0x8500, [
+            0xA5, 0x13, 0xF0, 5, 0xC6, 0x13, 0x4C, 0x20, 0x81,
+            0xA5, 0x11, 0x29, 8, 0xF0, 3, 0x4C, 0xA0, 0x81, 0x4C, 0x50, 0x81]);
+        Put(image, 0x8520, [0xA9, 12, 0x85, 0x13, 0x4C, 0x20, 0x81]);
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        CheckGame(result.Games[0], 2, 3, 0x5A);
+        CheckGame(result.Games[1], 1, 2, 0x5B);
+        CheckGame(result.Games[2], 3, 1, 0x58);
+    }
+
+    [Test]
+    public void a_board_with_private_mmc3_registers_should_restore_the_live_banks_and_preserve_inversion()
+    {
+        // Arrange
+        var source = Collection(11, [8, 16, 0]);
+        var image = Image(176, 32, 64);
+        source.AsSpan(16, 8192).CopyTo(image.AsSpan(16));
+        Put(image, 0xFFFC, [0, 0x81], 15);
+        byte[] launcher = [
+            0x8D, 0x11, 0x50, 0x0A, 0x8D, 0x12, 0x50, 0xA9, 0x12, 0x8D, 0x10, 0x50,
+            0xA9, 0xC7, 0x8D, 0, 0x80, 0xA9, 13, 0x8D, 1, 0x80,
+            0xA9, 0xC2, 0x8D, 0, 0x80, 0xA9, 5, 0x8D, 1, 0x80, 0x6C, 0xFC, 0xFF];
+        Put(image, 0x8103, [(byte)(launcher.Length - 1)]);
+        Put(image, 0x8200, launcher);
+        for (var group = 0; group < 3; group++)
+        {
+            Put(image, 0xFFFC, [0x80, 0xE0], group * 4 + 3);
+            Put(image, 0xE080, [0xAD, 0, 0xA0, 0x85, 3, 0x4C, 0x85, 0xE0], group * 4 + 3);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        var game = NromCartridge.FromINes(result.Games[0]);
+        var console = DendyConsole.PowerOn(game);
+        console.RunFrame(new SourceCompiler().Compile(new NesPipeline().CompileFullGame(game)));
+        Assert.That(Banks(console), Is.EqualTo(new[] { 14, 13, 0, 15 }));
+        Assert.That(console.Peek(3), Is.EqualTo(29));
+        Assert.That(Video(console, 0), Is.EqualTo(133));
+        console.Write(0x8001, 24);
+        Assert.That(Video(console, 0), Is.EqualTo(152));
+    }
+
+    [Test]
+    public void graphics_switching_available_after_the_menu_locks_a_program_should_survive_the_cut()
+    {
+        // Arrange
+        var source = Collection(11, [0x0C, 0x15, 0x01]);
+        var image = Image(41, 16, 16);
+        source.AsSpan(16, 32768).CopyTo(image.AsSpan(16));
+        Put(image, 0x8103, [6]);
+        Put(image, 0x8200, [0xAA, 0x9D, 0, 0x60, 0x6C, 0xFC, 0xFF]);
+        foreach (var bank in new[] { 1, 4, 5 })
+        {
+            Put(image, 0xFFFC, [0x80, 0x80], bank);
+            Put(image, 0x8080, [0x4C, 0x80, 0x80], bank);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        var game = NromCartridge.FromINes(result.Games[0]);
+        var console = DendyConsole.PowerOn(game);
+        console.RunFrame(new SourceCompiler().Compile(new NesPipeline().CompileFullGame(game)));
+        Assert.That(Video(console, 0), Is.EqualTo(32));
+        console.Write(0x8000, 3);
+        Assert.That(Video(console, 0), Is.EqualTo(56));
+        Assert.That(game.CharacterRom.Length, Is.EqualTo(32768));
+        Assert.That(NromCartridge.FromINes(result.Games[2]).CharacterRom.Length, Is.EqualTo(8192));
+    }
+
+    [Test]
+    public void fixed_program_mode_with_live_mmc3_graphics_should_decline_a_partial_extraction()
+    {
+        // Arrange
+        var source = Collection(11, [0x60, 0x50, 0x70]);
+        var image = Image(49, 8, 64);
+        source.AsSpan(16, 131072).CopyTo(image.AsSpan(16));
+        Put(image, 0x8200, [0x8D, 0, 0x60, 0x6C, 0xFC, 0xFF]);
+        var card = NromCartridge.FromINes(image);
+        var session = new MenuSession(card, new MenuProgram().Bind(card), false);
+
+        // Act
+        Action explore = () => new ControllerMenu(session).Explore();
+
+        // Assert
+        Assert.That(explore, Throws.TypeOf<InvalidDataException>());
+        Assert.That(session.Handoffs, Is.GreaterThan(0));
+    }
+
+    [Test]
+    public void an_unbounded_low_register_must_not_silently_lose_switchable_graphics()
+    {
+        // Arrange
+        var image = Collection(113, [0x10, 0x08, 0x18]);
+        Put(image, 0x8200, [0x8D, 0, 0x41, 0x6C, 0xFC, 0xFF]);
+        var card = NromCartridge.FromINes(image);
+        var session = new MenuSession(card, new MenuProgram().Bind(card), false);
+
+        // Act
+        Action explore = () => new ControllerMenu(session).Explore();
+
+        // Assert
+        Assert.That(explore, Throws.TypeOf<InvalidDataException>());
+        Assert.That(session.Handoffs, Is.GreaterThan(0));
+    }
+
+    [Test]
+    public void opening_a_menu_with_start_should_allow_another_button_to_confirm_each_game()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x8147, [0x4C, 0, 0x85]);
+        Put(image, 0x8500, [
+            0xA5, 0x11, 0x29, 8, 0xF0, 5, 0xE6, 0x18, 0x4C, 0x20, 0x81,
+            0xA5, 0x18, 0xD0, 3, 0x4C, 0x20, 0x81,
+            0xA5, 0x11, 0x29, 1, 0xF0, 3, 0x4C, 0xA0, 0x81, 0x4C, 0x50, 0x81]);
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        CheckGame(result.Games[1], 1, 2, 0x5B);
+    }
+
+    [Test]
+    public void a_selection_read_by_the_game_late_should_survive_even_if_the_launcher_only_reads_it()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            Put(image, 0x8080, [0xA5, 0x10], bank);
+            Put(image, 0xFFFC, [0, 0x83], bank);
+            Put(image, 0x8300, [0xA0, 230, 0xA2, 0, 0xCA, 0xD0, 0xFD, 0x88, 0xD0, 0xF8, 0x4C, 0x80, 0x80], bank);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        var game = NromCartridge.FromINes(result.Games[2]);
+        var console = DendyConsole.PowerOn(game);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileFullGame(game));
+        for (var frame = 0; frame < 10; frame++)
+        {
+            console.RunFrame(program);
+        }
+        Assert.That(console.Peek(2), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void an_autoplay_timer_should_not_be_mistaken_for_controller_selection()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x8125, [0x4C, 0, 0x85]);
+        Put(image, 0x8150, [0x4C, 0x20, 0x81]);
+        Put(image, 0x8500, [
+            0xE6, 0x10, 0xA5, 0x10, 0xC9, 3, 0x90, 4, 0xA9, 0, 0x85, 0x10,
+            0xA9, 1, 0x8D, 0x16, 0x40, 0x4C, 0x2A, 0x81]);
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.False);
+        Assert.That(result.Games, Is.Empty);
+    }
+
+    [Test]
+    public void handover_should_keep_the_accumulator_when_no_nonzero_ram_needs_restoring()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x81A0, [0xA6, 0x10, 0xBD, 0xC0, 0x81, 0x4C, 0, 3]);
+        Put(image, 0x8103, [13]);
+        Put(image, 0x8200, [0x8D, 0xFF, 0x9F, 0xA9, 0, 0x85, 0x11, 0x85, 0x12, 0xA9, 0x5A, 0x4C, 0x80, 0x80]);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            Put(image, 0x8080, [0x85, 2, 0x4C, 0x82, 0x80], bank);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        var game = NromCartridge.FromINes(result.Games[0]);
+        var console = DendyConsole.PowerOn(game);
+        console.RunFrame(new SourceCompiler().Compile(new NesPipeline().CompileFullGame(game)));
+        Assert.That(console.Peek(2), Is.EqualTo(0x5A));
+    }
+
+    [Test]
+    public void a_call_from_ram_into_a_new_program_should_use_the_called_entry()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x8203, [0x20, 0x80, 0x80]);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            Put(image, 0xFFFC, [0xC0, 0x80], bank);
+            Put(image, 0x80C0, [0x4C, 0xC0, 0x80], bank);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        CheckGame(result.Games[1], 1, 2, 0x5B);
+    }
+
+    [Test]
+    public void a_stack_pull_should_keep_the_received_byte_and_ignore_the_unused_stack_slot()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x810D, [0x4C, 0, 0x85]);
+        Put(image, 0x8500, [0xA9, 0x5D, 0x8D, 0xFD, 1, 0xA9, 0x6E, 0x8D, 0xFE, 1, 0x4C, 0x20, 0x81]);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            Put(image, 0x8080, [0x68, 0x85, 2, 0x4C, 0x83, 0x80], bank);
+        }
+        var other = image.ToArray();
+        Put(other, 0x8501, [0x7F]);
+        var splitter = new CartridgeSplitter();
+
+        // Act
+        var first = splitter.Inspect(image);
+        var second = splitter.Inspect(other);
+
+        // Assert
+        Assert.That(first.FromController, Is.True, first.Reason);
+        Assert.That(second.FromController, Is.True, second.Reason);
+        Assert.That(first.Games, Has.Length.EqualTo(3));
+        Assert.That(first.Games, Is.EqualTo(second.Games));
+        var game = NromCartridge.FromINes(first.Games[0]);
+        var console = DendyConsole.PowerOn(game);
+        console.RunFrame(new SourceCompiler().Compile(new NesPipeline().CompileFullGame(game)));
+        Assert.That(console.Peek(2), Is.EqualTo(0x6E));
+    }
+
+    [Test]
+    public void a_temporary_rom_call_during_loading_should_wait_for_the_jump_after_it_returns_to_ram()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x8103, [8]);
+        Put(image, 0x8200, [0x8D, 0xFF, 0x9F, 0x20, 0, 0x83, 0x4C, 0x80, 0x80]);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            Put(image, 0x8300, [
+                0xA9, 12, 0x85, 0x19, 0xA0, 230, 0xA2, 0, 0xCA, 0xD0, 0xFD, 0x88, 0xD0, 0xF8,
+                0xC6, 0x19, 0xD0, 0xF2, 0x60], bank);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        Assert.That(result.Frames, Is.GreaterThan(300));
+        CheckGame(result.Games[1], 1, 2, 0x5B);
+    }
+
+    private byte[] Collection(int mapper, byte[] choices)
+    {
+        var image = Image(mapper, 8, 4);
+        Put(image, 0xFFFC, [0, 0x81]);
+        Put(image, 0x8100, [
+            0x78, 0xD8, 0xA2, 5, 0xBD, 0, 0x82, 0x9D, 0, 3, 0xCA, 0x10, 0xF7,
+            0x4C, 0x20, 0x81]);
+        Put(image, 0x8120, [
+            0x2C, 2, 0x20, 0x10, 0xFB, 0xA9, 1, 0x8D, 0x16, 0x40, 0xA9, 0, 0x8D, 0x16, 0x40,
+            0xA2, 8, 0xAD, 0x16, 0x40, 0x4A, 0x66, 0x11, 0xCA, 0xD0, 0xF7,
+            0xA5, 0x12, 0xA6, 0x11, 0x86, 0x12, 0xC9, 0, 0xF0, 3, 0x4C, 0x20, 0x81,
+            0xA5, 0x11, 0x29, 8, 0xF0, 3, 0x4C, 0xA0, 0x81,
+            0xA5, 0x11, 0x29, 0x20, 0xD0, 3, 0x4C, 0x20, 0x81,
+            0xE6, 0x10, 0xA5, 0x10, 0xC9, (byte)choices.Length, 0x90, 4, 0xA9, 0, 0x85, 0x10,
+            0x4C, 0x20, 0x81]);
+        Put(image, 0x81A0, [
+            0xA5, 0x10, 0x49, 0x5A, 0x85, 0x23, 0xA6, 0x10, 0xBD, 0xC0, 0x81, 0x4C, 0, 3]);
+        Put(image, 0x81C0, choices);
+        Put(image, 0x8200, [0x8D, 0xFF, 0x9F, 0x6C, 0xFC, 0xFF]);
+        Put(image, 0x9FFF, [0xFF]);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            Put(image, 0x8080, [0xA5, 0x23, 0x85, 2, 0xA9, (byte)bank, 0x85, 3, 0x4C, 0x88, 0x80], bank);
+            Put(image, 0xFFFC, [0x80, 0x80], bank);
+        }
+        return image;
+    }
+
+    private void Put(byte[] image, int address, byte[] bytes, int bank = 0)
+    {
+        bytes.CopyTo(image, 16 + bank * 32768 + address - 0x8000);
+    }
+
+    private void CheckGame(byte[] image, int programBank, int characterBank, int selection)
+    {
+        var game = NromCartridge.FromINes(image);
+        Assert.That(game.ProgramRom.Length, Is.EqualTo(32768));
+        Assert.That(game.CharacterRom.Length, Is.EqualTo(8192));
+        Assert.That(game.CharacterRom.Span[0], Is.EqualTo(characterBank * 8));
+        var console = DendyConsole.PowerOn(game);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileFullGame(game));
+        console.RunFrame(program);
+        Assert.That(console.Peek(2), Is.EqualTo(selection));
+        Assert.That(console.Peek(3), Is.EqualTo(programBank));
+    }
+}

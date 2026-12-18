@@ -78,6 +78,8 @@ internal sealed partial class PictureUnit
     }
 
     public byte[] Pixels { get; } = new byte[256 * 240];
+    internal ReadOnlySpan<byte> Patterns => patterns;
+    internal int CharacterRomLength => characterRomLength;
 
     public void InitializePalette()
     {

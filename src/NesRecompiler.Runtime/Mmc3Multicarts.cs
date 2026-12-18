@@ -256,6 +256,23 @@ internal sealed class Fk23c : Mmc3
     }
 
     public override bool Vertical => (mirroring & Allowed) == 0;
+    internal override ReadOnlySpan<byte> BankRegisters => registers.AsSpan(0, 8);
+    internal override byte BankSelection
+    {
+        get
+        {
+            var selection = current & 7;
+            if (invertProgram)
+            {
+                selection |= 0x40;
+            }
+            if (invertCharacter)
+            {
+                selection |= 0x80;
+            }
+            return (byte)selection;
+        }
+    }
 
     public override int? SingleScreen => (mirroring & Allowed) switch
     {

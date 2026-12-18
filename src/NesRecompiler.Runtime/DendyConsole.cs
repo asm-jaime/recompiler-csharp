@@ -62,6 +62,8 @@ public sealed partial class DendyConsole : IConsoleBus
     public double FrameSeconds => NominalCyclesPerFrame / CpuRate;
     public RecompiledMachine Cpu { get; }
     internal ReadOnlySpan<byte> WorkRam => memory.WorkRam;
+    internal CartridgeMapper? Mapper => memory.Mapper;
+    internal PictureUnit Picture => picture;
     public long Cycles { get; private set; } = 7;
     public int Frame { get; private set; }
     public long LastFrameCycle { get; private set; }

@@ -19,7 +19,7 @@ public sealed class NesPipeline
             (image[7] & 12) == 8 && (image[12] & 3) is 0 or 2;
     }
 
-    public string CompileFullGame(NromCartridge cartridge) => new FullProgramWriter().Write(cartridge);
+    public string CompileFullGame(NromCartridge cartridge) => new FullProgramWriter(cartridge).Write(cartridge);
 
     public Compilation CompileGame(NromCartridge cartridge, IEnumerable<ushort>? additionalEntries = null, bool forTrace = false)
     {

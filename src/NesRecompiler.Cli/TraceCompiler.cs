@@ -1,7 +1,4 @@
-using System.Reflection;
 using System.Runtime.Loader;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using NesRecompiler.Decoding;
 using NesRecompiler.Discovery;
 using NesRecompiler.Runtime;
@@ -37,7 +34,7 @@ internal sealed class TraceCompiler
             {{string.Join(Environment.NewLine, declarations)}}
             }
             """;
-        var type = CompileType(source, "TraceMethods", context);
+        var type = new GeneratedAssembly().CompileType(source, "TraceMethods", context);
         var methods = Activator.CreateInstance(type);
         var actions = new Action<RecompiledMachine, ushort>[256];
         foreach (var instruction in operations)
@@ -50,24 +47,7 @@ internal sealed class TraceCompiler
 
     public IRecompiledProgram Compile(string source, AssemblyLoadContext? context = null)
     {
-        return (IRecompiledProgram)Activator.CreateInstance(CompileType(source, "RecompiledProgram", context))!;
-    }
-
-    private Type CompileType(string source, string name, AssemblyLoadContext? context)
-    {
-        var references = new[] { typeof(object).Assembly, Assembly.Load("System.Runtime"), typeof(RecompiledMachine).Assembly }
-            .Select(assembly => MetadataReference.CreateFromFile(assembly.Location));
-        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release);
-        var generated = CSharpCompilation.Create("TraceProgram", [CSharpSyntaxTree.ParseText(source)], references, options);
-        using var stream = new MemoryStream();
-        var result = generated.Emit(stream);
-        if (!result.Success)
-        {
-            throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Take(10)));
-        }
-        stream.Position = 0;
-        var assembly = context?.LoadFromStream(stream) ?? Assembly.Load(stream.ToArray());
-        return assembly.GetType(name, throwOnError: true)!;
+        return (IRecompiledProgram)Activator.CreateInstance(new GeneratedAssembly().CompileType(source, "RecompiledProgram", context))!;
     }
 
     private sealed class TraceProgram : IRecompiledProgram, ICopiedCodeTrace

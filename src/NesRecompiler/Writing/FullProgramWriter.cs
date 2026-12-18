@@ -6,13 +6,13 @@ namespace NesRecompiler.Writing;
 internal sealed class FullProgramWriter
 {
     private readonly InstructionWriter operations = new();
+    private readonly List<Instruction> instructions = [];
+    private readonly byte[] identifiers = new byte[256];
+    private readonly byte[] widths = new byte[256];
 
-    public string Write(NromCartridge cartridge)
+    public FullProgramWriter(NromCartridge cartridge)
     {
         var decoder = new InstructionDecoder(cartridge);
-        var instructions = new List<Instruction>();
-        var identifiers = new byte[256];
-        var widths = new byte[256];
         for (var index = 0; index < identifiers.Length; index++)
         {
             var opcode = (byte)index;
@@ -23,8 +23,10 @@ internal sealed class FullProgramWriter
                 widths[opcode] = (byte)(instruction.NextAddress - 1);
             }
         }
+    }
 
-        var program = cartridge.ProgramRom.Span;
+    public byte[] Bind(ReadOnlySpan<byte> program)
+    {
         var bindings = new byte[program.Length * 3];
         for (var offset = 0; offset < program.Length; offset++)
         {
@@ -35,6 +37,21 @@ internal sealed class FullProgramWriter
                 bindings[offset * 3 + index] = program[offset + index];
             }
         }
+        return bindings;
+    }
+
+    public string Write(NromCartridge cartridge)
+    {
+        var bindings = Convert.ToBase64String(Bind(cartridge.ProgramRom.Span));
+        return Source("", "", $"var bindings = Convert.FromBase64String(System.Text.Encoding.ASCII.GetString(\"{bindings}\"u8));",
+            $"\"{cartridge.ImageSha256}\"");
+    }
+
+    public string WriteReusable() => Source("private readonly string identity;" + Environment.NewLine + "    ", "string identity, byte[] bindings",
+        "this.identity = identity;", "identity");
+
+    private string Source(string fields, string arguments, string initialize, string expected)
+    {
         var methods = instructions.Select(instruction => $"Run_{instruction.Opcode:X2}");
         return $$"""
             using System;
@@ -45,10 +62,10 @@ internal sealed class FullProgramWriter
                 private readonly record struct Call(Action<RecompiledMachine, ushort> Run, ushort Operand);
                 private readonly Call[] program;
 
-                public RecompiledProgram()
+                {{fields}}public RecompiledProgram({{arguments}})
                 {
                     Action<RecompiledMachine, ushort>[] methods = [Halt, {{string.Join(", ", methods)}}];
-                    var bindings = Convert.FromBase64String(System.Text.Encoding.ASCII.GetString("{{Convert.ToBase64String(bindings)}}"u8));
+                    {{initialize}}
                     program = new Call[bindings.Length / 3];
                     for (var offset = 0; offset < program.Length; offset++)
                     {
@@ -60,7 +77,7 @@ internal sealed class FullProgramWriter
 
                 public void Step(RecompiledMachine machine)
                 {
-                    machine.RequireImage("{{cartridge.ImageSha256}}");
+                    machine.RequireImage({{expected}});
                     if (machine.TryEnterInterrupt())
                     {
                         return;

@@ -203,7 +203,7 @@ public sealed class NromCartridge
             7 => programBanks is 2 or 4 or 8 or 16 or 32 && characterBanks <= 1,
             11 => programBanks is 2 or 4 or 8 && characterBanks is 0 or 1 or 2 or 4 or 8 or 16 &&
                 (image[6] & 14) == 0,
-            71 => programBanks is 4 or 8 or 16 && characterBanks == 0 && (image[6] & 14) == 0,
+            71 => programBanks is 4 or 8 or 16 && characterBanks == 0 && (image[6] & 10) == 0,
             _ => CartridgeMapper.Ported.Contains(mapper) && programBanks > 0
         };
         if (!supported)

@@ -4,13 +4,13 @@ NES COMPATIBILITY REPORT
 Use .NET 10 at the checkout root. Run the long probe separately from dotnet test.
 Choose fresh output paths in an ignored directory. Both reports are private.
 
-  mkdir -p artifacts
-  dotnet build -c Release tests.e2e/compatibility
-  dotnet tests.e2e/compatibility/bin/Release/net10.0/Compatibility.dll \
-    resources.games.nes artifacts/report.jsonl 4 120 360 > artifacts/report.md
+  proof=artifacts/nes-proof
+  "$proof/one-job" dotnet build -c Release tests.e2e/compatibility
+  "$proof/one-job" dotnet tests.e2e/compatibility/bin/Release/net10.0/Compatibility.dll \
+    resources.games.nes "$proof/report.jsonl" 1 120 360 > "$proof/report.md"
 
 Arguments after the two paths are workers, boot frames and replay frames.
-Defaults are 1, 120 and 360. Increase workers only with enough RAM. Pass
+Defaults are 1, 120 and 360. Keep the worker count at one. Pass
 --pages last to compile the entire initial C# page source with Roslyn.
 That mode uses significantly more memory. Start with one worker.
 
@@ -52,6 +52,41 @@ phase 0. Both press Start during 0-5. Only the player run then presses
 Right at 12-41, Right+A at 42-57, B at 58-75, Down at 76-89 and Left at
 90-111. All other buttons stay released. A failed stage leaves later stages
 skipped. A completed run with insufficient evidence stays unconfirmed.
+
+Compare all multicart parents after a splitter change
+  Keep the manifest, targets, database and reports under artifacts/nes-proof.
+  Use one JSON object per line in the manifest. Each row has path, an
+  optional uppercase SHA-256 key for the parent, and database set to true
+  for the database layout or false for the original header. Include each
+  parent exactly once. Keep the same layout on every run.
+
+  Before editing, run from the checkout root with fresh output paths.
+  Substitute a dash for the database path for a header-only manifest.
+
+    proof=artifacts/nes-proof
+    "$proof/one-job" dotnet run -c Release --project tests.e2e/splitter -- \
+      "$proof/parents.jsonl" "$proof/before.jsonl" "$proof/database.xml"
+
+  List each intended parent SHA-256 on its own line in targets.txt.
+  The test harness reads that list only when comparing results. The
+  recompiler gets the image and optional cartridge layout.
+
+    "$proof/one-job" dotnet run -c Release --project tests.e2e/splitter -- \
+      "$proof/parents.jsonl" "$proof/after.jsonl" "$proof/database.xml" \
+      "$proof/before.jsonl" "$proof/targets.txt"
+
+  A missing or unexpected parent, a layout mismatch or a change outside
+  the target list fails the comparison. Each ordered child record includes
+  the complete image hash, mapper, PRG and CHR lengths and reset vector.
+  Omit the targets file to require an exact replay of every output.
+  Review changed selections, errors and fallback cases even on success.
+  Report controller and fallback counts separately. Check files previously
+  classified as singles for any new split.
+
+  To exercise a controller menu without private images, generate a
+  synthetic fixture and run its projects after removing the parent.
+
+    artifacts/nes-proof/one-job tests.e2e/standalone/check-controller-split.sh
 
 Verify copied RAM code in a standalone project
   The scan compiles operations for discovery. Each run can find a different

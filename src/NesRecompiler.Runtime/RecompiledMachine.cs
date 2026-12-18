@@ -45,6 +45,7 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
     public long Cycles { get; private set; }
     public event Action<BusAccess>? BusAccessed;
     public event Action<ushort>? DataRead;
+    internal event Action<ushort>? StackPulled;
 
     public int ProgramOffset(int displacement) => bus.ProgramOffset((ushort)(ProgramCounter + displacement));
 
@@ -298,7 +299,9 @@ public sealed partial class RecompiledMachine(ICpuBus bus, CpuState initialState
     private byte Pull()
     {
         State = State with { StackPointer = (byte)(State.StackPointer + 1) };
-        return Read((ushort)(0x0100 | State.StackPointer));
+        var address = (ushort)(0x0100 | State.StackPointer);
+        StackPulled?.Invoke(address);
+        return Read(address);
     }
 
     private void Fetch(byte expected)
