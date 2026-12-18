@@ -26,6 +26,26 @@ public sealed class LaunchTableTests : BoardFixture
     }
 
     [Test]
+    public void realtec_launch_table_under_a_sachen_header_should_use_address_bits_for_both_roms()
+    {
+        // Arrange
+        var image = Menu(133, 0, [0, 0, 0, 0xF0, 0, 0xC0, 0x20, 1, 0, 0, 0, 0xF2, 10, 0xC0, 0x21, 2,
+            0, 0, 0, 0xF0, 19, 0x80, 0x22, 3, 0, 0, 0, 0xF0, 28, 0x80, 0x30, 4]);
+        var unrelated = image.ToArray();
+        unrelated[16 + 0x974] = 0;
+
+        // Act
+        var games = new CartridgeSplitter().Split(image).Select(game => NromCartridge.FromINes(game)).ToArray();
+        var ordinary = new CartridgeSplitter().Split(unrelated);
+
+        // Assert
+        Assert.That(games.Select(game => game.ResetVector), Is.EqualTo(new[] { 0xC020, 0xC021, 0x8022, 0x8030 }));
+        Assert.That(games.Select(game => game.ProgramRom.Span[0]), Is.EqualTo(new[] { 0, 4, 8, 12 }));
+        Assert.That(games.Select(game => game.CharacterRom.Span[0]), Is.EqualTo(new[] { 0, 16, 24, 32 }));
+        Assert.That(ordinary, Is.Empty);
+    }
+
+    [Test]
     public void d1038_should_use_only_selected_records_with_mixed_program_windows_and_separate_graphics()
     {
         // Arrange

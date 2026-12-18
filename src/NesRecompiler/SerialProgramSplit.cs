@@ -41,6 +41,22 @@ internal sealed partial class SerialProgramSplit(NromCartridge cartridge)
             }
             return RamWriters();
         }
+        if (Program.Length == Page * 32)
+        {
+            var pair = SerialPair();
+            if (pair.Length > 0)
+            {
+                return pair;
+            }
+        }
+        if (Program.Length == Page * 8)
+        {
+            var columns = SharedColumns();
+            if (columns.Length > 0)
+            {
+                return columns;
+            }
+        }
         var serial = Columns();
         if (serial.Length > 0)
         {

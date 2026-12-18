@@ -79,24 +79,72 @@ internal sealed class TxcSelection
         return games.ToArray();
     }
 
-    public byte[][] Sachen(ReadOnlySpan<byte> program, ReadOnlySpan<byte> characters, bool vertical)
+    public byte[][] Sachen(ReadOnlySpan<byte> program, ReadOnlySpan<byte> characters, bool vertical, int mapper)
     {
         var first = program[..32768];
         var second = program[32768..];
         var reset = Word(first[^4..]);
-        if (reset < 0x8000 || reset != Word(second[^4..]) || first.SequenceEqual(second))
+        if (reset is < 0x8000 or >= 0xFFFA || reset != Word(second[^4..]) || first.SequenceEqual(second))
         {
             return [];
         }
         var offset = reset - 0x8000;
         var code = first[offset..];
-        if (code is not [0xA9, 5, 0x8D, 0, 0x41, 0xA9, 0 or 1, 0x8D, 1, 0x41, ..] ||
+        if (code is [0x78, 0xD8, 0xA2, 0xFF, 0x9A, ..] && second[offset..].StartsWith(code[..5]))
+        {
+            return SharedChoices(mapper, program, characters, vertical);
+        }
+        if (mapper != 150 || code is not [0xA9, 5, 0x8D, 0, 0x41, 0xA9, 0 or 1, 0x8D, 1, 0x41, ..] ||
             !code[10..].StartsWith(code[..10]) || !second[offset..].StartsWith(code[..20]))
         {
             return [];
         }
         var image = new GameImage();
         return [image.Create(150, vertical, first, characters), image.Create(150, vertical, second, characters)];
+    }
+
+    private byte[][] SharedChoices(int mapper, ReadOnlySpan<byte> program, ReadOnlySpan<byte> characters, bool vertical)
+    {
+        var menu = program[..32768];
+        for (var offset = 0; offset + 32 <= menu.Length; offset++)
+        {
+            var select = menu[offset..];
+            if (select is not [0xA5, var pad, 0x29, 0x20, 0xF0, >= 15 and < 128 and var distance, ..] ||
+                select.Length < distance + 37)
+            {
+                continue;
+            }
+            var start = select[(6 + distance)..];
+            if (start is not [0xA5, _, 0x29, 0x10, 0xF0, 0xF9, 0xA5, var flag, 0xF0, 0xF5, 0xAE, var low,
+                    < 8 and var high, 0xBD, _, >= 0x80, 0x85, var state, 0xE6, var update, 0xA9, 0, 0x85, 0,
+                    0x85, _, 0x85, _, 0x85, _, 0x60, ..] || start[1] != pad || state + 1 != update || start[29] != flag)
+            {
+                continue;
+            }
+            var body = select.Slice(6, distance);
+            var wrap = body.IndexOf((ReadOnlySpan<byte>)[0xEE, low, high, 0xAD, low, high, 0xC9]);
+            if (wrap < 0 || body[wrap..] is not [_, _, _, _, _, _, _, >= 2 and <= 32 and var count,
+                    0x90, 5, 0xA9, 0, 0x8D, _, _, ..] || body[wrap + 13] != low || body[wrap + 14] != high)
+            {
+                continue;
+            }
+            var table = Word(start[14..]) - 0x8000;
+            if (table + count > menu.Length || menu.Slice(table, count).ToArray().Distinct().Count() != count)
+            {
+                return [];
+            }
+            var games = new byte[count][];
+            var entry = 0x8000 + offset + 16 + distance;
+            for (byte choice = 0; choice < count; choice++)
+            {
+                var game = new GameImage().Create(mapper, vertical, program, characters);
+                byte[] launch = [0xA9, choice, 0x8D, low, high, 0x4C, (byte)entry, (byte)(entry >> 8)];
+                launch.CopyTo(game, 16 + offset);
+                games[choice] = game;
+            }
+            return games;
+        }
+        return [];
     }
 
     private int Word(ReadOnlySpan<byte> code) => BinaryPrimitives.ReadUInt16LittleEndian(code);

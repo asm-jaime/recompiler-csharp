@@ -906,6 +906,50 @@ Step 7, automatic splitting and standalone builds
     Inspect smaller menus, damaged images and applications and finish
     the remaining standalone checks.
 
+  Shared launchers, keyboard menus and Game Doctor directories
+    inventory-l4 accepts 2334 of 2343 original inputs. Now 361
+    collections yield 12338 individual images, 7192 distinct. This
+    includes 180 additional selections. The nine previously rejected
+    inputs remain under investigation.
+
+    Split paired MMC1 programs and shared cursor choices on MMC1 and
+    Sachen boards. Keep save flags and the common program when several
+    titles share a dispatcher. Follow separate menus on BNROM and
+    MMC3 derivatives 121 and 219. Resolve a Realtec address table
+    behind a mapper 133 header. On a partial UxROM collection only
+    the resident program survives. For FK23C preserve register and
+    zero page arguments and skip an unused launcher after an indirect
+    jump. The four previously blank starts on this path showed pictures
+    in the boot probe.
+
+    Read the trainer directory for mapper 6 and validate the entire
+    PRG and CHR chain before trusting it. The boundary in one header
+    is off by 16 KiB. All 11 extracted programs showed pictures in
+    the probe. For 15, 178 and 241 follow RAM copies, keyboard ranges
+    and dispatch tables. A number still need the caller's parameters.
+    The last focused run passed 70 tests. The 59 extractions checked
+    in l4-pics all showed pictures. These are preliminary checks.
+
+    Through the first three inputs of k5-large-release, 867 inputs
+    including 302 collections have complete standalone measurements.
+    All 984 games in the first large collection showed pictures.
+    The two 110-game sets gave 107 and 70 pictures. The second has
+    only 64 different 16 KiB banks out of 128. Each pair of 256 KiB
+    regions contains the same bytes. The copies cannot supply the
+    missing programs. All attempted selections remain in the totals.
+
+    group             load generate build run picture120 by480 by900
+    565 singles        565      565   565 560        540   557   557
+    5939 children     5939     5939  5939 5904      5859  5883  5884
+    all               6504     6504  6504 6464      6399  6440  6441
+    distinct          5412     5412  5412 5373      5349  5348  5348
+
+    Root dotnet test passed 1341, none skipped.
+    Next rebuild the changed FK23C selections and the new extractions.
+    Investigate the remaining shared keyboard launch failures, measure
+    the remaining 6219 large-menu choices and finish the single games
+    and runtime rechecks.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

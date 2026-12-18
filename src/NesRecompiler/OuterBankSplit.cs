@@ -204,13 +204,32 @@ internal sealed partial class OuterBankSplit(NromCartridge cartridge)
         {
             if (menu[index..] is not [0xA2, 0, 0xBD, _, >= 0x80, 0x9D, 0, var page, 0xE8, 0xE0, >= 23, 0xD0, 0xF5,
                 0x4C, 0, var target, 0x60, 0xA9, 0x44, 0x8D, 0xF3, 0x5F, 0xA9, var mode, 0x8D, 0xF0, 0x5F,
-                0xA9, var programBank, 0x8D, 0xF1, 0x5F, 0xA9, var graphics, 0x8D, 0xF2, 0x5F, 0x4C, _, >= 0x80, ..] ||
+                0xA9, var programBank, 0x8D, 0xF1, 0x5F, 0xA9, var graphics, 0x8D, 0xF2, 0x5F, ..] ||
                 page != target || page >= 8 || (Word(menu[(index + 3)..]) & 8191) != index + 17)
             {
                 continue;
             }
             var address = Word(menu[(index + 3)..]) - 17;
+            if (menu[..index] is [.., 0x8D, 0xF2, 0x5F, 0x6C, _, 0] &&
+                !CalledDirectly(menu, address))
+            {
+                continue;
+            }
+            var transfer = menu[(index + 37)..];
             var setup = new List<byte>(FrameSetup(menu, index, address));
+            if (transfer is [0xA2, var argument, ..] && menu[index + 10] >= 25)
+            {
+                if (menu[..index] is [.., 0xA9, var value, 0x85, var variable, 0xA0, var y])
+                {
+                    setup.AddRange([0xA9, value, 0x85, variable, 0xA0, y]);
+                }
+                setup.AddRange([0xA2, argument]);
+                transfer = transfer[2..];
+            }
+            if (transfer is not [0x4C, _, >= 0x80, ..])
+            {
+                continue;
+            }
             for (var offset = 0; offset + 14 <= menu.Length; offset++)
             {
                 if (menu[offset..] is [0xA9, var value, 0x48, 0xA9, _, 0x8D, _, < 8, 0x20, _, _, 0x4C, ..] &&
@@ -225,10 +244,22 @@ internal sealed partial class OuterBankSplit(NromCartridge cartridge)
                 var launch = launches[slot];
                 if (launch.Registers.AsSpan().SequenceEqual([mode, programBank, graphics]))
                 {
-                    launches[slot] = launch with { Entry = Word(menu[(index + 38)..]), Startup = setup.ToArray() };
+                    launches[slot] = launch with { Entry = Word(transfer[1..]), Startup = setup.ToArray() };
                 }
             }
         }
+    }
+
+    private bool CalledDirectly(ReadOnlySpan<byte> bank, int address)
+    {
+        for (var offset = 0; offset + 3 <= bank.Length; offset++)
+        {
+            if (bank[offset] is 0x20 or 0x4C && Word(bank[(offset + 1)..]) == address)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private byte[] FrameSetup(ReadOnlySpan<byte> bank, int loader, int address)
@@ -242,6 +273,11 @@ internal sealed partial class OuterBankSplit(NromCartridge cartridge)
             var start = Math.Max(0, position - 128);
             var caller = bank[start..position];
             var reset = caller.LastIndexOf((ReadOnlySpan<byte>)[0x78, 0xD8]);
+            var stack = caller.LastIndexOf((ReadOnlySpan<byte>)[0x78, 0xA2, 0xFF, 0x9A]);
+            if (stack > reset && caller[stack..].Contains((byte)0xD8))
+            {
+                reset = stack;
+            }
             if (reset < 0)
             {
                 continue;
@@ -250,7 +286,16 @@ internal sealed partial class OuterBankSplit(NromCartridge cartridge)
             {
                 if (caller[index..] is [0xA9, 0x40 or 0xC0, 0x8D, 0x17, 0x40, ..])
                 {
-                    return caller.Slice(index, 5).ToArray();
+                    var first = caller.Length;
+                    while (first >= index + 9 && caller[..first] is [.., 0xA9, _, 0x85, _])
+                    {
+                        first -= 4;
+                    }
+                    return [.. caller.Slice(index, 5), .. caller[first..]];
+                }
+                if (caller[index..] is [0xA0, 0x40 or 0xC0, 0x8E, 0x10, 0x40, 0x8C, 0x17, 0x40, ..])
+                {
+                    return [0xA9, caller[index + 1], 0x8D, 0x17, 0x40];
                 }
             }
         }

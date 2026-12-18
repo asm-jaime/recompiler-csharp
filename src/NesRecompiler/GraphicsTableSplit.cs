@@ -61,7 +61,12 @@ internal sealed class GraphicsTableSplit(NromCartridge cartridge)
         }
         if (program < 0 || setup < 0)
         {
-            return [];
+            var digits = new KeyboardLaunch(cartridge).Numeric();
+            if (digits.Length > 0)
+            {
+                return digits;
+            }
+            return new CopiedApplications(cartridge).Extract();
         }
         if (graphics < 0)
         {

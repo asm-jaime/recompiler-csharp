@@ -17,6 +17,11 @@ internal sealed partial class ProgramTableSplit(NromCartridge cartridge)
         {
             return [];
         }
+        var shortcuts = new KeyboardLaunch(cartridge).Extract();
+        if (shortcuts.Length > 0)
+        {
+            return shortcuts;
+        }
         if (Banks >= 4 && (Banks & (Banks - 1)) == 0)
         {
             var pair = Paired();
@@ -47,7 +52,17 @@ internal sealed partial class ProgramTableSplit(NromCartridge cartridge)
             {
                 return games;
             }
-            return StudyPrograms();
+            var study = StudyPrograms();
+            if (study.Length > 0)
+            {
+                return study;
+            }
+            var applications = CursorApplications();
+            if (applications.Length > 0)
+            {
+                return applications;
+            }
+            return new CopiedApplications(cartridge).Extract();
         }
         if (cartridge.MapperNumber == 178)
         {

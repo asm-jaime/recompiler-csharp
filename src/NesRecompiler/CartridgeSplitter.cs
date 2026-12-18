@@ -6,6 +6,11 @@ public sealed class CartridgeSplitter
 {
     public byte[][] Split(ReadOnlySpan<byte> image, CartridgeLayout? layout = null)
     {
+        if (image.Length >= 16 && image.StartsWith("NES\x1A"u8) &&
+            image[6] is 0x64 or 0x65 && image[7] == 0 && layout is null or { Mapper: 6, HeaderSize: 16 })
+        {
+            return new DoctorDirectory().Extract(image);
+        }
         if (layout is null)
         {
             if (image.Length < 16 || !image.StartsWith("NES\x1A"u8))
@@ -59,9 +64,9 @@ public sealed class CartridgeSplitter
         {
             unsupported &= ~2;
         }
-        if (layout.Mapper is 0 or 1 or 4 or 15 or 36 or 37 or 44 or 45 or 47 or 49 or 52 or 53 or 61 or 62 or 63 or 66 or
-            83 or 90 or 113 or 126 or 134 or 141 or 150 or 176 or 178 or 205 or 211 or 214 or 215 or 221 or 226 or 227 or 229 or 230 or 231 or
-            233 or 241 or 242 or 256 or 261 or 265 or 281 or 283 or 285 or 287 or 289 or 290 or 291 or 314 or 331 or
+        if (layout.Mapper is 0 or 1 or 2 or 4 or 15 or 34 or 36 or 37 or 44 or 45 or 47 or 49 or 52 or 53 or 61 or 62 or 63 or 66 or
+            83 or 90 or 113 or 121 or 126 or 133 or 134 or 141 or 150 or 176 or 178 or 205 or 211 or 214 or 215 or 219 or
+            221 or 226 or 227 or 229 or 230 or 231 or 233 or 241 or 242 or 243 or 256 or 261 or 265 or 281 or 283 or 285 or 287 or 289 or 290 or 291 or 314 or 331 or
             348 or 366 or 432 or 520 &&
             unsupported != 0)
         {
@@ -85,6 +90,9 @@ public sealed class CartridgeSplitter
                 new LockedProgramSplit(NromCartridge.FromImage(image, layout with { Mapper = 265 })).Extract(),
             0 or 265 => [],
             1 or 66 => new SerialProgramSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            2 when characters.IsEmpty => new UxromResident().Extract(program, vertical),
+            34 when characters.IsEmpty && layout.Submapper is 0 or 2 => new BnromStudy().Extract(program, vertical),
+            2 or 34 => [],
             4 when characters.Length is 131072 or 262144 && layout.Submapper == 0 =>
                 new ResidentGame().Extract(program, characters, vertical, (layout.Flags & 2) != 0),
             83 when characters.Length == 1048576 && layout.Submapper == 2 =>
@@ -92,8 +100,11 @@ public sealed class CartridgeSplitter
             211 when characters.Length == 262144 => new JySwitch().Extract(program, characters, vertical),
             4 or 83 or 211 => [],
             36 when characters.Length == 32768 => new TxcSelection().Extract(program, characters, vertical),
-            150 when characters.Length == 65536 => new TxcSelection().Sachen(program, characters, vertical),
-            36 or 150 => [],
+            150 or 243 when characters.Length == 65536 =>
+                new TxcSelection().Sachen(program, characters, vertical, layout.Mapper),
+            133 when characters.Length == 65536 =>
+                new LaunchTableSplit(NromCartridge.FromImage(image, layout with { Mapper = 288 })).Extract(),
+            36 or 133 or 150 or 243 => [],
             90 when characters.Length == 2097152 => new JyIndexedMenu().Extract(program, characters),
             90 when characters.Length == 255 * 8192 && layout.FooterSize == 8192 =>
                 new JyIndexedMenu().Extract(program, image[(layout.HeaderSize + layout.ProgramSize)..]),
@@ -105,6 +116,9 @@ public sealed class CartridgeSplitter
             37 or 44 or 47 => new GroupedMmc3Split(NromCartridge.FromImage(image, layout)).Extract(),
             126 when !characters.IsEmpty => new Mapper126Menu(NromCartridge.FromImage(image, layout)).Extract(),
             126 => [],
+            121 or 219 when characters.Length == 524288 =>
+                new Mmc3OuterChoice().Extract(layout.Mapper, program, characters, vertical),
+            121 or 219 => [],
             281 when characters.Length == 524288 => new JyGroupMenu(NromCartridge.FromImage(image, layout)).Extract(),
             331 when characters.Length == 524288 => new Bmc331Menu(NromCartridge.FromImage(image, layout)).Extract(),
             281 or 331 => [],
@@ -185,11 +199,12 @@ public sealed class CartridgeSplitter
         0 when size == 32768 => true,
         0 or 265 => size is 524288 or 1048576,
         4 => size is 131072 or 262144,
+        2 or 34 or 133 => size == 131072,
         83 => size == 1048576,
         211 => size == 262144,
         36 => size == 32768,
         90 => size == 2097152,
-        150 => size == 65536,
+        150 or 243 => size == 65536,
         113 => size is 131072 or 262144,
         1 => size is 131072 or 262144 or 524288,
         66 => size == 65536,
@@ -197,7 +212,7 @@ public sealed class CartridgeSplitter
         37 or 44 or 47 or 126 => size >= 262144,
         45 or 52 or 176 or 178 or 241 => size >= 65536,
         46 => size > 65536,
-        49 or 51 or 134 or 205 or 281 or 331 or 348 or 366 or 432 => size == 524288,
+        49 or 51 or 121 or 134 or 205 or 219 or 281 or 331 or 348 or 366 or 432 => size == 524288,
         291 => size == 262144,
         53 => size > 163840 && size % 131072 == 32768,
         63 => size is 1048576 or 2097152 or 3145728,
