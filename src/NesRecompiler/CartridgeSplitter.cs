@@ -46,9 +46,9 @@ public sealed class CartridgeSplitter
         {
             unsupported &= ~2;
         }
-        if (layout.Mapper is 0 or 1 or 15 or 37 or 44 or 45 or 47 or 52 or 53 or 61 or 62 or 63 or 66 or 141 or 176 or 178 or
+        if (layout.Mapper is 0 or 1 or 15 or 37 or 44 or 45 or 47 or 49 or 52 or 53 or 61 or 62 or 63 or 66 or 134 or 141 or 176 or 178 or
             214 or 215 or 221 or 226 or 227 or 229 or 230 or 231 or 233 or 241 or 242 or 261 or 265 or 283 or 285 or 287 or
-            289 or 290 or 314 or 520 &&
+            289 or 290 or 291 or 314 or 348 or 366 or 520 &&
             unsupported != 0)
         {
             return [];
@@ -71,6 +71,11 @@ public sealed class CartridgeSplitter
             15 when characters.IsEmpty => new GraphicsTableSplit(NromCartridge.FromImage(image, layout)).Extract(),
             15 => [],
             37 or 44 or 47 => new GroupedMmc3Split(NromCartridge.FromImage(image, layout)).Extract(),
+            49 or 134 or 348 or 366 when characters.Length == 524288 =>
+                new Mmc3PageMenu(NromCartridge.FromImage(image, layout)).Extract(),
+            49 or 134 or 348 or 366 => [],
+            291 when characters.Length == 524288 => new Mmc3PairMenu().Extract(program, characters, vertical),
+            291 => [],
             41 when layout.Submapper == 0 => new SelectorSplit(NromCartridge.FromImage(image, layout)).Caltron(),
             45 or 52 or 176 => new OuterBankSplit(NromCartridge.FromImage(image, layout)).Extract(),
             46 when !characters.IsEmpty => new FixedGroupSplit(NromCartridge.FromImage(image, layout)).ColorDreams(),
@@ -145,7 +150,8 @@ public sealed class CartridgeSplitter
         37 or 44 or 47 => size >= 262144,
         45 or 52 or 176 or 178 or 241 => size >= 65536,
         46 => size > 65536,
-        51 => size == 524288,
+        49 or 51 or 134 or 348 or 366 => size == 524288,
+        291 => size == 262144,
         53 => size > 163840 && size % 131072 == 32768,
         63 => size is 1048576 or 2097152 or 3145728,
         283 => size >= 262144,

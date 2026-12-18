@@ -50,7 +50,12 @@ internal sealed partial class OuterBankSplit(NromCartridge cartridge)
                 game = new GameImage().Create(0, launch.Vertical, game.AsSpan(16, programSize),
                     program.Slice(page * 8192, 8192));
             }
-            if (launch.Startup is { Length: > 0 } startup)
+            var startup = launch.Startup;
+            if (cartridge.MapperNumber == 45 && game[6] >> 4 == 4 && startup is null)
+            {
+                startup = new Mmc3FrameSetup(NromCartridge.FromINes(game)).BeforeReset();
+            }
+            if (startup is { Length: > 0 })
             {
                 var reset = Word(game.AsSpan(16 + game[4] * 16384 - 4));
                 game = new RamLaunch().WithStartup(game, [.. startup, 0x4C, (byte)reset, (byte)(reset >> 8)]);

@@ -9,6 +9,8 @@ layouts were checked against the NESdev wiki.
 Mesen2 by Sour and contributors
   https://github.com/SourMesen/Mesen2  (Core/NES/Mappers)
   License: GNU General Public License v3.0
+  PictureUnit.cs adapts status-read suppression of the next vblank
+  from Core/NES/NesPpu.cpp at b9fa69ddc6d0a331fb103fdb5eef6904305703c2.
   Core/NES/NesTypes.h supplies the NES 2.0 input identifiers for
   Subor keyboards. Mouse functions on composite devices are not emulated.
   Mmc5.cs and its CPU and picture bus integration adapt
@@ -73,6 +75,7 @@ NESdev Wiki
   https://www.nesdev.org/wiki/INES_Mapper_108
   Wiring for submappers 1 to 4. Other INES_Mapper_ pages used here
     169, 248, 251 for legacy board aliases
+    178 for swapped bank registers in transposed educational cartridge dumps
     197 and 208 for submapper wiring and the $5800 protection window
     200 for the shared bank and mirroring line on both submappers
     210 for Namco 175 and 340

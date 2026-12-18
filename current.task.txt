@@ -745,6 +745,42 @@ Step 7, automatic splitting and standalone builds
     Next check the MMC3 boards, the remaining menus and shared stops.
     Continue through the 8672 unmeasured split games and the singles.
 
+  Copied MMC3 menus, portable programs and shared startup failures
+    inventory-g7 accepted 2332 of 2343 inputs. 291 collections split
+    into 11631 loadable games, 6549 distinct. The other 2041 accepted
+    inputs still include menus under investigation. Do not count a
+    menu or a menu fragment as a standalone game.
+
+    Six collections on 49, 134, 291, 348 and 366 yielded 23 games.
+    The splitter follows the cursor table and bank settings in the
+    copied menu. It keeps the inner page selector when required.
+    Another four on 178 and 241 yielded 96. These use paged pointers,
+    shared startup arguments, graphics loaded from other banks and
+    copies of bank switching code in RAM. For a transposed 178 dump
+    the original vectors must fail and the alternate wiring must
+    validate before reordering. In-process pictures went from 78 to
+    96 of 96 after restoring companion banks and the RAM routine.
+
+    On 45, restore the early frame interrupt mask for games waiting
+    with IRQs enabled and only a mapper handler. Seven previous blanks
+    now show pictures. A status read immediately before vblank can
+    suppress the next flag. The runtime change broke a repeating wait
+    in several games, including two singles. In g4-standalone all
+    104 showed pictures by 120, including 81 repeat checks.
+
+    Through f7-standalone, ntdec-standalone and g4-standalone.
+    Latest result per source and slot. 806 sources, 242 split.
+    group             load generate build run picture120 by480 by900
+    564 singles        564      564   564 559        539   556   556
+    3347 children     3347     3347  3347 3343      3310  3330  3331
+    all               3911     3911  3911 3902      3849  3886  3887
+    distinct          3656     3656  3656 3648      3597  3632  3633
+
+    Root suite passed 1235, none skipped.
+    Next measure 8284 more split games, including the 96 above.
+    Refresh 3245 split games and 562 singles on the changed runtime.
+    Continue checking the remaining menus and standalone inputs.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

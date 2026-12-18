@@ -163,7 +163,7 @@ public sealed partial class DendyConsole : IConsoleBus
         openBus = address switch
         {
             < 0x2000 or >= 0x6000 => Peek(address),
-            < 0x4000 => picture.ReadRegister(address & 7),
+            < 0x4000 => picture.ReadRegister(address & 7, Frame != startupFrame),
             0x4015 => audio.ReadStatus(),
             0x4016 => ReadPad(PlayerOne, ref firstShift),
             0x4017 => (byte)(ReadPad(PlayerTwo, ref secondShift) | Keys.Read(keyboardRow, keyboardUpper)),

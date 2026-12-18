@@ -27,12 +27,21 @@ internal sealed partial class ProgramTableSplit(NromCartridge cartridge)
         }
         if (cartridge.MapperNumber == 241)
         {
+            var portable = PortablePrograms();
+            if (portable.Length != 0)
+            {
+                return portable;
+            }
             var games = BankHandlers();
             if (games.Length > 0)
             {
                 return games;
             }
             return StudyPrograms();
+        }
+        if (cartridge.MapperNumber == 178)
+        {
+            return WaixingPrograms();
         }
         return [];
     }

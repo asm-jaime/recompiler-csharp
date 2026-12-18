@@ -30,6 +30,7 @@ internal sealed partial class PictureUnit
     private bool second;
     private bool nmiSignal;
     private bool nmiPending;
+    private bool suppressVblank;
     private int line = 291;
     private int dot;
 
@@ -91,7 +92,7 @@ internal sealed partial class PictureUnit
         previousDisplayAddress = null;
         temporary = fineX = 0;
         fetchedColumns = 0;
-        second = nmiSignal = nmiPending = false;
+        second = nmiSignal = nmiPending = suppressVblank = false;
         spriteCount = 0;
         spritesVisible = false;
     }
@@ -129,7 +130,11 @@ internal sealed partial class PictureUnit
             }
             if (line == 291 && dot == 1)
             {
-                status |= 0x80;
+                if (!suppressVblank)
+                {
+                    status |= 0x80;
+                }
+                suppressVblank = false;
             }
             if (line == 311 && dot == 1)
             {
@@ -189,11 +194,15 @@ internal sealed partial class PictureUnit
         }
     }
 
-    public byte ReadRegister(int register)
+    public byte ReadRegister(int register, bool running)
     {
         switch (register)
         {
             case 2:
+                if (running && line == 291 && dot == 0)
+                {
+                    suppressVblank = true;
+                }
                 middleDecay = highDecay = DecayCycles;
                 latch = (byte)((status & 0xE0) | (latch & 0x1F));
                 status &= 0x7F;

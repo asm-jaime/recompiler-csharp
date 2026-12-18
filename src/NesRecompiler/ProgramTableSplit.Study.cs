@@ -95,10 +95,9 @@ internal sealed partial class ProgramTableSplit
         return -1;
     }
 
-    private int[] Addresses(int table)
+    private int[] Addresses(int table, int end = BankSize)
     {
         var entries = new List<int>();
-        var end = BankSize;
         var position = table;
         while (position + 2 <= end && entries.Count < 64)
         {
