@@ -55,7 +55,7 @@ public sealed class CartridgeSplitter
             return [];
         }
         var unsupported = layout.Flags & 14;
-        if (layout.Mapper is 1 or 83)
+        if (layout.Mapper is 1 or 4 or 83)
         {
             unsupported &= ~2;
         }
@@ -85,8 +85,8 @@ public sealed class CartridgeSplitter
                 new LockedProgramSplit(NromCartridge.FromImage(image, layout with { Mapper = 265 })).Extract(),
             0 or 265 => [],
             1 or 66 => new SerialProgramSplit(NromCartridge.FromImage(image, layout)).Extract(),
-            4 when characters.Length == 131072 && layout.Submapper == 0 =>
-                new Mmc3Choice().Extract(program, characters, vertical),
+            4 when characters.Length is 131072 or 262144 && layout.Submapper == 0 =>
+                new ResidentGame().Extract(program, characters, vertical, (layout.Flags & 2) != 0),
             83 when characters.Length == 1048576 && layout.Submapper == 2 =>
                 new ConyMenu().Extract(program, characters, (layout.Flags & 2) != 0),
             211 when characters.Length == 262144 => new JySwitch().Extract(program, characters, vertical),
@@ -184,7 +184,7 @@ public sealed class CartridgeSplitter
     {
         0 when size == 32768 => true,
         0 or 265 => size is 524288 or 1048576,
-        4 => size == 131072,
+        4 => size is 131072 or 262144,
         83 => size == 1048576,
         211 => size == 262144,
         36 => size == 32768,
@@ -216,7 +216,8 @@ public sealed class CartridgeSplitter
         234 => size > 65536,
         235 => size is 2097152 or 4194304,
         256 => size is 524288 or 1048576 or 2097152 or 4194304 or 8388608,
-        260 or 285 or 287 => size >= 262144,
+        260 => size == 131072 || size >= 262144,
+        285 or 287 => size >= 262144,
         286 => size == 131072,
         _ => false
     };

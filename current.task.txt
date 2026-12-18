@@ -873,6 +873,39 @@ Step 7, automatic splitting and standalone builds
     Refresh 2930 split games and 562 singles on the changed runtime.
     Inspect the smaller menus and incomplete dumps, then finish singles.
 
+  Incomplete outer banks and non-power-of-two MMC3
+    inventory-k5 accepts 2334 inputs. 336 split into 12158 selections
+    (7015 distinct). 9 still fail before a usable game is available.
+    Mapper 4 now wraps complete PRG pages by count. A 496 KiB image
+    with a single player and 30 data banks showed a picture at frame 8.
+    Missing bytes and unsupported graphics sizes still fail.
+
+    Recognize latch routines that launch one resident title but return
+    to the menu for other choices. Check paired transfers, entry code
+    and vectors. Leave direct-start single games alone. In one image
+    two complete 128 KiB programs and matching graphics survive.
+    Also check for a disabled mapper 260 bank switch and mapper 45
+    tables with absent banks. Keep the battery flag when present.
+    Only the games physically recovered are included. A recovered
+    game does not establish that all advertised slots survive.
+
+    Through k5-standalone, 864 inputs including 299 split. All 117
+    j8 games and 16 new k5 games showed pictures in standalone builds.
+    The k5 group comprises 15 extractions from 14 collections and
+    the single 496 KiB program. No parent menu counted.
+
+    group             load generate build run picture120 by480 by900
+    565 singles        565      565   565 560        540   557   557
+    4735 children     4735     4735  4735 4731      4701  4722  4723
+    all               5300     5300  5300 5291      5241  5279  5280
+    distinct          4361     4361  4361 4353      4304  4340  4341
+
+    Root suite passed 1306, none skipped.
+    Next measure 7423 selections in the 37 remaining large menus.
+    Rebuild 4720 children and 564 singles with the latest runtime.
+    Inspect smaller menus, damaged images and applications and finish
+    the remaining standalone checks.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

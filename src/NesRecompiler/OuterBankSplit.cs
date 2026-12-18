@@ -34,6 +34,13 @@ internal sealed partial class OuterBankSplit(NromCartridge cartridge)
         {
             launches = SizeColumns(program);
         }
+        if (cartridge.MapperNumber == 45 && program.Length == 131072 && cartridge.CharacterRom.Length == 65536 &&
+            launches is [{ Registers: [_, var outer, 0x1D, 0xF0], Entry: int entry } resident, _, ..] &&
+            (outer & 15) == 0 && entry != cartridge.ResetVector && new ResidentGame().StartsGame(program, entry) &&
+            MissingGroups(launches, program))
+        {
+            return [new GameImage().Create(4, resident.Vertical, program, cartridge.CharacterRom.Span, entry)];
+        }
         var games = new List<byte[]>();
         foreach (var launch in launches)
         {
@@ -78,6 +85,34 @@ internal sealed partial class OuterBankSplit(NromCartridge cartridge)
             return [];
         }
         return games.ToArray();
+    }
+
+    private bool MissingGroups(List<Launch> launches, ReadOnlySpan<byte> program)
+    {
+        var missing = false;
+        foreach (var launch in launches.Skip(1))
+        {
+            if (launch is not { Entry: null, Vector: 0xFFFC, Registers: [_, var outer, _, _] })
+            {
+                return false;
+            }
+            var mapper = new MappedGame(cartridge).CreateMapper();
+            foreach (var value in launch.Registers)
+            {
+                mapper.WriteLow(0x6000, value);
+            }
+            var offset = mapper.ProgramOffset(0xFFFC);
+            if (offset == program.Length - 4)
+            {
+                continue;
+            }
+            if (outer < program.Length / 8192 || Word(program[offset..]) is not (0 or 0xFFFF))
+            {
+                return false;
+            }
+            missing = true;
+        }
+        return missing;
     }
 
     private List<Launch> Routines(ReadOnlySpan<byte> program)

@@ -9,12 +9,61 @@ internal sealed class HpSelectionSplit(NromCartridge cartridge)
 
     public byte[][] Extract()
     {
+        if (cartridge.ProgramRom.Length == 131072)
+        {
+            return PatchedHandlers(cartridge.ProgramRom.Span);
+        }
         var games = Handlers(cartridge.ProgramRom.Span, false);
         if (games.Length > 0)
         {
             return games;
         }
         return Handlers(cartridge.CharacterRom.Span, true);
+    }
+
+    private byte[][] PatchedHandlers(ReadOnlySpan<byte> program)
+    {
+        if (cartridge.CharacterRom.Length != 131072 || program[^32] != 0x60)
+        {
+            return [];
+        }
+        for (var offset = 0; offset + 100 <= program.Length; offset++)
+        {
+            if (program[offset..] is not [0xA9, 0, 0x8D, 0, 0xA0, 0xA9, _, 0x8D, 2, 0x50, 0xA9, 0, 0x20, 0xE0, 0xFF, ..])
+            {
+                continue;
+            }
+            var pointers = program[(offset + 92)..];
+            var indices = new HashSet<int>();
+            var pages = new HashSet<byte>();
+            int? entry = null;
+            for (var slot = 0; slot < 4; slot++)
+            {
+                var code = program[(offset + slot * 23)..];
+                var pointer = Word(pointers[(slot * 2)..]);
+                var index = (pointer & 8191) - (offset & 8191);
+                if (pointer < 0x8000 || index is < 0 or > 69 || index % 23 != 0 || !indices.Add(index) ||
+                    code is not [0xA9, 0, 0x8D, 0, 0xA0, 0xA9, 0 or 16 or 32 or 48, 0x8D, 2, 0x50, 0xA9, _,
+                        0x20, 0xE0, 0xFF, 0xA9, 0x83, 0x8D, 0, 0x50, ..] || !pages.Add(code[6]) || code[11] != 8 * slot)
+                {
+                    return [];
+                }
+                if (code[20..] is [0x6C, 0xFC, 0xFF, ..])
+                {
+                    continue;
+                }
+                if (entry is not null || code[20] != 0x4C)
+                {
+                    return [];
+                }
+                entry = Word(code[21..]);
+            }
+            if (entry is int target && target != cartridge.ResetVector && new ResidentGame().StartsGame(program, target))
+            {
+                return [new GameImage().Create(4, true, program, cartridge.CharacterRom.Span, target)];
+            }
+        }
+        return [];
     }
 
     private byte[][] Handlers(ReadOnlySpan<byte> data, bool copied)

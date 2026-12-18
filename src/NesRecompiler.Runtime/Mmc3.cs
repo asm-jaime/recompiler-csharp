@@ -82,6 +82,10 @@ internal class Mmc3(NromCartridge cartridge) : CartridgeMapper(cartridge)
             bank = Permute(bank, lines[scrambling & 3], 1, 4);
         }
         bank = OuterProgram(bank, address);
+        if (Cartridge.MapperNumber == 4 && (last & (last + 1)) != 0)
+        {
+            return bank % (last + 1) * 8192 + (address & 8191);
+        }
         return (bank & last) * 8192 + (address & 8191);
     }
 

@@ -11,6 +11,8 @@ Mesen2 by Sour and contributors
   License: GNU General Public License v3.0
   PictureUnit.cs adapts status-read suppression of the next vblank
   from Core/NES/NesPpu.cpp at b9fa69ddc6d0a331fb103fdb5eef6904305703c2.
+  Mmc3.cs uses PRG page wrapping by page count from Core/NES/BaseMapper.cpp
+  at the same revision for non-power-of-two mapper 4 images.
   Core/NES/NesTypes.h supplies the NES 2.0 input identifiers for
   Subor keyboards. Mouse functions on composite devices are not emulated.
   Mmc5.cs and its CPU and picture bus integration adapt

@@ -210,7 +210,7 @@ public sealed class NromCartridge
         {
             throw new NotSupportedException($"Unsupported iNES mapper {mapper} or bank counts ({programBanks} PRG, {characterBanks} CHR).");
         }
-        if (mapper == 4 && (image[4] is not (1 or 2 or 4 or 8 or 16 or 32 or 64 or 128) || image[5] is not (0 or 1 or 2 or 4 or 8 or 16 or 32 or 64)))
+        if (mapper == 4 && (image[4] is < 1 or > 128 || image[5] is not (0 or 1 or 2 or 4 or 8 or 16 or 32 or 64)))
         {
             throw new NotSupportedException($"Unsupported MMC3 size, {image[4]} PRG and {image[5]} CHR banks.");
         }
