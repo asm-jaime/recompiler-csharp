@@ -18,6 +18,8 @@ Mesen2 by Sour and contributors
   Mmc5.cs and its CPU and picture bus integration adapt
   Core/NES/Mappers/Nintendo/MMC5.h at b9fa69ddc6d0a331fb103fdb5eef6904305703c2.
   Other ports at the same revision use the following mapper files.
+    OneBus.cs uses Nintendo/MMC3.h initial bank numbers for split
+      PRG and CHR Waixing images.
     Mapper116.cs uses Unlicensed/Mapper116.h.
     Mmc3Multicarts.cs uses Mmc3Variants/MMC3_44.h and MMC3_52.h
       for mappers 44 and 52.
@@ -86,6 +88,7 @@ NESdev Wiki
     242 for multicart banking, write protection and the extra chip
   https://www.nesdev.org/wiki/NES_2.0_Mapper_281
   J.Y. Company 256 KiB groups. Other NES_2.0_Mapper_ pages used here
+    256 for Waixing VT03 native and MMC3 graphics register order
     265 for the T-262 address latch and NROM-256 pairing
     268 for both register windows, the $F007 mask and lockout before enabling PRG RAM
     288 for the mirroring line

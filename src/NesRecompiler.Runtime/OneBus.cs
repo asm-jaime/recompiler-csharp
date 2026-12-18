@@ -18,6 +18,12 @@ internal sealed class OneBus : BankedMapper
             0 => cartridge.ProgramRom.Length,
             var size => size
         };
+        if (cartridge.Submapper == 1 && !cartridge.CharacterRom.IsEmpty)
+        {
+            cpu[8] = 1;
+            ReadOnlySpan<byte> initial = [4, 5, 6, 7, 0, 2];
+            initial.CopyTo(video.AsSpan(2));
+        }
         UpdateProgram();
     }
 
@@ -39,7 +45,16 @@ internal sealed class OneBus : BankedMapper
         interrupt |= previous != 0 && count == 0 && enabled;
     }
 
-    public void WriteVideo(ushort address, byte value) => video[address & 15] = value;
+    public void WriteVideo(ushort address, byte value)
+    {
+        var register = address & 15;
+        if (Cartridge.Submapper == 1 && register is >= 2 and <= 7)
+        {
+            ReadOnlySpan<byte> waixing = [3, 2, 7, 6, 5, 4];
+            register = waixing[register - 2];
+        }
+        video[register] = value;
+    }
 
     public override int CharacterOffset(int address)
     {
@@ -120,7 +135,7 @@ internal sealed class OneBus : BankedMapper
                 }
                 else
                 {
-                    video[(register + 4) % 6 + 2] = value;
+                    WriteVideo((ushort)(0x2012 + (register + 4) % 6), value);
                 }
                 break;
             case 0xA000:

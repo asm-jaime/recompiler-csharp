@@ -1100,6 +1100,25 @@ Step 7, automatic splitting and standalone builds
     accounting only. No cartridge list goes into the splitter.
     Root dotnet test passed all 1384, none skipped.
 
+  Waixing VT03 images
+    Moved earlier errors and blanks to the front of o3-singles. All
+    nine mapper 268 games built, ran and showed pictures. In the first
+    60 games all loaded, generated and built. 54 ran and 43 showed
+    pictures by 120. Two original header successes were lost when the
+    database selected mapper 256.1. A split Waixing image used bank
+    zero for both lower PRG windows and ordinary MMC3 graphics order.
+
+    Adopt MMC3 initial banks for split Waixing ROMs and the NESdev
+    256.1 register permutation for native and MMC3 graphics writes.
+    Three new tests failed before the change. All 28 focused tests
+    passed afterwards. All four mapper 256 singles showed pictures in
+    o4-signals-fixed. The two previous blanks appeared at 25 and 30.
+    Root dotnet test passed 1388, none skipped.
+
+    Next check the four mapper 71 programs which measure the video
+    interval and repeat startup on Dendy. Two are BF9096 selections
+    and two are singles. Then finish the Release pass.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when
