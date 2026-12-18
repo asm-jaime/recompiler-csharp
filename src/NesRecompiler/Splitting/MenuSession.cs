@@ -5,6 +5,7 @@ namespace NesRecompiler.Splitting;
 internal sealed class MenuSession
 {
     private const int FrameBudget = 6000;
+    private const int BootFrames = 4;
     private readonly NromCartridge cartridge;
     private readonly DendyConsole console;
     private readonly IRecompiledProgram program;
@@ -94,7 +95,7 @@ internal sealed class MenuSession
         return false;
     }
 
-    public bool Move(byte button)
+    public bool Move(byte button, int extraRelease = 0)
     {
         var original = console.ProgramOffset(0xFFFC);
         mapperWrite = false;
@@ -111,13 +112,13 @@ internal sealed class MenuSession
             return false;
         }
         reads = 0;
-        for (var frame = 0; frame < 24; frame++)
+        for (var frame = 0; frame < 24 + extraRelease; frame++)
         {
             if (Advance(0, original))
             {
                 return false;
             }
-            if (frame >= 2 && reads >= 16)
+            if (frame >= 2 + extraRelease && reads >= 16)
             {
                 return true;
             }
@@ -142,21 +143,44 @@ internal sealed class MenuSession
             }
             if (Advance(button, original))
             {
-                launching = false;
-                Handoffs++;
-                var handoff = new MenuHandoff(console);
-                handoff.ObserveBoot(() =>
-                {
-                    for (var boot = 0; boot < 4; boot++)
-                    {
-                        Advance(0);
-                    }
-                }, launchWrites.Concat(launchReads.Select(address => (ushort)address)));
-                return new HandoffImage(cartridge, handoff, lowPorts).Cut();
+                return Capture(true);
             }
         }
         launching = false;
         return null;
+    }
+
+    private CapturedGame Capture(bool allowSecondJump)
+    {
+        launching = false;
+        Handoffs++;
+        var entry = Save();
+        var handoff = new MenuHandoff(console);
+        handoff.ObserveBoot(() =>
+        {
+            for (var frame = 0; frame < BootFrames; frame++)
+            {
+                Advance(0);
+            }
+        }, launchWrites.Concat(launchReads.Select(address => (ushort)address)));
+        try
+        {
+            return new HandoffImage(cartridge, handoff, lowPorts).Cut();
+        }
+        catch (InvalidDataException) when (allowSecondJump && handoff.Switched)
+        {
+            entry.Restore();
+            launching = true;
+            mapperWrite = false;
+            for (var frame = 0; frame < BootFrames; frame++)
+            {
+                if (Advance(0, handoff.VectorBank, requireNewBankJump: true))
+                {
+                    return Capture(false);
+                }
+            }
+            throw;
+        }
     }
 
     public void Release()
@@ -167,7 +191,7 @@ internal sealed class MenuSession
         }
     }
 
-    private bool Advance(byte buttons, int original = -1)
+    private bool Advance(byte buttons, int original = -1, bool requireNewBankJump = false)
     {
         if (++Frames > FrameBudget)
         {
@@ -190,6 +214,10 @@ internal sealed class MenuSession
                 previousBank = currentBank;
             }
             if (original < 0 || !mapperWrite || reads == 0 || cpu.ProgramCounter < 0x8000)
+            {
+                continue;
+            }
+            if (requireNewBankJump && (source >= 0x8000 || console.ProgramOffset(0xFFFC) == original))
             {
                 continue;
             }

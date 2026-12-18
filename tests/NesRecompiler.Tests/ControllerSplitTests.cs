@@ -676,6 +676,90 @@ public sealed class ControllerSplitTests : BoardFixture
         CheckGame(result.Games[1], 1, 2, 0x5B);
     }
 
+    [Test]
+    public void the_game_should_read_its_original_stack_byte_after_the_startup_code_restores_cpu_flags()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x81A0, [0xA6, 0x10, 0xBD, 0xD0, 0x81, 0x8D, 0xFD, 1, 0xBD, 0xC0, 0x81, 0x4C, 0, 3]);
+        byte[] values = [0, 0x5D, 0x81];
+        Put(image, 0x81D0, values);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            Put(image, 0x8080, [0xAD, 0xFD, 1, 0x85, 2, 0x4C, 0x85, 0x80], bank);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        var compiler = new MenuProgram();
+        for (var index = 0; index < 3; index++)
+        {
+            var game = NromCartridge.FromINes(result.Games[index]);
+            var console = DendyConsole.PowerOn(game);
+            var program = compiler.Bind(game);
+            for (var step = 0; step < 120 && console.Cpu.ProgramCounter != 0x8080; step++)
+            {
+                program.Step(console.Cpu);
+            }
+            Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x8080));
+            Assert.That(console.Cpu.State.StackPointer, Is.EqualTo(0xFD));
+            Assert.That(console.Cpu.State.X, Is.EqualTo(index));
+            Assert.That(console.Cpu.State.Accumulator, Is.EqualTo(image[16 + 0x1C0 + index]));
+            Assert.That(console.Cpu.State.Status & 0x82, Is.Zero);
+            console.RunFrame(program);
+            Assert.That(console.Peek(2), Is.EqualTo(values[index]));
+        }
+    }
+
+    [Test]
+    public void a_cooldown_between_direction_presses_should_not_look_like_the_last_entry()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x8150, [0x4C, 0, 0x85]);
+        Put(image, 0x8165, [0x4C, 0x20, 0x85]);
+        Put(image, 0x8500, [
+            0xA5, 0x13, 0xF0, 5, 0xC6, 0x13, 0x4C, 0x20, 0x81,
+            0xA5, 0x11, 0x29, 0x20, 0x4C, 0x54, 0x81]);
+        Put(image, 0x8520, [0xA9, 18, 0x85, 0x13, 0x4C, 0x20, 0x81]);
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        CheckGame(result.Games[2], 3, 1, 0x58);
+    }
+
+    [Test]
+    public void a_temporary_bank_used_by_the_menu_should_yield_to_the_final_jump_from_ram()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x13]);
+        Put(image, 0x81A8, [0xA9, 0x11, 0x4C, 0, 3]);
+        Put(image, 0x8103, [11]);
+        Put(image, 0x8200, [
+            0x8D, 0xFF, 0x9F, 0x4C, 0, 0x84,
+            0x8D, 0xFF, 0x9F, 0x4C, 0x80, 0x80]);
+        Put(image, 0x8400, [0xBD, 0x20, 0x84, 0x4C, 6, 3], 1);
+        Put(image, 0x8420, [0x32, 0x13], 1);
+        Put(image, 0x9FFF, [0xFF], 1);
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(2));
+        CheckGame(result.Games[0], 2, 3, 0x5A);
+        CheckGame(result.Games[1], 3, 1, 0x5B);
+    }
+
     private byte[] Collection(int mapper, byte[] choices)
     {
         var image = Image(mapper, 8, 4);

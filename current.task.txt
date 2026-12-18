@@ -1244,6 +1244,37 @@ Runtime menu splitting, user request 2026-12-18
     ran 3 of 3 projects after deleting the parent, with the expected
     RAM arguments and graphics. This test does not draw a screen.
 
+    d6 addressed three independent failures. Three new tests failed
+    first. The startup code now restores a live byte below the stack
+    after pulling status, choosing a register that preserves the CPU
+    flags. When a temporary bank switches again during boot, replay
+    from that point to seek a jump from RAM into a new bank. A missing
+    launch or apparent last row now gets another pass with a longer
+    button release and a check for repeated ignored presses. The three
+    new tests and the existing clamped menu case passed together.
+
+    Reran all 368 parents. Only seven targeted parents changed
+    compared to d5. All 361 others reproduced every ordered output.
+    Four slow menus added 4, 5, 5 and 14 choices. Three needing the
+    stack byte restored six choices each. This gives 88 controller
+    parents with 1005 slots and 842 distinct per-parent images.
+    All 280 fallback parents and all 11629 fallback selections still
+    match the original baseline. The total is 12634 menu slots.
+
+    Replayed the d6 selections in the runtime. All 1005 ordered
+    hashes matched, and all 842 distinct startups reached the expected
+    PC with matching CPU state, banks, mirroring and 16860 saved RAM
+    values. A separate diagnostic extended the four searches that
+    ran out of time to 24000 frames. Three still reached ambiguous
+    cycles, one exhausted the larger budget. Kept the 6000-frame
+    production limit and the original outputs on those four.
+
+    The seven new parents produced 46 selections, the same counts as
+    before. The fourth mapper 232 parent also used group order 0, 2,
+    1, 3. All four programs matched original groups after normalizing
+    reset. The two mapper 104 parents each produced all five groups.
+    Root dotnet test passed 1425 with no skips.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

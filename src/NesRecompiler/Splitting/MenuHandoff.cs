@@ -136,7 +136,7 @@ internal sealed class MenuHandoff
             < 0x800 => workRam[address],
             _ => programRam[(programRamBank * 8192 + address - 0x6000) % programRam.Length]
         };
-        if (value != 0)
+        if (value != 0 || address == (0x100 | Cpu.StackPointer))
         {
             inputs.Add(address, value);
         }
@@ -144,15 +144,12 @@ internal sealed class MenuHandoff
 
     public byte[] Start(byte[] game, List<byte> setup)
     {
-        if (inputs.ContainsKey((ushort)(0x100 | Cpu.StackPointer)))
-        {
-            throw new InvalidDataException("The game uses the status restore slot.");
-        }
         if (inputs.Keys.Any(address => address is >= 0x7000 and < 0x7200))
         {
             throw new InvalidDataException("The game uses the startup area.");
         }
-        var addresses = inputs.Keys.ToArray();
+        var stack = (ushort)(0x100 | Cpu.StackPointer);
+        var addresses = inputs.Keys.Where(address => address != stack).ToArray();
         for (var index = 0; index < addresses.Length;)
         {
             var address = addresses[index];
@@ -182,8 +179,42 @@ internal sealed class MenuHandoff
             index++;
         }
         setup.AddRange([0xA2, Cpu.StackPointer, 0x9A, 0xA9, Cpu.Status, 0x48, 0xA2, Cpu.X, 0xA0, Cpu.Y,
-            0xA9, Cpu.Accumulator, 0x28, 0x4C, (byte)Cpu.ProgramCounter, (byte)(Cpu.ProgramCounter >> 8)]);
+            0xA9, Cpu.Accumulator, 0x28]);
+        if (inputs.TryGetValue(stack, out var original) && original != Cpu.Status)
+        {
+            RestoreStackByte(setup, original);
+        }
+        setup.AddRange([0x4C, (byte)Cpu.ProgramCounter, (byte)(Cpu.ProgramCounter >> 8)]);
         return new RamLaunch().WithStartup(game, setup.ToArray());
+    }
+
+    private void RestoreStackByte(List<byte> setup, byte original)
+    {
+        (byte Value, byte Load, byte Store)[] registers =
+            [(Cpu.Accumulator, 0xA9, 0x8D), (Cpu.X, 0xA2, 0x8E), (Cpu.Y, 0xA0, 0x8C)];
+        foreach (var register in registers)
+        {
+            if (register.Value == original)
+            {
+                setup.AddRange([register.Store, Cpu.StackPointer, 1]);
+                return;
+            }
+        }
+        foreach (var register in registers)
+        {
+            var flags = register.Value switch
+            {
+                0 => 2,
+                _ => register.Value & 0x80
+            };
+            if (flags == (Cpu.Status & 0x82))
+            {
+                setup.AddRange([register.Load, original, register.Store, Cpu.StackPointer, 1,
+                    register.Load, register.Value]);
+                return;
+            }
+        }
+        throw new InvalidDataException("Cannot restore the stack byte without changing CPU flags.");
     }
 
     private void CopyBlock(List<byte> setup, ushort address, int count)

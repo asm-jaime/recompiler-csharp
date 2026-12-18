@@ -14,6 +14,11 @@ internal sealed class ControllerMenu(MenuSession session)
     private readonly HashSet<Position> positions = [];
     private int[] cursor = [];
     private byte confirm;
+    private int extraRelease;
+
+    private sealed class RetryNavigation : Exception
+    {
+    }
 
     private readonly record struct Position(string Selection, string Banks);
     private sealed record Choice(MenuCheckpoint Point, Position Position, CapturedGame Game);
@@ -57,7 +62,23 @@ internal sealed class ControllerMenu(MenuSession session)
 
     private byte[][] Walk(MenuCheckpoint root, CapturedGame first, byte opener = 0)
     {
-        var directions = FindControls(root, first, opener);
+        var reads = session.LaunchReads.ToArray();
+        try
+        {
+            return Navigate(root, first, opener, reads);
+        }
+        catch (RetryNavigation)
+        {
+            games.Clear();
+            positions.Clear();
+            extraRelease = 16;
+            return Navigate(root, first, opener, reads);
+        }
+    }
+
+    private byte[][] Navigate(MenuCheckpoint root, CapturedGame first, byte opener, int[] reads)
+    {
+        var directions = FindControls(root, first, opener, reads);
         root.Restore();
         var head = new Choice(root, new Position(Selection(), first.Identity), first);
         Add(head);
@@ -84,15 +105,15 @@ internal sealed class ControllerMenu(MenuSession session)
         return games.Select(game => game.Image).ToArray();
     }
 
-    private byte[] FindControls(MenuCheckpoint root, CapturedGame first, byte opener)
+    private byte[] FindControls(MenuCheckpoint root, CapturedGame first, byte opener, int[] reads)
     {
         root.Restore();
         var initial = session.WorkRam.ToArray();
-        if (!session.Move(0))
+        if (!session.Move(0, extraRelease))
         {
             throw new InvalidDataException("Cannot verify neutral controller input.");
         }
-        var stable = session.LaunchReads.Where(address => address is < 256 or >= 512 &&
+        var stable = reads.Where(address => address is < 256 or >= 512 &&
             session.WorkRam[address] == initial[address]).ToArray();
         if (session.Launch(confirm)?.Identity != first.Identity)
         {
@@ -107,7 +128,7 @@ internal sealed class ControllerMenu(MenuSession session)
                 continue;
             }
             root.Restore();
-            if (!session.Move(direction))
+            if (!session.Move(direction, extraRelease))
             {
                 continue;
             }
@@ -142,7 +163,7 @@ internal sealed class ControllerMenu(MenuSession session)
     private Choice? TryMove(Choice from, byte direction)
     {
         from.Point.Restore();
-        if (!session.Move(direction))
+        if (!session.Move(direction, extraRelease))
         {
             return null;
         }
@@ -155,7 +176,15 @@ internal sealed class ControllerMenu(MenuSession session)
             session.Release();
             point = session.Save();
             selection = Selection();
-            game = session.Launch(confirm) ?? throw new InvalidDataException("Missing game handover.");
+            game = session.Launch(confirm);
+            if (game is null)
+            {
+                if (extraRelease == 0)
+                {
+                    throw new RetryNavigation();
+                }
+                throw new InvalidDataException("Missing game handover.");
+            }
         }
         return new Choice(point, new Position(selection, game.Identity), game);
     }
@@ -163,16 +192,30 @@ internal sealed class ControllerMenu(MenuSession session)
     private Choice Move(Choice from, byte direction) =>
         TryMove(from, direction) ?? throw new InvalidDataException("Controller stopped during navigation.");
 
+    private Choice NextRow(Choice current, byte direction)
+    {
+        var next = Move(current, direction);
+        if (next.Position != current.Position)
+        {
+            return next;
+        }
+        if (extraRelease == 0)
+        {
+            throw new RetryNavigation();
+        }
+        return Move(next, direction);
+    }
+
     private void ScanLine(Choice first, Choice second, byte direction)
     {
         Add(second);
         var current = second;
         while (true)
         {
-            var next = Move(current, direction);
+            var next = NextRow(current, direction);
             if (next.Position == first.Position)
             {
-                if (Move(next, direction).Position != second.Position)
+                if (NextRow(next, direction).Position != second.Position)
                 {
                     throw new InvalidDataException("Menu cycle did not repeat.");
                 }
