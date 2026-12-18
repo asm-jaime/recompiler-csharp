@@ -91,6 +91,7 @@ NESdev Wiki
     288 for the mirroring line
     291 and 432 for outer registers
     338 for SA005-A
+    353 for 128 KiB program groups, CHR RAM and the CPU A14 half selection
     512 for independent video RAM
     520 for VRC4e with program selection from character pins
     558 for YC-03-09 register bit order and power-on bank

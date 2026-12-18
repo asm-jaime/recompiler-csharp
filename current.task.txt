@@ -1018,6 +1018,30 @@ Step 7, automatic splitting and standalone builds
     Next finish n1-standalone, measure the new outputs and inspect the
     remaining misidentified files before finishing the large batches.
 
+  Last mixed MMC3 image and measurement queue
+    A 512 KiB + 512 KiB file marked mapper 4 has two outer program
+    groups, the high half of a 353 board. Follow the copy to RAM,
+    order table and register writes. Recover the 128 KiB program with
+    CHR ROM and the one with CHR RAM, then four pairs of 16 KiB pages
+    addressed by CPU A14. Preserve the helper copied into RAM. Six
+    selections out of ten have supported complete mappings. All six
+    show pictures in the probe, four more choices remain unverified.
+
+    inventory-n4 covers all 2343 source images. 368 recognized
+    collections have 12548 outputs (7377 distinct). 1943 other files
+    are single-game candidates. 27 files can load a menu but have no
+    independently verified game, including one whose launcher selects
+    an empty PRG page. Five files cannot load or yield any complete
+    selection. Total for the Release pass is 14491 game occurrences.
+    The other input with a 6 header and trainer still has no reliable
+    board identification. Measure it as a single with the given header.
+
+    The first ten inputs of n1-standalone cover 115 keyboard launches
+    and one single. All 116 load, generate and build, 113 run and 107
+    show pictures after selection. The 68 focused tests passed. Root
+    dotnet test passed 1376, none skipped. Next finish n1-standalone
+    and n4-play, then finish the rest of inventory-n4 on one runtime.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

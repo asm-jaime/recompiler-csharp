@@ -115,6 +115,9 @@ public sealed class CartridgeSplitter
             2 when characters.IsEmpty => new UxromResident().Extract(program, vertical),
             34 when characters.IsEmpty && layout.Submapper is 0 or 2 => new BnromStudy().Extract(program, vertical),
             2 or 34 => [],
+            4 when program.Length == 524288 && characters.Length == 524288 && layout.Submapper == 0 &&
+                (layout.Flags & 2) == 0 => new OuterHalfSplit().Extract(program, characters, vertical),
+            4 when program.Length == 524288 => [],
             4 when characters.Length is 131072 or 262144 && layout.Submapper == 0 =>
                 new ResidentGame().Extract(program, characters, vertical, (layout.Flags & 2) != 0),
             83 when characters.Length == 1048576 && layout.Submapper == 2 =>
@@ -255,7 +258,7 @@ public sealed class CartridgeSplitter
     {
         0 when size == 32768 => true,
         0 or 265 => size is 524288 or 1048576,
-        4 => size is 131072 or 262144,
+        4 => size is 131072 or 262144 or 524288,
         2 or 34 or 133 => size == 131072,
         83 => size == 1048576,
         211 => size == 262144,
