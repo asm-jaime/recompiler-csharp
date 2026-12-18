@@ -10,7 +10,13 @@ internal sealed partial class Mmc3PageMenu(NromCartridge cartridge)
     public byte[][] Extract()
     {
         var menu = ReadMenu();
+        var directory = 0xDC;
         var count = new RamPageDirectory().Count(menu);
+        if (cartridge.MapperNumber is 205 or 432)
+        {
+            directory = 0xE0;
+            count = RealtecCount(menu);
+        }
         if (count < 2)
         {
             return [];
@@ -18,8 +24,8 @@ internal sealed partial class Mmc3PageMenu(NromCartridge cartridge)
         var games = new List<byte[]>();
         for (var index = 0; index < count; index++)
         {
-            var address = BinaryPrimitives.ReadUInt16BigEndian(menu[(0xDC + index * 2)..]);
-            if (address is < 0x300 or >= 0x3DC)
+            var address = BinaryPrimitives.ReadUInt16BigEndian(menu[(directory + index * 2)..]);
+            if (address < 0x300 || address >= 0x300 + directory)
             {
                 return [];
             }
@@ -28,6 +34,7 @@ internal sealed partial class Mmc3PageMenu(NromCartridge cartridge)
             {
                 49 => PageOrBlock(code),
                 134 => LockedBlock(code),
+                205 or 432 => RealtecBlock(menu, code),
                 348 or 366 => BankedBlock(menu, code),
                 _ => []
             };
@@ -42,6 +49,10 @@ internal sealed partial class Mmc3PageMenu(NromCartridge cartridge)
 
     private ReadOnlySpan<byte> ReadMenu()
     {
+        if (cartridge.MapperNumber is 205 or 432)
+        {
+            return GraphicsMenu(cartridge.ProgramRom.Span[..(2 * Group)]);
+        }
         if (cartridge.MapperNumber is 348 or 366)
         {
             return BankedMenu();

@@ -27,6 +27,16 @@ internal sealed partial class ProgramTableSplit(NromCartridge cartridge)
         }
         if (cartridge.MapperNumber == 241)
         {
+            var shared = SharedWindow();
+            if (shared.Length != 0)
+            {
+                return shared;
+            }
+            var directory = StudyDirectory();
+            if (directory.Length != 0)
+            {
+                return directory;
+            }
             var portable = PortablePrograms();
             if (portable.Length != 0)
             {

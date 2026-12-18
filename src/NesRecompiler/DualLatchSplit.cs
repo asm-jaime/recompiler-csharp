@@ -137,63 +137,28 @@ internal sealed class DualLatchSplit(NromCartridge cartridge)
 
     private byte[][] Handlers(ReadOnlySpan<byte> menu)
     {
-        for (var offset = 0; offset + 66 <= menu.Length; offset++)
+        var games = new List<byte[]>();
+        var seen = new HashSet<(int, int)>();
+        var selections = new PagedHandlerDirectory(Page).Read(menu, false);
+        if (selections.Length == 0)
         {
-            var code = menu.Slice(offset, 66);
-            if (code is not [0xA5, _, 0xC9, >= 2, 0x90, 5, 0x38, 0xE9, _, 0xD0, _, 0x0A, 0xAA,
-                0xBD, _, _, 0x85, 0, 0xBD, _, _, 0x85, 1, 0xA5, _, 0x0A, 0x0A, 0xA8, 0xB1, 0,
-                0x8D, 0xF2, 4, 0xC8, 0xB1, 0, 0x8D, 0xF0, 4, 0xC8, 0xB1, 0, 0x8D, 0xF1, 4, 0xC8, 0xB1, 0,
-                0x8D, 0xF3, 4, 0xAD, _, _, 0x85, 2, 0xAD, _, _, 0x85, 3, 0xAD, 0xF0, 4, 0x0A, 0xA8] ||
-                code[3] != code[8])
-            {
-                continue;
-            }
-            var table = Offset(code[14..]);
-            var pageCount = code[3];
-            var pointer = Offset(code[52..]);
-            if (table + 2 * pageCount > menu.Length || pointer + 2 > menu.Length)
-            {
-                throw new InvalidDataException("Invalid game directory.");
-            }
-            var handlers = Offset(menu[pointer..]);
-            var width = (Offset(menu[(table + 2)..]) - Offset(menu[table..])) / 4;
-            if (width is < 1 or > 64)
-            {
-                throw new InvalidDataException("Invalid game page size.");
-            }
-            var games = new List<byte[]>();
-            var seen = new HashSet<(int, int)>();
-            for (var page = 0; page < pageCount; page++)
-            {
-                var first = Offset(menu[(table + page * 2)..]);
-                if (first + width * 4 > menu.Length)
-                {
-                    throw new InvalidDataException("Truncated game page.");
-                }
-                for (var slot = 0; slot < width; slot++)
-                {
-                    var choice = menu.Slice(first + slot * 4, 4);
-                    var address = handlers + 2 * choice[1];
-                    if (address + 2 > menu.Length)
-                    {
-                        throw new InvalidDataException("Invalid game handler.");
-                    }
-                    var start = Offset(menu[address..]);
-                    if (start + 3 <= menu.Length && menu[start] == 0x4C)
-                    {
-                        start = Offset(menu[(start + 1)..]);
-                    }
-                    var handler = menu.Slice(start, Math.Min(96, menu.Length - start));
-                    var option = Setting(handler, choice[2]);
-                    if (seen.Add((start, option)) && Launch(handler, option) is { } game)
-                    {
-                        Add(games, game);
-                    }
-                }
-            }
-            return Multiple(games);
+            return [];
         }
-        return [];
+        foreach (var selection in selections)
+        {
+            var start = selection.Address;
+            if (start + 3 <= menu.Length && menu[start] == 0x4C)
+            {
+                start = Offset(menu[(start + 1)..]);
+            }
+            var handler = menu.Slice(start, Math.Min(96, menu.Length - start));
+            var option = Setting(handler, selection.Setting);
+            if (seen.Add((start, option)) && Launch(handler, option) is { } game)
+            {
+                Add(games, game);
+            }
+        }
+        return Multiple(games);
     }
 
     private int Setting(ReadOnlySpan<byte> code, byte value)

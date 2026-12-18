@@ -4,11 +4,16 @@ namespace NesRecompiler;
 
 internal sealed class RamPageDirectory
 {
+    public bool HasLookup(ReadOnlySpan<byte> ram, byte table)
+    {
+        ReadOnlySpan<byte> lookup = [0xA5, 0x33, 0x0A, 0xA8, 0xB9, table, 3, 0x85, 1, 0xC8, 0xB9, table, 3,
+            0x85, 0, 0xA0, 0, 0xB1, 0, 0x99, 0, 3, 0xC8, 0xC0, 20, 0x90, 0xF6];
+        return ram.IndexOf(lookup) >= 0;
+    }
+
     public int Count(ReadOnlySpan<byte> ram)
     {
-        ReadOnlySpan<byte> lookup = [0xA5, 0x33, 0x0A, 0xA8, 0xB9, 0xDC, 3, 0x85, 1, 0xC8, 0xB9, 0xDC, 3,
-            0x85, 0, 0xA0, 0, 0xB1, 0, 0x99, 0, 3, 0xC8, 0xC0, 20, 0x90, 0xF6];
-        if (ram.IndexOf(lookup) < 0)
+        if (!HasLookup(ram, 0xDC))
         {
             return 0;
         }

@@ -46,9 +46,10 @@ public sealed class CartridgeSplitter
         {
             unsupported &= ~2;
         }
-        if (layout.Mapper is 0 or 1 or 15 or 37 or 44 or 45 or 47 or 49 or 52 or 53 or 61 or 62 or 63 or 66 or 134 or 141 or 176 or 178 or
-            214 or 215 or 221 or 226 or 227 or 229 or 230 or 231 or 233 or 241 or 242 or 261 or 265 or 283 or 285 or 287 or
-            289 or 290 or 291 or 314 or 348 or 366 or 520 &&
+        if (layout.Mapper is 0 or 1 or 15 or 37 or 44 or 45 or 47 or 49 or 52 or 53 or 61 or 62 or 63 or 66 or
+            126 or 134 or 141 or 176 or 178 or 205 or 214 or 215 or 221 or 226 or 227 or 229 or 230 or 231 or
+            233 or 241 or 242 or 261 or 265 or 281 or 283 or 285 or 287 or 289 or 290 or 291 or 314 or 331 or
+            348 or 366 or 432 or 520 &&
             unsupported != 0)
         {
             return [];
@@ -71,9 +72,14 @@ public sealed class CartridgeSplitter
             15 when characters.IsEmpty => new GraphicsTableSplit(NromCartridge.FromImage(image, layout)).Extract(),
             15 => [],
             37 or 44 or 47 => new GroupedMmc3Split(NromCartridge.FromImage(image, layout)).Extract(),
-            49 or 134 or 348 or 366 when characters.Length == 524288 =>
+            126 when !characters.IsEmpty => new Mapper126Menu(NromCartridge.FromImage(image, layout)).Extract(),
+            126 => [],
+            281 when characters.Length == 524288 => new JyGroupMenu(NromCartridge.FromImage(image, layout)).Extract(),
+            331 when characters.Length == 524288 => new Bmc331Menu(NromCartridge.FromImage(image, layout)).Extract(),
+            281 or 331 => [],
+            49 or 134 or 205 or 348 or 366 or 432 when characters.Length == 524288 =>
                 new Mmc3PageMenu(NromCartridge.FromImage(image, layout)).Extract(),
-            49 or 134 or 348 or 366 => [],
+            49 or 134 or 205 or 348 or 366 or 432 => [],
             291 when characters.Length == 524288 => new Mmc3PairMenu().Extract(program, characters, vertical),
             291 => [],
             41 when layout.Submapper == 0 => new SelectorSplit(NromCartridge.FromImage(image, layout)).Caltron(),
@@ -147,10 +153,10 @@ public sealed class CartridgeSplitter
         1 => size is 131072 or 262144 or 524288,
         66 => size == 65536,
         15 or 41 or 141 or 175 or 221 or 225 or 226 or 228 or 233 or 255 => size > 32768,
-        37 or 44 or 47 => size >= 262144,
+        37 or 44 or 47 or 126 => size >= 262144,
         45 or 52 or 176 or 178 or 241 => size >= 65536,
         46 => size > 65536,
-        49 or 51 or 134 or 348 or 366 => size == 524288,
+        49 or 51 or 134 or 205 or 281 or 331 or 348 or 366 or 432 => size == 524288,
         291 => size == 262144,
         53 => size > 163840 && size % 131072 == 32768,
         63 => size is 1048576 or 2097152 or 3145728,

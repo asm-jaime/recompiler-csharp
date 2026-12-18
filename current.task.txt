@@ -781,6 +781,35 @@ Step 7, automatic splitting and standalone builds
     Refresh 3245 split games and 562 singles on the changed runtime.
     Continue checking the remaining menus and standalone inputs.
 
+  Realtec, paged handlers, shared applications and mixed groups
+    inventory-h6 accepted the same 2332 inputs. 300 collections now
+    yield 11782 loadable games, 6684 distinct. Nine new collections
+    contributed 151. Realtec 432 also works from a legacy 205 header.
+    The 126 menu uses paged handlers like 57 and changes graphics
+    after locking program banks. Keeping the inner graphics latch
+    restored two blanks in a quick check. 331 and 281 need startup
+    writes before entering the game. Four 241 menus share code or
+    bank tables between applications. Skip the display and supply the
+    selection at startup. All 151 showed pictures in h6-pics. These
+    quick checks do not count as Release builds.
+
+    Through g7-standalone, latest result per source and slot.
+    811 inputs, 247 split. The latest 511 runs all had a picture by
+    frame 120. They include 196 new games and 315 repeat checks.
+    Four more blanks recovered with the vblank change, seven total
+    across 389 repeated images with unchanged bytes. No losses.
+
+    group             load generate build run picture120 by480 by900
+    564 singles        564      564   564 559        539   556   556
+    3543 children     3543     3543  3543 3539      3510  3530  3531
+    all               4107     4107  4107 4098      4049  4086  4087
+    distinct          3850     3850  3850 3842      3794  3829  3830
+
+    Root suite passed 1250, none skipped.
+    Next build 8239 remaining split games and check the other inputs.
+    Refresh 2930 split games and 562 singles on the changed runtime.
+    Investigate 256 first among the remaining collections.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

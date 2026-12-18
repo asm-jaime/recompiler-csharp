@@ -97,6 +97,10 @@ internal sealed partial class ProgramTableSplit
 
     private int[] Addresses(int table, int end = BankSize)
     {
+        if (end > Menu.Length)
+        {
+            return [];
+        }
         var entries = new List<int>();
         var position = table;
         while (position + 2 <= end && entries.Count < 64)

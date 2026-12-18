@@ -56,6 +56,16 @@ internal sealed partial class Mmc3PageMenu
             }
             var mapper = new MappedGame(cartridge).CreateMapper();
             SetBank(mapper, 0, bank);
+            if (cartridge.MapperNumber is 205 or 432)
+            {
+                ReadOnlySpan<byte> address = [0xA9, 12, 0x8D, 6, 0x20, 0xA0, 0, 0x8C, 6, 0x20];
+                if (code[..Math.Min(80, code.Length)].IndexOf(address) < 0)
+                {
+                    continue;
+                }
+                SetBank(mapper, 1, code[16]);
+                return cartridge.CharacterRom.Span.Slice(mapper.CharacterOffset(0xC00), 1024);
+            }
             return cartridge.CharacterRom.Span.Slice(mapper.CharacterOffset(0), 1024);
         }
         return [];
