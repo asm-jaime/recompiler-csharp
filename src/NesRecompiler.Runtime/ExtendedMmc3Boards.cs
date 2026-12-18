@@ -448,15 +448,16 @@ internal sealed class Coolboy(NromCartridge cartridge) : Mmc3(cartridge)
         var selected = Cartridge.Submapper switch
         {
             1 => address is >= 0x5000 and < 0x6000,
-            _ => address >= 0x6000
+            _ => address is >= 0x6000 and < 0x7000
         };
-        if (!selected || !RamEnabled)
+        var register = address & 7;
+        if (!selected || register >= group.Length)
         {
             return false;
         }
         if ((group[3] & 0x90) != 0x80)
         {
-            group[address & 3] = value;
+            group[register] = value;
         }
         return address < 0x6000 || Cartridge.ProgramRamSize == 0;
     }

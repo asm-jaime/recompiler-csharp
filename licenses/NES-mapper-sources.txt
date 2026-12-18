@@ -87,7 +87,7 @@ NESdev Wiki
   https://www.nesdev.org/wiki/NES_2.0_Mapper_281
   J.Y. Company 256 KiB groups. Other NES_2.0_Mapper_ pages used here
     265 for the T-262 address latch and NROM-256 pairing
-    268 for the alternate register window
+    268 for both register windows, the $F007 mask and lockout before enabling PRG RAM
     288 for the mirroring line
     291 and 432 for outer registers
     338 for SA005-A

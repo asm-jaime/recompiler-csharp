@@ -1042,6 +1042,32 @@ Step 7, automatic splitting and standalone builds
     dotnet test passed 1376, none skipped. Next finish n1-standalone
     and n4-play, then finish the rest of inventory-n4 on one runtime.
 
+  Standalone selection checks and mapper 268
+    In r4-focus, all 335 selections and singles loaded, generated
+    and built in Release. 325 ran for 120 frames. 317 showed pictures
+    by 120, 318 by 480. No additional pictures by 900. All 194 keyboard
+    launches reached the selected application. 191 ran and 185 showed
+    pictures after the launch threshold. Eight blank launches share an
+    incomplete input. The 50 paired selections and six mixed MMC3
+    programs all showed pictures. All six recovered 353 games also
+    passed. No parent menu credited.
+
+    Through 87 r4-singles, 7134 outputs across revisions have now been
+    built in Release. 7084 ran and 7055 showed pictures. 7357 more
+    outputs have never been measured. Rerun all 14491 on the updated
+    runtime. Use inventory-n4 to verify selection hashes, slots,
+    database use, Release builds, runtime identity and frame evidence.
+
+    Three early singles repeated their reset with no display writes.
+    A fourth had the same failure in a focused check. NESdev mapper
+    268 documents that the outer registers are independent of PRG RAM.
+    Decode the four registers with $F007 on both boards, accept setup
+    with RAM disabled, and allow ordinary RAM writes after lockout.
+    All three new tests failed first. All 18 focused tests now pass.
+    All nine mapper 268 inputs showed pictures in o1-fixed, including
+    the four blanks on frames 6, 32, 33 and 6.
+    Root dotnet test passed 1379, none skipped.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when
