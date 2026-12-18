@@ -840,6 +840,39 @@ Step 7, automatic splitting and standalone builds
     Check the remaining single applications, directories and fragments.
     Investigate the two large 90 images first.
 
+  J.Y. Company, Cony, fixed MMC3 and serial selection code
+    inventory-j8 accepted the same 2332 inputs. 322 collections yield
+    12143 loadable games, 7000 distinct. Ten new collections contributed
+    117. One more image works without database metadata after splitting.
+    The large mapper 90 directories contain 90 rows and 46 different
+    launch records each. Keep program and graphics variants, remove
+    repeated rows. Use the selected program window for startup because
+    the mapper leaves trainer memory unmapped. Reuse uniform 00 or FF
+    space away from vectors. Like other injected startup code, this
+    does not establish that every byte is unused in later play.
+    A second J.Y. launcher uses the two switch inputs to bypass its
+    prompt. Mapper 83.2 has four 256 KiB games, each with an 8 KiB
+    save area. Keep the bank setup before jumping to the game on
+    single-game 83.0. MMC3 and MMC1 collections can share fixed code.
+    The MMC1 cursor can offer six positions but only launch four.
+    Quick checks j8-pics and j8-late-pics gave 116 pictures by frame
+    120 and the last on 144. Standalone builds are next.
+
+    Through i5-standalone and seven g7-large-release inputs.
+    839 inputs, 275 split. All 434 new Release runs showed pictures
+    by frame 120, including the nine OneBus bank services.
+
+    group             load generate build run picture120 by480 by900
+    564 singles        564      564   564 559        539   556   556
+    4603 children     4603     4603  4603 4599      4570  4590  4591
+    all               5167     5167  5167 5158      5109  5146  5147
+    distinct          4273     4273  4273 4265      4217  4252  4253
+
+    Root suite passed 1290, none skipped.
+    Next build the 117 new games and 7423 remaining large menu choices.
+    Refresh 2930 split games and 562 singles on the changed runtime.
+    Inspect the smaller menus and incomplete dumps, then finish singles.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

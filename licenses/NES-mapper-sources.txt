@@ -78,6 +78,7 @@ NESdev Wiki
     178 for swapped bank registers in transposed educational cartridge dumps
     197 and 208 for submapper wiring and the $5800 protection window
     200 for the shared bank and mirroring line on both submappers
+    083 for the four 256 KiB groups on 83.2 and their single-game 83.0 layout
     210 for Namco 175 and 340
     236 for the separate lower and upper Realtec latches
     242 for multicart banking, write protection and the extra chip
@@ -110,6 +111,8 @@ FCEUX by the FCEUX contributors
   License: GNU General Public License v2.0 or later
   OneBus.cs and the program and graphics bank masks in OneBusSplit.cs
   use onebus.cpp, Copyright (C) 2007-2010 CaH4e3.
+  JyIndexedMenu.cs uses the outer bank selection from 90.cpp,
+  Copyright (C) 2002 Xodnizel, Copyright (C) 2005 CaH4e3.
   ExpansionControllers.cs uses 3d-block.cpp, Copyright (C) 2007 CaH4e3.
   AdditionalLatchBoards.cs uses ks7057.cpp, Copyright (C) 2011 CaH4e3.
 

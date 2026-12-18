@@ -3,7 +3,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler;
 
-internal sealed class SerialProgramSplit(NromCartridge cartridge)
+internal sealed partial class SerialProgramSplit(NromCartridge cartridge)
 {
     private const int Page = 16384;
     private ReadOnlySpan<byte> Program => cartridge.ProgramRom.Span;
@@ -30,6 +30,15 @@ internal sealed class SerialProgramSplit(NromCartridge cartridge)
     {
         if (!Characters.IsEmpty)
         {
+            if (Program.Length == Page * 8 && Characters.Length is 131072 or 73728 &&
+                cartridge.ResetVector is >= 0xC000 and < 0xFFFA)
+            {
+                var choices = FixedChoices();
+                if (choices.Length > 0)
+                {
+                    return choices;
+                }
+            }
             return RamWriters();
         }
         var serial = Columns();
