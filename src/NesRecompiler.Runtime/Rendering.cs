@@ -162,7 +162,7 @@ internal sealed partial class PictureUnit
         {
             spriteAddress = 0;
         }
-        if (line == 311 && dot is >= 280 and <= 304)
+        if (line == preRenderLine && dot is >= 280 and <= 304)
         {
             address = (address & 0x041F) | (temporary & 0x7BE0);
         }
@@ -224,7 +224,7 @@ internal sealed partial class PictureUnit
                 _ => 255
             };
         }
-        if (line is 239 or 311)
+        if (line == 239 || line == preRenderLine)
         {
             return lastVisibleSpriteTables;
         }
@@ -418,7 +418,7 @@ internal sealed partial class PictureUnit
 
     private void SplitBackground(int nextAddress)
     {
-        if (line is >= 240 and < 311 || (mask & 0x18) == 0)
+        if (line >= 240 && line < preRenderLine || (mask & 0x18) == 0)
         {
             splitBackground = false;
             return;
@@ -455,7 +455,7 @@ internal sealed partial class PictureUnit
         var firstName = namePhase >> 3;
         var firstAttribute = (namePhase - 2) >> 3;
         var patternDelay = 4;
-        if (line == 311 && dot is >= 319 and <= 334)
+        if (line == preRenderLine && dot is >= 319 and <= 334)
         {
             patternDelay = 5;
         }

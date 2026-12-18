@@ -45,7 +45,7 @@ internal sealed class ReplayDebug : IRecompiledProgram
             switch (options[index])
             {
                 case "--coverage":
-                    Coverage = new RuleCoverage(Next());
+                    Coverage = new RuleCoverage(Next(), console);
                     break;
                 case "--frames":
                     (first, last) = Range(Next(), 10, 1, int.Parse(count));
@@ -78,7 +78,7 @@ internal sealed class ReplayDebug : IRecompiledProgram
         if (loadPath is not null)
         {
             var lines = File.ReadAllLines(loadPath);
-            if (lines.Length < 2 || lines[0] != $"Dendy/1 {console.ImageSha256}")
+            if (lines.Length < 2 || lines[0] != $"{console.RegionName}/1 {console.ImageSha256}")
             {
                 throw new InvalidDataException("Replay checkpoint does not match this cartridge.");
             }
@@ -243,7 +243,7 @@ internal sealed class ReplayDebug : IRecompiledProgram
         if (frame == saveFrame)
         {
             using var output = File.CreateText(savePath!);
-            output.WriteLine($"Dendy/1 {console.ImageSha256}");
+            output.WriteLine($"{console.RegionName}/1 {console.ImageSha256}");
             output.WriteLine(frame);
             foreach (var reset in Input.Resets.Order())
             {

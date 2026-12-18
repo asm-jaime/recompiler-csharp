@@ -114,7 +114,10 @@ public sealed class CartridgeDatabase
         return new CartridgeLayout(headerSize, programSize, characterSize, mapper, submapper,
             checked(Size(game.Element("prgram")) + Size(game.Element("prgnvram"))),
             checked(Size(game.Element("chrram")) + Size(game.Element("chrnvram"))),
-            (byte)flags, footerSize + extra);
+            (byte)flags, footerSize + extra)
+        {
+            Timing = (int?)game.Element("console")?.Attribute("region")
+        };
     }
 
     private int Size(XElement? section) => (int?)section?.Attribute("size") ?? 0;

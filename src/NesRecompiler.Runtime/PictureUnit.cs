@@ -12,7 +12,7 @@ internal sealed partial class PictureUnit
     private readonly bool vertical;
     private byte spriteAddress;
     public byte SpriteAddress => spriteAddress;
-    public bool SpriteWritesEnabled => line is >= 240 and < 311 || (mask & 0x18) == 0;
+    public bool SpriteWritesEnabled => line >= 240 && line < preRenderLine || (mask & 0x18) == 0;
     private byte control;
     private byte mask;
     private byte layerMask;
@@ -31,11 +31,23 @@ internal sealed partial class PictureUnit
     private bool nmiSignal;
     private bool nmiPending;
     private bool suppressVblank;
-    private int line = 291;
+    private readonly bool ntsc;
+    private readonly int vblankLine = 291;
+    private readonly int preRenderLine = 311;
+    private bool oddFrame;
+    private bool frameStarted;
+    private int line;
     private int dot;
 
-    public PictureUnit(NromCartridge cartridge, CartridgeMapper? mapper)
+    public PictureUnit(NromCartridge cartridge, CartridgeMapper? mapper, bool ntsc)
     {
+        this.ntsc = ntsc;
+        if (ntsc)
+        {
+            vblankLine = 241;
+            preRenderLine = 261;
+        }
+        line = vblankLine;
         var characters = cartridge.CharacterRom;
         if (mapper is OneBus && characters.IsEmpty)
         {
@@ -79,7 +91,8 @@ internal sealed partial class PictureUnit
 
     public void SoftReset(int phase)
     {
-        line = 291;
+        line = vblankLine;
+        frameStarted = oddFrame = false;
         dot = phase;
         if (dot < 0)
         {
@@ -115,8 +128,9 @@ internal sealed partial class PictureUnit
         nmiSignal = signal;
     }
 
-    public void Clock(byte? maskWrite)
+    public bool Clock(byte? maskWrite)
     {
+        var atVblank = false;
         UpdateNmi();
         for (var tick = 0; tick < 3; tick++)
         {
@@ -128,7 +142,7 @@ internal sealed partial class PictureUnit
             {
                 layerMask = mask;
             }
-            if (line == 291 && dot == 1)
+            if (line == vblankLine && dot == 1)
             {
                 if (!suppressVblank)
                 {
@@ -136,7 +150,7 @@ internal sealed partial class PictureUnit
                 }
                 suppressVblank = false;
             }
-            if (line == 311 && dot == 1)
+            if (line == preRenderLine && dot == 1)
             {
                 status = 0;
             }
@@ -144,22 +158,29 @@ internal sealed partial class PictureUnit
             {
                 banks.BeginLine(line < 240 && (mask & 0x18) != 0);
             }
-            if (line < 240 || line == 311)
+            if (line < 240 || line == preRenderLine)
             {
                 RenderDot(tick == 0 && previousDisplayAddress.HasValue);
             }
             dot++;
-            if (dot == 341)
+            if (dot == 341 || dot == 340 && ntsc && oddFrame && line == preRenderLine && (mask & 0x18) != 0)
             {
                 dot = 0;
                 line++;
-                if (line == 312)
+                if (line > preRenderLine)
                 {
                     line = 0;
+                    frameStarted = true;
+                    oddFrame = !oddFrame;
+                }
+                else if (line == vblankLine && frameStarted)
+                {
+                    atVblank = true;
                 }
             }
         }
         previousDisplayAddress = null;
+        return atVblank;
     }
 
     public void ClockLatch()
@@ -199,7 +220,7 @@ internal sealed partial class PictureUnit
         switch (register)
         {
             case 2:
-                if (running && line == 291 && dot == 0)
+                if (running && line == vblankLine && dot == 0)
                 {
                     suppressVblank = true;
                 }
@@ -418,7 +439,7 @@ internal sealed partial class PictureUnit
         {
             return;
         }
-        if ((mask & 0x18) == 0 || line is >= 240 and < 311)
+        if ((mask & 0x18) == 0 || line >= 240 && line < preRenderLine)
         {
             mapper?.DriveA12((address & 0x1000) != 0);
         }

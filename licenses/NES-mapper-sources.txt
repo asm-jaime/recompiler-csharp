@@ -11,6 +11,8 @@ Mesen2 by Sour and contributors
   License: GNU General Public License v3.0
   PictureUnit.cs adapts status-read suppression of the next vblank
   from Core/NES/NesPpu.cpp at b9fa69ddc6d0a331fb103fdb5eef6904305703c2.
+  NTSC scanline boundaries and the odd-frame dot skip follow the
+  same file.
   Mmc3.cs uses PRG page wrapping by page count from Core/NES/BaseMapper.cpp
   at the same revision for non-power-of-two mapper 4 images.
   Core/NES/NesTypes.h supplies the NES 2.0 input identifiers for
@@ -76,6 +78,10 @@ Mesen2 by Sour and contributors
       memory ranges follow Core/NES/MapperFactory.cpp.
 
 NESdev Wiki
+  https://www.nesdev.org/wiki/NES_2.0
+  https://www.nesdev.org/wiki/PPU_frame_timing
+  https://www.nesdev.org/wiki/Cycle_reference_chart
+  Header timing values, NTSC frame length and CPU frequency.
   https://www.nesdev.org/wiki/INES_Mapper_108
   Wiring for submappers 1 to 4. Other INES_Mapper_ pages used here
     169, 248, 251 for legacy board aliases

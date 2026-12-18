@@ -2,7 +2,7 @@ namespace NesRecompiler.Runtime;
 
 internal sealed class AudioUnit
 {
-    private const int CpuRate = 1773448;
+    private readonly int cpuRate;
     private const int SampleRate = 48000;
     private readonly byte[] lengths = [
         10, 254, 20, 2, 40, 4, 80, 6, 160, 8, 60, 10, 14, 12, 26, 14,
@@ -22,8 +22,9 @@ internal sealed class AudioUnit
     private double average;
     private double filtered;
 
-    public AudioUnit()
+    public AudioUnit(int cpuRate)
     {
+        this.cpuRate = cpuRate;
         channels[2].Phase = 15;
     }
 
@@ -188,9 +189,9 @@ internal sealed class AudioUnit
         }
 
         sampleClock += SampleRate;
-        if (sampleClock >= CpuRate)
+        if (sampleClock >= cpuRate)
         {
-            sampleClock -= CpuRate;
+            sampleClock -= cpuRate;
             if (sampleCount < samples.Length)
             {
                 samples[sampleCount++] = Mix();

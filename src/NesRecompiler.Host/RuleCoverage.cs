@@ -2,7 +2,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler.Host;
 
-internal sealed class RuleCoverage(string path)
+internal sealed class RuleCoverage(string path, DendyConsole console)
 {
     private readonly Dictionary<RuleVisit, long> visits = [];
 
@@ -23,7 +23,7 @@ internal sealed class RuleCoverage(string path)
                 < 0 => "",
                 _ => visit.Offset.ToString("X5")
             };
-            output.WriteLine($"NES\tDendy\t{DendyConsole.CyclesPerFrame}\t{visit.Pc:X4}\t{offset}\t{visit.Rule}\t{visit.Execution}\t{count}");
+            output.WriteLine(FormattableString.Invariant($"NES\t{console.RegionName}\t{console.NominalCyclesPerFrame}\t{visit.Pc:X4}\t{offset}\t{visit.Rule}\t{visit.Execution}\t{count}"));
         }
     }
 }

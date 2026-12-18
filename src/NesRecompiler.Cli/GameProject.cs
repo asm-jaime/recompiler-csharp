@@ -3,7 +3,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler.Cli;
 
-internal sealed class GameProject(bool full)
+internal sealed class GameProject(bool full, bool ntsc)
 {
     public void Write(string output, byte[]? selectedImage, NromCartridge cartridge, CartridgeLayout? layout,
         Dictionary<string, string> files)
@@ -63,17 +63,21 @@ internal sealed class GameProject(bool full)
               </ItemGroup>
             </Project>
             """);
-        var hostOptions = "";
+        var hostOptions = new List<string>();
         if (layout is not null)
         {
-            hostOptions = $"layout: new NesRecompiler.Runtime.CartridgeLayout({layout.HeaderSize}, " +
+            hostOptions.Add($"layout: new NesRecompiler.Runtime.CartridgeLayout({layout.HeaderSize}, " +
                 $"{layout.ProgramSize}, {layout.CharacterSize}, {layout.Mapper}, {layout.Submapper}, " +
-                $"{layout.ProgramRamSize}, {layout.CharacterRamSize}, {layout.Flags}, {layout.FooterSize})";
+                $"{layout.ProgramRamSize}, {layout.CharacterRamSize}, {layout.Flags}, {layout.FooterSize})");
+        }
+        if (ntsc)
+        {
+            hostOptions.Add("ntsc: true");
         }
         File.WriteAllText(Path.Combine(output, "Program.cs"), $$"""
             using NesRecompiler.Host;
 
-            return new GameHost({{hostOptions}}).Run(args, new RecompiledProgram(), "{{cartridge.ImageSha256}}");
+            return new GameHost({{string.Join(", ", hostOptions)}}).Run(args, new RecompiledProgram(), "{{cartridge.ImageSha256}}");
             """);
         files.TryAdd("editing.txt", """
             Read map.txt first. It summarizes this Dendy trace. For static projects regenerate

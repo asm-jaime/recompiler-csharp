@@ -1115,9 +1115,40 @@ Step 7, automatic splitting and standalone builds
     o4-signals-fixed. The two previous blanks appeared at 25 and 30.
     Root dotnet test passed 1388, none skipped.
 
-    Next check the four mapper 71 programs which measure the video
-    interval and repeat startup on Dendy. Two are BF9096 selections
-    and two are singles. Then finish the Release pass.
+  Startup interval checks on multi-region cartridges
+    Four mapper 71 programs repeated startup at the Dendy frame
+    interval. Their startup code measures time between vertical blanks.
+    Two are single games and two are BF9096 selections. All four
+    have exact multi-region database matches.
+
+    --full now uses NTSC timing for NES 2.0 region 0 or 2. Prefer
+    exact database metadata, then the NES 2.0 header. Split games
+    inherit the parent's clock even when their headers are iNES.
+    Legacy iNES without a match, Dendy and PAL-only games use the
+    existing Dendy clock. Actual PAL timing remains unimplemented.
+    The separate compatibility probe and trace modes stay on Dendy.
+
+    Five new NUnit cases failed before the change. The sixth protects
+    Dendy defaults. All 44 focused cases passed. The new check-ntsc.sh
+    failed at 133786 cycles, then passed with both generated games
+    reaching frame 4 at cycle 116734 after deleting the parent image
+    and the database. In o5-signals both singles showed pictures at
+    45 and 49 and both selections at 37 and 24. None required a patch
+    to the program. The keyboard selections all retain Dendy timing.
+
+    Root dotnet test passed 1394, none skipped. Repeated the full
+    inventory with this runtime before changing the splitter. All
+    2343 rows, including both header paths and ordered child hashes,
+    match inventory-o3.jsonl byte for byte. Baseline saved privately
+    in artifacts/nes-proof/full-2026-12-18/dynamic/pre.jsonl.
+
+Runtime menu splitting, user request 2026-12-18
+  The broader standalone campaign is paused. Replace the primary
+  split path with one runtime controller search. Capture the mapper,
+  RAM and entry at handover. Keep existing splitters as fallbacks.
+  Add no per-menu rules tied to mapper numbers and ROM lengths.
+  Rerun all parents after every change and compare ordered outputs
+  against the baseline. Report dynamic and fallback counts separately.
 
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.

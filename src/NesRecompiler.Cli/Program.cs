@@ -188,7 +188,8 @@ try
         return new ProjectSource().Write(compilation, cartridge, map, names, includeModTemplate: true);
     }
 
-    var project = new GameProject(full);
+    var ntsc = full && new NesPipeline().UsesNtsc(image, layout);
+    var project = new GameProject(full, ntsc);
     if (games.Length > 0)
     {
         Console.WriteLine($"Split into {games.Length} games");
@@ -204,7 +205,14 @@ try
     else
     {
         var cartridge = NromCartridge.FromImage(image, layout);
-        Console.WriteLine($"NES Dendy | {DendyConsole.CyclesPerFrame} CPU cycles/frame | {DendyConsole.FirstFrameCycles} first frame");
+        if (ntsc)
+        {
+            Console.WriteLine($"NES NTSC | 29780-29781 CPU cycles/frame | {DendyConsole.FirstFrameCycles} first frame");
+        }
+        else
+        {
+            Console.WriteLine($"NES Dendy | {DendyConsole.CyclesPerFrame} CPU cycles/frame | {DendyConsole.FirstFrameCycles} first frame");
+        }
         byte[]? selectedImage = null;
         if (selected)
         {

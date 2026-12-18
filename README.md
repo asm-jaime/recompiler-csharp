@@ -65,6 +65,11 @@ after `--full`. The optional NES 2.0 database supplies board details only
 for matching ROM payloads. For headerless images, also put `--target nes`
 before the image path. The resulting project works without the database.
 
+With `--full`, games marked NTSC or multi-region in the database or
+NES 2.0 header run at NTSC speed. A matching database entry takes
+precedence. Each split game inherits the cartridge's timing. Other
+images use the Dendy clock, including PAL-only images for now.
+
 **Genesis** · 68000 games, with approximate timing
 
 ```sh

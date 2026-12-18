@@ -23,7 +23,7 @@ internal sealed partial class GameWindow : IDisposable
         }
     }
 
-    private const string Title = "Dendy  |  Enter Start   M Select   Arrows Move   Z A   X B   Space Pause   F10 Sound   F11 Reset   Esc Quit";
+    private const string Title = "Enter Start   M Select   Arrows Move   Z A   X B   Space Pause   F10 Sound   F11 Reset   Esc Quit";
     private const int MuteScanCode = 67;
     private const int ResetScanCode = 68;
     private const int KeypadEnterScanCode = 88;
@@ -39,11 +39,12 @@ internal sealed partial class GameWindow : IDisposable
     public void Play(DendyConsole console, IRecompiledProgram program, int limit, TextWriter? output)
     {
         var subor = console.Keys != default;
-        var title = subor switch
+        var controls = subor switch
         {
-            true => "Dendy  |  Subor keyboard   Pause to pause   F10 Sound   F11 Reset   F12 Quit",
+            true => "Subor keyboard   Pause to pause   F10 Sound   F11 Reset   F12 Quit",
             false => Title
         };
+        var title = $"{console.RegionName}  |  {controls}";
         var quitKey = subor switch { true => 69, false => 41 };
         var pauseKey = subor switch { true => 72, false => 44 };
         var resume = subor switch { true => "Pause", false => "Space" };
@@ -100,7 +101,7 @@ internal sealed partial class GameWindow : IDisposable
                     if (input.ScanCode == pauseKey)
                     {
                         paused = !paused;
-                        SDL_SetWindowTitle(window, paused switch { true => $"Dendy  |  Paused  |  {resume} to resume", _ => title });
+                        SDL_SetWindowTitle(window, paused switch { true => $"{console.RegionName}  |  Paused  |  {resume} to resume", _ => title });
                     }
                     if (input.ScanCode == MuteScanCode)
                     {
@@ -162,7 +163,7 @@ internal sealed partial class GameWindow : IDisposable
             Check(SDL_RenderCopy(renderer, texture, 0, 0));
             SDL_RenderPresent(renderer);
 
-            deadline += DendyConsole.CyclesPerFrame / 1773448.0;
+            deadline += console.FrameSeconds;
             var remaining = deadline - timer.Elapsed.TotalSeconds;
             if (remaining > 0)
             {

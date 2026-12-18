@@ -2,7 +2,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler.Host;
 
-public sealed class GameHost(string? instructionMap = null, CartridgeLayout? layout = null)
+public sealed class GameHost(string? instructionMap = null, CartridgeLayout? layout = null, bool ntsc = false)
 {
     public int Run(string[] args, IRecompiledProgram program, string expectedImage)
     {
@@ -18,7 +18,7 @@ public sealed class GameHost(string? instructionMap = null, CartridgeLayout? lay
         {
             var image = File.ReadAllBytes(args[0]);
             var cartridge = NromCartridge.FromImage(image, layout);
-            var console = DendyConsole.PowerOn(cartridge);
+            var console = DendyConsole.PowerOn(cartridge, ntsc);
             console.Cpu.RequireImage(expectedImage);
             if (args is [_, "--pack-cartridge", var destination])
             {
@@ -79,7 +79,7 @@ public sealed class GameHost(string? instructionMap = null, CartridgeLayout? lay
             {
                 throw new FormatException("Expected --play [--subor] [frames] or --record directory frames [frame=buttons ...].");
             }
-            Console.WriteLine($"Dendy frame={console.Frame} PC={console.Cpu.ProgramCounter:X4} cycles={console.Cycles} RAM[2]={console.Peek(2):X2}");
+            Console.WriteLine($"{console.RegionName} frame={console.Frame} PC={console.Cpu.ProgramCounter:X4} cycles={console.Cycles} RAM[2]={console.Peek(2):X2}");
             return 0;
         }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException

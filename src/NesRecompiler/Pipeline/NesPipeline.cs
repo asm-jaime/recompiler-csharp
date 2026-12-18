@@ -9,6 +9,16 @@ public sealed record Compilation(string Source, IReadOnlyList<Instruction> Instr
 
 public sealed class NesPipeline
 {
+    public bool UsesNtsc(ReadOnlySpan<byte> image, CartridgeLayout? layout)
+    {
+        if (layout?.Timing is int timing)
+        {
+            return timing is 0 or 2;
+        }
+        return image.Length >= 16 && image.StartsWith("NES\x1A"u8) &&
+            (image[7] & 12) == 8 && (image[12] & 3) is 0 or 2;
+    }
+
     public string CompileFullGame(NromCartridge cartridge) => new FullProgramWriter().Write(cartridge);
 
     public Compilation CompileGame(NromCartridge cartridge, IEnumerable<ushort>? additionalEntries = null, bool forTrace = false)

@@ -13,7 +13,8 @@ public sealed partial class DendyConsole : IConsoleBus
     private readonly PictureUnit picture;
     private readonly ReadOnlyMemory<byte> original;
     private byte[]? data;
-    private readonly AudioUnit audio = new();
+    private readonly AudioUnit audio;
+    private readonly bool ntsc;
     private bool strobe;
     private int keyboardRow;
     private bool keyboardUpper;
@@ -29,19 +30,21 @@ public sealed partial class DendyConsole : IConsoleBus
     private bool resetPending;
     private sealed class ResetBoundaryReached : Exception;
 
-    public static DendyConsole PowerOn(NromCartridge cartridge)
+    public static DendyConsole PowerOn(NromCartridge cartridge, bool ntsc = false)
     {
-        var console = new DendyConsole(cartridge);
+        var console = new DendyConsole(cartridge, ntsc);
         console.picture.InitializePalette();
         return console;
     }
 
-    public DendyConsole(NromCartridge cartridge)
+    public DendyConsole(NromCartridge cartridge, bool ntsc = false)
     {
+        this.ntsc = ntsc;
+        audio = new AudioUnit(CpuRate);
         original = cartridge.ProgramRom;
         memory = new NromBus(cartridge);
         ProgramRam = new byte[cartridge.ProgramRamSize];
-        picture = new PictureUnit(cartridge, memory.Mapper);
+        picture = new PictureUnit(cartridge, memory.Mapper, ntsc);
         if (cartridge.HasSuborKeyboard)
         {
             Keys = SuborKeys.Parse("-");
@@ -53,6 +56,10 @@ public sealed partial class DendyConsole : IConsoleBus
         Cpu = new RecompiledMachine(this, new CpuState(cartridge.ResetVector, 0xFD, 0, 0, 0, 0x24));
     }
 
+    public string RegionName => ntsc switch { true => "NTSC", false => "Dendy" };
+    private int CpuRate => ntsc switch { true => 1789773, false => 1773448 };
+    public double NominalCyclesPerFrame => ntsc switch { true => 29780.5, false => CyclesPerFrame };
+    public double FrameSeconds => NominalCyclesPerFrame / CpuRate;
     public RecompiledMachine Cpu { get; }
     internal ReadOnlySpan<byte> WorkRam => memory.WorkRam;
     public long Cycles { get; private set; } = 7;
@@ -274,15 +281,24 @@ public sealed partial class DendyConsole : IConsoleBus
         Cycles++;
         audio.Clock();
         picture.ClockLatch();
+        var frameComplete = Cycles == nextFrame;
         if (Frame != startupFrame)
         {
-            picture.Clock(maskWrite);
+            var atVblank = picture.Clock(maskWrite);
+            if (ntsc)
+            {
+                frameComplete = atVblank;
+            }
         }
-        if (Cycles == nextFrame)
+        if (frameComplete)
         {
+            if (resetBoundary >= 0)
+            {
+                resetBoundary = Cycles;
+            }
             LastFrameCycle = Cycles;
             Frame++;
-            nextFrame += CyclesPerFrame;
+            nextFrame = Cycles + CyclesPerFrame;
         }
     }
 
