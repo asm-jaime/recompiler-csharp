@@ -12,6 +12,16 @@ internal sealed class CompressedGraphicsSplit(NromCartridge cartridge)
         var games = new List<byte[]>();
         var program = cartridge.ProgramRom.Span;
         var mapper = selection.CreateMapper();
+        if (cartridge.MapperNumber == 230)
+        {
+            mapper.SoftReset();
+            AddGames(program[131072..], mapper, games);
+            if (games.Count != 0)
+            {
+                games.Insert(0, new GameImage().Create(2, true, program[..131072], [], submapper: 1));
+            }
+            return games.ToArray();
+        }
         AddGames(program[..Math.Min(program.Length, 512 * 1024)], mapper, games);
         if (cartridge.MapperNumber == 233 && program.Length > 512 * 1024)
         {

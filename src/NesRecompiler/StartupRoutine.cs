@@ -4,7 +4,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler;
 
-internal sealed class StartupRoutine(NromCartridge cartridge)
+internal sealed class StartupRoutine(NromCartridge cartridge, ReadOnlyMemory<byte> mappedMenu = default)
 {
     private const int Base = 0x7000;
     private const int Switch = 0x0400;
@@ -12,7 +12,11 @@ internal sealed class StartupRoutine(NromCartridge cartridge)
     private readonly Dictionary<int, int> targets = [];
     private readonly Dictionary<int, int> data = [];
     private int size;
-    private ReadOnlySpan<byte> Menu => cartridge.ProgramRom.Span[..32768];
+    private ReadOnlySpan<byte> Menu => mappedMenu.IsEmpty switch
+    {
+        true => cartridge.ProgramRom.Span[..32768],
+        false => mappedMenu.Span
+    };
 
     public byte[] MenuLaunch(ReadOnlyMemory<byte> menu, ushort entry, int jump, int write, ReadOnlySpan<byte> setup)
     {
@@ -179,6 +183,14 @@ internal sealed class StartupRoutine(NromCartridge cartridge)
     {
         var copy = Menu[offset..];
         var bytes = Menu[(address - 0x8000)..];
+        if (copy is [0xBD, _, _, 0x9D, _, < 8, 0xC9, var stop, 0xF0, 3, 0xE8, 0xD0, 0xF3, ..])
+        {
+            var end = bytes[..Math.Min(256, bytes.Length)].IndexOf(stop);
+            if (end >= 0)
+            {
+                return Append(bytes[..(end + 1)]);
+            }
+        }
         if (copy is [0xB9, _, _, 0x99, _, < 8, 0xC8, 0xC9, var terminator, 0xD0, 0xF5, ..])
         {
             var end = bytes[..Math.Min(256, bytes.Length)].IndexOf(terminator);
@@ -207,6 +219,7 @@ internal sealed class StartupRoutine(NromCartridge cartridge)
         }
         var length = copy switch
         {
+            [0xB9, _, _, 0x99, _, < 8, 0xC8, 0xC0, var count, 0xD0 or 0x90, 0xF5, ..] => count,
             [0xBD, _, _, 0x9D, _, < 8, 0xE8, 0xE0, var count, 0xD0, 0xF5, ..] => count,
             [0xBD, _, _, 0x95, _, 0xE8, 0xE0, var count, 0xD0, 0xF6, ..] => count,
             _ => 0

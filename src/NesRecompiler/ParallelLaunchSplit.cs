@@ -14,7 +14,7 @@ internal sealed partial class ParallelLaunchSplit(NromCartridge cartridge)
             var games = cartridge.MapperNumber switch
             {
                 58 => EightByteRecords(menu),
-                212 => IndexedLists(menu),
+                212 => SmallColumns(menu),
                 _ => throw new InvalidDataException("Unsupported menu board.")
             };
             if (games.Length > 0)
@@ -27,6 +27,37 @@ internal sealed partial class ParallelLaunchSplit(NromCartridge cartridge)
             return new RangeLaunchSplit(cartridge).Extract();
         }
         return [];
+    }
+
+    private byte[][] SmallColumns(ReadOnlySpan<byte> menu)
+    {
+        for (var index = 0; index + 35 <= menu.Length; index++)
+        {
+            var code = menu[index..];
+            if (code is not [0xA6, _, 0xBD, _, >= 0xC0, 0x85, var low, 0xBD, _, >= 0xC0, 0x85, var high,
+                0xBD, _, >= 0xC0, 0x18, 0x69, var bias, 0xAA, 0xA5, _, 0xA4, _, 0x4C, _, < 8,
+                0x9D, 0, 0x80, 0x8E, 0, 0x50, 0x6C, var pointer, 0, ..] || low + 1 != high || low != pointer)
+            {
+                continue;
+            }
+            var banks = Word(code[13..]) - 0xC000;
+            var addresses = Word(code[3..]) - 0xC000;
+            var count = addresses - banks;
+            if (count is < 2 or > 128 || Word(code[8..]) != addresses + 0xC000 + count ||
+                addresses + 2 * count > menu.Length)
+            {
+                throw new InvalidDataException("Invalid indexed launch columns.");
+            }
+            var records = new (ushort, byte, ushort)[count];
+            for (var slot = 0; slot < count; slot++)
+            {
+                var value = (byte)(menu[banks + slot] + bias);
+                var entry = (ushort)(menu[addresses + slot] | (menu[addresses + count + slot] << 8));
+                records[slot] = ((ushort)(0x8000 + value), value, entry);
+            }
+            return new MappedGame(cartridge).Launch(records);
+        }
+        return IndexedLists(menu);
     }
 
     private byte[][] IndexedLists(ReadOnlySpan<byte> menu)

@@ -695,6 +695,56 @@ Step 7, automatic splitting and standalone builds
     Next measure the new selections through real Release builds, check
     the remaining board families and continue with the single games.
 
+  Additional chip directories and games with shared support routines
+    inventory-f9 covered all 2343 sources. 2332 reached split or load.
+    281 collections produced 11512 loadable games, 6436 distinct.
+    Twelve additional collections yielded 484 games. The 255 menu
+    records on 63 included three identical launch settings. Keep an
+    embedded $EA when the menu checks for a following letter. Preserve
+    the service copied from the menu before changing banks. The branch
+    for graphics page parity selected the opposite half to the first
+    implementation. Verified the corrected images in the probe.
+
+    Mapper   Collections Games
+    53                 1    16
+    63                 1   252
+    212                1     4
+    229                1    31
+    230                1    22
+    242                1     4
+    283                1     6
+    285                2     7
+    289                1    76
+    314                1    64
+    520                1     2
+
+    Matched 53 signatures inside the program groups. Found a directory
+    copied from CHR on 229. Kept both the power-on game and the games
+    available after reset on 230. Preserved a bank service used by a
+    256 KiB game on 285. Restored graphics services and shared program
+    settings on 283, 289 and 314. One game tests its own reset bytes.
+    Starting in a separate bank kept these bytes visible. 520 uses
+    VRC4 graphics registers to select its two program halves.
+
+    In-process pictures, latest result per unchanged output, 480 of
+    484, including one at frame 124. Three on 63 and one on 230 were
+    still blank at 120. All four waited at $FDAA, also seen on 226.
+    This needs a shared check. These 484 are pending Release checks.
+
+    Standalone results through all e5-standalone, the first collection
+    of d0-standalone and the first 175 next-singles. All 478 additional
+    split games built, ran and showed pictures. 788 sources including
+    224 collections have standalone measurements.
+    group             load generate build run picture120 by480 by900
+    564 singles        564      564   564 559        537   554   554
+    2840 children     2840     2840  2840 2836      2800  2819  2820
+    all               3404     3404  3404 3395      3337  3373  3374
+    distinct          3197     3197  3197 3189      3134  3168  3169
+
+    Root suite passed 1209, none skipped.
+    Next check the MMC3 boards, the remaining menus and shared stops.
+    Continue through the 8672 unmeasured split games and the singles.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when
