@@ -1,0 +1,103 @@
+using System.Buffers.Binary;
+
+namespace NesRecompiler;
+
+internal sealed class TxcSelection
+{
+    public byte[][] Extract(ReadOnlySpan<byte> program, ReadOnlySpan<byte> characters, bool vertical)
+    {
+        var handler = Word(program[^6..]) - 0x8000;
+        if (handler < 0 || program[handler..] is not [0x48, 0xAD, var cursor, var page, ..])
+        {
+            return [];
+        }
+        var interrupts = new List<int>();
+        var code = program[(handler + 1)..];
+        while (code is [0xAD, var address, var high, 0xC9, var slot, 0xD0, 4, 0x68, 0x4C, _, >= 0x80, ..] &&
+            address == cursor && high == page && slot == interrupts.Count + 1)
+        {
+            interrupts.Add(Word(code[9..]));
+            code = code[11..];
+        }
+        if (interrupts.Count is < 2 or > 12 || code is not [0x68, 0x40, ..])
+        {
+            return [];
+        }
+
+        for (var offset = 0; offset + 8 + interrupts.Count * 10 <= program.Length; offset++)
+        {
+            var menu = program[offset..];
+            if (menu is [0xAD, _, _, 0xC9, 3, 0xD0, var skip, ..] && skip == interrupts.Count * 10 && menu[7 + skip] == 0x60)
+            {
+                var entries = Entries(menu[7..], cursor, page, interrupts.Count);
+                if (entries.Count == interrupts.Count && entries[0] > 0x8000 + offset + skip + 7)
+                {
+                    return Games(program, characters, vertical, entries, interrupts);
+                }
+            }
+        }
+        return [];
+    }
+
+    private List<int> Entries(ReadOnlySpan<byte> code, byte cursor, byte page, int count)
+    {
+        var entries = new List<int>();
+        while (entries.Count < count &&
+            code is [0xAD, var address, var high, 0xC9, var slot, 0xD0, 3, 0x4C, _, >= 0x80, ..] &&
+            address == cursor && high == page && slot == entries.Count + 1)
+        {
+            entries.Add(Word(code[8..]));
+            code = code[10..];
+        }
+        return entries;
+    }
+
+    private byte[][] Games(ReadOnlySpan<byte> program, ReadOnlySpan<byte> characters, bool vertical,
+        List<int> entries, List<int> interrupts)
+    {
+        ReadOnlySpan<byte> start = [0x78, 0xD8, 0xA2, 0, 0x8E, 0, 0x20, 0x8E, 1, 0x20, 0xCA, 0x9A,
+            0xAD, 2, 0x20, 0x30, 0xFB, 0xAD, 2, 0x20, 0x10, 0xFB];
+        var games = new List<byte[]>();
+        entries.Add(0xFFFA);
+        for (var index = 0; index < interrupts.Count; index++)
+        {
+            var entry = entries[index];
+            var end = entries[index + 1];
+            var interrupt = interrupts[index];
+            var offset = entry - 0x8000;
+            if (interrupt < entry + start.Length || interrupt >= end || !program[offset..].StartsWith(start))
+            {
+                return [];
+            }
+            var selected = new byte[program.Length];
+            program[..(entries[0] - 0x8000)].CopyTo(selected);
+            program.Slice(offset, end - entry).CopyTo(selected.AsSpan(offset));
+            BinaryPrimitives.WriteUInt16LittleEndian(selected.AsSpan(^6), (ushort)interrupt);
+            BinaryPrimitives.WriteUInt16LittleEndian(selected.AsSpan(^2), (ushort)entry);
+            games.Add(new GameImage().Create(36, vertical, selected, characters, entry));
+        }
+        return games.ToArray();
+    }
+
+    public byte[][] Sachen(ReadOnlySpan<byte> program, ReadOnlySpan<byte> characters, bool vertical)
+    {
+        var first = program[..32768];
+        var second = program[32768..];
+        var reset = Word(first[^4..]);
+        if (reset < 0x8000 || reset != Word(second[^4..]) || first.SequenceEqual(second))
+        {
+            return [];
+        }
+        var offset = reset - 0x8000;
+        var code = first[offset..];
+        if (code is not [0xA9, 5, 0x8D, 0, 0x41, 0xA9, 0 or 1, 0x8D, 1, 0x41, ..] ||
+            !code[10..].StartsWith(code[..10]) || !second[offset..].StartsWith(code[..20]))
+        {
+            return [];
+        }
+        var image = new GameImage();
+        return [image.Create(150, vertical, first, characters), image.Create(150, vertical, second, characters)];
+    }
+
+    private int Word(ReadOnlySpan<byte> code) => BinaryPrimitives.ReadUInt16LittleEndian(code);
+}

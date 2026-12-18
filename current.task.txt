@@ -810,6 +810,36 @@ Step 7, automatic splitting and standalone builds
     Refresh 2930 split games and 562 singles on the changed runtime.
     Investigate 256 first among the remaining collections.
 
+  OneBus, FK graphics, HES, TXC, Sachen and keyboard directories
+    inventory-i5 accepted the same 2332 inputs. 312 collections now
+    yield 12026 loadable games, 6928 distinct. Twelve more collections
+    contributed 244. The OneBus launchers select shared program and
+    graphics ranges from the same chip. A few games temporarily switch
+    to a second bank and back. Copying only the linked instructions
+    between matching register writes recovered all nine blanks without
+    adding the other game. The two large OneBus directories contributed
+    95 and 105 distinct launches. The pair added two. Mapper 176 uses
+    lengths encoded by its graphics copy loop. Separate NMI and reset
+    branches identify games on small TXC programs. All 244 games showed
+    pictures in i5-pics, pending independent Release builds.
+
+    Through h6-standalone and the first five g7-large-release inputs.
+    825 inputs, 261 split. All 626 new runs showed pictures by frame
+    120. The repeated 95-game sets share many identical games.
+    Counts use the latest result per source and slot.
+
+    group             load generate build run picture120 by480 by900
+    564 singles        564      564   564 559        539   556   556
+    4169 children     4169     4169  4169 4165      4136  4156  4157
+    all               4733     4733  4733 4724      4675  4712  4713
+    distinct          4015     4015  4015 4007      3959  3994  3995
+
+    Root suite passed 1273, none skipped.
+    Next build the 244 new games and 7613 remaining large menu choices.
+    Refresh 2930 split games and 562 singles on the changed runtime.
+    Check the remaining single applications, directories and fragments.
+    Investigate the two large 90 images first.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

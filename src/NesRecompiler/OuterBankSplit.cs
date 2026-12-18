@@ -11,6 +11,14 @@ internal sealed partial class OuterBankSplit(NromCartridge cartridge)
     public byte[][] Extract()
     {
         var program = cartridge.ProgramRom.Span;
+        if (cartridge.MapperNumber == 176 && cartridge.CharacterRom.IsEmpty)
+        {
+            var graphics = new FkGraphicsMenu().Extract(program);
+            if (graphics.Length > 0)
+            {
+                return graphics;
+            }
+        }
         var launches = cartridge.MapperNumber switch
         {
             52 => RamSelectors(program),

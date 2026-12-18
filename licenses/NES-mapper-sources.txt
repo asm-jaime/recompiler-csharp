@@ -108,7 +108,8 @@ BizHawk NesHawk by the BizHawk team
 FCEUX by the FCEUX contributors
   https://github.com/TASEmulators/fceux/tree/906dc84312dff734d602ea54d588a93bd388a7f0/src/boards
   License: GNU General Public License v2.0 or later
-  OneBus.cs uses onebus.cpp, Copyright (C) 2007-2010 CaH4e3.
+  OneBus.cs and the program and graphics bank masks in OneBusSplit.cs
+  use onebus.cpp, Copyright (C) 2007-2010 CaH4e3.
   ExpansionControllers.cs uses 3d-block.cpp, Copyright (C) 2007 CaH4e3.
   AdditionalLatchBoards.cs uses ks7057.cpp, Copyright (C) 2011 CaH4e3.
 

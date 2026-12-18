@@ -50,6 +50,10 @@ internal sealed class GameImage
         {
             end = 262144;
         }
+        if (mapper == 256 && end > 524288)
+        {
+            end = 524288;
+        }
         var reset = data.AsSpan(16 + end - 4, 2);
         var target = entry ?? BinaryPrimitives.ReadUInt16LittleEndian(reset);
         if (target is < 0x8000 or >= 0xFFFA)

@@ -20,6 +20,11 @@ public sealed class CartridgeSplitter
                 submapper = image[8] >> 4;
             }
             var programBanks = (int)image[4];
+            var oneBus = mapper == 256 && image[9] is 1 or 2;
+            if (oneBus)
+            {
+                programBanks |= image[9] << 8;
+            }
             var large = mapper == 235 && (image[7] & 12) == 8 && image[9] == 1;
             if (large || mapper == 235 && (image[7] & 15) == 0 && programBanks == 0 &&
                 image[5] == 0 && image.Length == 16 + 4194304)
@@ -30,7 +35,9 @@ public sealed class CartridgeSplitter
             {
                 return [];
             }
-            if ((image[7] & 15) is not (0 or 8) || (image[7] & 8) != 0 && image[9] != 0 && !large)
+            var vtConsole = mapper == 256 && (image[7] & 15) == 11 && (image[13] & 15) is 6 or 7;
+            if ((image[7] & 15) is not (0 or 8) && !vtConsole ||
+                (image[7] & 8) != 0 && image[9] != 0 && !large && !oneBus)
             {
                 throw new InvalidDataException("Unsupported collection header.");
             }
@@ -46,9 +53,9 @@ public sealed class CartridgeSplitter
         {
             unsupported &= ~2;
         }
-        if (layout.Mapper is 0 or 1 or 15 or 37 or 44 or 45 or 47 or 49 or 52 or 53 or 61 or 62 or 63 or 66 or
-            126 or 134 or 141 or 176 or 178 or 205 or 214 or 215 or 221 or 226 or 227 or 229 or 230 or 231 or
-            233 or 241 or 242 or 261 or 265 or 281 or 283 or 285 or 287 or 289 or 290 or 291 or 314 or 331 or
+        if (layout.Mapper is 0 or 1 or 15 or 36 or 37 or 44 or 45 or 47 or 49 or 52 or 53 or 61 or 62 or 63 or 66 or
+            113 or 126 or 134 or 141 or 150 or 176 or 178 or 205 or 214 or 215 or 221 or 226 or 227 or 229 or 230 or 231 or
+            233 or 241 or 242 or 256 or 261 or 265 or 281 or 283 or 285 or 287 or 289 or 290 or 291 or 314 or 331 or
             348 or 366 or 432 or 520 &&
             unsupported != 0)
         {
@@ -65,10 +72,18 @@ public sealed class CartridgeSplitter
         var vertical = (layout.Flags & 1) != 0;
         return layout.Mapper switch
         {
+            0 when program.Length == 32768 && characters.Length == 8192 =>
+                new KeyboardDirectory().Extract(program, characters, vertical),
+            0 when program.Length == 32768 => [],
             0 or 265 when characters.IsEmpty && layout.Submapper == 0 =>
                 new LockedProgramSplit(NromCartridge.FromImage(image, layout with { Mapper = 265 })).Extract(),
             0 or 265 => [],
             1 or 66 => new SerialProgramSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            36 when characters.Length == 32768 => new TxcSelection().Extract(program, characters, vertical),
+            150 when characters.Length == 65536 => new TxcSelection().Sachen(program, characters, vertical),
+            36 or 150 => [],
+            113 when !characters.IsEmpty => new HesMenu().Extract(program, characters),
+            113 => [],
             15 when characters.IsEmpty => new GraphicsTableSplit(NromCartridge.FromImage(image, layout)).Extract(),
             15 => [],
             37 or 44 or 47 => new GroupedMmc3Split(NromCartridge.FromImage(image, layout)).Extract(),
@@ -84,6 +99,8 @@ public sealed class CartridgeSplitter
             291 => [],
             41 when layout.Submapper == 0 => new SelectorSplit(NromCartridge.FromImage(image, layout)).Caltron(),
             45 or 52 or 176 => new OuterBankSplit(NromCartridge.FromImage(image, layout)).Extract(),
+            256 when characters.IsEmpty => new OneBusSplit().Extract(program),
+            256 => [],
             46 when !characters.IsEmpty => new FixedGroupSplit(NromCartridge.FromImage(image, layout)).ColorDreams(),
             51 => new FixedGroupSplit(NromCartridge.FromImage(image, layout)).Bmc51(),
             53 when characters.IsEmpty => new SupervisionSplit().Extract(program),
@@ -149,7 +166,11 @@ public sealed class CartridgeSplitter
 
     private bool Collection(int mapper, int size) => mapper switch
     {
+        0 when size == 32768 => true,
         0 or 265 => size is 524288 or 1048576,
+        36 => size == 32768,
+        150 => size == 65536,
+        113 => size is 131072 or 262144,
         1 => size is 131072 or 262144 or 524288,
         66 => size == 65536,
         15 or 41 or 141 or 175 or 221 or 225 or 226 or 228 or 233 or 255 => size > 32768,
@@ -174,6 +195,7 @@ public sealed class CartridgeSplitter
         242 => size >= 262144,
         234 => size > 65536,
         235 => size is 2097152 or 4194304,
+        256 => size is 524288 or 1048576 or 2097152 or 4194304 or 8388608,
         260 or 285 or 287 => size >= 262144,
         286 => size == 131072,
         _ => false
