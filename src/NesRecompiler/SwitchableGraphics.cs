@@ -3,7 +3,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler;
 
-internal sealed class SwitchableGraphics(NromCartridge cartridge)
+internal sealed class SwitchableGraphics(NromCartridge cartridge, int availableGraphics = int.MaxValue)
 {
     public byte[] Extract(CartridgeMapper mapper, ReadOnlySpan<byte> code)
     {
@@ -39,6 +39,10 @@ internal sealed class SwitchableGraphics(NromCartridge cartridge)
         var graphics = new byte[count * 8192];
         foreach (var bank in banks)
         {
+            if ((bank + 1) * 8192 > availableGraphics)
+            {
+                return [];
+            }
             cartridge.CharacterRom.Span.Slice(bank * 8192, 8192).CopyTo(graphics.AsSpan(bank % count * 8192));
         }
         return graphics;

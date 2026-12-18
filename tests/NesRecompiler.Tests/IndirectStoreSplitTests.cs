@@ -4,6 +4,72 @@ namespace NesRecompiler.Tests;
 
 public sealed class IndirectStoreSplitTests : BoardFixture
 {
+    [Test]
+    public void truncated_mapper_228_should_keep_only_launchers_with_complete_graphics()
+    {
+        // Arrange
+        var image = Menu();
+        var expected = new CartridgeSplitter().Split(image);
+        var partial = image[..^512];
+
+        // Act
+        var games = new CartridgeSplitter().Split(partial);
+
+        // Assert
+        Assert.That(expected, Has.Length.EqualTo(3));
+        Assert.That(games, Is.EqualTo(expected[..2]));
+        Assert.That(games.All(game => new CartridgeSplitter().Split(game).Length == 0), Is.True);
+    }
+
+    [Test]
+    public void truncated_mapper_228_should_check_graphics_switched_after_launch()
+    {
+        // Arrange
+        var image = Menu();
+        new byte[] { 0xA9, 2, 0x8D, 0x82, 0x80, 0x60 }.CopyTo(image, 16 + 2 * 16384 + 0x30);
+        var full = new CartridgeSplitter().Split(image);
+        var throughBankTen = image[..(16 + 8 * 16384 + 11 * 8192)];
+
+        // Act
+        var games = new CartridgeSplitter().Split(throughBankTen);
+        Action incomplete = () => new CartridgeSplitter().Split(throughBankTen[..^1]);
+        Action missingProgram = () => new CartridgeSplitter().Split(image[..(16 + 8 * 16384 - 1)]);
+
+        // Assert
+        Assert.That(games, Is.EqualTo(full[..2]));
+        Assert.That(incomplete, Throws.TypeOf<InvalidDataException>());
+        Assert.That(missingProgram, Throws.TypeOf<InvalidDataException>());
+    }
+
+    [Test]
+    public void mapper_228_should_follow_a_consistent_shift_in_repeated_switch_stubs_and_omit_the_broken_page()
+    {
+        // Arrange
+        var image = Menu();
+        image[16 + 0x885] = 2;
+        for (var page = 0; page < 4; page++)
+        {
+            var offset = 16 + page * 32768;
+            new byte[] { 0x4C, 0x22, 0x80, 0xEA, 0xEA, 0xEA }.CopyTo(image, offset);
+            new byte[] { 6, 0x80, 0xD8, 0xFF, 6, 0x80 }.CopyTo(image, offset + 32762);
+        }
+        var full = new CartridgeSplitter().Split(image);
+        var missing = 16 + 32768 + 700;
+        byte[] damaged = [.. image[..missing], .. image[(missing + 1)..^511]];
+        var ambiguous = damaged.ToArray();
+        ambiguous[16 + 3 * 32768 - 1]++;
+
+        // Act
+        var games = new CartridgeSplitter().Split(damaged);
+        Action inconsistent = () => new CartridgeSplitter().Split(ambiguous);
+
+        // Assert
+        Assert.That(full, Has.Length.EqualTo(3));
+        Assert.That(games, Has.Length.EqualTo(1));
+        Assert.That(games[0], Is.EqualTo(full[2]));
+        Assert.That(inconsistent, Throws.TypeOf<InvalidDataException>());
+    }
+
     private byte[] Menu()
     {
         var image = Image(228, 8, 16);

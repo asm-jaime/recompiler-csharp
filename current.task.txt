@@ -984,6 +984,40 @@ Step 7, automatic splitting and standalone builds
     none skipped. Next run the 250 outputs in m8-play, inspect the
     remaining damaged collections and complete the standalone queue.
 
+  Recover selections with complete banks in short files
+    inventory-n3 accepts 2338 of 2343 inputs. 367 collections yield
+    12542 images, 7371 distinct. Three newly recognized collections
+    add 77 launches. The probe saw 70 pictures.
+
+    Mapper 15 uses the declared bank wiring and checks the actual end
+    of every PRG window, CHR transfer and switchable group. 24 launches
+    have all their data. Two shorter files have no complete launch.
+    On 228 a byte is missing within one 32 KiB page. The following
+    seven pages all have the same shift in switch stubs and vectors.
+    Restore the alignment, skip the broken page and verify later CHR
+    switches against the remaining bytes. Of 51 launches, 44 show a
+    picture. The seven after the shift have additional corruption
+    inside the pages and halt on JAM. No bytes taken from other files.
+    For a 36 directory marked as 3, follow the actual CHR tables and
+    constant cursor writes. Two programs use the available banks.
+    The third needs the absent fourth bank. Both surviving games show
+    pictures. A complete copy also splits without a database.
+
+    An image marked 6 contains a 256-byte copier prefix. Require the
+    exact padding, lengths, full payload, PRG and CHR database hashes.
+    Retain the SHA-256 of the entire file. The corrected mapper 4 game
+    built in Release and showed a picture on frame 10.
+
+    Through seven n1-standalone inputs, 78 load, generate and build,
+    75 run for 120 frames and 69 show pictures. This includes 77
+    keyboard checks with the post-selection threshold. Eight of the
+    failures share an incomplete collection. Rebuild earlier inputs
+    after the shared loader change to measure one runtime throughout.
+
+    55 focused tests passed. Root dotnet test passed 1373, none skipped.
+    Next finish n1-standalone, measure the new outputs and inspect the
+    remaining misidentified files before finishing the large batches.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

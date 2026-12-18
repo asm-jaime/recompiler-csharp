@@ -83,6 +83,74 @@ public sealed class TxcSelectionTests : BoardFixture
         Assert.That(rejected.All(children => children.Length == 0), Is.True);
     }
 
+    [Test]
+    public void txc_selection_should_keep_only_programs_whose_graphics_banks_are_present()
+    {
+        // Arrange
+        var image = ShortGraphics();
+        var original = image.ToArray();
+
+        // Act
+        var games = Games(image);
+        var fewer = Games(image[..^8192]);
+
+        // Assert
+        Assert.That(games.Select(game => game.ResetVector), Is.EqualTo(new[] { 0x9000, 0xA000 }));
+        Assert.That(games.Select(game => game.NmiVector), Is.EqualTo(new[] { 0x9071, 0xA054 }));
+        Assert.That(fewer.Select(game => game.ResetVector), Is.EqualTo(new[] { 0x9000 }));
+        for (var index = 0; index < 2; index++)
+        {
+            var game = games[index];
+            Assert.That(game.MapperNumber, Is.EqualTo(36));
+            Assert.That(game.CharacterRom.Length, Is.LessThanOrEqualTo(24576));
+            var table = game.ResetVector - 0x8000 + 0x20F;
+            var console = DendyConsole.PowerOn(game);
+            for (var bank = 0; bank <= index + 1; bank++)
+            {
+                console.Write(0x4200, game.ProgramRom.Span[table + bank]);
+                Assert.That(Video(console, 0), Is.EqualTo(8 * bank));
+            }
+        }
+        Assert.That(image, Is.EqualTo(original));
+    }
+
+    [Test]
+    public void incomplete_txc_graphics_should_require_an_intact_selector_and_bounded_writes()
+    {
+        // Arrange
+        var image = ShortGraphics();
+        image[16 + 0x1203]++;
+        image[16 + 0x2110] = 0xE6;
+        image[16 + 0x2111] = 0x3B;
+        var partial = ShortGraphics()[..^1];
+
+        // Act
+        var missing = Games(image);
+        var incomplete = Games(partial);
+
+        // Assert
+        Assert.That(missing, Is.Empty);
+        Assert.That(incomplete, Is.Empty);
+    }
+
+    private byte[] ShortGraphics()
+    {
+        var image = Menu()[..^8192];
+        image[6] = 0x31;
+        image[7] = 0;
+        var bank = 0;
+        foreach (var offset in new[] { 0x1000, 0x2000, 0x5000 })
+        {
+            bank++;
+            new byte[] { 0xA9, 0, 0x85, 0x3B, 0xA9, (byte)bank, 0x85, 0x3B }.CopyTo(image, 16 + offset + 0x100);
+            var high = (byte)(0x80 + (offset + 0x200) / 256);
+            byte[] select = [0xA6, 0x3B, 0xBD, 0x0F, high, 0x9D, 0x0F, high,
+                0x8D, 0, 0x42, 0x8D, 0x20, 0x41, 0x60, 128, 129, 130, 131, 132, 133, 134, 135];
+            select.CopyTo(image, 16 + offset + 0x200);
+        }
+        return image;
+    }
+
     private byte[] Menu()
     {
         var image = Image(36, 2, 4);

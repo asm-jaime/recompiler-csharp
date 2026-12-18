@@ -5,6 +5,62 @@ namespace NesRecompiler.Tests;
 
 public sealed class GraphicsTableSplitTests : BoardFixture
 {
+    [Test]
+    public void truncated_mapper_15_should_only_return_complete_program_groups()
+    {
+        // Arrange
+        var image = Menu();
+        var full = new CartridgeSplitter().Split(image);
+        var truncated = image[..(16 + 8 * 16384)];
+
+        // Act
+        var games = new CartridgeSplitter().Split(truncated);
+        Action shortUpper = () => new CartridgeSplitter().Split(image[..(16 + 6 * 16384 - 1)]);
+        var shortGroup = new CartridgeSplitter().Split(image[..^1]);
+
+        // Assert
+        Assert.That(full, Has.Length.EqualTo(3));
+        Assert.That(games, Is.EqualTo(full[..2]));
+        Assert.That(shortGroup, Is.EqualTo(full[..2]));
+        Assert.That(shortUpper, Throws.TypeOf<InvalidDataException>());
+    }
+
+    [Test]
+    public void truncated_mapper_15_should_require_the_first_graphics_bank_and_all_transfers()
+    {
+        // Arrange
+        var image = PatchedGraphicsMenu();
+        image[16 + 0x5803] = 10;
+        var full = new CartridgeSplitter().Split(image);
+        var missingTransfer = image[..(16 + 10 * 16384)];
+        image[16 + 0x5240] = 10;
+        var missingBoth = image[..(16 + 10 * 16384)];
+
+        // Act
+        var games = new CartridgeSplitter().Split(missingTransfer);
+        Action rejected = () => new CartridgeSplitter().Split(missingBoth);
+
+        // Assert
+        Assert.That(games, Is.EqualTo(full[..1]));
+        Assert.That(rejected, Throws.TypeOf<InvalidDataException>());
+    }
+
+    [Test]
+    public void truncated_mapper_15_should_reject_a_partial_menu_or_a_truncated_database_layout()
+    {
+        // Arrange
+        var image = Menu();
+        var layout = new CartridgeLayout(16, 16 * 16384, 0, 15, 0, 0, 0, 0);
+
+        // Act
+        Action partial = () => new CartridgeSplitter().Split(image[..(16 + 32767)]);
+        Action invalid = () => new CartridgeSplitter().Split(image[..^1], layout);
+
+        // Assert
+        Assert.That(partial, Throws.TypeOf<InvalidDataException>());
+        Assert.That(invalid, Throws.TypeOf<InvalidDataException>());
+    }
+
     private byte[] Menu()
     {
         var image = Image(15, 16, 0);

@@ -3,7 +3,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler;
 
-internal sealed class GraphicsTableSplit(NromCartridge cartridge)
+internal sealed class GraphicsTableSplit(NromCartridge cartridge, int availableProgram = int.MaxValue)
 {
     private ReadOnlySpan<byte> Menu => cartridge.ProgramRom.Span[..32768];
 
@@ -61,6 +61,10 @@ internal sealed class GraphicsTableSplit(NromCartridge cartridge)
         }
         if (program < 0 || setup < 0)
         {
+            if (availableProgram < cartridge.ProgramRom.Length)
+            {
+                return [];
+            }
             var keyboard = new KeyboardLaunch(cartridge);
             var digits = keyboard.Numeric();
             if (digits.Length > 0 || keyboard.HasSelection)
@@ -80,7 +84,7 @@ internal sealed class GraphicsTableSplit(NromCartridge cartridge)
             throw new InvalidDataException("Mismatched game table sizes.");
         }
         var games = new List<byte[]>();
-        var transfers = new GraphicsTransfers(cartridge, cursor);
+        var transfers = new GraphicsTransfers(cartridge, cursor, availableProgram);
         for (var index = 0; index < count; index++)
         {
             var entry = Pointer(program, index);
@@ -91,8 +95,12 @@ internal sealed class GraphicsTableSplit(NromCartridge cartridge)
                 bank = GraphicsBank(Pointer(graphics, index));
             }
             var characters = transfers.Select(index, bank);
+            if (characters is null)
+            {
+                continue;
+            }
             var game = Game(entry, startup, characters, (byte)cursor, (byte)index);
-            if (!games.Any(previous => previous.AsSpan().SequenceEqual(game)))
+            if (game is not null && !games.Any(previous => previous.AsSpan().SequenceEqual(game)))
             {
                 games.Add(game);
             }
@@ -146,7 +154,7 @@ internal sealed class GraphicsTableSplit(NromCartridge cartridge)
         return pointer - 0x8000;
     }
 
-    private byte[] Game(int offset, int setup, byte[] characters, byte cursor, byte index)
+    private byte[]? Game(int offset, int setup, byte[] characters, byte cursor, byte index)
     {
         var record = Menu[offset..];
         if (record is not [0xA9, var value, 0x8D, 0 or 1 or 3, 0x80, 0x4C, _, >= 0x80, ..])
@@ -156,6 +164,11 @@ internal sealed class GraphicsTableSplit(NromCartridge cartridge)
         var mapped = new MappedGame(cartridge);
         var mapper = mapped.CreateMapper();
         mapper.Write(Word(record[3..]), value, 0);
+        if (mapper.ProgramOffset(0x8000) + 16384 > availableProgram ||
+            mapper.ProgramOffset(0xC000) + 16384 > availableProgram)
+        {
+            return null;
+        }
         var entry = Word(record[6..]);
         var startup = new StartupRoutine(cartridge).Relocate(setup, cursor, index, record[..8]);
         byte[] game;

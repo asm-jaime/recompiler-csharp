@@ -3,17 +3,21 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler;
 
-internal sealed class GraphicsTransfers(NromCartridge cartridge, int cursor)
+internal sealed class GraphicsTransfers(NromCartridge cartridge, int cursor, int availableProgram)
 {
     private ReadOnlySpan<byte> Menu => cartridge.ProgramRom.Span[..32768];
 
-    public byte[] Select(int index, byte bank)
+    public byte[]? Select(int index, byte bank)
     {
         if (bank == 0x60)
         {
             return [];
         }
         var characters = Bank(bank).ToArray();
+        if (characters.Length == 0)
+        {
+            return null;
+        }
         for (var position = 0; position + 55 <= Menu.Length; position++)
         {
             var selection = Menu[position..];
@@ -41,14 +45,17 @@ internal sealed class GraphicsTransfers(NromCartridge cartridge, int cursor)
                 {
                     throw new InvalidDataException("Graphics transfer table outside menu.");
                 }
-                Apply(characters, bank, Word(Menu[pointer..]) - 0x8000);
+                if (!Apply(characters, bank, Word(Menu[pointer..]) - 0x8000))
+                {
+                    return null;
+                }
             }
             break;
         }
         return characters;
     }
 
-    private void Apply(Span<byte> characters, byte bank, int offset)
+    private bool Apply(Span<byte> characters, byte bank, int offset)
     {
         var position = offset;
         while (position >= 0 && position < Menu.Length && position - offset < 256)
@@ -56,7 +63,7 @@ internal sealed class GraphicsTransfers(NromCartridge cartridge, int cursor)
             var command = Menu[position..];
             if (command[0] == 0xFF)
             {
-                return;
+                return true;
             }
             if (command is [0xFE, var selection, ..])
             {
@@ -76,7 +83,12 @@ internal sealed class GraphicsTransfers(NromCartridge cartridge, int cursor)
             {
                 throw new InvalidDataException("Invalid graphics transfer range.");
             }
-            Bank(bank).Slice(start, size).CopyTo(characters[destination..]);
+            var source = Bank(bank);
+            if (source.IsEmpty)
+            {
+                return false;
+            }
+            source.Slice(start, size).CopyTo(characters[destination..]);
             position += 7;
         }
         throw new InvalidDataException("Invalid graphics transfer list.");
@@ -86,7 +98,12 @@ internal sealed class GraphicsTransfers(NromCartridge cartridge, int cursor)
     {
         var mapper = new MappedGame(cartridge).CreateMapper();
         mapper.Write(0x8002, bank, 0);
-        return cartridge.ProgramRom.Span.Slice(mapper.ProgramOffset(0x8000), 8192);
+        var offset = mapper.ProgramOffset(0x8000);
+        if (offset + 8192 > availableProgram)
+        {
+            return [];
+        }
+        return cartridge.ProgramRom.Span.Slice(offset, 8192);
     }
 
     private ushort Word(ReadOnlySpan<byte> data) => BinaryPrimitives.ReadUInt16LittleEndian(data);

@@ -72,11 +72,66 @@ internal sealed class TxcSelection
             var selected = new byte[program.Length];
             program[..(entries[0] - 0x8000)].CopyTo(selected);
             program.Slice(offset, end - entry).CopyTo(selected.AsSpan(offset));
+            if (characters.Length < 32768 &&
+                !AvailableBanks(selected.AsSpan(offset, end - entry), entry, characters.Length / 8192))
+            {
+                continue;
+            }
             BinaryPrimitives.WriteUInt16LittleEndian(selected.AsSpan(^6), (ushort)interrupt);
             BinaryPrimitives.WriteUInt16LittleEndian(selected.AsSpan(^2), (ushort)entry);
             games.Add(new GameImage().Create(36, vertical, selected, characters, entry));
         }
         return games.ToArray();
+    }
+
+    private bool AvailableBanks(Span<byte> program, int entry, int count)
+    {
+        var table = -1;
+        byte cursor = 0;
+        for (var offset = 0; offset + 23 <= program.Length; offset++)
+        {
+            var code = program[offset..];
+            if (code is [0xA6, var index, 0xBD, _, _, 0x9D, _, _, 0x8D, 0, 0x42, 0x8D, 0x20, 0x41, 0x60,
+                    128, 129, 130, 131, 132, 133, 134, 135, ..] &&
+                Word(code[3..]) == entry + offset + 15 && Word(code[6..]) == Word(code[3..]))
+            {
+                if (table >= 0)
+                {
+                    return false;
+                }
+                cursor = index;
+                table = offset + 15;
+            }
+        }
+        if (table < 0)
+        {
+            return false;
+        }
+        var used = false;
+        for (var offset = 0; offset + 2 <= program.Length; offset++)
+        {
+            if (program[offset + 1] != cursor)
+            {
+                continue;
+            }
+            if (program[offset] == 0x85)
+            {
+                if (offset < 2 || program[offset - 2] != 0xA9 || program[offset - 1] >= count)
+                {
+                    return false;
+                }
+                used = true;
+            }
+            if (program[offset] is 0x84 or 0x86 or 0x94 or 0x95 or 0x96 or 0xE6 or 0xC6 or 0x06 or 0x26 or 0x46 or 0x66)
+            {
+                return false;
+            }
+        }
+        for (var index = 0; index < count; index++)
+        {
+            program[table + index] = (byte)index;
+        }
+        return used;
     }
 
     public byte[][] Sachen(ReadOnlySpan<byte> program, ReadOnlySpan<byte> characters, bool vertical, int mapper)

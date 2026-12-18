@@ -116,7 +116,7 @@ public sealed class NromCartridge
             }
             return FromINes(image);
         }
-        if (layout.HeaderSize is not (0 or 16) || layout.FooterSize < 0 ||
+        if (!layout.ValidHeader(image) || layout.FooterSize < 0 ||
             (long)layout.HeaderSize + layout.ProgramSize + layout.CharacterSize + layout.FooterSize != image.Length ||
             layout.ProgramSize <= 0 || layout.ProgramSize % 8192 != 0 ||
             layout.CharacterSize < 0 || layout.CharacterSize % 1024 != 0 ||

@@ -3,7 +3,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler;
 
-internal sealed class CategorySplit(NromCartridge cartridge)
+internal sealed class CategorySplit(NromCartridge cartridge, int availableGraphics = int.MaxValue, int brokenPage = -1)
 {
     private byte RecordSize => cartridge.MapperNumber switch
     {
@@ -24,6 +24,10 @@ internal sealed class CategorySplit(NromCartridge cartridge)
         var program = cartridge.ProgramRom.Span;
         for (var page = 0; page + 16384 <= program.Length; page += 16384)
         {
+            if (page / 32768 == brokenPage)
+            {
+                continue;
+            }
             var menu = program.Slice(page, 16384);
             var start = menu.IndexOf(launch);
             if (start < 0)
@@ -42,15 +46,15 @@ internal sealed class CategorySplit(NromCartridge cartridge)
                 var record = menu.Slice(offset, RecordSize);
                 var game = cartridge.MapperNumber switch
                 {
-                    228 => new IndirectStoreLaunch(cartridge).Extract(menu, record),
+                    228 => new IndirectStoreLaunch(cartridge, availableGraphics, brokenPage).Extract(menu, record),
                     _ => launcher.Extract(menu, record)
                 };
-                if (!games.Any(previous => previous.AsSpan().SequenceEqual(game)))
+                if (game is not null && !games.Any(previous => previous.AsSpan().SequenceEqual(game)))
                 {
                     games.Add(game);
                 }
             }
-            if (games.Count < 2)
+            if (games.Count < 2 && availableGraphics >= cartridge.CharacterRom.Length)
             {
                 throw new InvalidDataException("Missing game choices.");
             }

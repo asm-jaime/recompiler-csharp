@@ -106,6 +106,71 @@ public sealed class CartridgeDatabaseTests
         Assert.That(load, Throws.TypeOf<InvalidDataException>().With.Message.Contains("layout"));
     }
 
+    [Test]
+    public void database_should_verify_the_payload_after_a_copier_prefix_and_keep_the_whole_image_identity()
+    {
+        // Arrange
+        var image = CopierImage();
+        var database = Database(image[272..], 131072, 4, 0);
+        var original = image.ToArray();
+
+        // Act
+        var layout = database.Find(image);
+        var cartridge = NromCartridge.FromImage(image, layout);
+
+        // Assert
+        Assert.That(layout?.HeaderSize, Is.EqualTo(272));
+        Assert.That(new CartridgeSplitter().Split(image, layout), Is.Empty);
+        Assert.That(cartridge.MapperNumber, Is.EqualTo(4));
+        Assert.That(cartridge.ProgramRom.ToArray(), Is.EqualTo(original[272..(272 + 131072)]));
+        Assert.That(cartridge.CharacterRom.ToArray(), Is.EqualTo(original[(272 + 131072)..]));
+        Assert.That(cartridge.ImageSha256, Is.EqualTo(Convert.ToHexString(SHA256.HashData(original))));
+        Assert.That(image, Is.EqualTo(original));
+    }
+
+    [Test]
+    public void copier_prefix_should_require_the_matching_header_padding_and_exact_payload()
+    {
+        // Arrange
+        var image = CopierImage();
+        var database = Database(image[272..], 131072, 4, 0);
+        var layout = new CartridgeLayout(272, 131072, 8192, 4, 0, 0, 0, 0);
+        var invalid = new List<byte[]>();
+        foreach (var offset in new[] { 4, 6, 7, 16, 23, 24, 271 })
+        {
+            var changed = image.ToArray();
+            changed[offset] ^= 4;
+            invalid.Add(changed);
+        }
+        var corrupt = image.ToArray();
+        corrupt[^1]++;
+
+        // Act
+        var matches = invalid.Append(corrupt).Select(candidate => database.Find(candidate)).ToArray();
+        var loaders = invalid.Select(candidate => (Action)(() => NromCartridge.FromImage(candidate, layout)));
+        var splitters = invalid.Select(candidate => (Action)(() => new CartridgeSplitter().Split(candidate, layout)));
+
+        // Assert
+        Assert.That(matches, Is.All.Null);
+        foreach (var load in loaders.Concat(splitters))
+        {
+            Assert.That(load, Throws.TypeOf<InvalidDataException>());
+        }
+    }
+
+    private byte[] CopierImage()
+    {
+        var data = new NromImage(8).Bytes;
+        data[6] = 0x61;
+        data[16] = 0x78;
+        data[^1] = 0x45;
+        var image = new byte[data.Length + 256];
+        data.AsSpan(0, 16).CopyTo(image);
+        image.AsSpan(24, 248).Fill(0xFF);
+        data.AsSpan(16).CopyTo(image.AsSpan(272));
+        return image;
+    }
+
     private CartridgeDatabase Database(byte[] bytes, int programSize, int mapper, int submapper) =>
         Read(Entry(bytes, programSize, mapper, submapper));
 

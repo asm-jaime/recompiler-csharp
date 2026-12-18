@@ -60,7 +60,16 @@ public sealed class CartridgeDatabase
         var declared = image[4] * 16384 + image[5] * 8192;
         if ((image[6] & 4) == 0 && declared > 0 && declared < payload.Length)
         {
-            return Match(payload[..declared], 16, payload.Length - declared);
+            match = Match(payload[..declared], 16, payload.Length - declared);
+            if (match is not null || image[6] is not (0x60 or 0x61) || payload.Length != declared + 256)
+            {
+                return match;
+            }
+            var prefixed = Match(payload[256..], 272, 0);
+            if (prefixed is not null && prefixed.ValidHeader(image))
+            {
+                return prefixed;
+            }
         }
         return null;
     }

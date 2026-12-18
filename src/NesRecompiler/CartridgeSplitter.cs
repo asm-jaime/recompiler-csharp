@@ -11,6 +11,11 @@ public sealed class CartridgeSplitter
         {
             return new DoctorDirectory().Extract(image);
         }
+        if (layout is null && image.Length is 49168 or 57360 or 65552 &&
+            image.StartsWith("NES\x1A"u8) && image[4..8] is [2, 4, 0x30 or 0x31, 0])
+        {
+            return new TxcSelection().Extract(image.Slice(16, 32768), image[(16 + 32768)..], (image[6] & 1) != 0);
+        }
         if (image.Length == 16 + 65536 + 32768 && image.StartsWith("NES\x1A"u8) &&
             image[4..8] is [4, 4, 0xC0 or 0xC1, 0xC0 or 0xC1] or [4, 4, 0x90 or 0x91, 0xD0 or 0xD8] &&
             layout is null or { Mapper: 204 or 217, Submapper: 0, HeaderSize: 16, ProgramSize: 65536, CharacterSize: 32768 })
@@ -64,6 +69,10 @@ public sealed class CartridgeSplitter
             }
             layout = new CartridgeLayout(16, programBanks * 16384, characterSize, mapper, submapper, 0, 0, image[6],
                 image.Length - 16 - programBanks * 16384 - characterSize);
+            if (layout.FooterSize < 0 && mapper is 15 or 228 && submapper == 0 && (image[6] & 14) == 0)
+            {
+                return PartialCollection(image, layout);
+            }
         }
         if (!Collection(layout.Mapper, layout.ProgramSize))
         {
@@ -82,7 +91,7 @@ public sealed class CartridgeSplitter
         {
             return [];
         }
-        if (layout.HeaderSize is not (0 or 16) || layout.FooterSize < 0 || layout.ProgramSize <= 0 ||
+        if (!layout.ValidHeader(image) || layout.FooterSize < 0 || layout.ProgramSize <= 0 ||
             layout.CharacterSize < 0 || unsupported != 0 ||
             (long)layout.HeaderSize + layout.ProgramSize + layout.CharacterSize + layout.FooterSize != image.Length)
         {
@@ -205,6 +214,41 @@ public sealed class CartridgeSplitter
             260 or 283 or 285 or 286 or 287 => [],
             _ => throw new InvalidDataException($"Unsupported collection on mapper {layout.Mapper}.{layout.Submapper}.")
         };
+    }
+
+    private byte[][] PartialCollection(ReadOnlySpan<byte> image, CartridgeLayout layout)
+    {
+        var available = image.Length - 16;
+        var programs = layout.Mapper == 15 && layout.CharacterSize == 0 && available >= 32768 &&
+            layout.ProgramSize <= 1048576 && int.IsPow2(layout.ProgramSize);
+        var graphics = layout.Mapper == 228 && available >= layout.ProgramSize + 8192 &&
+            (layout.ProgramSize == 1572864 || layout.ProgramSize <= 1048576 && int.IsPow2(layout.ProgramSize)) &&
+            layout.CharacterSize <= 524288 && int.IsPow2(layout.CharacterSize);
+        if (programs || graphics)
+        {
+            var addressSpace = new byte[16 + layout.ProgramSize + layout.CharacterSize];
+            image.CopyTo(addressSpace);
+            var brokenPage = -1;
+            if (graphics)
+            {
+                brokenPage = new SwitchStubAlignment().Restore(addressSpace.AsSpan(16), layout.ProgramSize);
+                if (brokenPage >= 0)
+                {
+                    available++;
+                }
+            }
+            var cartridge = NromCartridge.FromImage(addressSpace, layout with { FooterSize = 0 });
+            var games = layout.Mapper switch
+            {
+                15 => new GraphicsTableSplit(cartridge, available).Extract(),
+                _ => new CategorySplit(cartridge, available - layout.ProgramSize, brokenPage).Extract()
+            };
+            if (games.Length > 0)
+            {
+                return games;
+            }
+        }
+        throw new InvalidDataException("Incomplete collection with no complete selection.");
     }
 
     private bool Collection(int mapper, int size) => mapper switch
