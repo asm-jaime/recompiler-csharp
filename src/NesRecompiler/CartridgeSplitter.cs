@@ -11,6 +11,16 @@ public sealed class CartridgeSplitter
         {
             return new DoctorDirectory().Extract(image);
         }
+        if (image.Length == 16 + 65536 + 32768 && image.StartsWith("NES\x1A"u8) &&
+            image[4..8] is [4, 4, 0xC0 or 0xC1, 0xC0 or 0xC1] or [4, 4, 0x90 or 0x91, 0xD0 or 0xD8] &&
+            layout is null or { Mapper: 204 or 217, Submapper: 0, HeaderSize: 16, ProgramSize: 65536, CharacterSize: 32768 })
+        {
+            var games = new CopiedSelector().Extract(image.Slice(16, 65536), image[(16 + 65536)..]);
+            if (games.Length > 0)
+            {
+                return games;
+            }
+        }
         if (layout is null)
         {
             if (image.Length < 16 || !image.StartsWith("NES\x1A"u8))
@@ -89,6 +99,9 @@ public sealed class CartridgeSplitter
             0 or 265 when characters.IsEmpty && layout.Submapper == 0 =>
                 new LockedProgramSplit(NromCartridge.FromImage(image, layout with { Mapper = 265 })).Extract(),
             0 or 265 => [],
+            1 when program.Length == 294912 && characters.Length == 147456 && layout.Submapper == 0 &&
+                (layout.Flags & 2) == 0 => new MixedBoardSplit().Extract(image.Slice(layout.HeaderSize, 442368), vertical),
+            1 when program.Length == 294912 => [],
             1 or 66 => new SerialProgramSplit(NromCartridge.FromImage(image, layout)).Extract(),
             2 when characters.IsEmpty => new UxromResident().Extract(program, vertical),
             34 when characters.IsEmpty && layout.Submapper is 0 or 2 => new BnromStudy().Extract(program, vertical),
@@ -206,7 +219,7 @@ public sealed class CartridgeSplitter
         90 => size == 2097152,
         150 or 243 => size == 65536,
         113 => size is 131072 or 262144,
-        1 => size is 131072 or 262144 or 524288,
+        1 => size is 131072 or 262144 or 294912 or 524288,
         66 => size == 65536,
         15 or 41 or 141 or 175 or 221 or 225 or 226 or 228 or 233 or 255 => size > 32768,
         37 or 44 or 47 or 126 => size >= 262144,

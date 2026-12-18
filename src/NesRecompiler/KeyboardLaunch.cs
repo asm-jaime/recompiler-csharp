@@ -3,7 +3,7 @@ using NesRecompiler.Runtime;
 
 namespace NesRecompiler;
 
-internal sealed class KeyboardLaunch(NromCartridge cartridge)
+internal sealed partial class KeyboardLaunch(NromCartridge cartridge)
 {
     private const int Bank = 32768;
     private ReadOnlySpan<byte> Program => cartridge.ProgramRom.Span;
@@ -20,7 +20,7 @@ internal sealed class KeyboardLaunch(NromCartridge cartridge)
         if (cartridge.MapperNumber == 178)
         {
             var games = Desktop(0);
-            if (games.Length > 0)
+            if (games.Length > 0 || HasSelection)
             {
                 return games;
             }
@@ -32,7 +32,12 @@ internal sealed class KeyboardLaunch(NromCartridge cartridge)
         {
             return Desktop(bank);
         }
-        return Installed(boot);
+        var installed = Installed(boot);
+        if (installed.Length > 0)
+        {
+            return installed;
+        }
+        return KeyPoll();
     }
 
     private byte[][] Desktop(int bank)
@@ -65,6 +70,12 @@ internal sealed class KeyboardLaunch(NromCartridge cartridge)
             }
             for (var start = reset; start + 7 <= offset; start++)
             {
+                if (menu[start..] is [0xA9, >= 65 and var value, 0x85, var chosen, 0x4C, _, _, ..] &&
+                    value < end && chosen == cursor && Word(menu[(start + 5)..]) == entry)
+                {
+                    HasSelection = true;
+                    return [];
+                }
                 if (menu[start..] is [0xAD, _, 1, 0xC9, 0x5A, 0xF0, > 0 and < 128, ..])
                 {
                     return Games(bank * Bank + start, count, 65, [0x85, cursor, 0x4C, (byte)entry, (byte)(entry >> 8)]);
@@ -174,10 +185,41 @@ internal sealed class KeyboardLaunch(NromCartridge cartridge)
             var count = end - 65;
             if (BankTable(offset + 39, cursor, count))
             {
-                return Games(offset, count, 65, []);
+                return SkipKeyboardScan(Games(offset, count, 65, []));
             }
         }
         return [];
+    }
+
+    private byte[][] SkipKeyboardScan(byte[][] games)
+    {
+        var reset = Word(First[^4..]) - 0x8000;
+        for (var offset = reset; offset + 24 <= Bank; offset++)
+        {
+            var code = First[offset..];
+            if (code is not [0xA9, 0x90, 0x8D, 0, 0x20, 0x85, 2, 0xA9, 14, 0x8D, 1, 0x20,
+                0x20, _, >= 0x80, 0x20, _, >= 0x80, 0x20, _, >= 0x80, 0x4C, _, >= 0x80, ..])
+            {
+                continue;
+            }
+            var wait = Word(code[19..]) - 0x8000;
+            var launch = Word(code[22..]) - 0x8000;
+            var scan = First.Slice(wait, Math.Min(128, Bank - wait));
+            if (scan is not [0xA9, 0, 0x85, _, ..] ||
+                First[launch..] is not [0x78, 0xD8, 0xA2, _, 0x9A, 0xA9, 0, 0x8D, 1, 0x20,
+                    0x85, 1, 0x8D, 0, 0x20, 0x85, 0, ..])
+            {
+                continue;
+            }
+            for (var position = 4; position + 6 <= scan.Length; position++)
+            {
+                if (scan[position..] is [0x20, _, >= 0x80, 0xB0, 251, 0x60, ..])
+                {
+                    return SkipPrompt(games, offset + 18, code.Slice(21, 3));
+                }
+            }
+        }
+        return games;
     }
 
     private bool BankTable(int start, byte cursor, int count)
@@ -217,6 +259,11 @@ internal sealed class KeyboardLaunch(NromCartridge cartridge)
 
     public byte[][] Numeric()
     {
+        var selections = KeyPoll();
+        if (selections.Length > 0)
+        {
+            return selections;
+        }
         if (Program.Length % Bank != 0 || !NumericBank(First, out var bank) || bank == 0 ||
             bank >= Program.Length / Bank)
         {
@@ -247,10 +294,50 @@ internal sealed class KeyboardLaunch(NromCartridge cartridge)
             }
             if (seen.Count >= 4)
             {
-                return Games(bank * Bank + offset + 3, end - first, first, [0x85, cursor, 0xEA]);
+                var games = Games(bank * Bank + offset + 3, end - first, first, [0x85, cursor, 0xEA]);
+                MapLaunchPairs(games, bank);
+                return SkipStudyPrompt(games, bank * Bank, offset);
             }
         }
         return [];
+    }
+
+    private void MapLaunchPairs(byte[][] games, int bank)
+    {
+        var menu = Program.Slice(bank * Bank, Bank);
+        for (var offset = 0; offset + 8 <= menu.Length; offset++)
+        {
+            if (menu[offset..] is not [0xA9, var page, 0x8D, 1, 0xE0, ..] ||
+                (page & 1) != 0 || page >= bank * 2)
+            {
+                continue;
+            }
+            var transfer = menu[(offset + 5)..];
+            if (transfer is [0xA9, 0, 0x8D, 0, 0x20, 0x8D, 1, 0x20, ..])
+            {
+                transfer = transfer[8..];
+            }
+            if (transfer is not [0x4C, _, >= 0x80, ..] ||
+                !PairedEntry(Program.Slice(page * 16384, Bank), Word(transfer[1..])))
+            {
+                continue;
+            }
+            foreach (var game in games)
+            {
+                game[16 + bank * Bank + offset + 3] = 0;
+            }
+        }
+    }
+
+    private bool PairedEntry(ReadOnlySpan<byte> program, int address)
+    {
+        var entry = program[(address - 0x8000)..];
+        if (address >= 0xC000)
+        {
+            return entry is [0x78, 0xD8, 0xA9, _, 0x8D, 0, 0x20, ..];
+        }
+        return entry is [0x20, _, >= 0x80 and < 0xC0, 0x4C, _, >= 0xC0, ..] &&
+            program[(Word(entry[4..]) - 0x8000)..] is [0x78, 0xA9, 0, 0x85, _, 0xA9, _, 0x20, _, >= 0x80, 0xD8, ..];
     }
 
     private bool NumericBank(ReadOnlySpan<byte> page, out int bank)

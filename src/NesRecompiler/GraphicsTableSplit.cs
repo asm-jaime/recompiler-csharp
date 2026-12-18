@@ -61,8 +61,9 @@ internal sealed class GraphicsTableSplit(NromCartridge cartridge)
         }
         if (program < 0 || setup < 0)
         {
-            var digits = new KeyboardLaunch(cartridge).Numeric();
-            if (digits.Length > 0)
+            var keyboard = new KeyboardLaunch(cartridge);
+            var digits = keyboard.Numeric();
+            if (digits.Length > 0 || keyboard.HasSelection)
             {
                 return digits;
             }

@@ -191,6 +191,53 @@ public sealed class KeyboardLaunchTests : BoardFixture
         Assert.That(invalid, Is.Empty);
     }
 
+    [Test]
+    public void desktop_should_ignore_secondary_ready_checks_after_a_choice_is_installed()
+    {
+        // Arrange
+        var image = Desktop(241, 2);
+        var start = Menu + 2 * Bank;
+        image.AsSpan(start + Cursor, 7).CopyTo(image.AsSpan(start + Cursor + 44));
+
+        // Act
+        var games = new CartridgeSplitter().Split(image);
+        var repeated = games.Select(game => new CartridgeSplitter().Split(game)).ToArray();
+
+        // Assert
+        Assert.That(games, Has.Length.EqualTo(4));
+        Assert.That(repeated.All(result => result.Length == 0), Is.True);
+    }
+
+    [Test]
+    public void letter_bank_menu_should_skip_the_blocking_keyboard_scan_before_the_second_startup()
+    {
+        // Arrange
+        var image = Waixing();
+        byte[] start = [0x78, 0xD8, 0xA9, 0, 0x8D, 0, 0x20, 0x8D, 1, 0x20];
+        start.CopyTo(image, Menu);
+        byte[] title = [0xA9, 0x90, 0x8D, 0, 0x20, 0x85, 2, 0xA9, 14, 0x8D, 1, 0x20,
+            0x20, 0x70, 0x82, 0x20, 0x40, 0x80, 0x20, 0x70, 0x80, 0x4C, 0, 0x81];
+        title.CopyTo(image, Menu + 0x20);
+        byte[] wait = [0xA9, 0, 0x85, 12, 0x20, 0x10, 0x84, 0x20, 0x50, 0x85, 0xB0, 251, 0x60];
+        wait.CopyTo(image, Menu + 0x70);
+        byte[] reset = [0x78, 0xD8, 0xA2, 0xEF, 0x9A, 0xA9, 0, 0x8D, 1, 0x20,
+            0x85, 1, 0x8D, 0, 0x20, 0x85, 0];
+        reset.CopyTo(image, Menu + 0x100);
+        var unlinked = image.ToArray();
+        unlinked[Menu + 0x70 + 11]--;
+
+        // Act
+        var games = new CartridgeSplitter().Split(image);
+        var intact = new CartridgeSplitter().Split(unlinked);
+
+        // Assert
+        Assert.That(games, Has.Length.EqualTo(4));
+        Assert.That(intact, Has.Length.EqualTo(4));
+        Assert.That(games.All(game => game.AsSpan(Menu + 0x32, 3) is [0x4C, 0, 0x81]), Is.True);
+        Assert.That(intact.All(game => game.AsSpan(Menu + 0x32, 3) is [0x20, 0x70, 0x80]), Is.True);
+        Assert.That(games.Select(game => game[Menu + 0x181]), Is.EqualTo(new[] { 65, 66, 67, 68 }));
+    }
+
     private byte[] Desktop(int board, int bank)
     {
         var image = Image(board, 8, 0);

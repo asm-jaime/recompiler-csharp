@@ -17,8 +17,9 @@ internal sealed partial class ProgramTableSplit(NromCartridge cartridge)
         {
             return [];
         }
-        var shortcuts = new KeyboardLaunch(cartridge).Extract();
-        if (shortcuts.Length > 0)
+        var keyboard = new KeyboardLaunch(cartridge);
+        var shortcuts = keyboard.Extract();
+        if (shortcuts.Length > 0 || keyboard.HasSelection)
         {
             return shortcuts;
         }

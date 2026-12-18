@@ -950,6 +950,40 @@ Step 7, automatic splitting and standalone builds
     the remaining 6219 large-menu choices and finish the single games
     and runtime rechecks.
 
+  Keyboard launches and mixed program banks
+    The directory scan in inventory-m8 accepted 2335 of 2343 inputs.
+    364 inputs split into 12465 images, 7319 distinct. Eight files
+    still end before the size in their header. Menu fragments with no
+    proven games are excluded from the standalone pass.
+
+    For keyboard families 15, 178 and 241 follow the key ranges,
+    branches, arrow positions and dispatch tables. Skip verified waits
+    for the title key, keep the selected program from splitting again
+    and use paired banks for numeric transfers into the upper half.
+    Tracing the selector caught 20 choices that previously stayed on
+    the title and four crashes after reaching the selector. All 194
+    choices in 15 inputs now reach the selection code. This says
+    nothing about how many programs survive in a damaged dump.
+
+    On 204/217 follow the two tables, code copied through the PPU,
+    startup patch and shared interrupt routines. 255 menu positions
+    reduce to 50 independent starts with different settings on three
+    programs. The 26 starts that halted at the same address now get
+    pictures. Six programs in a mixed mapper 1 image also show pictures
+    in the probe. One first appears at frame 151.
+
+    Through l4-initial, set aside all 79 previous keyboard checks until
+    the new Release runs count pictures after launch. 1029 inputs
+    remain measured, 313 collections and 716 single games.
+    group             load generate build run picture120 by480 by900
+    716 singles        716      716   716 711        689   708   708
+    5996 children     5996     5996  5996 5961      5920  5944  5945
+    all               6712     6712  6712 6672      6609  6652  6653
+
+    The 92 focused tests passed. Root dotnet test passed 1363,
+    none skipped. Next run the 250 outputs in m8-play, inspect the
+    remaining damaged collections and complete the standalone queue.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when
