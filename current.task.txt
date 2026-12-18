@@ -1068,6 +1068,38 @@ Step 7, automatic splitting and standalone builds
     the four blanks on frames 6, 32, 33 and 6.
     Root dotnet test passed 1379, none skipped.
 
+  Graphics selected by the game on mapper 225
+    In o1-singles all 60 games built and ran, 58 showed pictures by
+    120 and all 60 by 480. The three previous mapper 268 blanks showed
+    pictures in Release on frames 6, 32 and 33. A sequential MSBuild
+    group and an individual build of each of the first two games gave
+    identical assemblies and 120-frame recordings.
+
+    Three selections in a complete 110-game cartridge switched CHR
+    from the game itself while checking graphics data during boot.
+    Follow vectors, branches and direct subroutine targets, including
+    helpers called through a dispatcher. Retain writes to the same
+    selector, verify both program windows, pack the selected CHR banks
+    and run the original bank store on startup. Preserve any variant
+    register. A different selector can mirror the same physical ROM.
+    Ignore such writes. Detection of call targets remains heuristic.
+
+    Two rounds of tests reproduced missing banks and mirrored selector
+    aliases. All 22 focused tests now pass. In the o3-pics probe all
+    three previous blanks showed pictures by frame 4. inventory-o3
+    changed 32 outputs across 13 cartridges. Counts remain 368 split,
+    12548 children (7377 distinct), 1943 single candidates, 27 menu
+    fragments and five failures. Rerun all 14491 on the updated CLI.
+
+    Six damaged copies have the identical launcher page. Each maps
+    54 of the 110 choices to a duplicate bank or lacks the address
+    line. Comparing 16 KiB program windows to the complete copy, the
+    requested pages differ in at least 15565 bytes. No bytes borrowed.
+    Measure all 324 attempts and separate them from results for the
+    intended programs. The private missing-locations225.json is for
+    accounting only. No cartridge list goes into the splitter.
+    Root dotnet test passed all 1384, none skipped.
+
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when

@@ -152,6 +152,109 @@ public sealed class CategorySplitTests : BoardFixture
     }
 
     [Test]
+    public void mapper_225_should_keep_graphics_banks_selected_by_the_game_itself()
+    {
+        // Arrange
+        var image = Direct();
+        new byte[] { 0x20, 0x30, 0x88, 0x4C, 0x23, 0x88, 0x8D, 0x81, 0x80 }
+            .CopyTo(image, 16 + 32768 + 0x820);
+        new byte[] { 0x8D, 0x84, 0x80, 0x8D, 0x87, 0x80, 0x8D, 0x86, 0x80, 0x60 }
+            .CopyTo(image, 16 + 32768 + 0x830);
+
+        // Act
+        var game = Split(image)[0];
+        var console = DendyConsole.PowerOn(game);
+        console.Write(0x8085, 0);
+        var initial = Video(console, 0);
+        console.Write(0x8084, 0);
+        var second = Video(console, 0);
+        console.Write(0x8087, 0);
+        var third = Video(console, 0);
+        console.Write(0x8086, 0);
+
+        // Assert
+        Assert.That(game.MapperNumber, Is.EqualTo(225));
+        Assert.That(game.ProgramRom.Length, Is.EqualTo(32768));
+        Assert.That(game.CharacterRom.Length, Is.EqualTo(4 * 8192));
+        Assert.That(game.Trainer.Span[..6].ToArray(), Is.EqualTo(new byte[] { 0x8D, 0x85, 0x80, 0x4C, 0x20, 0x88 }));
+        Assert.That(new[] { initial, second, third, Video(console, 0) }, Is.EqualTo(new[] { 40, 32, 56, 48 }));
+        Assert.That(Banks(console), Is.EqualTo(new[] { 0, 1, 2, 3 }));
+    }
+
+    [Test]
+    public void mapper_225_should_preserve_variant_initialization_alongside_program_graphics_writes()
+    {
+        // Arrange
+        var image = Direct();
+        byte[] startup = [0xA9, 6, 0x8D, 0xF0, 0x5F, 0x8D, 0x85, 0x80, 0x4C, 0x20, 0x88];
+        startup.CopyTo(image, 16 + 0x900);
+        new byte[] { 0xF0, 1, 0x60, 0x8D, 0x84, 0x80, 0x60 }.CopyTo(image, 16 + 32768 + 0x820);
+
+        // Act
+        var game = Split(image)[0];
+
+        // Assert
+        Assert.That(game.MapperNumber, Is.EqualTo(225));
+        Assert.That(game.Trainer.Span[..startup.Length].ToArray(), Is.EqualTo(startup));
+        Assert.That(game.CharacterRom.Length, Is.EqualTo(2 * 8192));
+        Assert.That(game.CharacterRom.Span[0], Is.EqualTo(32));
+        Assert.That(game.CharacterRom.Span[8192], Is.EqualTo(40));
+    }
+
+    [Test]
+    public void mapper_225_should_ignore_unreachable_and_different_program_bank_writes()
+    {
+        // Arrange
+        var image = Direct();
+        new byte[] { 0x8D, 0x06, 0x81, 0x60, 0x8D, 0x84, 0x80 }.CopyTo(image, 16 + 32768 + 0x820);
+
+        // Act
+        var game = Split(image)[0];
+
+        // Assert
+        Assert.That(game.MapperNumber, Is.Zero);
+        Assert.That(game.ResetVector, Is.EqualTo(0x8820));
+        Assert.That(game.CharacterRom.Length, Is.EqualTo(8192));
+        Assert.That(game.Trainer.IsEmpty, Is.True);
+    }
+
+    [Test]
+    public void mapper_225_should_keep_called_bank_helpers_behind_indirect_dispatch()
+    {
+        // Arrange
+        var image = Direct();
+        var program = 16 + 32768;
+        new byte[] { 0x8D, 0x84, 0x80, 0x6C, 0, 2 }.CopyTo(image, program + 0x820);
+        new byte[] { 0x20, 0x70, 0x88, 0x20, 0x80, 0x88, 0x60 }.CopyTo(image, program + 0x860);
+        new byte[] { 0x8D, 0x87, 0x80, 0x60 }.CopyTo(image, program + 0x870);
+        new byte[] { 0x8D, 0x86, 0x80, 0x60 }.CopyTo(image, program + 0x880);
+
+        // Act
+        var game = Split(image)[0];
+
+        // Assert
+        Assert.That(game.MapperNumber, Is.EqualTo(225));
+        Assert.That(game.CharacterRom.Length, Is.EqualTo(4 * 8192));
+        Assert.That(game.CharacterRom.Span[16384], Is.EqualTo(48));
+        Assert.That(game.CharacterRom.Span[24576], Is.EqualTo(56));
+    }
+
+    [Test]
+    public void mapper_225_should_ignore_writes_to_another_selector_with_mirrored_rom()
+    {
+        // Arrange
+        var image = Direct();
+        new byte[] { 0x8D, 0x86, 0x82, 0x60 }.CopyTo(image, 16 + 32768 + 0x820);
+
+        // Act
+        var game = Split(image)[0];
+
+        // Assert
+        Assert.That(game.CharacterRom.Length, Is.EqualTo(8192));
+        Assert.That(game.MapperNumber, Is.Zero);
+    }
+
+    [Test]
     public void mapper_225_should_move_the_called_ram_copy_and_its_data_into_the_selected_image()
     {
         // Arrange

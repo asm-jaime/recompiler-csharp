@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using NesRecompiler.Decoding;
 using NesRecompiler.Runtime;
 
 namespace NesRecompiler;
@@ -7,9 +8,7 @@ internal sealed class SwitchableGraphics(NromCartridge cartridge, int availableG
 {
     public byte[] Extract(CartridgeMapper mapper, ReadOnlySpan<byte> code)
     {
-        var lower = mapper.ProgramOffset(0x8000);
-        var upper = mapper.ProgramOffset(0xC000);
-        var banks = new HashSet<int> { mapper.CharacterOffset(0) / 8192 };
+        var writes = new List<(ushort Address, byte Value)>();
         for (var offset = 0; offset + 3 <= code.Length; offset++)
         {
             if (code.Slice(offset, 3) is not [0x8D, _, >= 0x80])
@@ -25,7 +24,61 @@ internal sealed class SwitchableGraphics(NromCartridge cartridge, int availableG
                 }
                 value = code[offset - 1];
             }
-            mapper.Write(BinaryPrimitives.ReadUInt16LittleEndian(code[(offset + 1)..]), value, 0);
+            writes.Add((BinaryPrimitives.ReadUInt16LittleEndian(code[(offset + 1)..]), value));
+        }
+        return SelectBanks(mapper, writes);
+    }
+
+    public byte[] FromProgram(CartridgeMapper mapper, NromCartridge game, ushort selection)
+    {
+        var decoder = new InstructionDecoder(game);
+        var pending = new Stack<ushort>([game.NmiVector, game.IrqVector, game.ResetVector]);
+        var program = game.ProgramRom.Span;
+        for (var offset = 0; offset + 3 <= program.Length; offset++)
+        {
+            if (program[offset..] is [0x20, _, >= 0x80, ..])
+            {
+                pending.Push(BinaryPrimitives.ReadUInt16LittleEndian(program[(offset + 1)..]));
+            }
+        }
+        var visited = new HashSet<ushort>();
+        var writes = new HashSet<(ushort Address, byte Value)>();
+        while (pending.TryPop(out var address))
+        {
+            if (address < 0x8000 || !visited.Add(address) ||
+                decoder.DecodeCopy(address, game.ProgramOffset(address), game.ProgramRom) is not { } instruction)
+            {
+                continue;
+            }
+            if (instruction.Opcode is 0x8C or 0x8D or 0x8E && (instruction.Operand & 0xFFC0) == (selection & 0xFFC0))
+            {
+                writes.Add((instruction.Operand, 0));
+            }
+            if (instruction.Operation is Operation.JumpAbsolute or Operation.JumpToSubroutine)
+            {
+                pending.Push(instruction.Operand);
+            }
+            if (instruction.Mode == AddressMode.Relative)
+            {
+                pending.Push((ushort)(instruction.NextAddress + (sbyte)instruction.Operand));
+            }
+            if (instruction.Operation is not (Operation.Break or Operation.JumpAbsolute or Operation.JumpIndirect or
+                Operation.ReturnFromSubroutine or Operation.ReturnFromInterrupt))
+            {
+                pending.Push(instruction.NextAddress);
+            }
+        }
+        return SelectBanks(mapper, writes);
+    }
+
+    private byte[] SelectBanks(CartridgeMapper mapper, IEnumerable<(ushort Address, byte Value)> writes)
+    {
+        var lower = mapper.ProgramOffset(0x8000);
+        var upper = mapper.ProgramOffset(0xC000);
+        var banks = new HashSet<int> { mapper.CharacterOffset(0) / 8192 };
+        foreach (var (address, value) in writes)
+        {
+            mapper.Write(address, value, 0);
             if (mapper.ProgramOffset(0x8000) == lower && mapper.ProgramOffset(0xC000) == upper)
             {
                 banks.Add(mapper.CharacterOffset(0) / 8192);

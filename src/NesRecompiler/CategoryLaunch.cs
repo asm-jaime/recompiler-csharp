@@ -32,18 +32,24 @@ internal sealed class CategoryLaunch(NromCartridge cartridge)
             {
                 var mapped = new MappedGame(cartridge);
                 var mapper = mapped.CreateMapper();
-                mapper.Write(BinaryPrimitives.ReadUInt16LittleEndian(record[(store + 1)..]), 0, 0);
+                var selection = BinaryPrimitives.ReadUInt16LittleEndian(record[(store + 1)..]);
+                mapper.Write(selection, 0, 0);
                 var game = mapped.Extract(mapper, instruction.Operand);
                 var startup = record[..instruction.NextAddress];
                 if (store == 0 && GraphicsRoutine(menu, startup, game, mapper, instruction.Operand) is { } switched)
                 {
                     return switched;
                 }
-                if (keepRegisters)
+                if (store == 0 || keepRegisters)
                 {
-                    game[6] |= (byte)(cartridge.MapperNumber << 4);
-                    game[7] = (byte)(cartridge.MapperNumber & 0xF0);
-                    return new RamLaunch().WithStartup(game, startup);
+                    var selected = NromCartridge.FromINes(game);
+                    var graphics = new SwitchableGraphics(cartridge).FromProgram(mapper, selected, selection);
+                    if (keepRegisters || graphics.Length > selected.CharacterRom.Length)
+                    {
+                        var banked = new GameImage().Create(cartridge.MapperNumber, selected.VerticalMirroring,
+                            selected.ProgramRom.Span, graphics, instruction.Operand);
+                        return new RamLaunch().WithStartup(banked, startup);
+                    }
                 }
                 if (startup.Length == 6)
                 {
