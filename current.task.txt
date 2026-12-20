@@ -1,7 +1,14 @@
 TASK  NES / Dendy recompiler, mapper coverage and standalone builds
-STATUS  Main, 2026-12-18. The full standalone campaign is paused.
-        See Runtime menu splitting below for the active request.
-        The original step 4 stop condition has been satisfied.
+STATUS  Main, 2026-12-20. Standalone inventory measurement in progress.
+        The original step 4 stop condition was satisfied.
+
+Active stop condition from the user, 2026-12-20
+  Measure every distinct inventory image once on one runtime through
+  split, load, generate, Release build, run and picture. Fix and
+  remeasure the three largest shared failure causes by affected
+  distinct images. List the remaining failures. Commit and tag the
+  results, then stop. Retain controller-first splitting and verify
+  all multicart parents after any splitter change.
 
 User correction 2026-12-18 (see starting.point.txt Direction)
   Multicarts are split first, one image per game, and each game is
@@ -1143,8 +1150,8 @@ Step 7, automatic splitting and standalone builds
     in artifacts/nes-proof/full-2026-12-18/dynamic/pre.jsonl.
 
 Runtime menu splitting, user request 2026-12-18
-  The broader standalone campaign is paused. Replace the primary
-  split path with one runtime controller search. Capture the mapper,
+  The standalone campaign paused here for controller-first splitting
+  and resumed on 2026-12-20. Capture the mapper,
   RAM and entry at handover. Keep existing splitters as fallbacks.
   Add no per-menu rules tied to mapper numbers and ROM lengths.
   Rerun all parents after every change and compare ordered outputs
@@ -1274,6 +1281,95 @@ Runtime menu splitting, user request 2026-12-18
     1, 3. All four programs matched original groups after normalizing
     reset. The two mapper 104 parents each produced all five groups.
     Root dotnet test passed 1425 with no skips.
+
+    d7 examined address latches and writable graphics. Tests on three
+    different boards failed when the game selected another bank by
+    writing to a different address. A fourth test exposed leftover
+    menu graphics being frozen as ROM. On two real parents, 10 games
+    began with menu data, then changed 3859 to 6754 bytes within four
+    frames. Eight others received graphics from the launcher that
+    stayed unchanged over 120 frames. The five focused tests passed
+    after distinguishing these cases and replaying bank writes.
+
+    Reran 368 parents against d6. 93 controller parents and 1314
+    slots, 275 fallbacks with all 11321 outputs intact. Five new
+    controller parents, one targeted correction to 10 graphics
+    images and two unexpected changes. The comparison failed on
+    those two parents. It found extra graphics banks on 15 of 42
+    selections. Rejected this version pending a tighter check of
+    which bank writes are reachable in the selected game.
+
+    d8 reproduced an unrelated call target embedded in data. The
+    dynamic path now follows code from the game entry and interrupts.
+    Only the fallback retains the scan for all possible call targets.
+    The six focused tests passed. On all 368 parents this removed 7
+    of the 15 unexpected changes. The same two parents still failed
+    comparison. Four distinct remaining launches made no high writes
+    in a longer check to frame 480. Address writes in the selected
+    range mattered on other menus, including a graphics switch at 241.
+
+    In a separate diagnostic the larger search completed 320 menu
+    positions on a parent that had reached the frame limit. It used
+    6364 frames and copied graphics from a temporary bank. Other
+    menus showed a different transient cursor value on revisiting a
+    row by another route. The same two consecutive launches then
+    produced identical images, including the startup RAM and entry.
+
+    d9 limits candidate stores to the address lines that the live
+    mapper demonstrates select graphics. Replay actual boot writes
+    even outside that range, checking the resulting mappings. A
+    temporary PRG bank can supply a full 8 KiB graphics copy for a
+    game with writable graphics. An unavailable source rejects that
+    bank window. When two routes converge with a transient cursor
+    value, compare two consecutive launch images, including RAM and
+    entry. A confirmed row cycle can extend the search from 6000
+    frames up to 24000. An unconfirmed search gets no extension.
+
+    The extra address alias, missing graphics copy, two ambiguous
+    cycles and long synthetic menu each failed before the changes.
+    All 11 focused tests then passed, including refusal to collapse
+    a launch with different RAM. The separate long-menu test split
+    48 pages into 768 distinct images. It previously timed out.
+
+    Reran 368 parents against d6, with 76 possible targets recorded
+    before running. 19 more split through controller input. One
+    previous controller result changed to keep writable graphics
+    on 10 selections. All other 348 parents reproduced their
+    complete ordered outputs, including both regressions from d7.
+    All 261 fallbacks and their 7227 images matched the original
+    baseline. No changed outputs outside the intended set.
+
+    The 107 dynamic parents span 29 mapper numbers. 5758 controller
+    selections loaded, 4437 distinct within their own parent and
+    3534 distinct across all controller images. The same parents
+    previously yielded 5321 selections. 17 menus had additional
+    slots and none had fewer. The seven searches above 6000 frames
+    gave 255, 1000, 320, 400, 400, 700 and 800 slots. In total the
+    parent check loaded 12985 images, including fallbacks. These
+    are split and load counts only.
+
+    Root dotnet test passed 1436 with no skips. All 368 parents
+    together yielded 8327 distinct child images by SHA-256.
+    The d9-other rerun matched all 1975 other sources, including
+    four existing errors. No additional split or changed output.
+
+Standalone inventory, 2026-12-20
+  The frozen input order is in the private folder
+  artifacts/nes-proof/full-2026-12-18/distinct/inventory.jsonl.
+  It has every one of the 2343 source hashes and the layout used
+  in the split comparison. Require a split for 368 parents, 27
+  known menu fragments and four incomplete collections. Treat any
+  menu that yields no game as a split failure. Never credit menu
+  pictures. The 13 overlapping single images come before parents,
+  then use the first occurrence of a byte-identical game in the
+  manifest. Record the layout and inherited clock for each source.
+  Keep all slot references, including duplicates. Use the existing
+  post-launch picture thresholds for the 194 keyboard selections.
+  Count completed 120-frame runs and nonuniform pictures separately.
+  Extend a blank run to 480 and then 900 with controller input.
+
+  Next run the distinct inventory through frozen Release binaries.
+  Rank failures only after all images are accounted for.
 
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.

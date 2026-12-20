@@ -4,7 +4,9 @@ namespace NesRecompiler.Splitting;
 
 internal sealed class MenuHandoff
 {
+    public const int RegisterLimit = 64;
     private readonly MenuCheckpoint registers;
+    private readonly List<BusAccess> bootWrites = [];
     private readonly byte[] workRam;
     private readonly byte[] programRam;
     private readonly HashSet<int> initialized = [];
@@ -20,11 +22,15 @@ internal sealed class MenuHandoff
     public int VectorBank { get; }
     public byte[] Characters { get; } = new byte[8192];
     public bool UsesCharacterRam { get; }
+    public bool LoadedPatterns { get; }
+    public IReadOnlyList<BusAccess> LaunchRegisters { get; }
+    public IReadOnlyList<BusAccess> BootWrites => bootWrites;
     public bool Switched => switched;
 
-    public MenuHandoff(DendyConsole console)
+    public MenuHandoff(DendyConsole console, ReadOnlySpan<byte> menuPatterns, IReadOnlyList<BusAccess> launchRegisters)
     {
         this.console = console;
+        LaunchRegisters = launchRegisters.ToArray();
         Mapper = console.Mapper!;
         registers = new MenuCheckpoint(Mapper);
         Cpu = console.Cpu.State;
@@ -37,6 +43,7 @@ internal sealed class MenuHandoff
             programPages[page] = Mapper.ProgramOffset((ushort)(0x8000 + 8192 * page));
         }
         UsesCharacterRam = console.Picture.CharacterRomLength == 0;
+        LoadedPatterns = UsesCharacterRam && !menuPatterns.SequenceEqual(console.Picture.Patterns);
         for (var address = 0; address < Characters.Length; address += 1024)
         {
             var offset = Mapper.CharacterOffset(address);
@@ -80,9 +87,13 @@ internal sealed class MenuHandoff
         var address = access.Address;
         if (access.Kind == BusAccessKind.Write)
         {
-            if (address >= 0x4020 && !switched)
+            if (address >= 0x4020)
             {
-                switched = MappingChanged();
+                if (address is < 0x6000 or >= 0x8000 && bootWrites.Count <= RegisterLimit)
+                {
+                    bootWrites.Add(access);
+                }
+                switched = switched || MappingChanged();
             }
             if (RamAddress(ref address))
             {

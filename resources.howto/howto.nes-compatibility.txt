@@ -81,7 +81,16 @@ Compare all multicart parents after a splitter change
   Omit the targets file to require an exact replay of every output.
   Review changed selections, errors and fallback cases even on success.
   Report controller and fallback counts separately. Check files previously
-  classified as singles for any new split.
+  classified as singles for any new split. Report menu positions and
+  distinct child hashes within each parent. Different positions can
+  launch identical games, including the same startup arguments.
+
+  To check a long menu, run the synthetic 48-page collection. The
+  search starts with 6000 frames. A confirmed cycle on a page allows
+  up to 6000 more frames from that point, capped at 24000 in total.
+  All 768 positions in this fixture have different startup arguments.
+
+    artifacts/nes-proof/one-job python3 tests.e2e/splitter/check-long-menu.py
 
   To exercise a controller menu without private images, generate a
   synthetic fixture and run its projects after removing the parent.

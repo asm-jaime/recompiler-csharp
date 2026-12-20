@@ -33,11 +33,17 @@ internal sealed class HandoffImage(NromCartridge parent, MenuHandoff handoff, IR
             {
                 return Mmc3Group(state, controller);
             }
-            if (handoff.UsesCharacterRam)
+            var game = handoff.UsesCharacterRam switch
             {
-                return LowerBanks(state);
+                true => LowerBanks(state),
+                false => CharacterBanks(state)
+            };
+            if (game is not null)
+            {
+                return game;
             }
-            return CharacterBanks(state);
+            state.Restore();
+            return new MapperWindow(parent, handoff).Replay(state, setup);
         }
         finally
         {
@@ -230,7 +236,7 @@ internal sealed class HandoffImage(NromCartridge parent, MenuHandoff handoff, IR
             throw new InvalidDataException("Game writes to unresolved banks.");
         }
         ReadOnlySpan<byte> characters = handoff.Characters;
-        if (handoff.UsesCharacterRam && !characters.ContainsAnyExcept((byte)0))
+        if (handoff.UsesCharacterRam && (!handoff.LoadedPatterns || !characters.ContainsAnyExcept((byte)0)))
         {
             characters = [];
         }

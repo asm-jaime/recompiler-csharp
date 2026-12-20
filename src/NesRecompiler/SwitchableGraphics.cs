@@ -31,18 +31,28 @@ internal sealed class SwitchableGraphics(NromCartridge cartridge, int availableG
 
     public byte[] FromProgram(CartridgeMapper mapper, NromCartridge game, ushort selection)
     {
+        var writes = ProgramStores(game, includeAllCalls: true)
+            .Where(address => (address & 0xFFC0) == (selection & 0xFFC0));
+        return SelectBanks(mapper, writes.Select(address => (address, (byte)0)));
+    }
+
+    public IReadOnlySet<ushort> ProgramStores(NromCartridge game, bool includeAllCalls = false)
+    {
         var decoder = new InstructionDecoder(game);
         var pending = new Stack<ushort>([game.NmiVector, game.IrqVector, game.ResetVector]);
-        var program = game.ProgramRom.Span;
-        for (var offset = 0; offset + 3 <= program.Length; offset++)
+        if (includeAllCalls)
         {
-            if (program[offset..] is [0x20, _, >= 0x80, ..])
+            var program = game.ProgramRom.Span;
+            for (var offset = 0; offset + 3 <= program.Length; offset++)
             {
-                pending.Push(BinaryPrimitives.ReadUInt16LittleEndian(program[(offset + 1)..]));
+                if (program[offset..] is [0x20, _, >= 0x80, ..])
+                {
+                    pending.Push(BinaryPrimitives.ReadUInt16LittleEndian(program[(offset + 1)..]));
+                }
             }
         }
         var visited = new HashSet<ushort>();
-        var writes = new HashSet<(ushort Address, byte Value)>();
+        var writes = new HashSet<ushort>();
         while (pending.TryPop(out var address))
         {
             if (address < 0x8000 || !visited.Add(address) ||
@@ -50,9 +60,9 @@ internal sealed class SwitchableGraphics(NromCartridge cartridge, int availableG
             {
                 continue;
             }
-            if (instruction.Opcode is 0x8C or 0x8D or 0x8E && (instruction.Operand & 0xFFC0) == (selection & 0xFFC0))
+            if (instruction.Opcode is 0x8C or 0x8D or 0x8E)
             {
-                writes.Add((instruction.Operand, 0));
+                writes.Add(instruction.Operand);
             }
             if (instruction.Operation is Operation.JumpAbsolute or Operation.JumpToSubroutine)
             {
@@ -68,7 +78,7 @@ internal sealed class SwitchableGraphics(NromCartridge cartridge, int availableG
                 pending.Push(instruction.NextAddress);
             }
         }
-        return SelectBanks(mapper, writes);
+        return writes;
     }
 
     private byte[] SelectBanks(CartridgeMapper mapper, IEnumerable<(ushort Address, byte Value)> writes)

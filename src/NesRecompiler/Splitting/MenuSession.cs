@@ -12,6 +12,9 @@ internal sealed class MenuSession
     private readonly HashSet<ushort> launchWrites = [];
     private readonly HashSet<int> launchReads = [];
     private readonly HashSet<ushort> lowPorts = [];
+    private readonly List<BusAccess> registers = [];
+    private byte[] menuPatterns = [];
+    private int frameLimit = FrameBudget;
     private int reads;
     private bool mapperWrite;
     private bool launching;
@@ -32,6 +35,11 @@ internal sealed class MenuSession
     }
 
     public MenuCheckpoint Save() => new(console);
+
+    public void ConfirmCycle()
+    {
+        frameLimit = Math.Min(FrameBudget * 4, Frames + FrameBudget);
+    }
 
     private void ObserveInput(ushort address)
     {
@@ -64,6 +72,11 @@ internal sealed class MenuSession
             if (access.Address >= 0x4020)
             {
                 bankWrite = mapperWrite = true;
+                if (launching && access.Address is < 0x6000 or >= 0x8000 &&
+                    registers.Count <= MenuHandoff.RegisterLimit)
+                {
+                    registers.Add(access);
+                }
             }
         }
         else if (access.Address == 0x4016)
@@ -129,6 +142,11 @@ internal sealed class MenuSession
     public CapturedGame? Launch(byte button)
     {
         reads = 0;
+        registers.Clear();
+        if (cartridge.CharacterRom.IsEmpty)
+        {
+            menuPatterns = console.Picture.Patterns.ToArray();
+        }
         lowPorts.Clear();
         launchWrites.Clear();
         launchReads.Clear();
@@ -155,7 +173,7 @@ internal sealed class MenuSession
         launching = false;
         Handoffs++;
         var entry = Save();
-        var handoff = new MenuHandoff(console);
+        var handoff = new MenuHandoff(console, menuPatterns, registers);
         handoff.ObserveBoot(() =>
         {
             for (var frame = 0; frame < BootFrames; frame++)
@@ -193,7 +211,7 @@ internal sealed class MenuSession
 
     private bool Advance(byte buttons, int original = -1, bool requireNewBankJump = false)
     {
-        if (++Frames > FrameBudget)
+        if (++Frames > frameLimit)
         {
             throw new InvalidDataException("Menu search exceeded the frame budget.");
         }
@@ -255,7 +273,7 @@ internal sealed class MenuSession
         console.PlayerOne = 0;
         for (var frame = 0; frame < 320; frame++)
         {
-            if (++Frames > FrameBudget)
+            if (++Frames > frameLimit)
             {
                 throw new InvalidDataException("Menu search exceeded the frame budget.");
             }

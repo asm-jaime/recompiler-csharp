@@ -11,7 +11,7 @@ internal sealed class ControllerMenu(MenuSession session)
     private const byte Left = 64;
     private const byte Right = 128;
     private readonly List<CapturedGame> games = [];
-    private readonly HashSet<Position> positions = [];
+    private readonly Dictionary<Position, int> positions = [];
     private int[] cursor = [];
     private byte confirm;
     private int extraRelease;
@@ -86,7 +86,7 @@ internal sealed class ControllerMenu(MenuSession session)
         foreach (var direction in directions)
         {
             var next = TryMove(head, direction);
-            if (next is null || positions.Contains(next.Position))
+            if (next is null || positions.ContainsKey(next.Position))
             {
                 continue;
             }
@@ -208,24 +208,30 @@ internal sealed class ControllerMenu(MenuSession session)
 
     private void ScanLine(Choice first, Choice second, byte direction)
     {
-        Add(second);
         var current = second;
         while (true)
         {
             var next = NextRow(current, direction);
+            if (current.Position != second.Position && next.Position == second.Position &&
+                SameLaunch(current, first.Game) && SameLaunch(next, second.Game))
+            {
+                session.ConfirmCycle();
+                return;
+            }
+            Add(current);
             if (next.Position == first.Position)
             {
                 if (NextRow(next, direction).Position != second.Position)
                 {
                     throw new InvalidDataException("Menu cycle did not repeat.");
                 }
+                session.ConfirmCycle();
                 return;
             }
             if (next.Position == current.Position)
             {
                 return;
             }
-            Add(next);
             current = next;
         }
     }
@@ -234,8 +240,13 @@ internal sealed class ControllerMenu(MenuSession session)
     {
         while (true)
         {
-            Add(page);
             var second = Move(page, row);
+            if (positions.TryGetValue(second.Position, out var index) && index > 0 &&
+                SameLaunch(page, games[index - 1]) && SameLaunch(second, games[index]))
+            {
+                return;
+            }
+            Add(page);
             if (second.Position != page.Position)
             {
                 ScanLine(page, second, row);
@@ -249,9 +260,12 @@ internal sealed class ControllerMenu(MenuSession session)
         }
     }
 
+    private bool SameLaunch(Choice choice, CapturedGame game) =>
+        choice.Game.VectorBank == game.VectorBank && choice.Game.Image.AsSpan().SequenceEqual(game.Image);
+
     private void Add(Choice choice)
     {
-        if (!positions.Add(choice.Position))
+        if (!positions.TryAdd(choice.Position, games.Count))
         {
             throw new InvalidDataException("Unresolved menu cycle.");
         }
