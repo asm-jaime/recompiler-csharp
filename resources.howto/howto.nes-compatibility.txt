@@ -186,3 +186,40 @@ Full program generation and standalone checks
   loader in charge. Pass --target nes before a headerless input to the
   CLI. Projects preserve the original file identity and carry the matched
   layout in Program.cs. Keep game records and XML outside Git.
+
+Measure a distinct inventory
+  Prepare a private JSONL manifest with one row per distinct source.
+  Use path, key (uppercase file SHA-256), index, database (boolean)
+  and requireSplit (boolean). A known menu with no extracted games
+  fails the split stage. A single image proceeds directly to load.
+  Put the preferred source of a repeated game first. The first occurrence
+  determines its layout and clock. Every parent retains its ordered
+  child hashes, even when the same image occurs in several slots.
+
+  Choose a fresh private directory for WORK and a new folder for results.
+  From the checkout root run
+
+    artifacts/nes-proof/one-job dotnet build tests.e2e/inventory -c Release -m:1 -o WORK/driver
+    artifacts/nes-proof/one-job python3 tests.e2e/inventory/check-inventory.py --driver WORK/driver/Inventory.dll
+    artifacts/nes-proof/one-job python3 tests.e2e/inventory/measure.py INPUT.jsonl WORK/results --driver WORK/driver/Inventory.dll
+
+  Supply --database FILE.xml when any row requests a lookup. Optional
+  --thresholds FILE.json maps uppercase game hashes to the first frame
+  eligible for a picture, for applications that start behind a launcher.
+  Keep these inputs private. The driver uses the production splitter,
+  loader, full program generator and CLI project writer. MSBuild builds
+  the separate Game.csproj projects in sequence in Release. The runner
+  checks the runtime sources and DLL, runs Game.dll with --original
+  and deletes each temporary project and recording.
+
+  Check identity.json for the frozen inputs, sources.jsonl for splits
+  and games.jsonl for one measurement per game SHA-256. A run requires
+  120 complete recorded frames. A picture requires a complete frame
+  with two or more palette values. Blank runs get longer checks through
+  frame 480 and 900 with controller input. A game can show a picture
+  before stopping. Report both counts and their intersection.
+
+  Create WORK/results/pause to finish the current batch and stop.
+  Remove it and repeat the measurement command with --resume after
+  confirming the old process has exited. The driver and input files
+  must match identity.json. Use a new output directory for changes.

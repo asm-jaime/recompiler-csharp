@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/NesRecompiler.Cli/NesRecompiler.Cli.csproj" />
+    <Compile Include="../../src/NesRecompiler.Cli/GameProject.cs" Link="GameProject.cs" />
+  </ItemGroup>
+</Project>
