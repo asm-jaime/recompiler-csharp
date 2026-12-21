@@ -5,7 +5,20 @@ namespace NesRecompiler;
 
 internal sealed class Mmc3FrameSetup(NromCartridge game)
 {
-    public byte[] BeforeReset()
+    public byte[] BeforeReset(byte? inherited = null)
+    {
+        if (inherited is 0)
+        {
+            return [];
+        }
+        if (InitialMode() is byte mode)
+        {
+            return [0xA9, inherited ?? mode, 0x8D, 0x17, 0x40];
+        }
+        return [];
+    }
+
+    public byte? InitialMode()
     {
         var enabled = false;
         var waiting = false;
@@ -31,13 +44,13 @@ internal sealed class Mmc3FrameSetup(NromCartridge game)
                     previous is { Operation: Operation.LoadAccumulatorImmediate, Operand: 0x40 or 0xC0 } &&
                     HandlesMapperOnly())
                 {
-                    return [0xA9, (byte)previous.Operand, 0x8D, 0x17, 0x40];
+                    return (byte)previous.Operand;
                 }
                 break;
             }
             previous = instruction;
         }
-        return [];
+        return null;
     }
 
     private bool HandlesMapperOnly()

@@ -91,6 +91,57 @@ public sealed class FullProgramTests
     }
 
     [Test]
+    public void standalone_mmc3_should_reach_a_late_frame_mask_when_only_mapper_interrupts_are_serviced()
+    {
+        // Arrange
+        var cartridge = WaitingGame([0x8D, 0, 0xE0, 0x40]);
+        var console = DendyConsole.PowerOn(cartridge, true);
+        var program = Compile(cartridge);
+
+        // Act
+        for (var frame = 0; frame < 10; frame++)
+        {
+            console.RunFrame(program);
+        }
+
+        // Assert
+        Assert.That(console.Peek(2), Is.EqualTo(0x39));
+        Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0xE014));
+    }
+
+    [Test]
+    public void standalone_mmc3_should_leave_frame_interrupts_enabled_when_the_handler_acknowledges_them()
+    {
+        // Arrange
+        var cartridge = WaitingGame([0xAD, 0x15, 0x40, 0xE6, 3, 0x8D, 0, 0xE0, 0x40]);
+        var console = DendyConsole.PowerOn(cartridge, true);
+        var program = Compile(cartridge);
+
+        // Act
+        for (var frame = 0; frame < 10; frame++)
+        {
+            console.RunFrame(program);
+        }
+
+        // Assert
+        Assert.That(console.Peek(3), Is.GreaterThan(0));
+        Assert.That(console.Peek(2), Is.EqualTo(0x39));
+    }
+
+    private NromCartridge WaitingGame(byte[] handler)
+    {
+        var image = new NromImage(2).Bytes;
+        image[6] = 0x40;
+        byte[] program = [
+            0x58, 0xA0, 4, 0xAD, 2, 0x20, 0x10, 0xFB, 0x88, 0xD0, 0xF8,
+            0xA9, 0xC0, 0x8D, 0x17, 0x40, 0xA9, 0x39, 0x85, 2, 0x4C, 0x14, 0xE0];
+        program.CopyTo(image, 16 + 0x6000);
+        handler.CopyTo(image, 16 + 0x6100);
+        new byte[] { 0, 0xE0, 0, 0xE1 }.CopyTo(image, 16 + 0x7FFC);
+        return NromCartridge.FromINes(image);
+    }
+
+    [Test]
     public void full_program_should_reject_jam_and_io_without_read_side_effects()
     {
         // Arrange

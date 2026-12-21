@@ -11,6 +11,7 @@ internal sealed class MenuSession
     private readonly IRecompiledProgram program;
     private readonly HashSet<ushort> launchWrites = [];
     private readonly HashSet<int> launchReads = [];
+    private Dictionary<ushort, ushort> stackStores = [];
     private readonly HashSet<ushort> lowPorts = [];
     private readonly List<BusAccess> registers = [];
     private byte[] menuPatterns = [];
@@ -57,6 +58,18 @@ internal sealed class MenuSession
     {
         if (access.Kind == BusAccessKind.Write)
         {
+            if (access.Address < 0x2000 && (access.Address & 0x700) == 0x100)
+            {
+                var address = (ushort)(access.Address & 0x7FF);
+                if (access.Address == (0x100 | console.Cpu.State.StackPointer))
+                {
+                    stackStores.Remove(address);
+                }
+                else
+                {
+                    stackStores[address] = console.Cpu.ProgramCounter;
+                }
+            }
             if (launching && access.Address < 0x2000)
             {
                 launchWrites.Add((ushort)(access.Address & 0x7FF));
@@ -150,6 +163,7 @@ internal sealed class MenuSession
         lowPorts.Clear();
         launchWrites.Clear();
         launchReads.Clear();
+        stackStores.Clear();
         launching = true;
         mapperWrite = false;
         var original = console.ProgramOffset(0xFFFC);
@@ -173,6 +187,8 @@ internal sealed class MenuSession
         launching = false;
         Handoffs++;
         var entry = Save();
+        var stores = stackStores;
+        stackStores = [];
         var handoff = new MenuHandoff(console, menuPatterns, registers);
         handoff.ObserveBoot(() =>
         {
@@ -181,6 +197,8 @@ internal sealed class MenuSession
                 Advance(0);
             }
         }, launchWrites.Concat(launchReads.Select(address => (ushort)address)));
+        stackStores = stores;
+        handoff.KeepStackRoutine(cartridge, stores);
         try
         {
             return new HandoffImage(cartridge, handoff, lowPorts).Cut();
@@ -269,6 +287,7 @@ internal sealed class MenuSession
     private bool ReturnsToLauncher(ushort address)
     {
         var call = Save();
+        var stores = new Dictionary<ushort, ushort>(stackStores);
         launching = false;
         console.PlayerOne = 0;
         for (var frame = 0; frame < 320; frame++)
@@ -289,6 +308,7 @@ internal sealed class MenuSession
             }
         }
         call.Restore();
+        stackStores = stores;
         return false;
     }
 }

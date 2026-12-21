@@ -188,6 +188,64 @@ public sealed class ControllerSplitTests : BoardFixture
     }
 
     [Test]
+    public void a_late_call_should_keep_the_stack_page_routine_copied_by_a_returning_launcher_and_its_argument()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        byte[] launcher = [0x8D, 0xFF, 0x9F, 0x20, 0, 0x85, 0xA5, 0x23, 0x8D, 0x4E, 1, 0x4C, 0, 0x83];
+        Put(image, 0x8103, [(byte)(launcher.Length - 1)]);
+        Put(image, 0x8200, launcher);
+        for (var bank = 1; bank <= 3; bank++)
+        {
+            Put(image, 0x8500, [0xA2, 5, 0xBD, 0x20, 0x85, 0x9D, 0x50, 1, 0xCA, 0x10, 0xF7, 0x60], bank);
+            Put(image, 0x8520, [0xAD, 0x4E, 1, 0x49, 0x11, 0x60], bank);
+            Put(image, 0x8300, [
+                0xA0, 230, 0xA2, 0, 0xCA, 0xD0, 0xFD, 0x88, 0xD0, 0xF8,
+                0x20, 0x50, 1, 0x85, 2, 0x4C, 0x0F, 0x83], bank);
+        }
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        var game = NromCartridge.FromINes(result.Games[1]);
+        var console = DendyConsole.PowerOn(game);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileFullGame(game));
+        for (var frame = 0; frame < 8; frame++)
+        {
+            console.RunFrame(program);
+        }
+        Assert.That(console.Peek(2), Is.Zero);
+        Assert.That(console.Peek(0x150), Is.EqualTo(0xAD));
+        console.RunFrame(program);
+        Assert.That(console.Peek(2), Is.EqualTo(0x5B ^ 0x11));
+    }
+
+    [Test]
+    public void unused_stack_page_writes_during_launch_should_not_change_the_selected_images()
+    {
+        // Arrange
+        var image = Collection(11, [0x32, 0x21, 0x13]);
+        Put(image, 0x814D, [0x4C, 0, 0x85]);
+        Put(image, 0x8500, [0xA9, 0x6B, 0x8D, 0x50, 1, 0x4C, 0xA0, 0x81]);
+        var other = image.ToArray();
+        Put(other, 0x8501, [0x7F]);
+        var splitter = new CartridgeSplitter();
+
+        // Act
+        var first = splitter.Inspect(image);
+        var second = splitter.Inspect(other);
+
+        // Assert
+        Assert.That(first.FromController, Is.True, first.Reason);
+        Assert.That(second.FromController, Is.True, second.Reason);
+        Assert.That(first.Games, Has.Length.EqualTo(3));
+        Assert.That(first.Games, Is.EqualTo(second.Games));
+    }
+
+    [Test]
     public void handover_should_restore_mmc3_bank_modes_graphics_and_the_selected_register_inside_each_group()
     {
         // Arrange
@@ -228,6 +286,108 @@ public sealed class ControllerSplitTests : BoardFixture
         console.Write(0x8001, 29);
         Assert.That(Video(console, 0), Is.EqualTo(29));
         Assert.That(Pages(console), Is.EqualTo(new[] { 2, 2, 4, 4 }));
+    }
+
+    [Test]
+    public void mmc3_handover_should_keep_the_menus_frame_counter_until_the_game_finishes_its_interruptible_wait()
+    {
+        // Arrange
+        var image = InterruptibleMenu(0x40);
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        CheckInterruptibleWait(result, 0x40);
+    }
+
+    [Test]
+    public void mmc3_handover_should_infer_the_late_mask_when_the_menu_never_wrote_the_frame_counter()
+    {
+        // Arrange
+        var image = InterruptibleMenu(null);
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        CheckInterruptibleWait(result, 0xC0);
+    }
+
+    [Test]
+    public void mmc3_handover_should_respect_an_explicit_zero_written_to_the_frame_counter()
+    {
+        // Arrange
+        var image = InterruptibleMenu(0);
+
+        // Act
+        var result = new CartridgeSplitter().Inspect(image);
+
+        // Assert
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        var game = NromCartridge.FromINes(result.Games[1]);
+        var console = DendyConsole.PowerOn(game, true);
+        var program = new MenuProgram().Bind(game);
+        var settings = WatchFrameCounter(console);
+        for (var step = 0; step < 128 && console.Cpu.ProgramCounter != 0xE080; step++)
+        {
+            program.Step(console.Cpu);
+        }
+        Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0xE080));
+        Assert.That(settings, Is.Empty);
+    }
+
+    private byte[] InterruptibleMenu(byte? setting)
+    {
+        var source = Collection(11, [0xCA, 0xC8, 0xCB]);
+        var image = Image(52, 32, 64);
+        source.AsSpan(16, 8192).CopyTo(image.AsSpan(16));
+        Put(image, 0xFFFC, [0, 0x81], 7);
+        if (setting is byte mode)
+        {
+            Put(image, 0x810D, [0xA9, mode, 0x8D, 0x17, 0x40, 0x4C, 0x20, 0x81]);
+        }
+        Put(image, 0x8200, [0x8D, 0, 0x60, 0x6C, 0xFC, 0xFF]);
+        foreach (var group in new[] { 0, 2, 3 })
+        {
+            var bank = group * 4 + 3;
+            Put(image, 0xFFFC, [0x80, 0xE0, 0xC0, 0xE0], bank);
+            Put(image, 0xE080, [
+                0x58, 0xA0, 4, 0x2C, 2, 0x20, 0x10, 0xFB, 0x88, 0xD0, 0xF8,
+                0xA9, 0xC0, 0x8D, 0x17, 0x40, 0xA5, 0x23, 0x85, 2, 0x4C, 0x94, 0xE0], bank);
+            Put(image, 0xE0C0, [0x8D, 0, 0xE0, 0x40], bank);
+        }
+        return image;
+    }
+
+    private void CheckInterruptibleWait(CartridgeSplit result, byte expected)
+    {
+        Assert.That(result.FromController, Is.True, result.Reason);
+        Assert.That(result.Games, Has.Length.EqualTo(3));
+        var game = NromCartridge.FromINes(result.Games[1]);
+        var console = DendyConsole.PowerOn(game, true);
+        var settings = WatchFrameCounter(console);
+        var program = new SourceCompiler().Compile(new NesPipeline().CompileFullGame(game));
+        for (var frame = 0; frame < 10; frame++)
+        {
+            console.RunFrame(program);
+        }
+        Assert.That(settings, Is.EqualTo(new byte[] { expected, 0xC0 }));
+        Assert.That(console.Peek(2), Is.EqualTo(0x5B));
+    }
+
+    private List<byte> WatchFrameCounter(DendyConsole console)
+    {
+        var settings = new List<byte>();
+        console.Cpu.BusAccessed += access =>
+        {
+            if (access is { Kind: BusAccessKind.Write, Address: Ports.AudioFrameCounter })
+            {
+                settings.Add(access.Value);
+            }
+        };
+        return settings;
     }
 
     [Test]

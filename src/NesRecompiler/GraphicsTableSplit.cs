@@ -13,6 +13,7 @@ internal sealed class GraphicsTableSplit(NromCartridge cartridge, int availableP
         var graphics = -1;
         var setup = -1;
         var cursor = -1;
+        byte? stackPointer = null;
         var direct = false;
         var menu = Menu;
         for (var offset = 2; offset + 24 <= menu.Length; offset++)
@@ -47,6 +48,7 @@ internal sealed class GraphicsTableSplit(NromCartridge cartridge, int availableP
                 {
                     program = table;
                     cursor = menu[operand];
+                    stackPointer = DispatchStack(operand - 1);
                 }
                 else if (low == 0x30)
                 {
@@ -99,13 +101,31 @@ internal sealed class GraphicsTableSplit(NromCartridge cartridge, int availableP
             {
                 continue;
             }
-            var game = Game(entry, startup, characters, (byte)cursor, (byte)index);
+            var game = Game(entry, startup, characters, (byte)cursor, (byte)index, stackPointer);
             if (game is not null && !games.Any(previous => previous.AsSpan().SequenceEqual(game)))
             {
                 games.Add(game);
             }
         }
         return games.ToArray();
+    }
+
+    private byte? DispatchStack(int selector)
+    {
+        byte? stack = null;
+        for (var position = 0; position + 6 <= Menu.Length; position++)
+        {
+            var code = Menu[position..];
+            if (code is [0xA2, var value, 0x9A, 0x4C, ..] && Word(code[4..]) == 0x8000 + selector)
+            {
+                if (stack.HasValue && stack != value)
+                {
+                    return null;
+                }
+                stack = value;
+            }
+        }
+        return stack;
     }
 
     private int DirectGraphics(int cursor)
@@ -154,7 +174,7 @@ internal sealed class GraphicsTableSplit(NromCartridge cartridge, int availableP
         return pointer - 0x8000;
     }
 
-    private byte[]? Game(int offset, int setup, byte[] characters, byte cursor, byte index)
+    private byte[]? Game(int offset, int setup, byte[] characters, byte cursor, byte index, byte? stackPointer)
     {
         var record = Menu[offset..];
         if (record is not [0xA9, var value, 0x8D, 0 or 1 or 3, 0x80, 0x4C, _, >= 0x80, ..])
@@ -170,7 +190,7 @@ internal sealed class GraphicsTableSplit(NromCartridge cartridge, int availableP
             return null;
         }
         var entry = Word(record[6..]);
-        var startup = new StartupRoutine(cartridge).Relocate(setup, cursor, index, record[..8]);
+        var startup = new StartupRoutine(cartridge).Relocate(setup, cursor, index, record[..8], stackPointer);
         byte[] game;
         if (record[3] == 1)
         {

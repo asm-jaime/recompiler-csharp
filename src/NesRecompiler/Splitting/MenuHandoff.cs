@@ -1,3 +1,4 @@
+using NesRecompiler.Decoding;
 using NesRecompiler.Runtime;
 
 namespace NesRecompiler.Splitting;
@@ -19,6 +20,7 @@ internal sealed class MenuHandoff
 
     public CartridgeMapper Mapper { get; }
     public CpuState Cpu { get; }
+    public byte? FrameCounterMode { get; }
     public int VectorBank { get; }
     public byte[] Characters { get; } = new byte[8192];
     public bool UsesCharacterRam { get; }
@@ -34,6 +36,7 @@ internal sealed class MenuHandoff
         Mapper = console.Mapper!;
         registers = new MenuCheckpoint(Mapper);
         Cpu = console.Cpu.State;
+        FrameCounterMode = console.FrameCounterMode;
         workRam = console.WorkRam.ToArray();
         programRam = console.ProgramRam.ToArray();
         programRamBank = Mapper.RamBank;
@@ -79,6 +82,64 @@ internal sealed class MenuHandoff
             {
                 Read(address);
             }
+        }
+    }
+
+    public void KeepStackRoutine(NromCartridge cartridge, IReadOnlyDictionary<ushort, ushort> stores)
+    {
+        if (stores.Count == 0)
+        {
+            return;
+        }
+        var decoder = new InstructionDecoder(cartridge);
+        foreach (var offset in programPages)
+        {
+            if (offset < 0 || offset > cartridge.ProgramRom.Length - 8192)
+            {
+                continue;
+            }
+            var page = cartridge.ProgramRom.Span.Slice(offset, 8192);
+            for (var index = 0; index + 2 < page.Length; index++)
+            {
+                if (page[index] is not (0x20 or 0x4C) || page[index + 2] != 1)
+                {
+                    continue;
+                }
+                var target = (ushort)(0x100 | page[index + 1]);
+                if (!stores.TryGetValue(target, out var copy) ||
+                    !stores.TryGetValue((ushort)(target + 1), out var next) || next != copy ||
+                    !ReadsArgument(target, copy))
+                {
+                    continue;
+                }
+                foreach (var address in stores.Keys)
+                {
+                    Read(address);
+                }
+                return;
+            }
+        }
+
+        bool ReadsArgument(ushort address, ushort copy)
+        {
+            while (stores.TryGetValue(address, out var source) && source == copy)
+            {
+                var instruction = decoder.DecodeCopy(address, address, workRam);
+                if (instruction is null || instruction.Operation is Operation.Break or Operation.JumpAbsolute or
+                    Operation.JumpIndirect or Operation.ReturnFromSubroutine or Operation.ReturnFromInterrupt)
+                {
+                    return false;
+                }
+                if (instruction.Mode == AddressMode.Absolute && instruction.Operation is not
+                    (Operation.StoreAccumulatorAbsolute or Operation.StoreX or Operation.StoreY or
+                     Operation.StoreAccumulatorAndX or Operation.JumpToSubroutine) &&
+                    stores.TryGetValue(instruction.Operand, out var writer) && writer != copy)
+                {
+                    return true;
+                }
+                address = instruction.NextAddress;
+            }
+            return false;
         }
     }
 

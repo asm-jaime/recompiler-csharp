@@ -20,6 +20,7 @@ internal sealed class ReplayDebug : IRecompiledProgram
     private int offset;
     private int frame;
 
+    public byte? InitialFrameCounter => program.InitialFrameCounter;
     public RuleCoverage? Coverage { get; }
     public Replay Input { get; }
     public int ResumeFrame { get; }

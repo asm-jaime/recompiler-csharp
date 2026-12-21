@@ -187,7 +187,9 @@ internal sealed class HandoffImage(NromCartridge parent, MenuHandoff handoff, IR
         }
         state.Restore();
         var game = new GameImage().Create(4, Mapper.Vertical, program, characters, Entry);
-        var child = (Mmc3)CartridgeMapper.Create(NromCartridge.FromINes(game))!;
+        var cartridge = NromCartridge.FromINes(game);
+        var child = (Mmc3)CartridgeMapper.Create(cartridge)!;
+        setup.AddRange(new Mmc3FrameSetup(cartridge).BeforeReset(handoff.FrameCounterMode));
         for (var index = 0; index < controller.BankRegisters.Length; index++)
         {
             if (child.BankRegisters[index] == controller.BankRegisters[index])

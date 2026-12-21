@@ -38,10 +38,14 @@ internal sealed class StartupRoutine(NromCartridge cartridge, ReadOnlyMemory<byt
         return trainer[..size];
     }
 
-    public byte[] Relocate(int offset, byte cursor, byte index, ReadOnlySpan<byte> record)
+    public byte[] Relocate(int offset, byte cursor, byte index, ReadOnlySpan<byte> record, byte? stackPointer)
     {
         var entry = offset + 0x8000;
         var instructions = FindCode(entry, cartridge.ProgramRom[..32768], true);
+        if (stackPointer is byte stack)
+        {
+            Append([0xA2, stack, 0x9A]);
+        }
         if (instructions.Values.Any(item => item.Mode == AddressMode.ZeroPage && item.Operand == cursor))
         {
             Append([0xA9, index, 0x85, cursor]);

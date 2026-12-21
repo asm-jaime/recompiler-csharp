@@ -1,5 +1,5 @@
 TASK  NES / Dendy recompiler, mapper coverage and standalone builds
-STATUS  Main, 2026-12-20. Standalone inventory measurement in progress.
+STATUS  Main, 2026-12-21. Three fixes tested. Final measurement due.
         The original step 4 stop condition was satisfied.
 
 Active stop condition from the user, 2026-12-20
@@ -1368,14 +1368,140 @@ Standalone inventory, 2026-12-20
   Count completed 120-frame runs and nonuniform pictures separately.
   Extend a blank run to 480 and then 900 with controller input.
 
-  Next run the distinct inventory through frozen Release binaries.
+  Started the frozen baseline on ec02be3 with tests.e2e/inventory.
+  The synthetic duplicate/failed load/failed split/JAM test failed
+  first, then passed, including a resume with no duplicate records.
+  First 24 projects loaded, generated, built in Release, ran 120
+  frames and showed a picture. Each used the same runtime DLL.
   Rank failures only after all images are accounted for.
+
+  If interrupted check the existing process and log before resuming.
+  From the root, with no other one-job command running, use
+    d=artifacts/nes-proof/full-2026-12-18
+    q="$d/distinct"
+    artifacts/nes-proof/one-job python3 tests.e2e/inventory/measure.py "$q/inventory.jsonl" "$q/baseline" --driver "$q/baseline-cli/Inventory.dll" --database "$d/Kreeblah.xml" --thresholds "$d/m8-thresholds.json" --resume
+  Keep the frozen binaries and the runner unchanged for resume.
+  Files under the private baseline directory are identity.json,
+  sources.jsonl and games.jsonl.
+
+  Frozen baseline checkpoint, all 368 parents. All ordered SHA-256
+  values and split methods match d9. Ran all 8327 distinct child
+  images, including the 13 shared singles. 8327 loaded, generated
+  and built. 8230 ran, 8175 showed pictures and 8163 did both.
+  191 duplicate images had parents with different clock settings.
+  The remaining singles are still running.
+
+  Baseline complete on ec02be3. The inventory runner processed all
+  2343 distinct sources. All 368 successful parents reproduced the
+  ordered d9 hashes. Of 31 failures before load, 27 yielded a menu
+  only, two lacked a complete selection and two had invalid layouts.
+  1944 other sources reached load, one with truncated PRG. The 12985
+  child slots and 1944 unsplit candidates include 4671 duplicates.
+
+  Baseline             load  generate  Release   run  picture   both
+  1944 single inputs   1943      1943     1943  1939     1930   1929
+  8314 extra children  8314      8314     8314  8217     8162   8150
+  10258 distinct      10257     10257    10257 10156    10092  10079
+
+  All loads were attempted once per distinct game. Picture totals
+  were 10016 by frame 120, 10091 by 480 and 10092 by 900. 13 showed
+  a picture before failing to complete the run. Actual split attempts
+  on the six damaged 225 parents include 61 distinct images at 324
+  positions with absent intended PRG banks. 44 of these 61 failed.
+  Count the attempts as measured. No missing data was reconstructed.
+  One frozen runtime DLL and one set of source templates verified
+  for all 10257 standalone builds. Baseline took 27387 seconds.
+
+  First shared defect, 64 distinct failures. The menu installs a
+  stack pointer before dispatch. Omitting it from the relocated
+  startup lets a subroutine overwrite its return address at $01FD.
+  The diagnostic replay with the observed stack pointer made all
+  64 run and show a picture. The new synthetic case reached $0000
+  instead of $8080 before the change. Restore the stack when the
+  observed setup jumps to the program selector. An unrelated jump
+  leaves all the selected images untouched. All 15 focused tests
+  passed. In s1 all 367 other parents matched d9 byte for byte.
+  The target retained 168 choices and changed all 168 startups.
+  All 1438 tests passed, none skipped. Pending Release verification.
+
+  Second shared defect under test, 23 distinct failing images in
+  49 positions across 10 menus. The game calls a routine in the
+  stack page after the boot observation has stopped. The selected
+  program needs both the routine copied during the launch and its
+  argument, including copies made by a temporary call into ROM.
+  12 images reached a picture and then escaped PRG. 11 stayed blank.
+  Compare all parents and remeasure all changed images in Release.
+
+  The late-call test read zero instead of the copied opcode before
+  the fix. It and two stack isolation checks now pass. Track explicit
+  stores by the instruction that issued them. Include those from a
+  temporary subroutine only if it returns to the launcher. Check for
+  a call or jump into a copied stack routine that reads a separately
+  supplied argument before retaining the data. All 368 parents were
+  compared against s1. All 358 outside the ten targets matched in
+  order and byte for byte. The targets kept their slot counts. 59
+  slots changed, including 49 failing references to 23 images. Those
+  49 now represent 45 distinct images with their own arguments.
+  Distinct child count rose by 22 to 8349. All 59 changed positions
+  ran for 120 frames and showed pictures in the runtime check.
+  Root dotnet test passed all 1440 tests with no skips.
+
+  A separate diagnostic found an early interrupt loop in six distinct
+  MMC3 images. Five come from six controller menus, one is unsplit.
+  Five menus suppress frame interrupts at handover. One never set
+  the counter and had an interrupt pending. The game enables IRQs
+  and waits before it sets its own mask. Its IRQ routine only
+  acknowledges the mapper. With a frame interrupt mask before entry
+  the six reached pictures by frame 51 and ran to 120.
+  These are diagnostic observations, pending standalone verification.
+
+  Rank shared code failures separately from unavailable input data.
+  The 44 failed missing-bank images on 225 still count. A 241 input
+  has eight 32 KiB banks, yet the launcher requests banks 12 to 14
+  or reaches graphics and invalid vectors. Eight of 16 attempts fail.
+  All seven failed 228 selections halt on the same invalid opcode
+  after the existing realignment. Their seven 32 KiB pages differ
+  from each of four complete copies by at least 4673 bytes per page.
+  Keep all these failures in the totals. Never substitute other ROMs.
+
+  Third shared defect, six distinct MMC3 images. Before the change
+  both the menu transfer and the single-game fixture stalled before
+  the late frame mask. Keep the captured audio mode for controller
+  transfers. On single games without a trainer, use the existing
+  MMC3 reset and IRQ analysis to infer the early mask. The handler
+  that acknowledges audio interrupts still receives them. The 12
+  focused tests passed. In s3, five of six targeted parents changed.
+  All other 363 parents matched s2, including the missed target.
+  All 1443 tests passed. A new test reproduced the missed case
+  with an unwritten counter. Keep explicit zero distinct from an
+  unwritten register. When no mode is available, use the game's
+  late mask under the same reset and handler checks. All 14 focused
+  tests passed. In s4 only the intended slot changed. The other
+  367 parents matched s3 exactly.
+
+  Split checks on all 368 parents after each change
+                    targets   changed    slots changed   same
+  Dispatch stack          1         1              168    367
+  Stack routine          10        10               59    358
+  Frame mask              6         5                5    363
+  No counter write        1         1                1    367
+  Combined vs d9         17        17              233    351
+
+  No unexpected differences, changed slot counts or changes to
+  split method. Controller input split 107 menus into 5758 slots
+  with 3556 distinct images. Existing fallbacks split 261 into
+  7227 slots. Total distinct child hashes 8349. 225 newly produced
+  hashes replace 203 baseline hashes. The restored arguments
+  distinguish selections that previously yielded identical bytes.
+  Root dotnet test passed all 1445 tests, none skipped. Next run
+  the complete inventory on one frozen runtime and check the three
+  affected groups by original source and slot.
 
 Operating limits
   Use artifacts/nes-proof/one-job for every build, test and probe.
   One low-priority CPU, one job at a time. The wrapper exits 75 when
   the lock is busy, so wait and retry. dotnet test rejects -m:1.
-  Disk is about 89% full. Remove generated projects after each check.
+  Disk is about 73% full. Remove generated projects after each check.
   Keep ROMs, captures and probe results out of Git.
   Older investigations are in
   resources.history/task.nes-gameplay-recovery-2026-12-17.txt.

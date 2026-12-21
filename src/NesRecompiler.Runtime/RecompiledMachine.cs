@@ -6,6 +6,7 @@ public interface IRecompiledProgram
 {
     void Step(RecompiledMachine machine);
 
+    byte? InitialFrameCounter => null;
     HorizontalSite[] HorizontalSites => [];
     ActionSite[] ActionSites => [];
     CellSite[] CellSites => [];

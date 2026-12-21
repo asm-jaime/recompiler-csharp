@@ -30,6 +30,8 @@ public sealed class FactRun : IRecompiledProgram
         console.Cpu.BusAccessed += Observe;
     }
 
+    public byte? InitialFrameCounter => program.InitialFrameCounter;
+
     public void Step(RecompiledMachine machine)
     {
         if (machine.InterruptPending || !machine.ExecutingProgramRom)

@@ -87,6 +87,7 @@ public sealed partial class DendyConsole : IConsoleBus
     public byte[] Pixels => picture.Pixels;
     public ReadOnlySpan<short> Samples => audio.Samples;
     internal DeltaModulation Delta => audio.Delta;
+    internal byte? FrameCounterMode => audio.FrameCounterMode;
     public bool IrqAsserted => audio.Interrupt || memory.Mapper is { Interrupt: true };
     public string ImageSha256 => memory.ImageSha256;
     public bool IsProgramRom(ushort address) => memory.IsProgramRom(address) &&
@@ -309,6 +310,10 @@ public sealed partial class DendyConsole : IConsoleBus
     public void RunFrame(IRecompiledProgram program)
     {
         var start = Frame;
+        if (start == 0 && Cpu.Cycles == 0 && program.InitialFrameCounter is byte mode)
+        {
+            audio.Write(Ports.AudioFrameCounter, mode);
+        }
         audio.BeginFrame();
         if (resetPending)
         {

@@ -17,8 +17,9 @@ internal sealed class AudioUnit
     private bool reloadLinear;
     private int shift = 1;
     public DeltaModulation Delta { get; } = new();
-    private bool fiveSteps;
-    private bool inhibitInterrupt;
+    public byte? FrameCounterMode { get; private set; }
+    private bool FiveSteps => FrameCounterMode is >= 0x80;
+    private bool InterruptInhibited => FrameCounterMode is 0x40 or 0xC0;
     private double average;
     private double filtered;
 
@@ -63,13 +64,12 @@ internal sealed class AudioUnit
                 return;
             case 0x4017:
                 sequence = 0;
-                inhibitInterrupt = (value & 0x40) != 0;
-                if (inhibitInterrupt)
+                FrameCounterMode = (byte)(value & 0xC0);
+                if (InterruptInhibited)
                 {
                     frameInterrupt = false;
                 }
-                fiveSteps = (value & 0x80) != 0;
-                if (fiveSteps)
+                if (FiveSteps)
                 {
                     QuarterFrame();
                     HalfFrame();
@@ -142,7 +142,7 @@ internal sealed class AudioUnit
     {
         Delta.Clock();
         sequence++;
-        if (sequence is 7457 or 14913 or 22371 || (!fiveSteps && sequence == 29829) || (fiveSteps && sequence == 37281))
+        if (sequence is 7457 or 14913 or 22371 || (!FiveSteps && sequence == 29829) || (FiveSteps && sequence == 37281))
         {
             QuarterFrame();
             if (sequence is 14913 or 29829 or 37281)
@@ -150,11 +150,11 @@ internal sealed class AudioUnit
                 HalfFrame();
             }
         }
-        if (!fiveSteps && sequence == 29829 && !inhibitInterrupt)
+        if (!FiveSteps && sequence == 29829 && !InterruptInhibited)
         {
             frameInterrupt = true;
         }
-        if ((!fiveSteps && sequence == 29830) || sequence == 37282)
+        if ((!FiveSteps && sequence == 29830) || sequence == 37282)
         {
             sequence = 0;
         }

@@ -43,7 +43,12 @@ internal sealed class FullProgramWriter
     public string Write(NromCartridge cartridge)
     {
         var bindings = Convert.ToBase64String(Bind(cartridge.ProgramRom.Span));
-        return Source("", "", $"var bindings = Convert.FromBase64String(System.Text.Encoding.ASCII.GetString(\"{bindings}\"u8));",
+        var fields = "";
+        if (cartridge.UsesMmc3 && cartridge.Trainer.IsEmpty && new Mmc3FrameSetup(cartridge).InitialMode() is byte mode)
+        {
+            fields = $"public byte? InitialFrameCounter => 0x{mode:X2};{Environment.NewLine}    ";
+        }
+        return Source(fields, "", $"var bindings = Convert.FromBase64String(System.Text.Encoding.ASCII.GetString(\"{bindings}\"u8));",
             $"\"{cartridge.ImageSha256}\"");
     }
 

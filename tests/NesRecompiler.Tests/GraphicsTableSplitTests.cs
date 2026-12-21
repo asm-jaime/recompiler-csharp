@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using NesRecompiler.Runtime;
+using NesRecompiler.Splitting;
 
 namespace NesRecompiler.Tests;
 
@@ -190,6 +191,44 @@ public sealed class GraphicsTableSplitTests : BoardFixture
         // Assert
         Assert.That(game.ProgramRamSize, Is.EqualTo(8192));
         Assert.That(console.Peek(0x7000), Is.EqualTo(game.Trainer.Span[0]));
+    }
+
+    [Test]
+    public void relocated_setup_should_use_the_dispatchers_stack_before_calling_a_routine_that_writes_above_it()
+    {
+        // Arrange
+        var image = PatchedGraphicsMenu();
+        new byte[] { 0xA2, 0xCB, 0x9A, 0x4C, 0, 0xD0 }.CopyTo(image, 16 + 0x4FE0);
+        new byte[] { 0xA9, 0x62, 0x8D, 0xFD, 1, 0x60 }.CopyTo(image, 16 + 0x5400);
+        var game = Games(image)[0];
+        var console = DendyConsole.PowerOn(game);
+        var program = new MenuProgram().Bind(game);
+
+        // Act
+        for (var step = 0; step < 32 && console.Cpu.ProgramCounter != 0x8080; step++)
+        {
+            program.Step(console.Cpu);
+        }
+
+        // Assert
+        Assert.That(console.Cpu.ProgramCounter, Is.EqualTo(0x8080));
+        Assert.That(console.Cpu.State.StackPointer, Is.EqualTo(0xCB));
+        Assert.That(console.Peek(0x01FD), Is.EqualTo(0x62));
+    }
+
+    [Test]
+    public void unrelated_stack_setup_should_leave_the_selected_images_unchanged()
+    {
+        // Arrange
+        var image = Menu();
+        var original = new CartridgeSplitter().Split(image);
+        new byte[] { 0xA2, 0xD1, 0x9A, 0x4C, 0x20, 0xD0 }.CopyTo(image, 16 + 0x4FE0);
+
+        // Act
+        var games = new CartridgeSplitter().Split(image);
+
+        // Assert
+        Assert.That(games, Is.EqualTo(original));
     }
 
     [Test]
