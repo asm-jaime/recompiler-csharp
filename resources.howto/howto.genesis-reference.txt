@@ -81,3 +81,34 @@ Research leads
 
 Verify claims and cite the relevant sections in the research report. In particular, check
 timing against the intended Dendy model before generalizing observations from other consoles.
+
+Full standalone inventory
+  Use Linux with .NET 10, GNU timeout, Python 3 and Pillow. Prepare a
+  private JSONL manifest with index (integer), path (absolute local
+  path) and key (lowercase SHA-256 of the original bytes). Put the
+  manifest and results under artifacts/nes-proof. Use a fresh directory
+  for each recompiler revision. From the repository root run
+
+    proof=artifacts/nes-proof
+    run="$proof/genesis-$(git rev-parse --short HEAD)"
+    mkdir -p "$run"
+    "$proof/one-job" dotnet build src/GenesisRecompiler.Cli -c Release -o "$run/cli"
+    cli="$run/cli/genesis-recompile.dll"
+    "$proof/one-job" python3 tests.e2e/genesis/check-inventory.py "$cli" "$run"
+    "$proof/one-job" python3 tests.e2e/genesis/inventory.py "$run/manifest.jsonl" "$cli" "$run/results"
+
+  Each distinct key gets one games.jsonl row. Load means the input
+  matched its hash and contained both reset vectors. Generation uses
+  the normal CLI. Build uses the standalone Game.csproj in Release
+  with analyzers disabled. Run requires all 1011 scripted frames.
+  Picture requires a nonuniform RGB capture in that run. A picture
+  can precede a crash. A successful scripted run gets an idle replay
+  at the same frames. Changed pixels show a visible response. Input
+  remains unconfirmed when the captures are identical.
+
+  Create "$run/results/pause" to pause between games. Remove that file
+  and repeat the inventory command to resume. Completed keys are
+  skipped. Keep the same CLI directory, script and runner. Use a
+  separate output directory for new builds or targeted repeats.
+  A generated game, input copy, crash report, audio and screenshots
+  live only in the temporary directory for the current image.
