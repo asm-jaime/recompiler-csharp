@@ -47,3 +47,10 @@ Video interrupt sampling
   acknowledgement the VDP clears the highest enabled pending source.
   Checked priority against vdp_68k_irq_ack in Genesis Plus GX.
   https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/vdp_ctrl.c
+
+Fixed cartridge register layouts
+  Verified the read-only A13000, A13002, A1303E and 400000-400006
+  register layouts against the default_regs_r entries in Genesis
+  Plus GX. Board selection by capacity and missing address ranges
+  in padded SEGA headers is a local heuristic. No checksum database.
+  https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/cart_hw/md_cart.c

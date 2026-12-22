@@ -10,7 +10,7 @@ public sealed class GenesisBus : IZ80Bus
     private readonly bool pairedRegisterBanks;
     private byte[]? expansionRam;
     internal CartridgeBanks Banks { get; }
-    private readonly CartridgeRegisters registers = new();
+    private readonly CartridgeRegisters registers;
     private readonly SerialSaveMemory? serialSave;
     private uint z80Bank;
     private bool busRequested;
@@ -26,6 +26,7 @@ public sealed class GenesisBus : IZ80Bus
     public GenesisBus(GenesisCartridge cartridge, VideoClock clock, IVideoPorts video)
     {
         this.cartridge = cartridge.Bytes;
+        registers = new CartridgeRegisters(this.cartridge);
         Banks = new CartridgeBanks(this.cartridge);
         pairedRegisterBanks = cartridge.HasPairedRegisterBanks();
         Clock = clock;

@@ -8,6 +8,56 @@ namespace GenesisRecompiler.Tests;
 public sealed class CartridgeTests
 {
     [Test]
+    public void fixed_cartridge_ports_should_ignore_word_writes_on_boards_without_address_ranges()
+    {
+        // Arrange
+        var small = RegisterBus(0x100000);
+        var medium = RegisterBus(0x200000);
+        var standard = RegisterBus(0x100000, 0xFFFFF);
+
+        // Act
+        foreach (var bus in new[] { small, medium, standard })
+        {
+            bus.WriteWord(0xA13000, 0x0056, M68000AccessKind.Write, true);
+        }
+
+        // Assert
+        small.ReadWord(0xA13000, M68000AccessKind.Read, true).Should().Be(0x28);
+        small.ReadWord(0xA13002, M68000AccessKind.Read, true).Should().Be(1);
+        small.ReadWord(0xA1303E, M68000AccessKind.Read, true).Should().Be(0x1F);
+        medium.ReadWord(0xA13000, M68000AccessKind.Read, true).Should().Be(0x0C);
+        standard.ReadWord(0xA13000, M68000AccessKind.Read, true).Should().Be(0x2B);
+    }
+
+    [Test]
+    public void fixed_byte_registers_should_decode_each_even_address_independently()
+    {
+        // Arrange
+        var bus = RegisterBus(0x400000);
+
+        // Act
+        bus.WriteByte(0x400000, 0xBB, M68000AccessKind.Write, true);
+        bus.WriteByte(0x400004, 0xAA, M68000AccessKind.Write, true);
+
+        // Assert
+        bus.ReadByte(0x400000, M68000AccessKind.Read, true).Should().Be(0x63);
+        bus.ReadByte(0x400002, M68000AccessKind.Read, true).Should().Be(0x98);
+        bus.ReadByte(0x400004, M68000AccessKind.Read, true).Should().Be(0xC9);
+        bus.ReadByte(0x400006, M68000AccessKind.Read, true).Should().Be(0xF0);
+    }
+
+    private GenesisBus RegisterBus(int capacity, uint declaredEnd = 0)
+    {
+        var rom = new HandAssembledRom(capacity)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Long(0x100, 0x53454741)
+            .Long(0x1A4, declaredEnd)
+            .Words(0x200, 0x60FE);
+        return new ConsoleProgram().RunFrames(rom.Bytes, 1).Bus;
+    }
+
+    [Test]
     public void cartridge_word_latches_should_shift_the_written_low_byte_on_read()
     {
         // Arrange
