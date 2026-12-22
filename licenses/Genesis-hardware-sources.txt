@@ -14,3 +14,13 @@ GenesisCartridge and GenesisBus
   Genesis Plus GX. The C# detector looks for a table of aligned
   addresses across four consecutive 128 KiB regions.
   https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/cart_hw/md_cart.c
+
+SerialSaveMemory and GenesisBus
+  Xicor 1990 Data Book, X24C01 serial memory, pages 2-47 through 2-49.
+  Seven address bits, ninth-clock acknowledgement, four-byte page
+  writes and sequential reads. The C# model completes writes immediately.
+  https://bitsavers.trailing-edge.com/components/xicor/1990_Xicor_Data_Book.pdf#page=128
+  Checked the Sega two-wire mapping and Z80 BUSACK unused bits against
+  Genesis Plus GX. Implementation uses cartridge header fields.
+  https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/cart_hw/eeprom_i2c.c
+  https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/mem68k.c

@@ -12,6 +12,26 @@ public sealed class OnDemandCompiler(GenesisBus bus, RecompiledMachine machine, 
     private readonly InstructionDecoder decoder = new();
     private readonly InstructionExpressions expressions = new(machine, program);
     private readonly Dictionary<uint, List<Block>> blocks = [];
+    private readonly Dictionary<uint, uint> nextAddresses = [];
+
+    internal ushort Prefetch()
+    {
+        var address = machine.ProgramCounter & AddressMask;
+        if (!nextAddresses.TryGetValue(address, out var next))
+        {
+            next = decoder.Decode(this, address).Next;
+            if (address < RamStart)
+            {
+                nextAddresses[address] = next;
+            }
+        }
+
+        if (next < RamStart && next + 1 >= bus.Cartridge.Length)
+        {
+            return 0;
+        }
+        return ReadWord(next);
+    }
 
     public void Call(uint target)
     {

@@ -50,6 +50,7 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
         machine = new RecompiledMachine(this) { Devices = this, Video = this, ExternalRoutines = this };
         program = createProgram(machine);
         compiler = new OnDemandCompiler(Bus, machine, program);
+        Bus.BusRequestPrefetch = compiler.Prefetch;
         sound = new Z80Cpu(Bus);
         Bus.Z80Reset = sound.Reset;
         Bus.Z80Resumed = () => soundCycles = cycles;

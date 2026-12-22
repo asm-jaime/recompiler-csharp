@@ -492,7 +492,7 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
 
     private void SaveChanges(string path, GenesisConsole console, byte[] saved)
     {
-        if (console.Bus.SramEnd <= console.Bus.SramStart || console.Bus.Sram.AsSpan().SequenceEqual(saved))
+        if (!console.Bus.HasSaveMemory || console.Bus.Sram.AsSpan().SequenceEqual(saved))
         {
             return;
         }

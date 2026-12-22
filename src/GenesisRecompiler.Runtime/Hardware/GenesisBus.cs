@@ -8,6 +8,7 @@ public sealed class GenesisBus : IZ80Bus
     private const uint VersionRegister = 0xA10001;
     private readonly byte[] cartridge;
     private readonly bool pairedRegisterBanks;
+    private readonly SerialSaveMemory? serialSave;
     private uint z80Bank;
     private bool busRequested;
     private bool resetReleased;
@@ -30,6 +31,11 @@ public sealed class GenesisBus : IZ80Bus
         {
             SramStart = BinaryPrimitives.ReadUInt32BigEndian(this.cartridge.AsSpan(0x1B4));
             SramEnd = BinaryPrimitives.ReadUInt32BigEndian(this.cartridge.AsSpan(0x1B8));
+            if (SramStart == 0x200001 && SramEnd == SramStart && SramStart >= this.cartridge.Length
+                && BinaryPrimitives.ReadUInt16BigEndian(this.cartridge.AsSpan(0x1B2)) == 0xE840)
+            {
+                serialSave = new SerialSaveMemory(Sram);
+            }
         }
     }
 
@@ -39,6 +45,7 @@ public sealed class GenesisBus : IZ80Bus
     public byte[] Ram { get; } = new byte[65536];
     public byte[] Z80Ram { get; } = new byte[8192];
     public byte[] Sram { get; } = new byte[65536];
+    public bool HasSaveMemory => serialSave is not null || SramEnd > SramStart;
     public uint SramStart { get; }
     public uint SramEnd { get; }
     public VideoClock Clock { get; }
@@ -62,6 +69,7 @@ public sealed class GenesisBus : IZ80Bus
     public Action<GenesisPortWrite>? SoundWritten { get; set; }
     public Action<uint, ushort, long>? VdpPortWritten { get; set; }
     public Action<int>? MainBusWait { get; set; }
+    internal Func<ushort>? BusRequestPrefetch { get; set; }
     public Func<ushort>? ReadPrefetchedWord { get; set; }
     public Action? HaltMainProcessor { get; set; }
     public long SoundMasterCycles { get; set; }
@@ -82,6 +90,14 @@ public sealed class GenesisBus : IZ80Bus
         }
         if ((address & 0xFF0000) == (SramStart & 0xFF0000) && SramEnd > 0)
         {
+            if (serialSave is not null)
+            {
+                if (address == SramStart)
+                {
+                    return serialSave.Read();
+                }
+                return 0xFF;
+            }
             return Sram[address & 0xFFFF];
         }
         if (cartridge.Length is 0x200000 && address < 0x400000)
@@ -120,11 +136,12 @@ public sealed class GenesisBus : IZ80Bus
         }
         if ((address & 0xFFFF00) == 0xA11100)
         {
-            if ((address & 1) == 0 && (busRequested is false || resetReleased is false))
+            var word = ReadWord(address & 0xFFFFFE, kind, supervisor);
+            if ((address & 1) == 0)
             {
-                return 1;
+                return (byte)(word >> 8);
             }
-            return 0;
+            return (byte)word;
         }
         if ((address & 0xE700E0) == 0xC00000)
         {
@@ -172,7 +189,7 @@ public sealed class GenesisBus : IZ80Bus
     {
         if ((address & 0xFFFF00) == 0xA11100)
         {
-            var value = ReadPrefetchedWord?.Invoke() ?? 0;
+            var value = ReadPrefetchedWord?.Invoke() ?? BusRequestPrefetch?.Invoke() ?? 0;
             if (busRequested && resetReleased)
             {
                 return (ushort)(value & 0xFEFF);
@@ -211,6 +228,14 @@ public sealed class GenesisBus : IZ80Bus
         }
         if ((address & 0xFF0000) == (SramStart & 0xFF0000) && SramEnd > 0)
         {
+            if (serialSave is not null)
+            {
+                if (address == SramStart)
+                {
+                    serialSave.Write(value);
+                }
+                return;
+            }
             Sram[address & 0xFFFF] = value;
             return;
         }

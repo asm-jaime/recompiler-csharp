@@ -7,6 +7,23 @@ namespace GenesisRecompiler.Tests;
 public sealed class GenesisConsoleTests
 {
     [Test]
+    public void z80_bus_acknowledgement_should_preserve_unused_bits_from_the_next_opcode()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Words(0x200, 0x33FC, 0x0100, 0x00A1, 0x1200, 0x1039, 0x00A1, 0x1100)
+            .Words(0x20E, 0x33FC, 0x0100, 0x00A1, 0x1100, 0x1239, 0x00A1, 0x1100, 0x60FE);
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom.Bytes, 1);
+
+        // Assert
+        console.Machine.DataRegisters.Take(2).Should().Equal(0x33u, 0x60u);
+    }
+
+    [Test]
     public void cartridge_bus_should_decode_paired_register_banks_only_for_the_matching_address_table()
     {
         // Arrange
