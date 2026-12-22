@@ -183,11 +183,15 @@ public sealed class GenesisBus : IZ80Bus
             };
         }
 
-        if (soundBankReading is false && kind is M68000AccessKind.Read && bank is >= 0x40 and < 0x80)
+        if (kind is M68000AccessKind.Read && bank is >= 0x40 and < 0x80)
         {
             if (registers.Read(address) is { } value)
             {
                 return value;
+            }
+            if (soundBankReading)
+            {
+                return 0xFF;
             }
             var prefetched = ReadPrefetchedWord?.Invoke() ?? 0;
             if ((address & 1) == 0)

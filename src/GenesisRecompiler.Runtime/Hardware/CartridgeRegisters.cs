@@ -2,7 +2,8 @@ namespace GenesisRecompiler.Runtime.Hardware;
 
 internal sealed class CartridgeRegisters
 {
-    private readonly int fixedRegisterCapacity;
+    private readonly byte?[] fixedBytes = new byte?[4];
+    private readonly byte? fixedWord;
     private readonly byte[] wordLatches = new byte[32];
     private byte? first;
     private byte? second;
@@ -11,12 +12,33 @@ internal sealed class CartridgeRegisters
 
     public CartridgeRegisters(byte[] cartridge)
     {
-        if (cartridge.Length is 0x100000 or 0x200000 or 0x400000 &&
-            cartridge.AsSpan(0x100, 4).SequenceEqual("SEGA"u8) &&
-            !cartridge.AsSpan(0x104, 12).ContainsAnyExcept((byte)0, (byte)' ') &&
-            !cartridge.AsSpan(0x1A0, 16).ContainsAnyExcept((byte)0))
+        if (cartridge.Length < 0x1B0 || !cartridge.AsSpan(0x100, 4).SequenceEqual("SEGA"u8))
         {
-            fixedRegisterCapacity = cartridge.Length;
+            return;
+        }
+
+        var padding = cartridge.AsSpan(0x104, 12);
+        var ranges = cartridge.AsSpan(0x1A0, 16);
+        if (!padding.ContainsAnyExcept((byte)0, (byte)' ') && !ranges.ContainsAnyExcept((byte)0))
+        {
+            switch (cartridge.Length)
+            {
+                case 0x100000:
+                    fixedWord = 0x28;
+                    break;
+                case 0x200000:
+                    fixedWord = 0x0C;
+                    fixedBytes = [null, null, 0xC9, 0xF0];
+                    break;
+                case 0x400000:
+                    fixedBytes = [0x63, 0x98, 0xC9, 0xF0];
+                    break;
+            }
+        }
+        else if (cartridge.Length == 0x200000 && !padding.ContainsAnyExcept((byte)0xFF) &&
+                 !ranges.ContainsAnyExcept((byte)0xFF))
+        {
+            fixedBytes = [0x63, 0x98, 0xC9, 0x18];
         }
     }
 
@@ -32,18 +54,17 @@ internal sealed class CartridgeRegisters
 
     public ushort ReadWord(uint address)
     {
-        if (fixedRegisterCapacity == 0x100000)
+        if (address == 0xA13000 && fixedWord is { } value)
+        {
+            return value;
+        }
+        if (fixedWord == 0x28)
         {
             return address switch
             {
                 0xA13002 => 1,
-                0xA1303E => 0x1F,
-                _ => 0x28
+                _ => 0x1F
             };
-        }
-        if (fixedRegisterCapacity == 0x200000 && address == 0xA13000)
-        {
-            return 0x0C;
         }
         return (ushort)(wordLatches[(address & 0x3E) >> 1] >> 1);
     }
@@ -73,21 +94,9 @@ internal sealed class CartridgeRegisters
 
     public byte? Read(uint address)
     {
-        if (fixedRegisterCapacity == 0x400000 && address is 0x400000 or 0x400002)
+        if ((address & 0xFFFFF9) == 0x400000 && fixedBytes[(address & 6) >> 1] is { } fixedValue)
         {
-            return address switch
-            {
-                0x400000 => 0x63,
-                _ => 0x98
-            };
-        }
-        if (fixedRegisterCapacity is 0x200000 or 0x400000 && address is 0x400004 or 0x400006)
-        {
-            return address switch
-            {
-                0x400004 => 0xC9,
-                _ => 0xF0
-            };
+            return fixedValue;
         }
         switch (address & 0xFFFFFD)
         {

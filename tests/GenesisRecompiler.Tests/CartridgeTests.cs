@@ -8,6 +8,32 @@ namespace GenesisRecompiler.Tests;
 public sealed class CartridgeTests
 {
     [Test]
+    public void z80_bank_should_read_the_same_fixed_cartridge_registers_as_the_main_cpu()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x200000)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Long(0x100, 0x53454741)
+            .Words(0x200, 0x60FE);
+        rom.Bytes.AsSpan(0x104, 0xFC).Fill(0xFF);
+        var bus = new ConsoleProgram().RunFrames(rom.Bytes, 1).Bus;
+
+        // Act
+        for (var bit = 15; bit < 24; bit++)
+        {
+            bus.WriteMemory(0x6000, (byte)((0x400000 >> bit) & 1));
+        }
+
+        // Assert
+        bus.ReadMemory(0x8000).Should().Be(0x63);
+        bus.ReadMemory(0x8002).Should().Be(0x98);
+        bus.ReadMemory(0x8004).Should().Be(0xC9);
+        bus.ReadMemory(0x8006).Should().Be(0x18);
+        bus.ReadByte(0x400006, M68000AccessKind.Read, true).Should().Be(0x18);
+    }
+
+    [Test]
     public void fixed_cartridge_ports_should_ignore_word_writes_on_boards_without_address_ranges()
     {
         // Arrange
