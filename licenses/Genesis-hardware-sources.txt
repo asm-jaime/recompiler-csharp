@@ -24,3 +24,11 @@ SerialSaveMemory and GenesisBus
   Genesis Plus GX. Implementation uses cartridge header fields.
   https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/cart_hw/eeprom_i2c.c
   https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/mem68k.c
+
+CartridgeRegisters and GenesisBus
+  Verified paired byte register aliases, shift register address masks,
+  the four bit operations, and the default external RAM range for
+  small cartridges against Genesis Plus GX. The C# implementation
+  latches registers on writes and uses no game or checksum table.
+  https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/cart_hw/md_cart.c
+  https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/cart_hw/sram.c

@@ -4,7 +4,6 @@ namespace GenesisRecompiler.Discovery;
 
 public sealed class DiscoveryRun
 {
-    private const uint ResetVector = 0x04;
     private const uint FirstExceptionVector = 0x08;
     private const int HistoryLength = 64;
     private const int StackRegister = 7;
@@ -41,7 +40,7 @@ public sealed class DiscoveryRun
     public RoutineMap Run()
     {
         claims.ClaimData(0, RomImage.CodeStart);
-        AddEntry(rom.ReadLong(ResetVector) & RomImage.AddressMask, EntrySource.Reset);
+        AddEntry(new StartupVectors(rom).Entry, EntrySource.Reset);
         for (var vector = FirstExceptionVector; vector < RomImage.VectorTableEnd; vector += 4)
         {
             AddEntry(rom.ReadLong(vector) & RomImage.AddressMask, EntrySource.Vector);

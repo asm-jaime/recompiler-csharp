@@ -111,8 +111,7 @@ public sealed class RecompiledMachine
         if (pendingTrace)
         {
             pendingTrace = false;
-            program.Call(EnterException(9, address));
-            RequireReturn(address);
+            CallHandler(program, EnterException(9, address), address);
         }
 
         Instruction(address);
@@ -982,6 +981,11 @@ public sealed class RecompiledMachine
     public void CallSubroutine(IRecompiledProgram program, uint target, uint next)
     {
         PushLong(next);
+        CallHandler(program, target, next);
+    }
+
+    public void CallHandler(IRecompiledProgram program, uint target, uint next)
+    {
         if (callDepth >= MaximumNestedCalls)
         {
             throw new RecompiledReturnElsewhere(target & 0xFFFFFF, next);

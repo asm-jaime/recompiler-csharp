@@ -8,6 +8,7 @@ public sealed class GenesisBus : IZ80Bus
     private const uint VersionRegister = 0xA10001;
     private readonly byte[] cartridge;
     private readonly bool pairedRegisterBanks;
+    private readonly CartridgeRegisters registers = new();
     private readonly SerialSaveMemory? serialSave;
     private uint z80Bank;
     private bool busRequested;
@@ -36,6 +37,12 @@ public sealed class GenesisBus : IZ80Bus
             {
                 serialSave = new SerialSaveMemory(Sram);
             }
+        }
+        else if (this.cartridge.Length <= 0x200000)
+        {
+            SramStart = 0x200000;
+            SramEnd = 0x20FFFF;
+            Array.Fill(Sram, (byte)0xFF);
         }
     }
 
@@ -164,6 +171,10 @@ public sealed class GenesisBus : IZ80Bus
 
         if (soundBankReading is false && kind is M68000AccessKind.Read && bank is >= 0x40 and < 0x80)
         {
+            if (registers.Read(address) is { } value)
+            {
+                return value;
+            }
             var prefetched = ReadPrefetchedWord?.Invoke() ?? 0;
             if ((address & 1) == 0)
             {
@@ -217,6 +228,11 @@ public sealed class GenesisBus : IZ80Bus
     {
         RejectUnobservedWrite(kind);
         address &= 0xFFFFFF;
+        if (address is >= 0x400000 and < 0x700000 && address >= cartridge.Length)
+        {
+            registers.Write(address, value);
+            return;
+        }
         if (soundWordWriting is false)
         {
             ReportSoundWrite(address, 1, value);

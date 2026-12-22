@@ -145,7 +145,7 @@ public sealed class InstructionExpressions(RecompiledMachine machine, IRecompile
 
     private Expression InvokeRoutine(Expression target, uint next)
     {
-        return Block(Call(game, nameof(IRecompiledProgram.Call), null, target), Method(nameof(machine.RequireReturn), next), Constant(next));
+        return Block(Method(nameof(machine.CallHandler), game, target, next), Constant(next));
     }
 
     private Expression Location(Operand operand, RecompiledSize size)

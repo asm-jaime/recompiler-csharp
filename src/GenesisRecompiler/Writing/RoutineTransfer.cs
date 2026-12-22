@@ -32,7 +32,7 @@ public sealed class RoutineTransfer(IReadOnlySet<uint> routineAddresses, SortedS
 
     public IEnumerable<string> HandleException(string targetExpression, uint returnAddress)
     {
-        return [$"{program}.Call({targetExpression});", $"machine.RequireReturn(0x{returnAddress:X});"];
+        return [$"machine.CallHandler({program}, {targetExpression}, 0x{returnAddress:X});"];
     }
 
     public IEnumerable<string> Return(string machineStatement)

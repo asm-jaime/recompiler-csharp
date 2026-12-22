@@ -1,4 +1,4 @@
-using System.Buffers.Binary;
+using GenesisRecompiler.Decoding;
 using GenesisRecompiler.Runtime.Video;
 
 namespace GenesisRecompiler.Runtime.Hardware;
@@ -7,12 +7,10 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
 {
     private const uint NeverReturns = 0xFFFFFFFF;
     private const ushort PowerOnStatus = 0x2700;
-    private const uint ResetVector = 4;
     public const int MasterCyclesPerLine = 3420;
     public const int MasterCyclesPerInstruction = 56;
     private const int SoundCyclesDivider = 15;
     private const int InterruptVectorBase = 24;
-    private readonly byte[] rom;
     private readonly RecompiledMachine machine;
     private readonly IRecompiledProgram program;
     private readonly OnDemandCompiler compiler;
@@ -32,7 +30,6 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
 
     public GenesisConsole(byte[] rom, Func<RecompiledMachine, IRecompiledProgram> createProgram, byte[]? savedRam = null)
     {
-        this.rom = rom;
         Clock = new VideoClock();
         VideoMemory = new VideoMemory();
         registers = VideoMemory.Registers;
@@ -127,10 +124,11 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
 
     public void Run()
     {
-        machine.AddressRegisters[7] = BinaryPrimitives.ReadUInt32BigEndian(rom);
+        var startup = new StartupVectors(compiler);
+        machine.AddressRegisters[7] = startup.StackPointer;
         machine.Status = PowerOnStatus;
         BeginFrame();
-        program.Run(BinaryPrimitives.ReadUInt32BigEndian(rom.AsSpan((int)ResetVector)) & 0xFFFFFF, NeverReturns);
+        program.Run(startup.Entry, NeverReturns);
     }
 
     public void EnableSound(Action<short[]> output, SoundResources? resources = null)
@@ -280,8 +278,7 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
         Acknowledge();
         var handler = executing.EnterException(InterruptVectorBase + level, address);
         executing.Status = (ushort)((executing.Status & 0xF8FF) | (level << 8));
-        program.Call(handler & 0xFFFFFF);
-        executing.RequireReturn(address);
+        executing.CallHandler(program, handler & 0xFFFFFF, address);
     }
 
     private void RequireAligned(uint address, RecompiledSize size)
