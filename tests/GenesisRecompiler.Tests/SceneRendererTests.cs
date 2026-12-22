@@ -22,6 +22,20 @@ public sealed class SceneRendererTests
     private const int EmptyTableRegister4 = 0x01;
 
     [Test]
+    public void left_column_blanking_should_cover_the_first_eight_pixels_with_the_backdrop()
+    {
+        // Arrange
+        var rom = Scene().Register(0, 0x24).Register(1, 0x44).Build();
+
+        // Act
+        var (console, _) = Draw(rom, 3);
+
+        // Assert
+        Enumerable.Range(0, 8).Select(column => Pixel(console, column, 0)).Should().OnlyContain(color => color == Rgb(Backdrop));
+        Pixel(console, 8, 0).Should().Be(Rgb(40));
+    }
+
+    [Test]
     public void width_change_in_vertical_blank_should_keep_the_scheduled_scanline_count()
     {
         // Arrange

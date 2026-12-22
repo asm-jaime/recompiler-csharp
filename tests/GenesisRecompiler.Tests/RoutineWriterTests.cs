@@ -10,6 +10,28 @@ namespace GenesisRecompiler.Tests;
 public sealed class RoutineWriterTests
 {
     [Test]
+    public void overlapping_routines_should_share_the_same_instruction_body_and_allow_each_entry()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(4, 0x200)
+            .Long(0x80, 0x202)
+            .Long(0x84, 0x204)
+            .Words(0x200, 0x7003, 0x5280, 0x5280, 0x5280, 0x4E75);
+        var map = new RoutineDiscovery().Discover(rom.Bytes);
+
+        // Act
+        var source = new RoutineWriter().Write(map, "RecompiledProgram");
+        var result = new ProgramComparison().Run(rom.Bytes);
+
+        // Assert
+        result.Difference.Should().BeNull();
+        result.Registers[0].Should().Be(6);
+        source.Should().Contain("Routine000202()").And.Contain("Routine000204()");
+        source.Split("machine.Instruction(0x206,").Should().HaveCount(2);
+    }
+
+    [Test]
     public void routine_writer_should_emit_one_resume_case_per_address_across_indirect_jumps()
     {
         // Arrange

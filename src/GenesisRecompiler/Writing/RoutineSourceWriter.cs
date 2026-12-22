@@ -132,13 +132,14 @@ public sealed class RoutineSourceWriter
             source.AppendLine(amounts.ProgramMembers());
         }
         data.WriteConstructor(source, className);
-        var resumePoints = map.Routines.ToDictionary(routine => routine.Entry, ResumePoints);
+        var routines = ShareInstructions(map);
+        var resumePoints = routines.ToDictionary(routine => routine.Entry, ResumePoints);
         WriteRun(source);
         source.Append('\n');
         WriteResume(source, map, resumePoints);
         source.Append('\n');
         WriteDispatcher(source, map, data);
-        foreach (var group in map.Routines.GroupBy(routine => data.Behaviour(routine.Entry)))
+        foreach (var group in routines.GroupBy(routine => data.Behaviour(routine.Entry)))
         {
             var destination = source;
             if (group.Key is not null)
@@ -172,6 +173,21 @@ public sealed class RoutineSourceWriter
         source.Append("}\n");
         files.Add($"{className}.cs", source.ToString());
         return files;
+    }
+
+    private IReadOnlyList<Routine> ShareInstructions(RoutineMap map)
+    {
+        var assigned = map.Entries.ToHashSet();
+        var routines = new List<Routine>();
+        foreach (var routine in map.Routines.OrderByDescending(routine => routine.Entry))
+        {
+            var instructions = routine.Instructions.Where(instruction =>
+                instruction.Address == routine.Entry || assigned.Add(instruction.Address)).ToList();
+            routines.Add(routine with { Instructions = instructions });
+        }
+
+        routines.Reverse();
+        return routines;
     }
 
     private SortedSet<uint> ResumePoints(Routine routine)

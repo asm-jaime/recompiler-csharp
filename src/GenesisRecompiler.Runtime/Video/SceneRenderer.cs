@@ -182,6 +182,14 @@ public sealed class SceneRenderer
         {
             RenderNormalLine(line, displayEnabled);
         }
+        if (displayEnabled && registers.LeftColumnBlanked)
+        {
+            var backdrop = Color(registers.Backdrop, ColorIntensity.Normal);
+            for (var column = 0; column < CellSize; column++)
+            {
+                StoreColor(line, column, backdrop);
+            }
+        }
         if (displayEnabled && line < Height - 1)
         {
             PrepareSprites(line + 1);
@@ -540,10 +548,6 @@ public sealed class SceneRenderer
         if (registers.Mode5 is false)
         {
             throw new NotSupportedException("Enabled Mode 4 rendering is not supported yet");
-        }
-        if (registers.LeftColumnBlanked)
-        {
-            throw new NotSupportedException("Mode 5 left-column blanking is not supported yet");
         }
         if (registers.InterlaceMode != 0)
         {
