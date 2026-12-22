@@ -11,6 +11,7 @@ public sealed class GenesisBus : IZ80Bus
     private byte[]? expansionRam;
     internal CartridgeBanks Banks { get; }
     private readonly CartridgeRegisters registers;
+    private readonly CdProgramMemory? cdMemory;
     private readonly SerialSaveMemory? serialSave;
     private uint z80Bank;
     private bool busRequested;
@@ -27,6 +28,10 @@ public sealed class GenesisBus : IZ80Bus
     {
         this.cartridge = cartridge.Bytes;
         registers = new CartridgeRegisters(this.cartridge);
+        if (this.cartridge.Length == 0x20000 && this.cartridge.AsSpan(0x180, 3).SequenceEqual("BR "u8))
+        {
+            cdMemory = new CdProgramMemory();
+        }
         Banks = new CartridgeBanks(this.cartridge);
         pairedRegisterBanks = cartridge.HasPairedRegisterBanks();
         Clock = clock;
@@ -101,6 +106,10 @@ public sealed class GenesisBus : IZ80Bus
         {
             return cartridge[mapped];
         }
+        if (cdMemory?.Read(address) is { } cdValue)
+        {
+            return cdValue;
+        }
         if (IsExpansionRam(address) && expansionRam is not null)
         {
             return expansionRam[address & 0xFFFF];
@@ -149,6 +158,10 @@ public sealed class GenesisBus : IZ80Bus
         }
         if (address is VersionRegister)
         {
+            if (cdMemory is not null)
+            {
+                return (byte)(Region.VersionRegister & ~0x20);
+            }
             return Region.VersionRegister;
         }
         if (address is >= ControllerPorts.FirstRegister and < ControllerPorts.RegisterEnd)
@@ -250,6 +263,7 @@ public sealed class GenesisBus : IZ80Bus
     {
         RejectUnobservedWrite(kind);
         address &= 0xFFFFFF;
+        cdMemory?.Write(address, value);
         if (IsExpansionRam(address))
         {
             expansionRam ??= new byte[65536];

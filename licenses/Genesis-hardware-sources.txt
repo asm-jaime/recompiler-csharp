@@ -54,3 +54,10 @@ Fixed cartridge register layouts
   Plus GX. Board selection by capacity and missing address ranges
   in padded SEGA headers is a local heuristic. No checksum database.
   https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/cart_hw/md_cart.c
+
+CdProgramMemory
+  Checked the main CPU reset and bus request bits, PRG-RAM window,
+  bank bits, and communication register ownership in Genesis Plus GX.
+  Only the main CPU side of boot ROM startup is implemented. This
+  model does not execute a sub CPU or emulate a drive.
+  https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/mem68k.c

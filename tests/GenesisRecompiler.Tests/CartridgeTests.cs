@@ -8,6 +8,36 @@ namespace GenesisRecompiler.Tests;
 public sealed class CartridgeTests
 {
     [Test]
+    public void cd_boot_rom_should_bank_program_ram_while_the_main_processor_owns_the_bus()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x20000)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Long(0x180, 0x42522030)
+            .Words(0x200, 0x60FE);
+        var bus = new ConsoleProgram().RunFrames(rom.Bytes, 1).Bus;
+
+        // Act
+        bus.WriteByte(0xA12001, 0, M68000AccessKind.Write, true);
+        var reset = bus.ReadByte(0xA12001, M68000AccessKind.Read, true);
+        bus.WriteWord(0x20000, 0x1234, M68000AccessKind.Write, true);
+        bus.WriteWord(0xA12002, 0x00C0, M68000AccessKind.Write, true);
+        bus.WriteWord(0x20000, 0x5678, M68000AccessKind.Write, true);
+        var last = bus.ReadWord(0x20000, M68000AccessKind.Read, true);
+        bus.WriteByte(0xA12003, 0, M68000AccessKind.Write, true);
+        bus.WriteByte(0xA12001, 1, M68000AccessKind.Write, true);
+        bus.WriteWord(0x20000, 0xABCD, M68000AccessKind.Write, true);
+        bus.WriteByte(0xA12001, 3, M68000AccessKind.Write, true);
+
+        // Assert
+        reset.Should().Be(2);
+        last.Should().Be(0x5678);
+        bus.ReadByte(0xA12001, M68000AccessKind.Read, true).Should().Be(3);
+        bus.ReadWord(0x20000, M68000AccessKind.Read, true).Should().Be(0x1234);
+    }
+
+    [Test]
     public void z80_bank_should_read_the_same_fixed_cartridge_registers_as_the_main_cpu()
     {
         // Arrange
