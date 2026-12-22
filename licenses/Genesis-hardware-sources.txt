@@ -41,3 +41,9 @@ CartridgeBanks
   mapper_32k_w and mapper_512k_w. This implementation uses a table
   of physical page offsets and invalidates compiled code on changes.
   https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/cart_hw/md_cart.c
+
+Video interrupt sampling
+  The interrupt vector uses the level sampled by the CPU. At the
+  acknowledgement the VDP clears the highest enabled pending source.
+  Checked priority against vdp_68k_irq_ack in Genesis Plus GX.
+  https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/vdp_ctrl.c

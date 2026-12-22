@@ -87,6 +87,11 @@ public sealed class GenesisBus : IZ80Bus
     public long FrameStart { get; set; }
     public int InstructionMasterCycles { get; set; }
 
+    internal bool IsExpansionRam(uint address)
+    {
+        return address is >= 0x420000 and < 0x430000 && cartridge.Length == 0x20000;
+    }
+
     public byte ReadByte(uint address, M68000AccessKind kind, bool supervisor)
     {
         address &= 0xFFFFFF;
@@ -95,7 +100,7 @@ public sealed class GenesisBus : IZ80Bus
         {
             return cartridge[mapped];
         }
-        if (address is >= 0x420000 and < 0x430000 && expansionRam is not null)
+        if (IsExpansionRam(address) && expansionRam is not null)
         {
             return expansionRam[address & 0xFFFF];
         }
@@ -240,7 +245,7 @@ public sealed class GenesisBus : IZ80Bus
     {
         RejectUnobservedWrite(kind);
         address &= 0xFFFFFF;
-        if (address is >= 0x420000 and < 0x430000 && cartridge.Length == 0x20000)
+        if (IsExpansionRam(address))
         {
             expansionRam ??= new byte[65536];
             expansionRam[address & 0xFFFF] = value;

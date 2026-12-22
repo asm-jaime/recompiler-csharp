@@ -7,6 +7,24 @@ namespace GenesisRecompiler.Tests;
 public sealed class CartridgeBankTests
 {
     [Test]
+    public void code_in_expansion_ram_should_recompile_after_a_word_is_replaced()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x20000)
+            .Long(0, 0x420600)
+            .Long(4, 0x200)
+            .Words(0x200, 0x23FC, 0x7003, 0x4E75, 0x0042, 0x0058, 0x4EB9, 0x0042, 0x0058)
+            .Words(0x210, 0x2200, 0x33FC, 0x7009, 0x0042, 0x0058, 0x4EB9, 0x0042, 0x0058, 0x60FE);
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom.Bytes, 1);
+
+        // Assert
+        console.Machine.DataRegisters.Take(2).Should().Equal(9u, 3u);
+        console.Machine.AddressRegisters[7].Should().Be(0x420600);
+    }
+
+    [Test]
     public void writing_a_bank_before_any_shift_register_should_switch_code_at_an_existing_entry()
     {
         // Arrange

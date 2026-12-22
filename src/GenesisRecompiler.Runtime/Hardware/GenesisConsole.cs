@@ -26,6 +26,7 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
     private long frameStart;
     private int horizontalCounter = 255;
     private int interruptLevel;
+    private int sampledLevel;
     private bool firstFrame = true;
 
     public GenesisConsole(byte[] rom, Func<RecompiledMachine, IRecompiledProgram> createProgram, byte[]? savedRam = null)
@@ -164,13 +165,13 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
 
     void IProcessorControl.WaitForInterrupt(uint next)
     {
-        while (!FinishInstructionStart(machine, next))
+        while (!FinishInstructionStart(machine, next, stopped: true))
         {
             cycles = events[nextEvent].Time;
         }
     }
 
-    private bool FinishInstructionStart(RecompiledMachine executing, uint address)
+    private bool FinishInstructionStart(RecompiledMachine executing, uint address, bool stopped = false)
     {
         while (cycles >= events[nextEvent].Time)
         {
@@ -184,9 +185,15 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
         }
 
         Clock.MasterCycles = cycles;
-        if (interruptLevel > ((executing.Status >> 8) & 7))
+        var level = sampledLevel;
+        if (stopped)
         {
-            TakeInterrupt(executing, address, interruptLevel);
+            level = interruptLevel;
+        }
+        sampledLevel = interruptLevel;
+        if (level > ((executing.Status >> 8) & 7))
+        {
+            TakeInterrupt(executing, address, level);
             return true;
         }
 
@@ -282,6 +289,7 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
     private void TakeInterrupt(RecompiledMachine executing, uint address, int level)
     {
         Acknowledge();
+        sampledLevel = interruptLevel;
         var handler = executing.EnterException(InterruptVectorBase + level, address);
         executing.Status = (ushort)((executing.Status & 0xF8FF) | (level << 8));
         executing.CallHandler(program, handler & 0xFFFFFF, address);

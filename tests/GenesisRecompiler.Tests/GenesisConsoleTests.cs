@@ -7,6 +7,46 @@ namespace GenesisRecompiler.Tests;
 public sealed class GenesisConsoleTests
 {
     [Test]
+    public void enabling_a_pending_video_interrupt_should_allow_one_instruction_before_the_handler()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Long(0x78, 0x300)
+            .Words(0x200, 0x46FC, 0x2000, 0x3039, 0x00C0, 0x0004, 0x0800, 7, 0x67F4)
+            .Words(0x210, 0x33FC, 0x8164, 0x00C0, 0x0004, 0x7207, 0x7208, 0x60FE)
+            .Words(0x300, 0x2401, 0x262F, 0x0002, 0x4E73);
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom.Bytes, 2);
+
+        // Assert
+        console.Machine.DataRegisters[2].Should().Be(7);
+        console.Machine.DataRegisters[3].Should().Be(0x21A);
+    }
+
+    [Test]
+    public void vertical_status_should_be_visible_to_the_instruction_in_progress_before_interrupt_acknowledgement()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Long(0x78, 0x300)
+            .Words(0x200, 0x33FC, 0x8164, 0x00C0, 0x0004, 0x46FC, 0x2000)
+            .Words(0x20C, 0x8079, 0x00C0, 0x0004, 0x8079, 0x00C0, 0x0004, 0x8079, 0x00C0, 0x0004, 0x60EC)
+            .Words(0x300, 0x5281, 0x4E73);
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom.Bytes, 6);
+
+        // Assert
+        (console.Machine.DataRegisters[0] & 0x80).Should().Be(0x80);
+        console.Machine.DataRegisters[1].Should().Be(5);
+    }
+
+    [Test]
     public void z80_bus_acknowledgement_should_preserve_unused_bits_from_the_next_opcode()
     {
         // Arrange

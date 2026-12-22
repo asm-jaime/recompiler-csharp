@@ -14,6 +14,11 @@ public sealed class OnDemandCompiler(GenesisBus bus, RecompiledMachine machine, 
     private readonly Dictionary<uint, List<Block>> blocks = [];
     private readonly Dictionary<uint, uint> nextAddresses = [];
 
+    private bool IsWritable(uint address)
+    {
+        return address >= RamStart || bus.IsExpansionRam(address);
+    }
+
     internal void MappingChanged()
     {
         blocks.Clear();
@@ -26,13 +31,13 @@ public sealed class OnDemandCompiler(GenesisBus bus, RecompiledMachine machine, 
         if (!nextAddresses.TryGetValue(address, out var next))
         {
             next = decoder.Decode(this, address).Next;
-            if (address < RamStart)
+            if (!IsWritable(address))
             {
                 nextAddresses[address] = next;
             }
         }
 
-        if (next < RamStart && next + 1 >= bus.Cartridge.Length)
+        if (!IsWritable(next) && bus.Banks.Translate(next) + 1 >= bus.Cartridge.Length)
         {
             return 0;
         }
@@ -79,7 +84,7 @@ public sealed class OnDemandCompiler(GenesisBus bus, RecompiledMachine machine, 
     public ushort ReadWord(uint address)
     {
         address &= AddressMask;
-        if (address < RamStart && bus.Banks.Translate(address) + 1 >= bus.Cartridge.Length
+        if (!IsWritable(address) && bus.Banks.Translate(address) + 1 >= bus.Cartridge.Length
             && !(bus.Cartridge.Length == 0x200000 && address < 0x400000))
         {
             throw new NotSupportedException($"Cannot compile 68000 instructions outside ROM or work RAM at {address:X6}");
@@ -109,7 +114,7 @@ public sealed class OnDemandCompiler(GenesisBus bus, RecompiledMachine machine, 
         {
             var instruction = decoder.Decode(this, address);
             var sourceBytes = 0u;
-            if (address >= RamStart)
+            if (IsWritable(address))
             {
                 sourceBytes = instruction switch
                 {
