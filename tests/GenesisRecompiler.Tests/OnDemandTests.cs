@@ -9,6 +9,68 @@ namespace GenesisRecompiler.Tests;
 public sealed class OnDemandTests
 {
     [Test]
+    public void on_demand_moves_should_read_a_patched_absolute_source_without_recompiling()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Words(0x200, 0x21FC, 0x0001, 0x0002, 0x8100, 0x21FC, 0x3038, 0x8100, 0x8000)
+            .Words(0x210, 0x31FC, 0x4E75, 0x8004, 0x4EB8, 0x8000, 0x3200)
+            .Words(0x21C, 0x31FC, 0x8102, 0x8002, 0x4EB8, 0x8000, 0x60FE);
+        var profile = new InstructionProfile();
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom.Bytes, 1, system => system.Machine.Profile = profile);
+
+        // Assert
+        console.Machine.DataRegisters[1].Should().Be(1);
+        console.Machine.DataRegisters[0].Should().Be(2);
+        profile.Compilations[0xFF8000].Should().Be(1);
+    }
+
+    [Test]
+    public void on_demand_compilation_should_reuse_matching_versions_of_a_ram_instruction()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Words(0x200, 0x21FC, 0xD07C, 0x0001, 0x8000, 0x31FC, 0x4E75, 0x8004)
+            .Words(0x20E, 0x4EB8, 0x8000, 0x31FC, 0x0002, 0x8002, 0x4EB8, 0x8000)
+            .Words(0x21C, 0x31FC, 0x0001, 0x8002, 0x4EB8, 0x8000, 0x60FE);
+        var profile = new InstructionProfile();
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom.Bytes, 1, system => system.Machine.Profile = profile);
+
+        // Assert
+        console.Machine.DataRegisters[0].Should().Be(4);
+        profile.Visits[0xFF8000].Should().Be(3);
+        profile.Compilations[0xFF8000].Should().Be(2);
+        profile.Compilations[0xFF8004].Should().Be(1);
+    }
+
+    [Test]
+    public void on_demand_quick_address_arithmetic_should_keep_upper_bits_and_condition_codes()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Words(0x200, 0x227C, 0x00FF, 0x8000, 0x303C, 0x0280, 0x3040, 0x7000, 0x4E90, 0x60FE)
+            .Words(0x280, 0x5849, 0x40C2, 0x5549, 0x4E75);
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom.Bytes, 1);
+
+        // Assert
+        console.Machine.AddressRegisters[1].Should().Be(0xFF8002);
+        console.Machine.DataRegisters[2].Should().Be(0x2704);
+        console.Machine.Status.Should().Be(0x2704);
+    }
+
+    [Test]
     public void indirect_jumps_between_generated_routines_should_use_constant_stack_space()
     {
         // Arrange

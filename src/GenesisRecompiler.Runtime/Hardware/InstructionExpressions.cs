@@ -15,7 +15,7 @@ public sealed class InstructionExpressions(RecompiledMachine machine, IRecompile
         return Method(nameof(machine.Instruction), address, game);
     }
 
-    public Expression Emit(Instruction instruction)
+    public Expression Emit(Instruction instruction, bool liveAbsoluteSource = false)
     {
         var source = instruction.Source!;
         var destination = instruction.Destination!;
@@ -29,7 +29,23 @@ public sealed class InstructionExpressions(RecompiledMachine machine, IRecompile
         var operation = instruction.Operation;
         var name = operation.ToString();
         var next = instruction.Next;
-        Expression Source() => Location(source, size);
+        Expression Source()
+        {
+            if (liveAbsoluteSource)
+            {
+                var extension = instruction.Address + 2;
+                if (source.Mode == AddressingMode.AbsoluteShort)
+                {
+                    var word = Method(nameof(machine.ReadMemory), extension, RecompiledSize.Word);
+                    return Method(nameof(machine.Absolute), Expression.Convert(Expression.Convert(word, typeof(short)), typeof(uint)));
+                }
+
+                return Method(nameof(machine.Absolute), Method(nameof(machine.ReadMemory), extension, RecompiledSize.Long));
+            }
+
+            return Location(source, size);
+        }
+
         Expression Destination() => Location(destination, size);
         Expression JumpTarget() => Method(nameof(machine.InstructionAddress), Property(Source(), nameof(RecompiledLocation.Address)));
         Expression Binary(string method) => Method(method, size, Source(), Destination());
@@ -56,6 +72,10 @@ public sealed class InstructionExpressions(RecompiledMachine machine, IRecompile
             Operation.MoveAddress or Operation.AddAddress or Operation.SubtractAddress or Operation.CompareAddress =>
                 Method(name, size, Source(), destination.Register),
             Operation.PushEffectiveAddress or Operation.MoveToStatus or Operation.MoveToConditionCodes => Method(name, Source()),
+            Operation.AddQuick when destination.Mode == AddressingMode.AddressRegister =>
+                Method(nameof(machine.AddAddress), size, Source(), destination.Register),
+            Operation.SubtractQuick when destination.Mode == AddressingMode.AddressRegister =>
+                Method(nameof(machine.SubtractAddress), size, Source(), destination.Register),
             Operation.Add or Operation.AddImmediate or Operation.AddQuick => Binary(nameof(machine.Add)),
             Operation.Subtract or Operation.SubtractImmediate or Operation.SubtractQuick => Binary(nameof(machine.Subtract)),
             Operation.Compare or Operation.CompareImmediate or Operation.CompareMemory => Binary(nameof(machine.Compare)),

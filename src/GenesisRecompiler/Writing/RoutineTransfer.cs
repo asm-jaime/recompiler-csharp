@@ -17,15 +17,7 @@ public sealed class RoutineTransfer(IReadOnlySet<uint> routineAddresses, SortedS
 
     public IEnumerable<string> JumpTo(string targetExpression)
     {
-        var statements = new List<string> { "{", $"    var target = {targetExpression};", "    switch (target & 0xFFFFFF)", "    {" };
-        foreach (var label in labels)
-        {
-            statements.Add($"        case 0x{label:X}:");
-            statements.Add($"            goto {Label(label)};");
-        }
-
-        statements.AddRange(["    }", "", $"    machine.JumpTo(target);", "    return;", "}"]);
-        return statements;
+        return [$"machine.JumpTo({targetExpression});", "return;"];
     }
 
     public IEnumerable<string> Call(uint target, uint returnAddress)

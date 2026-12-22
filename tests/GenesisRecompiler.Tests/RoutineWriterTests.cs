@@ -10,6 +10,23 @@ namespace GenesisRecompiler.Tests;
 public sealed class RoutineWriterTests
 {
     [Test]
+    public void routine_writer_should_emit_one_resume_case_per_address_across_indirect_jumps()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(4, 0x200)
+            .Words(0x200, 0x6602, 0x4ED0, 0x6602, 0x4ED1, 0x4ED2);
+        var map = new RoutineDiscovery().Discover(rom.Bytes);
+
+        // Act
+        var source = new RoutineWriter().Write(map, "RecompiledProgram");
+
+        // Assert
+        Regex.Matches(source, "case 0x204:").Should().HaveCount(1);
+        Regex.Matches(source, "case 0x208:").Should().HaveCount(1);
+    }
+
+    [Test]
     public void recompiled_routines_should_follow_a_ram_jump_table_installed_from_rom_words()
     {
         // Arrange
