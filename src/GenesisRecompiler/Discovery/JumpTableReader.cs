@@ -53,6 +53,21 @@ public sealed class JumpTableReader(RomImage rom, InstructionDecoder decoder, Co
             return [loaded.Value];
         }
 
+        if (writer is { Operation: Operation.AddAddress, Source: { Mode: AddressingMode.Immediate } offset }
+            && position > 0
+            && before[position - 1] is { Operation: Operation.Branch, Condition: not Condition.True } branch
+            && branch.Target == writer.Next
+            && KnownRegisterAddress(before.Take(position).ToList(), operand.Register) is { } address)
+        {
+            var displacement = offset.Value;
+            if (writer.Size == OperandSize.Word)
+            {
+                displacement = (uint)(short)displacement;
+            }
+
+            return [address, (address + displacement) & RomImage.AddressMask];
+        }
+
         if (writer.Operation is not (Operation.MoveAddress or Operation.Move) || writer.Size != OperandSize.Long || writer.Source is null)
         {
             return null;

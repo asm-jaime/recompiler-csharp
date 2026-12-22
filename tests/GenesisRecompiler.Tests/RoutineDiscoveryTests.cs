@@ -6,6 +6,23 @@ namespace GenesisRecompiler.Tests;
 public sealed class RoutineDiscoveryTests
 {
     [Test]
+    public void discovery_should_follow_both_paths_of_a_conditionally_adjusted_jump_address()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x300)
+            .Long(0x04, 0x200)
+            .Words(0x200, 0x41FA, 0x002E, 0x7000, 0x6604, 0xD0FC, 0x0004, 0x4ED0)
+            .Words(0x230, 0x7201, 0x4E75, 0x7202, 0x4E75);
+
+        // Act
+        var map = new RoutineDiscovery().Discover(rom.Bytes);
+
+        // Assert
+        map.Routine(0x200).JumpTargets.Should().Equal(0x230u, 0x234u);
+        map.UnresolvedJumps.Should().BeEmpty();
+    }
+
+    [Test]
     public void discovery_should_follow_masked_call_slots_including_empty_handlers()
     {
         // Arrange

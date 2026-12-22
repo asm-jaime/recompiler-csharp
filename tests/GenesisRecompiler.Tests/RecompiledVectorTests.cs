@@ -1,7 +1,9 @@
+using System.Linq.Expressions;
 using System.Text;
 using FluentAssertions;
 using GenesisRecompiler.Decoding;
 using GenesisRecompiler.Runtime;
+using GenesisRecompiler.Runtime.Hardware;
 using GenesisRecompiler.Tests.Vectors;
 using GenesisRecompiler.Writing;
 
@@ -10,6 +12,67 @@ namespace GenesisRecompiler.Tests;
 public sealed class RecompiledVectorTests
 {
     private const ushort SupervisorFlag = 0x2000;
+
+    [Test]
+    public void on_demand_code_should_match_bounds_traps_and_return_vectors()
+    {
+        // Arrange
+        var vectors = new VectorSamples().Read().Where(vector => Family(vector) is "CHK" or "TRAP" or "TRAPV" or "RTE").ToList();
+        var decoder = new InstructionDecoder();
+        var mismatches = new List<string>();
+
+        // Act
+        foreach (var vector in vectors)
+        {
+            var code = new VectorMemory(vector.Initial);
+            var instruction = decoder.Decode(code, code.InstructionAddress);
+            var memory = new VectorRuntimeMemory(vector.Initial);
+            var machine = Machine(vector.Initial, memory);
+            var expressions = new InstructionExpressions(machine, new VectorTarget());
+            var block = Expression.Block(expressions.Begin(instruction.Address), expressions.Emit(instruction));
+            var execute = Expression.Lambda<Func<uint>>(block).Compile();
+            uint next;
+            try
+            {
+                next = execute();
+                if (next == InstructionExpressions.Returned)
+                {
+                    next = machine.ReturnedTo;
+                }
+            }
+            catch (Transfer transfer)
+            {
+                next = transfer.Address;
+            }
+
+            if (Difference(vector, machine, memory, next) is { } difference)
+            {
+                mismatches.Add($"{vector.Name}: {difference}");
+            }
+        }
+
+        // Assert
+        vectors.Should().HaveCount(4 * VectorSamples.PerFamily);
+        mismatches.Should().BeEmpty();
+    }
+
+    private sealed class Transfer(uint address) : Exception
+    {
+        public uint Address => address;
+    }
+
+    private sealed class VectorTarget : IRecompiledProgram
+    {
+        public void Call(uint target)
+        {
+            throw new Transfer(target);
+        }
+
+        public void Run(uint address, uint stopAt)
+        {
+            throw new InvalidOperationException();
+        }
+    }
 
     [Test]
     public void recompiled_instructions_should_match_the_vectors_or_refuse_by_name()

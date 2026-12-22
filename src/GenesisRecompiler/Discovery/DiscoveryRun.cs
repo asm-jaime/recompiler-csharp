@@ -28,6 +28,7 @@ public sealed class DiscoveryRun
     private readonly List<UnresolvedJump> unresolved = [];
     private readonly Queue<PushedAddress> pushed = new();
     private readonly SortedDictionary<uint, uint> copiedToRam = [];
+    private readonly HashSet<RamJumpTable> ramJumpTables = [];
 
     public DiscoveryRun(RomImage rom)
     {
@@ -51,7 +52,10 @@ public sealed class DiscoveryRun
         ScanAfterRoutines();
         var ordered = routines.Values.OrderBy(routine => routine.Entry).ToList();
         var jumps = unresolved.Distinct().OrderBy(jump => jump.Address).ThenBy(jump => jump.Routine).ToList();
-        return new RoutineMap(ordered, jumps, RamCopies(), rom.Length, claims);
+        return new RoutineMap(ordered, jumps, RamCopies(), rom.Length, claims)
+        {
+            RamJumpTables = ramJumpTables.OrderBy(table => table.Start).ToList()
+        };
     }
 
     private List<RamCopy> RamCopies()
@@ -223,6 +227,10 @@ public sealed class DiscoveryRun
                 Flow(path, instruction.Target & RomImage.AddressMask);
                 return false;
             case Operation.Branch or Operation.DecrementAndBranch:
+                if (instruction is { Operation: Operation.DecrementAndBranch, Condition: Condition.False })
+                {
+                    DiscoverRamJumpTable(instruction, before);
+                }
                 Flow(path, instruction.Target & RomImage.AddressMask);
                 return true;
             case Operation.BranchToSubroutine:
@@ -238,6 +246,38 @@ public sealed class DiscoveryRun
                 RememberPushedAddress(instruction);
                 RememberCopyToRam(instruction, path.Registers);
                 return true;
+        }
+    }
+
+    private void DiscoverRamJumpTable(Instruction loop, IReadOnlyList<Instruction> before)
+    {
+        if (before is not [.., var loadTable, var loadRam,
+            { Operation: Operation.Move, Size: OperandSize.Word, Source: { Mode: AddressingMode.PostIncrement } reader, Destination: var count },
+            { Operation: Operation.Move, Size: OperandSize.Word, Address: var start,
+                Source: { Mode: AddressingMode.Immediate, Value: 0x4EF9 }, Destination: { Mode: AddressingMode.PostIncrement } writer },
+            { Operation: Operation.Clear, Size: OperandSize.Long, Destination: { Mode: AddressingMode.DataRegister } temporary },
+            { Operation: Operation.Move, Size: OperandSize.Word, Source: var input, Destination: var value },
+            { Operation: Operation.Move, Size: OperandSize.Long, Source: var output, Destination: var destination }]
+            || start != loop.Target || count != loop.Destination || count == temporary
+            || reader != input || writer != destination || temporary != value || temporary != output
+            || loadTable.Destination?.Register != reader.Register || loadRam.Destination?.Register != writer.Register
+            || jumpTables.KnownAddress(loadTable) is not { } table || jumpTables.KnownAddress(loadRam) is not { } ram
+            || ram < RomImage.WorkRamStart || !rom.Contains(table, 2))
+        {
+            return;
+        }
+
+        var slots = rom.ReadWord(table) + 1;
+        var end = ram + (uint)slots * 6;
+        if (end > RomImage.AddressMask + 1 || !rom.Contains(table + 2, slots * 2))
+        {
+            return;
+        }
+
+        ramJumpTables.Add(new RamJumpTable(ram, end));
+        for (var index = 0u; index < slots; index++)
+        {
+            AddEntry(rom.ReadWord(table + 2 + index * 2), EntrySource.Call);
         }
     }
 
@@ -324,6 +364,14 @@ public sealed class DiscoveryRun
 
         path.Calls.Add(target);
         AddEntry(target, EntrySource.Call);
+        if (path.History is [.., { Operation: Operation.LoadEffectiveAddress,
+                Source: { Mode: AddressingMode.ProgramDisplacement } callback, Destination: var argument }]
+            && Decode(target) is { Operation: Operation.Move, Size: OperandSize.Long, Source: var stored, Destination: var slot }
+            && stored == argument && staticOperands.Address(slot) is >= RomImage.WorkRamStart
+            && rom.IsCodeAddress(callback.Value))
+        {
+            pushed.Enqueue(new PushedAddress(callback.Value, true, EntrySource.Pointer));
+        }
     }
 
     private Instruction Decode(uint address)

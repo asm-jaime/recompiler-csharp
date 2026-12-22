@@ -3,7 +3,7 @@ using GenesisRecompiler.Runtime.Video;
 
 namespace GenesisRecompiler.Runtime.Hardware;
 
-public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRecompiledVideo, IRecompiledSound
+public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRecompiledVideo, IRecompiledSound, IRecompiledExternalRoutines
 {
     private const uint NeverReturns = 0xFFFFFFFF;
     private const ushort PowerOnStatus = 0x2700;
@@ -15,6 +15,7 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
     private readonly byte[] rom;
     private readonly RecompiledMachine machine;
     private readonly IRecompiledProgram program;
+    private readonly OnDemandCompiler compiler;
     private readonly Z80Cpu sound;
     private readonly VideoPortAdapter vdp;
     private readonly VideoRegisters registers;
@@ -46,8 +47,9 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
         }
 
         Renderer = new SceneRenderer(Video, VideoMemory, Clock) { PlayMode = true };
-        machine = new RecompiledMachine(this) { Devices = this, Video = this };
+        machine = new RecompiledMachine(this) { Devices = this, Video = this, ExternalRoutines = this };
         program = createProgram(machine);
+        compiler = new OnDemandCompiler(Bus, machine, program);
         sound = new Z80Cpu(Bus);
         Bus.Z80Reset = sound.Reset;
         Bus.Z80Resumed = () => soundCycles = cycles;
@@ -58,6 +60,11 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
     }
 
     public GenesisBus Bus { get; }
+
+    void IRecompiledExternalRoutines.Call(RecompiledMachine executing, uint target)
+    {
+        compiler.Call(target);
+    }
 
     public void UseZ80Programs(Z80Programs programs)
     {

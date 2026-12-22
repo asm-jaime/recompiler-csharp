@@ -34,7 +34,6 @@ public sealed class RoutineSourceWriter
     {
         var data = new DataWriter(dataMap);
         var files = data.Views.ToDictionary(view => $"Data/{view.Key}.cs", view => view.Value);
-        var entries = map.Entries.ToHashSet();
         var source = new StringBuilder();
         source.Append($"public sealed class {className} : IRecompiledProgram\n{{\n");
         var updates = new Dictionary<uint, string>();
@@ -160,7 +159,7 @@ public sealed class RoutineSourceWriter
                     };
                     guide.Locate(routine, file);
                 }
-                WriteRoutine(destination, routine, entries, resumePoints[routine.Entry], data, updates, choices, loops);
+                WriteRoutine(destination, routine, resumePoints[routine.Entry], data, updates, choices, loops);
             }
 
             if (group.Key is not null)
@@ -177,13 +176,8 @@ public sealed class RoutineSourceWriter
 
     private SortedSet<uint> ResumePoints(Routine routine)
     {
-        var addresses = routine.Instructions.Select(instruction => instruction.Address).ToHashSet();
-        var transfers = routine.Instructions.Where(EndsBlock).ToList();
-        var branchTargets = transfers.Where(instruction => instruction.Operation is Operation.Branch or Operation.DecrementAndBranch)
-            .Select(instruction => instruction.Target & 0xFFFFFF);
-        var points = new SortedSet<uint>(transfers.Select(instruction => instruction.Next).Concat(branchTargets).Concat(routine.JumpTargets));
-        points.UnionWith(transfers.Where(instruction => instruction.Operation == Operation.ReturnFromException).Select(instruction => instruction.Address));
-        points.RemoveWhere(point => addresses.Contains(point) is false || point == routine.Entry);
+        var points = new SortedSet<uint>(routine.Instructions.Select(instruction => instruction.Address));
+        points.Remove(routine.Entry);
         return points;
     }
 
@@ -222,15 +216,7 @@ public sealed class RoutineSourceWriter
 
         WriteTable(source, "resumePoints", owners.Keys);
         WriteTable(source, "resumeOwners", owners.Values);
-        source.Append($"{MethodIndent}public void Resume(uint address)\n{MethodIndent}{{\n");
-        source.Append($"{StatementIndent}var index = Array.BinarySearch(resumePoints, address & 0xFFFFFF);\n");
-        source.Append($"{StatementIndent}if (index < 0)\n{StatementIndent}{{\n");
-        source.Append($"{StatementIndent}    Call(address);\n");
-        source.Append($"{StatementIndent}    return;\n");
-        source.Append($"{StatementIndent}}}\n\n");
-        source.Append($"{StatementIndent}machine.ResumeAt(address & 0xFFFFFF);\n");
-        source.Append($"{StatementIndent}Call(resumeOwners[index]);\n");
-        source.Append($"{MethodIndent}}}\n");
+        source.Append($"{MethodIndent}public void Resume(uint address) => Call(address);\n");
     }
 
     private void WriteTable(StringBuilder source, string name, IEnumerable<uint> values)
@@ -247,6 +233,23 @@ public sealed class RoutineSourceWriter
     private void WriteDispatcher(StringBuilder source, RoutineMap map, DataWriter data)
     {
         source.Append($"{MethodIndent}public void Call(uint target)\n{MethodIndent}{{\n");
+        source.Append($"{StatementIndent}do\n{StatementIndent}{{\n");
+        source.Append($"{StatementIndent}    Dispatch(target & 0xFFFFFF);\n");
+        source.Append($"{StatementIndent}}} while (machine.TakeJump(out target));\n");
+        source.Append($"{MethodIndent}}}\n");
+        source.Append($"{MethodIndent}private void Dispatch(uint target)\n{MethodIndent}{{\n");
+        if (map.RamJumpTables.Count > 0)
+        {
+            var slots = map.RamJumpTables.Select(table =>
+                $"(slot >= 0x{table.Start:X} && slot < 0x{table.End:X} && (slot - 0x{table.Start:X}) % 6 == 0)");
+            source.Append($"{StatementIndent}uint slot = target & 0xFFFFFF;\n");
+            source.Append($"{StatementIndent}while (({string.Join(" || ", slots)}) && machine.ReadMemory(slot, RecompiledSize.Word) == 0x4EF9)\n");
+            source.Append($"{StatementIndent}{{\n");
+            source.Append($"{StatementIndent}    machine.Instruction(slot, this);\n");
+            source.Append($"{StatementIndent}    target = machine.InstructionAddress(machine.ReadMemory(slot + 2, RecompiledSize.Long));\n");
+            source.Append($"{StatementIndent}    slot = target & 0xFFFFFF;\n");
+            source.Append($"{StatementIndent}}}\n");
+        }
         source.Append($"{StatementIndent}switch (target & 0xFFFFFF)\n{StatementIndent}{{\n");
         foreach (var entry in map.Entries)
         {
@@ -263,11 +266,17 @@ public sealed class RoutineSourceWriter
         }
 
         source.Append($"{StatementIndent}}}\n\n");
+        source.Append($"{StatementIndent}var index = Array.BinarySearch(resumePoints, target & 0xFFFFFF);\n");
+        source.Append($"{StatementIndent}if (index >= 0)\n{StatementIndent}{{\n");
+        source.Append($"{StatementIndent}    machine.ResumeAt(target & 0xFFFFFF);\n");
+        source.Append($"{StatementIndent}    machine.JumpTo(resumeOwners[index]);\n");
+        source.Append($"{StatementIndent}    return;\n");
+        source.Append($"{StatementIndent}}}\n");
         source.Append($"{StatementIndent}machine.CallExternal(target);\n");
         source.Append($"{MethodIndent}}}\n");
     }
 
-    private void WriteRoutine(StringBuilder source, Routine routine, IReadOnlySet<uint> entries, SortedSet<uint> resumePoints, DataWriter data,
+    private void WriteRoutine(StringBuilder source, Routine routine, SortedSet<uint> resumePoints, DataWriter data,
         IReadOnlyDictionary<uint, string> updates, IReadOnlyDictionary<uint, Choice> choices, IReadOnlyDictionary<uint, LoopBinding> loops)
     {
         var addresses = routine.Instructions.Select(instruction => instruction.Address).ToHashSet();
@@ -281,7 +290,7 @@ public sealed class RoutineSourceWriter
         }
 
         var instructions = new InstructionWriter("machine", data.Locations(routine.Entry), updates, prefix, choices, loops);
-        var transfer = new RoutineTransfer(addresses, entries, labels, data.Method, prefix);
+        var transfer = new RoutineTransfer(addresses, labels, prefix);
         var startsBelowEntry = routine.Instructions.Count > 0 && routine.Instructions[0].Address != routine.Entry;
         if (startsBelowEntry)
         {
@@ -289,7 +298,7 @@ public sealed class RoutineSourceWriter
         }
 
         WriteInstructions(routine, transfer, new HashSet<uint>(), instructions, program);
-        var body = WriteInstructions(routine, transfer, new HashSet<uint>(labels.Concat(resumePoints)), instructions, program);
+        var body = WriteInstructions(routine, transfer, labels, instructions, program);
         WriteSignature(source, routine, resumePoints, labels, transfer);
         if (startsBelowEntry)
         {

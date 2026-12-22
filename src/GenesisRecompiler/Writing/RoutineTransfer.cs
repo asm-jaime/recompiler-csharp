@@ -1,7 +1,6 @@
 namespace GenesisRecompiler.Writing;
 
-public sealed class RoutineTransfer(IReadOnlySet<uint> routineAddresses, IReadOnlySet<uint> entries, SortedSet<uint> labels,
-    Func<uint, string>? method = null, string prefix = "") : IControlTransfer
+public sealed class RoutineTransfer(IReadOnlySet<uint> routineAddresses, SortedSet<uint> labels, string prefix = "") : IControlTransfer
 {
     public uint? Following { get; set; }
 
@@ -13,7 +12,7 @@ public sealed class RoutineTransfer(IReadOnlySet<uint> routineAddresses, IReadOn
             return [$"goto {Label(target)};"];
         }
 
-        return [TailCall(target), "return;"];
+        return [$"machine.JumpTo(0x{target:X});", "return;"];
     }
 
     public IEnumerable<string> JumpTo(string targetExpression)
@@ -25,13 +24,13 @@ public sealed class RoutineTransfer(IReadOnlySet<uint> routineAddresses, IReadOn
             statements.Add($"            goto {Label(label)};");
         }
 
-        statements.AddRange(["    }", "", $"    {prefix}Call(target);", "    return;", "}"]);
+        statements.AddRange(["    }", "", $"    machine.JumpTo(target);", "    return;", "}"]);
         return statements;
     }
 
     public IEnumerable<string> Call(uint target, uint returnAddress)
     {
-        return [$"machine.PushLong(0x{returnAddress:X});", TailCall(target), $"machine.RequireReturn(0x{returnAddress:X});"];
+        return [$"machine.PushLong(0x{returnAddress:X});", $"{prefix}Call(0x{target:X});", $"machine.RequireReturn(0x{returnAddress:X});"];
     }
 
     public IEnumerable<string> CallTo(string targetExpression, uint returnAddress)
@@ -63,16 +62,5 @@ public sealed class RoutineTransfer(IReadOnlySet<uint> routineAddresses, IReadOn
     public string Label(uint address)
     {
         return $"Address{address:X6}";
-    }
-
-    private string TailCall(uint target)
-    {
-        if (entries.Contains(target))
-        {
-            var name = method?.Invoke(target) ?? $"Routine{target:X6}";
-            return $"{prefix}{name}();";
-        }
-
-        return $"{prefix}Call(0x{target:X});";
     }
 }

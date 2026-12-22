@@ -10,6 +10,45 @@ namespace GenesisRecompiler.Tests;
 public sealed class RoutineWriterTests
 {
     [Test]
+    public void recompiled_routines_should_follow_a_ram_jump_table_installed_from_rom_words()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0x04, 0x200)
+            .Words(0x200, 0x41FA, 0x00FE, 0x43F8, 0xF000, 0x3018)
+            .Words(0x20A, 0x32FC, 0x4EF9, 0x4281, 0x3218, 0x22C1, 0x51C8, 0xFFF4)
+            .Words(0x218, 0x4EB8, 0xF006, 0x4E75)
+            .Words(0x300, 0x0001, 0x0320, 0x0330)
+            .Words(0x320, 0x7401, 0x4E75)
+            .Words(0x330, 0x7402, 0x4E75);
+
+        // Act
+        var outcome = new ProgramComparison().Run(rom.Bytes);
+
+        // Assert
+        outcome.Difference.Should().BeNull();
+        outcome.Registers[2].Should().Be(2);
+    }
+
+    [Test]
+    public void recompiled_routines_should_follow_a_pc_relative_callback_saved_by_a_subroutine()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0x04, 0x200)
+            .Words(0x200, 0x41FA, 0x003E, 0x6100, 0x001A, 0x2278, 0xF080, 0x4E91, 0x4E75)
+            .Words(0x220, 0x21C8, 0xF080, 0x4E75)
+            .Words(0x240, 0x7042, 0x4E75);
+
+        // Act
+        var outcome = new ProgramComparison().Run(rom.Bytes);
+
+        // Assert
+        outcome.Difference.Should().BeNull();
+        outcome.Registers[0].Should().Be(0x42);
+    }
+
+    [Test]
     public void movep_should_transfer_alternate_bytes_without_changing_flags()
     {
         // Arrange

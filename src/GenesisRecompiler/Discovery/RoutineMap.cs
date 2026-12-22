@@ -25,6 +25,8 @@ public sealed record Routine(uint Entry, EntrySource Source, IReadOnlyList<Instr
 
 public sealed record RamCopy(uint RamAddress, uint RomAddress, uint Length);
 
+public sealed record RamJumpTable(uint Start, uint End);
+
 public sealed class RoutineMap(IReadOnlyList<Routine> routines, IReadOnlyList<UnresolvedJump> unresolvedJumps,
     IReadOnlyList<RamCopy> ramCopies, uint romLength = 0, CodeClaims? claims = null)
 {
@@ -39,6 +41,8 @@ public sealed class RoutineMap(IReadOnlyList<Routine> routines, IReadOnlyList<Un
     public IReadOnlyList<UnresolvedJump> UnresolvedJumps => unresolvedJumps;
 
     public IReadOnlyList<RamCopy> RamCopies => ramCopies;
+
+    public IReadOnlyList<RamJumpTable> RamJumpTables { get; init; } = [];
 
     public bool IsCode(uint address)
     {

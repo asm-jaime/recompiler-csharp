@@ -6,6 +6,24 @@ namespace GenesisRecompiler.Tests;
 public sealed class ExceptionTests
 {
     [Test]
+    public void rte_should_resume_at_an_instruction_inside_a_straight_line_block()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0x04, 0x200)
+            .Long(0x80, 0x240)
+            .Words(0x200, 0x7005, 0x4E40, 0x7000, 0x5280, 0x4E75)
+            .Words(0x240, 0x54AF, 0x0002, 0x4E73);
+
+        // Act
+        var outcome = new ProgramComparison().Run(rom.Bytes);
+
+        // Assert
+        outcome.Difference.Should().BeNull();
+        outcome.Registers[0].Should().Be(6);
+    }
+
+    [Test]
     public void chk_should_accept_zero_and_the_upper_bound_using_only_the_low_word()
     {
         // Arrange

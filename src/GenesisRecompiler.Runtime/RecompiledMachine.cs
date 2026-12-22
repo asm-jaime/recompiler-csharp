@@ -69,6 +69,7 @@ public sealed class RecompiledMachine
 
     private readonly IRecompiledMemory memory;
     private uint resumeAddress;
+    private uint? jumpTarget;
     private bool pendingTrace;
 
     public RecompiledMachine(IRecompiledMemory memory)
@@ -966,6 +967,19 @@ public sealed class RecompiledMachine
         }
 
         return true;
+    }
+
+    public void JumpTo(uint target)
+    {
+        jumpTarget = InstructionAddress(target) & 0xFFFFFF;
+    }
+
+    public bool TakeJump(out uint target)
+    {
+        target = jumpTarget.GetValueOrDefault();
+        var pending = jumpTarget.HasValue;
+        jumpTarget = null;
+        return pending;
     }
 
     public void ResumeAt(uint address)
