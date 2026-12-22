@@ -12,8 +12,6 @@ public sealed class VideoUploadRecorder : IVideoMemory
     private const int TileCount = 2048;
     private const int BytesPerTile = 32;
     private const int CellSize = 8;
-    private const int ActiveHeight = 224;
-    private const int WindowRows = 28;
     private const int NoUpload = 0;
     private const int PaletteLines = 4;
     private const long DistinctColourWeight = 100000;
@@ -210,7 +208,7 @@ public sealed class VideoUploadRecorder : IVideoMemory
         foreach (var plane in new[] { scene.PlaneA, scene.PlaneB })
         {
             var planeA = plane.Kind is NameTableKind.PlaneA;
-            for (var line = 0; line < ActiveHeight; line++)
+            for (var line = 0; line < registers.DisplayHeight; line++)
             {
                 var scroll = scene.HorizontalScroll.Line(line);
                 var horizontal = scroll.PlaneB;
@@ -251,7 +249,7 @@ public sealed class VideoUploadRecorder : IVideoMemory
     private void MarkWindow(VideoScene scene, long frame)
     {
         var registers = scene.Registers;
-        for (var row = 0; row < WindowRows; row++)
+        for (var row = 0; row < registers.DisplayHeight / CellSize; row++)
         {
             for (var column = 0; column < registers.DisplayWidth / CellSize; column++)
             {
@@ -276,7 +274,7 @@ public sealed class VideoUploadRecorder : IVideoMemory
         for (var visited = 0; visited < linkLimit; visited++)
         {
             var entry = scene.Sprites.Entry(link);
-            var onScreen = entry.ScreenY + entry.HeightCells * CellSize > 0 && entry.ScreenY < ActiveHeight
+            var onScreen = entry.ScreenY + entry.HeightCells * CellSize > 0 && entry.ScreenY < scene.Registers.DisplayHeight
                 && entry.ScreenX + entry.WidthCells * CellSize > 0 && entry.ScreenX < width;
             if (onScreen)
             {

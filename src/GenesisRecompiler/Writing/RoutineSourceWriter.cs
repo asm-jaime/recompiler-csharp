@@ -290,7 +290,7 @@ public sealed class RoutineSourceWriter
         }
 
         var instructions = new InstructionWriter("machine", data.Locations(routine.Entry), updates, prefix, choices, loops);
-        var transfer = new RoutineTransfer(addresses, labels, prefix);
+        var transfer = new RoutineTransfer(addresses, labels, program);
         var startsBelowEntry = routine.Instructions.Count > 0 && routine.Instructions[0].Address != routine.Entry;
         if (startsBelowEntry)
         {

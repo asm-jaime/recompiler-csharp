@@ -182,6 +182,8 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
         return instruction.Operation switch
         {
             Operation.NoOperation => [],
+            Operation.Reset => [$"{machine}.ResetDevices();"],
+            Operation.Stop => [$"{machine}.Stop(0x{source!.Value:X}, 0x{instruction.Next:X});"],
             Operation.Move when updates?.GetValueOrDefault(instruction.Address) is { } rule =>
             [
                 $"{machine}.RecordRule(0x{instruction.Address:X});",

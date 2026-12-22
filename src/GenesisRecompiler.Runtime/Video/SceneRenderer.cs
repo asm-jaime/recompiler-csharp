@@ -42,15 +42,21 @@ public sealed class SceneRenderer
     public IPatternPixels Patterns { get; set; }
     public Func<int, int, int, int>? SpriteColor { get; set; }
     public int Width { get; private set; } = 292;
-    public int Height => 224;
+    public int Height { get; private set; } = 224;
     public byte[] Rgb { get; private set; } = new byte[292 * 224 * 3];
 
     public void BeginFrame()
     {
+        Resize(registers.DisplayHeight);
+    }
+
+    private void Resize(int height)
+    {
         var width = registers.DisplayWidth;
-        if (Width != width)
+        if (Width != width || Height != height)
         {
             Width = width;
+            Height = height;
             Rgb = new byte[Width * Height * 3];
         }
     }
@@ -121,7 +127,7 @@ public sealed class SceneRenderer
         }
         if (register == 12 && ((previous ^ registers[12]) & 1) != 0 && clock.Line >= clock.ActiveHeight)
         {
-            BeginFrame();
+            Resize(Height);
         }
     }
 
@@ -538,10 +544,6 @@ public sealed class SceneRenderer
         if (registers.LeftColumnBlanked)
         {
             throw new NotSupportedException("Mode 5 left-column blanking is not supported yet");
-        }
-        if (registers.TallDisplay)
-        {
-            throw new NotSupportedException("240-line rendering is not supported yet");
         }
         if (registers.InterlaceMode != 0)
         {

@@ -22,6 +22,46 @@ public sealed class SceneRendererTests
     private const int EmptyTableRegister4 = 0x01;
 
     [Test]
+    public void width_change_in_vertical_blank_should_keep_the_scheduled_scanline_count()
+    {
+        // Arrange
+        var memory = new VideoMemory();
+        var clock = new VideoClock { ActiveHeight = 240, Line = 241 };
+        var renderer = new SceneRenderer(new VideoScene(memory), memory, clock);
+        memory.WriteRegister(1, 0x4C);
+        renderer.BeginFrame();
+
+        // Act
+        memory.WriteRegister(1, 0x44);
+        memory.WriteRegister(12, 0x81);
+        renderer.RenderLine(239);
+
+        // Assert
+        (renderer.Width, renderer.Height).Should().Be((320, 240));
+        renderer.BeginFrame();
+        renderer.Height.Should().Be(224);
+    }
+
+    [Test]
+    public void scene_renderer_should_include_the_last_line_of_a_240_line_frame()
+    {
+        // Arrange
+        var rom = new VideoPortProgram()
+            .Register(0, 0x04).Register(1, 0x4C).Register(12, 0x81).Register(15, 0x02)
+            .CramWrite(0).Data(0x000E)
+            .Build();
+
+        // Act
+        var (console, _) = Draw(rom, 3);
+
+        // Assert
+        console.Clock.ActiveHeight.Should().Be(240);
+        console.Renderer.Height.Should().Be(240);
+        console.Renderer.Rgb.Should().HaveCount(320 * 240 * 3);
+        Pixel(console, 319, 239).Should().Be(0xEE0000);
+    }
+
+    [Test]
     public void scene_renderer_should_draw_the_same_lines_as_genesis_renderer_for_the_backdrop_only()
     {
         // Arrange

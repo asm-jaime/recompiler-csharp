@@ -54,6 +54,8 @@ public sealed class InstructionExpressions(RecompiledMachine machine, IRecompile
         return operation switch
         {
             Operation.NoOperation => Empty(),
+            Operation.Reset => Method(nameof(machine.ResetDevices)),
+            Operation.Stop => Block(Method(nameof(machine.Stop), (ushort)source.Value, next), Constant(next)),
             Operation.Branch => BranchIf(Method(nameof(machine.Condition), condition)),
             Operation.DecrementAndBranch => BranchIf(Method(nameof(machine.DecrementAndBranch), condition, destination.Register)),
             Operation.Jump => JumpTarget(),
@@ -129,8 +131,7 @@ public sealed class InstructionExpressions(RecompiledMachine machine, IRecompile
 
     private Expression Subroutine(Expression target, uint next)
     {
-        var address = Variable(typeof(uint));
-        return Block([address], Assign(address, target), Method(nameof(machine.PushLong), next), InvokeRoutine(address, next));
+        return Block(Method(nameof(machine.CallSubroutine), game, target, next), Constant(next));
     }
 
     private Expression ExceptionHandler(int vector, uint next)

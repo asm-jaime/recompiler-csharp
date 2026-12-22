@@ -46,6 +46,7 @@ public sealed class VideoRegisters
     public int DmaSource => (registers[22] << 8) | registers[21];
     public int DmaSourceHigh => registers[23] & 0x7F;
     public int DmaKind => registers[23] >> 6;
+    public int DisplayHeight => TallDisplay switch { false => 224, true => 240 };
     public int DisplayWidth => WideMode switch { false => 256, true => 320 };
     public int WindowColumns => WideMode switch { false => 32, true => 64 };
 

@@ -10,10 +10,10 @@ internal sealed class GameWindow : IDisposable
 
     private readonly IntPtr _window;
     private readonly IntPtr _renderer;
-    private readonly IntPtr _texture;
+    private IntPtr _texture;
     private readonly int _frameWidth;
-    private readonly int _frameHeight;
-    private readonly FramePlacement placement;
+    private int _frameHeight;
+    private FramePlacement placement;
     private byte[] _pixels = [];
     private bool _open = true;
     private readonly ApplicationControls controls;
@@ -42,14 +42,7 @@ internal sealed class GameWindow : IDisposable
         _renderer = new Sdl().CheckPointer(
             Sdl.SDL_CreateRenderer(_window, -1, Sdl.RendererSoftware),
             "SDL_CreateRenderer");
-        _texture = new Sdl().CheckPointer(
-            Sdl.SDL_CreateTexture(
-                _renderer,
-                Sdl.PixelFormatRgb24,
-                Sdl.TextureAccessStreaming,
-                frameWidth,
-                frameHeight),
-            "SDL_CreateTexture");
+        _texture = CreateTexture(frameHeight);
         for (var index = 0; index < Sdl.SDL_NumJoysticks(); index++)
         {
             OpenController(index);
@@ -170,8 +163,29 @@ internal sealed class GameWindow : IDisposable
         Present(frame);
     }
 
+    private IntPtr CreateTexture(int frameHeight)
+    {
+        return sdlHelper.CheckPointer(
+            Sdl.SDL_CreateTexture(
+                _renderer,
+                Sdl.PixelFormatRgb24,
+                Sdl.TextureAccessStreaming,
+                _frameWidth,
+                frameHeight),
+            "SDL_CreateTexture");
+    }
+
     private void Present(GenesisFrame frame)
     {
+        if (frame.Height != _frameHeight)
+        {
+            var replacement = CreateTexture(frame.Height);
+            Sdl.SDL_DestroyTexture(_texture);
+            _texture = replacement;
+            _frameHeight = frame.Height;
+            placement = new FramePlacement(_frameWidth, _frameHeight);
+        }
+
         var rgb = frame.Rgb;
         if (_pixels.Length != rgb.Length)
         {

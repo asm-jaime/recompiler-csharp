@@ -480,14 +480,14 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
     private GenesisFrame Frame(GenesisConsole console)
     {
         var renderer = console.Renderer;
-        var rgb = new byte[FrameWidth * FrameHeight * 3];
+        var rgb = new byte[FrameWidth * renderer.Height * 3];
         var offset = (FrameWidth - renderer.Width) / 2;
-        for (var line = 0; line < FrameHeight; line++)
+        for (var line = 0; line < renderer.Height; line++)
         {
             renderer.Rgb.AsSpan(line * renderer.Width * 3, renderer.Width * 3).CopyTo(rgb.AsSpan((line * FrameWidth + offset) * 3));
         }
 
-        return new GenesisFrame(FrameWidth, FrameHeight, rgb);
+        return new GenesisFrame(FrameWidth, renderer.Height, rgb);
     }
 
     private void SaveChanges(string path, GenesisConsole console, byte[] saved)

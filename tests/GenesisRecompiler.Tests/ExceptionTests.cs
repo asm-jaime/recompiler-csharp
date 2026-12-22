@@ -6,6 +6,43 @@ namespace GenesisRecompiler.Tests;
 public sealed class ExceptionTests
 {
     [Test]
+    public void stop_should_wait_for_an_enabled_interrupt_and_resume_after_its_immediate()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Long(0x78, 0x240)
+            .Words(0x200, 0x33FC, 0x8124, 0x00C0, 0x0004, 0x4E72, 0x2000, 0x2200, 0x60FE)
+            .Words(0x240, 0x5280, 0x242F, 0x0002, 0x4E73);
+        var values = new List<uint>();
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom.Bytes, 2, _ => { }, frame => values.Add(frame.Machine.DataRegisters[1]));
+
+        // Assert
+        values.Should().Equal(0u, 1u);
+        console.Machine.DataRegisters[2].Should().Be(0x20C);
+        console.Machine.AddressRegisters[7].Should().Be(0xFFFE00);
+    }
+
+    [Test]
+    public void reset_should_reset_external_devices_and_continue_with_the_same_registers()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(4, 0x200)
+            .Words(0x200, 0x33FC, 0x0100, 0x00A1, 0x1200, 0x7005, 0x4E70, 0x5280, 0x60FE);
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom.Bytes, 1);
+
+        // Assert
+        console.Machine.DataRegisters[0].Should().Be(6);
+        console.Bus.Z80ResetReleased.Should().BeFalse();
+    }
+
+    [Test]
     public void rte_should_resume_at_an_instruction_inside_a_straight_line_block()
     {
         // Arrange

@@ -1,5 +1,12 @@
 namespace GenesisRecompiler.Runtime;
 
+public interface IProcessorControl
+{
+    void ResetDevices();
+
+    void WaitForInterrupt(uint next);
+}
+
 public interface IRecompiledDevices
 {
     void Instruction(RecompiledMachine machine, uint address);

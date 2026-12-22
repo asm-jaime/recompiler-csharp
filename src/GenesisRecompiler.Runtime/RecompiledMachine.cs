@@ -66,10 +66,12 @@ public sealed class RecompiledMachine
     private const ushort TraceFlag = 0x8000;
     private const ushort DefinedStatusBits = 0xA71F;
     private const ushort ReturnFromExceptionOpcode = 0x4E73;
+    private const int MaximumNestedCalls = 32;
 
     private readonly IRecompiledMemory memory;
     private uint resumeAddress;
     private uint? jumpTarget;
+    private int callDepth;
     private bool pendingTrace;
 
     public RecompiledMachine(IRecompiledMemory memory)
@@ -121,6 +123,25 @@ public sealed class RecompiledMachine
     {
         PushExceptionFrame(returnAddress);
         return ExceptionHandler(vector);
+    }
+
+    public void ResetDevices()
+    {
+        RequireSupervisor("RESET");
+        ProcessorControl().ResetDevices();
+    }
+
+    public void Stop(ushort status, uint next)
+    {
+        RequireSupervisor("STOP");
+        var control = ProcessorControl();
+        SetStatus(status);
+        control.WaitForInterrupt(next);
+    }
+
+    private IProcessorControl ProcessorControl()
+    {
+        return Devices as IProcessorControl ?? throw new NotSupportedException("Processor control requires console devices");
     }
 
     public uint ReadAddressError(uint target, ushort opcode, uint returnAddress, bool programSpace)
@@ -954,6 +975,26 @@ public sealed class RecompiledMachine
         }
 
         ExternalRoutines.Call(this, target);
+    }
+
+    public void CallSubroutine(IRecompiledProgram program, uint target, uint next)
+    {
+        PushLong(next);
+        if (callDepth >= MaximumNestedCalls)
+        {
+            throw new RecompiledReturnElsewhere(target & 0xFFFFFF, next);
+        }
+
+        callDepth++;
+        try
+        {
+            program.Call(target);
+            RequireReturn(next);
+        }
+        finally
+        {
+            callDepth--;
+        }
     }
 
     public bool HoldsCopy(uint ramAddress, uint romAddress, uint length)

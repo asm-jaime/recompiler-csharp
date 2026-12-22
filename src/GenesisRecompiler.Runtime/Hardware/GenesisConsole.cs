@@ -3,7 +3,7 @@ using GenesisRecompiler.Runtime.Video;
 
 namespace GenesisRecompiler.Runtime.Hardware;
 
-public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRecompiledVideo, IRecompiledSound, IRecompiledExternalRoutines
+public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRecompiledVideo, IRecompiledSound, IRecompiledExternalRoutines, IProcessorControl
 {
     private const uint NeverReturns = 0xFFFFFFFF;
     private const ushort PowerOnStatus = 0x2700;
@@ -151,7 +151,21 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
         FinishInstructionStart(executing, address);
     }
 
-    private void FinishInstructionStart(RecompiledMachine executing, uint address)
+    void IProcessorControl.ResetDevices()
+    {
+        RunSound(cycles);
+        Bus.ResetDevices();
+    }
+
+    void IProcessorControl.WaitForInterrupt(uint next)
+    {
+        while (!FinishInstructionStart(machine, next))
+        {
+            cycles = events[nextEvent].Time;
+        }
+    }
+
+    private bool FinishInstructionStart(RecompiledMachine executing, uint address)
     {
         while (cycles >= events[nextEvent].Time)
         {
@@ -168,7 +182,10 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
         if (interruptLevel > ((executing.Status >> 8) & 7))
         {
             TakeInterrupt(executing, address, interruptLevel);
+            return true;
         }
+
+        return false;
     }
 
     public uint Read(RecompiledMachine executing, uint address, RecompiledSize size)
@@ -300,7 +317,7 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
             Clock.ActiveHeight = registers.Mode5 switch
             {
                 false => 192,
-                true => 224
+                true => Renderer.Height
             };
         }
 

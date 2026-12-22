@@ -1,6 +1,6 @@
 namespace GenesisRecompiler.Writing;
 
-public sealed class RoutineTransfer(IReadOnlySet<uint> routineAddresses, SortedSet<uint> labels, string prefix = "") : IControlTransfer
+public sealed class RoutineTransfer(IReadOnlySet<uint> routineAddresses, SortedSet<uint> labels, string program = "this") : IControlTransfer
 {
     public uint? Following { get; set; }
 
@@ -22,18 +22,17 @@ public sealed class RoutineTransfer(IReadOnlySet<uint> routineAddresses, SortedS
 
     public IEnumerable<string> Call(uint target, uint returnAddress)
     {
-        return [$"machine.PushLong(0x{returnAddress:X});", $"{prefix}Call(0x{target:X});", $"machine.RequireReturn(0x{returnAddress:X});"];
+        return CallTo($"0x{target:X}", returnAddress);
     }
 
     public IEnumerable<string> CallTo(string targetExpression, uint returnAddress)
     {
-        return ["{", $"    var target = {targetExpression};", $"    machine.PushLong(0x{returnAddress:X});", $"    {prefix}Call(target);",
-            $"    machine.RequireReturn(0x{returnAddress:X});", "}"];
+        return [$"machine.CallSubroutine({program}, {targetExpression}, 0x{returnAddress:X});"];
     }
 
     public IEnumerable<string> HandleException(string targetExpression, uint returnAddress)
     {
-        return [$"{prefix}Call({targetExpression});", $"machine.RequireReturn(0x{returnAddress:X});"];
+        return [$"{program}.Call({targetExpression});", $"machine.RequireReturn(0x{returnAddress:X});"];
     }
 
     public IEnumerable<string> Return(string machineStatement)

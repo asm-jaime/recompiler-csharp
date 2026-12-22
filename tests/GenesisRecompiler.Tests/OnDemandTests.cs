@@ -9,6 +9,32 @@ namespace GenesisRecompiler.Tests;
 public sealed class OnDemandTests
 {
     [Test]
+    public void nested_subroutine_calls_should_use_the_emulated_stack_without_growing_the_host_stack()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(4, 0x200)
+            .Words(0x200, 0x303C, 0x0200, 0x610A, 0x4E75)
+            .Words(0x210, 0x5340, 0x670C, 0x61FA, 0x5281, 0x4E75)
+            .Words(0x220, 0x4E75);
+        var devices = new StackMeasurements();
+        var machine = new RecompiledMachine(new ProgramRuntimeMemory(rom.Bytes)) { Devices = devices };
+        machine.AddressRegisters[7] = 0xFFFE00;
+        machine.PushLong(0x100);
+        var source = new RoutineWriter().Write(new RoutineDiscovery().Discover(rom.Bytes), "RecompiledProgram");
+        var type = new InMemoryCompiler().Compile(source).GetType("RecompiledProgram", true)!;
+        var program = (IRecompiledProgram)Activator.CreateInstance(type, machine)!;
+
+        // Act
+        program.Run(0x200, 0x100);
+
+        // Assert
+        machine.DataRegisters[1].Should().Be(511);
+        machine.AddressRegisters[7].Should().Be(0xFFFE00);
+        devices.Depths.Single().Should().BeLessThan(256);
+    }
+
+    [Test]
     public void on_demand_moves_should_read_a_patched_absolute_source_without_recompiling()
     {
         // Arrange
