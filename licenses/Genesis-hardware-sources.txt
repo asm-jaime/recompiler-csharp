@@ -7,3 +7,10 @@ VideoRegisters.PlaneRows
   row_mask_table and register 16 handling in Genesis Plus GX.
   https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/vdp_ctrl.c
   The C# implementation computes the span in eight-pixel cells.
+
+GenesisCartridge and GenesisBus
+  Verified the paired fixed byte registers in the 0x48 through 0x4F
+  banks against the King of Fighter 98 entry and default_regs_r in
+  Genesis Plus GX. The C# detector looks for a table of aligned
+  addresses across four consecutive 128 KiB regions.
+  https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/cart_hw/md_cart.c

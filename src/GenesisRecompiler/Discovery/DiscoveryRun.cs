@@ -6,7 +6,6 @@ public sealed class DiscoveryRun
 {
     private const uint ResetVector = 0x04;
     private const uint FirstExceptionVector = 0x08;
-    private const uint VectorTableEnd = 0x100;
     private const int HistoryLength = 64;
     private const int StackRegister = 7;
     private const uint MaximumPadding = 16;
@@ -42,7 +41,7 @@ public sealed class DiscoveryRun
     {
         claims.ClaimData(0, RomImage.CodeStart);
         AddEntry(rom.ReadLong(ResetVector) & RomImage.AddressMask, EntrySource.Reset);
-        for (var vector = FirstExceptionVector; vector < VectorTableEnd; vector += 4)
+        for (var vector = FirstExceptionVector; vector < RomImage.VectorTableEnd; vector += 4)
         {
             AddEntry(rom.ReadLong(vector) & RomImage.AddressMask, EntrySource.Vector);
         }

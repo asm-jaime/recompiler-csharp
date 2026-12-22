@@ -7,6 +7,51 @@ namespace GenesisRecompiler.Tests;
 public sealed class GenesisConsoleTests
 {
     [Test]
+    public void cartridge_bus_should_decode_paired_register_banks_only_for_the_matching_address_table()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0x00, 0x00FFFE00)
+            .Long(0x04, 0x200)
+            .Words(0x200, 0x60FE)
+            .Long(0x250, 0x480020)
+            .Long(0x254, 0x4A0040)
+            .Long(0x258, 0x4C0060)
+            .Long(0x25C, 0x4E0080);
+        var mapped = new ConsoleProgram().RunFrames(rom.Bytes, 1).Bus;
+        rom.Long(0x25C, 0x500000);
+        var plain = new ConsoleProgram().RunFrames(rom.Bytes, 1).Bus;
+        mapped.ReadPrefetchedWord = plain.ReadPrefetchedWord = () => 0x1234;
+
+        // Act
+        var addresses = new uint[] { 0x47FFFF, 0x480020, 0x4BFFFE, 0x4C0060, 0x4FFFFE, 0x500000 };
+        var registers = addresses.Select(address => mapped.ReadByte(address, M68000AccessKind.Read, true)).ToArray();
+        var openBus = addresses.Select(address => plain.ReadByte(address, M68000AccessKind.Read, true)).ToArray();
+
+        // Assert
+        registers.Should().Equal(0x34, 0xAA, 0xAA, 0xF0, 0xF0, 0x12);
+        openBus.Should().Equal(0x34, 0x12, 0x12, 0x12, 0x12, 0x12);
+    }
+
+    [Test]
+    public void vertical_interrupt_should_run_a_handler_inside_the_cartridge_header()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0x00, 0x00FFFE00)
+            .Long(0x04, 0x200)
+            .Long(0x78, 0x180)
+            .Words(0x180, 0x6002, 0x4AFC, 0x5280, 0x4E73)
+            .Words(0x200, 0x33FC, 0x8164, 0x00C0, 0x0004, 0x46FC, 0x2000, 0x60FE);
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom.Bytes, 3);
+
+        // Assert
+        console.Machine.DataRegisters[0].Should().Be(2);
+    }
+
+    [Test]
     public void genesis_console_should_draw_the_backdrop_colour_a_program_writes_to_cram()
     {
         // Arrange

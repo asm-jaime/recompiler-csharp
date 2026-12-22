@@ -5,6 +5,7 @@ namespace GenesisRecompiler.Discovery;
 public sealed class RomImage(byte[] bytes) : IInstructionMemory
 {
     public const uint AddressMask = 0x00FFFFFF;
+    public const uint VectorTableEnd = 0x100;
     public const uint CodeStart = 0x200;
     public const uint WorkRamStart = 0xE00000;
 
@@ -17,7 +18,7 @@ public sealed class RomImage(byte[] bytes) : IInstructionMemory
 
     public bool IsCodeAddress(uint address)
     {
-        return (address & 1) == 0 && address >= CodeStart && Contains(address, 2);
+        return (address & 1) == 0 && address >= VectorTableEnd && Contains(address, 2);
     }
 
     public bool IsCallableAddress(uint address)

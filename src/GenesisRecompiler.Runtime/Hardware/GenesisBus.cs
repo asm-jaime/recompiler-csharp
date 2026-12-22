@@ -7,6 +7,7 @@ public sealed class GenesisBus : IZ80Bus
 {
     private const uint VersionRegister = 0xA10001;
     private readonly byte[] cartridge;
+    private readonly bool pairedRegisterBanks;
     private uint z80Bank;
     private bool busRequested;
     private bool resetReleased;
@@ -21,6 +22,7 @@ public sealed class GenesisBus : IZ80Bus
     public GenesisBus(GenesisCartridge cartridge, VideoClock clock, IVideoPorts video)
     {
         this.cartridge = cartridge.Bytes;
+        pairedRegisterBanks = cartridge.HasPairedRegisterBanks();
         Clock = clock;
         Video = video;
         Region = new GenesisRegionReader().Read(this.cartridge);
@@ -134,6 +136,15 @@ public sealed class GenesisBus : IZ80Bus
             return (byte)word;
         }
         var bank = address >> 16;
+        if (pairedRegisterBanks && bank is >= 0x48 and < 0x50)
+        {
+            return bank switch
+            {
+                < 0x4C => 0xAA,
+                _ => 0xF0
+            };
+        }
+
         if (soundBankReading is false && kind is M68000AccessKind.Read && bank is >= 0x40 and < 0x80)
         {
             var prefetched = ReadPrefetchedWord?.Invoke() ?? 0;
