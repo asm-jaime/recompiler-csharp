@@ -1,0 +1,55 @@
+TASK  Fix the three Genesis sample crashes one at a time
+STATUS  Complete, 2026-12-22.
+
+Baseline
+  See resources.history/task.sega-sample-2026-12-22.txt.
+  All five loaded, generated and built. Three showed a picture.
+  Two finished the 1011-frame script with visible input response.
+
+World Cup USA '94
+  A synthetic masked call table reproduced missing empty handlers
+  and branches after them. Discovering the reachable offsets fixed it.
+  Fresh generation and Release build passed. Both scripted and idle
+  runs finished 1011 frames. Pictures differed at 555, 711 and 1011.
+
+The Incredible Hulk
+  Reading a plane with vertical size code 2 raised the same error in
+  the test as in the game. The vertical mask now keeps row bit 6
+  and clears bit 5. Fresh generation and Release build passed. Both
+  runs finished 1011 frames. Pictures differed at 437, 555, 711
+  and 1011.
+
+The King of Fighters '98
+  Isolated two failures with separate hand-built fixtures. A board
+  with paired register banks returned open bus data, and interrupt
+  vectors into the header were ignored. The runtime recognizes the
+  board by an address table. Discovery follows explicit control flow
+  into the header and still excludes it from speculative scans.
+  Fresh generation and Release build passed. Both runs finished
+  1011 frames. Pictures differed at 309, 437, 555, 711 and 1011.
+
+Final verification on d01354d, SDK 10.0.301
+  Used artifacts/nes-proof/one-job and the sample method in the
+  baseline archive. Built the CLI in Release, then regenerated and
+  built all five Game.csproj files in Release with all fixes.
+  Five loaded, five generated, five built, five ran 1011 frames,
+  five showed a picture, five had a visible response to buttons.
+  Idle also finished 1011 frames in every case. Ringside Angel and
+  Wacky Races differed from idle at the same frames as before.
+  Input response means at least one pixel changed at the same frame.
+  This does not prove sustained gameplay or accurate timing.
+
+  Four new NUnit tests failed before the fixes and passed afterward.
+  The first combined test command was terminated during NES tests.
+  Reran all projects separately. Genesis 218, shared 19, NES 849
+  for class initials A-L and 363 for M-Z, covering all 1212 discovered.
+  Total 1449 passed, none skipped. See licenses/Genesis-hardware-sources.txt
+  for the register references. Board detection is a heuristic tested
+  on one matching image and synthetic fixtures.
+
+  a3b4af1  Masked call slots
+  fe769cb  Vertical plane mask
+  d01354d  Cartridge register banks and header handlers
+
+  Removed the temporary runner, game builds, ROM copies, reports
+  and captures. Stop after the five-game sample as requested.

@@ -13,11 +13,15 @@ Why this file exists
 Direction
   Build a recompiler that turns any Dendy / NES ROM into a standalone
   C# game with one command and no manual work per game. This includes
-  every mapper chip, expansion audio chips and multicarts. A multicart
-  is recompiled whole and runs its own menu through its own mapper.
-  Splitting one cartridge into separate images is not the solution.
-  Fix the recompiler, never one game's generated output. Keep the
-  project independent.
+  every mapper chip, expansion audio chips and multicarts. Fix the
+  recompiler, never one game's generated output. Keep the project
+  independent.
+
+  A multicart holds several games. A splitter runs first and cuts it
+  into one image per game. Each game is then recompiled on its own
+  into a separate project. The splitter is part of the recompiler and
+  must work from the board and the ROM contents, not from a list of
+  known cartridges. A cartridge with one game skips the splitter.
 
   Only the game's 6502 code is recompiled per ROM. Mappers, picture,
   sound and input are a shared runtime written once. Do not invent
@@ -27,17 +31,17 @@ Direction
   code in licenses/.
 
 How progress is measured
-  For every image: load, generate, build Game.csproj in Release, run,
-  show a picture. Report each stage separately. A trace run is not a
-  build. Every session must either measure more images or raise the
-  number of images that pass a stage. Fix shared causes in order of
-  how many images they affect. Work that does neither is out of scope.
+  For every image: split (multicarts only), load, generate, build
+  Game.csproj in Release, run, show a picture. Report each stage
+  separately. A trace run is not a build. Every session must either
+  measure more images or raise the number of images that pass a stage.
+  Fix shared causes in order of how many images they affect. Work that
+  does neither is out of scope.
 
 Out of scope until the user asks for it
   * Matching an independent emulator: dot-level PPU timing, audio
     accuracy, bus events, long replays and equivalence proofs.
   * Recovering readable or editable gameplay rules.
-  * Splitting multicarts into separate images.
   * Looking for rendering or timing defects in an image that builds
     and shows a picture. That counts as passed.
   * Commits that only record evidence. Commit code. Results go into

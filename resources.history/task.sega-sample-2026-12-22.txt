@@ -1,0 +1,71 @@
+TASK  Sega Genesis / Mega Drive
+STATUS  Assessment complete, 2026-12-22. Three of five games crashed.
+
+Question
+  Does the current recompiler already produce standalone C# games
+  that work well enough for the games we want to play?
+
+Before this assessment
+  Six homebrew games completed 1011 scripted frames each and matched
+  their screenshots in the earlier checks. Timing is approximate.
+  See resources.history/task.typed-gameplay.txt for those results.
+
+  The Genesis unit tests passed on 2026-12-22. This checkout has all
+  six screenshot baselines. The example ROMs are absent from
+  resources.roms.genesis/ and GENESIS_ROMS is unset. The new sample
+  used a separate local collection.
+
+Original plan
+  Start with a small sample of games we care about. For each, check
+  loading, C# generation, Release build, startup, picture and controls.
+  See resources.howto/howto.genesis-reference.txt for the commands.
+
+  If the games work well enough, stop. If a game fails, record the
+  first failing step and decide whether it warrants more work.
+
+Results on a2f0775 with .NET SDK 10.0.301
+  Five games loaded, generated standalone C# projects and built in
+  Release. All five started executing. Three reached 120 frames,
+  showed a nonuniform picture and responded to input. Two completed
+  all 1011 scripted frames. This sample is too small to estimate
+  compatibility across the collection.
+
+  World Cup USA '94 stopped at frame 87, PC 0096CE. The generated
+  program had no call target 0096F2. The crash frame was uniform.
+
+  The Incredible Hulk showed a picture at frame 309. At frame 437
+  the picture differed from idle. At frame 454, PC 13767C, the
+  renderer rejected plane size 2 when reading PlaneRows. A fresh
+  build repeated the crash. Idle completed 1011 frames.
+
+  Cuty Suzuki no Ringside Angel completed 1011 frames. Pictures
+  differed from idle at frames 309, 437, 555 and 1011.
+
+  The King of Fighters '98 stopped at frame 2, PC 000412. The
+  generated program had no call target E72EE72E. The crash frame
+  was uniform. Both missing targets occurred before button input.
+  The cause of the target values remains unverified.
+
+  Wacky Races completed 1011 frames. Pictures differed from idle
+  at frames 309, 437, 555, 711 and 1011.
+
+Method
+  Used the local recompiler-genesis-to-csharp/resources.games.genesis
+  directory under /mnt/trxbuffer1tb/projects.buffer. Selected the
+  first five entries of random.Random(20261222).sample(paths, 6)
+  in Python, with paths sorted from the 1052 *.bin files.
+  Used artifacts/nes-proof/one-job for all checks. Built the Genesis
+  CLI from this checkout. Followed howto.genesis-reference.txt with
+  project name Game and tests.e2e/genesis/script.examples.txt in
+  --original mode. For idle comparisons replaced each press with
+  a wait equal to hold plus delay. Compared RGB pixels at matching
+  frames. Picture requires a nonuniform capture. Input response
+  shows an effect on screen, without verifying each button or
+  sustained gameplay. No hardware accuracy comparison.
+
+Decision
+  Further work is warranted if broad Genesis support is wanted.
+  Start with World Cup USA '94 and investigate how the call at
+  0096CE resolves to 0096F2. Check the other missing target
+  independently. No fixes or larger scan requested. Removed
+  temporary builds, input copies, scripts, captures and reports.

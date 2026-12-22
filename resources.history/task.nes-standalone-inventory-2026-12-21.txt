@@ -49,6 +49,14 @@ Remaining failures
 Next action
   Stop as requested. No remaining failure is queued for investigation.
 
+Local cleanup, 2026-12-22
+  Removed 27 GB of old local artifacts at the user's request, including
+  the private per-game reports and failure lists. The tag preserves
+  the totals above. Only one-job and its lock remain in artifacts/.
+  All 1445 tests passed with the old files absent. None were skipped.
+  ROM library and fixture checksums stayed unchanged.
+  Paths to private reports in this record refer to the original run.
+
 Measurement and verification
   The final run took 28753 seconds on 2026-12-21, from 00:01 to
   08:00 UTC. It reused no baseline game results. The driver checked
