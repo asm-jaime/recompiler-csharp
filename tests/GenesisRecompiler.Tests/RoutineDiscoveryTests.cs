@@ -6,6 +6,27 @@ namespace GenesisRecompiler.Tests;
 public sealed class RoutineDiscoveryTests
 {
     [Test]
+    public void discovery_should_follow_masked_call_slots_including_empty_handlers()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x300)
+            .Long(0x04, 0x200)
+            .Words(0x200, 0x0241, 0x0006, 0xD241, 0x4EBB, 0x1008, 0x4E75)
+            .Words(0x210, 0x4E71, 0x4E75, 0x6000, 0x002A, 0x4E71, 0x4E75, 0x6000, 0x0032)
+            .Words(0x220, 0x6000, 0x003E)
+            .Words(0x240, 0x7001, 0x4E75)
+            .Words(0x250, 0x7002, 0x4E75);
+
+        // Act
+        var map = new RoutineDiscovery().Discover(rom.Bytes);
+
+        // Assert
+        map.Routine(0x200).Calls.Should().Equal(0x210u, 0x214u, 0x218u, 0x21Cu);
+        map.Routine(0x21C).Instructions.Select(instruction => instruction.Address).Should().Equal(0x21Cu, 0x250u, 0x252u);
+        map.UnresolvedJumps.Should().BeEmpty();
+    }
+
+    [Test]
     public void discovery_should_start_from_the_reset_and_interrupt_vectors()
     {
         // Arrange

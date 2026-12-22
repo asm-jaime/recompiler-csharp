@@ -108,6 +108,31 @@ public sealed class JumpTableReader(RomImage rom, InstructionDecoder decoder, Co
             return WordOffsetTable(tableBase, CaseCount(before, IndexRegister(operand)));
         }
 
+        if (!operand.LongIndex && before is [..,
+            { Operation: Operation.AndImmediate, Size: OperandSize.Word, Source.Value: var mask, Destination: var masked },
+            { Operation: Operation.Add, Size: OperandSize.Word, Source: var source, Destination: var sum }]
+            && masked == IndexRegister(operand) && source == masked && sum == masked && mask < MaximumCases)
+        {
+            var targets = new List<uint>();
+            for (var value = 0u; value <= mask; value++)
+            {
+                if ((value & mask) != value)
+                {
+                    continue;
+                }
+
+                var address = tableBase + value * 2;
+                if (!rom.IsCodeAddress(address) || (!claims.IsInstructionStart(address) && !claims.IsFree(address, 2)))
+                {
+                    return BranchTable(tableBase);
+                }
+
+                targets.Add(address);
+            }
+
+            return targets;
+        }
+
         return BranchTable(tableBase);
     }
 
