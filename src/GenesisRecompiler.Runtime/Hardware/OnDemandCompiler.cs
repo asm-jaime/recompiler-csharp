@@ -14,6 +14,12 @@ public sealed class OnDemandCompiler(GenesisBus bus, RecompiledMachine machine, 
     private readonly Dictionary<uint, List<Block>> blocks = [];
     private readonly Dictionary<uint, uint> nextAddresses = [];
 
+    internal void MappingChanged()
+    {
+        blocks.Clear();
+        nextAddresses.Clear();
+    }
+
     internal ushort Prefetch()
     {
         var address = machine.ProgramCounter & AddressMask;
@@ -73,7 +79,7 @@ public sealed class OnDemandCompiler(GenesisBus bus, RecompiledMachine machine, 
     public ushort ReadWord(uint address)
     {
         address &= AddressMask;
-        if (address < RamStart && address + 1 >= bus.Cartridge.Length
+        if (address < RamStart && bus.Banks.Translate(address) + 1 >= bus.Cartridge.Length
             && !(bus.Cartridge.Length == 0x200000 && address < 0x400000))
         {
             throw new NotSupportedException($"Cannot compile 68000 instructions outside ROM or work RAM at {address:X6}");

@@ -254,6 +254,8 @@ public sealed class RoutineSourceWriter
         source.Append($"{StatementIndent}}} while (machine.TakeJump(out target));\n");
         source.Append($"{MethodIndent}}}\n");
         source.Append($"{MethodIndent}private void Dispatch(uint target)\n{MethodIndent}{{\n");
+        source.Append($"{StatementIndent}if (machine.ExternalRoutines?.IsRemapped(target) == true)\n{StatementIndent}{{\n");
+        source.Append($"{StatementIndent}    machine.CallExternal(target);\n{StatementIndent}    return;\n{StatementIndent}}}\n");
         if (map.RamJumpTables.Count > 0)
         {
             var slots = map.RamJumpTables.Select(table =>

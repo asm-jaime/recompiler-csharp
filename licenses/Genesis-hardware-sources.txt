@@ -34,3 +34,10 @@ CartridgeRegisters and GenesisBus
   https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/cart_hw/sram.c
   The three A130xx word latches follow the shifted register read
   behavior documented in custom_regs_r in the same md_cart.c.
+
+CartridgeBanks
+  Checked Realtec boot block and fixed bank selection, 32 KiB page
+  address lines, and Sega 512 KiB slots against mapper_realtec_w,
+  mapper_32k_w and mapper_512k_w. This implementation uses a table
+  of physical page offsets and invalidates compiled code on changes.
+  https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/cart_hw/md_cart.c

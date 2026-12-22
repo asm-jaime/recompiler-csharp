@@ -1005,6 +1005,11 @@ public sealed class RecompiledMachine
 
     public bool HoldsCopy(uint ramAddress, uint romAddress, uint length)
     {
+        if (ExternalRoutines?.IsRemapped(romAddress) == true)
+        {
+            return false;
+        }
+
         for (var offset = 0u; offset < length; offset++)
         {
             if (ReadMemory(ramAddress + offset, RecompiledSize.Byte) != ReadMemory(romAddress + offset, RecompiledSize.Byte))

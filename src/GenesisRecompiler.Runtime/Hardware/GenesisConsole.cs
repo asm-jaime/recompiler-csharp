@@ -48,6 +48,7 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
         program = createProgram(machine);
         compiler = new OnDemandCompiler(Bus, machine, program);
         Bus.BusRequestPrefetch = compiler.Prefetch;
+        Bus.Banks.Changed = compiler.MappingChanged;
         sound = new Z80Cpu(Bus);
         Bus.Z80Reset = sound.Reset;
         Bus.Z80Resumed = () => soundCycles = cycles;
@@ -58,6 +59,11 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
     }
 
     public GenesisBus Bus { get; }
+
+    bool IRecompiledExternalRoutines.IsRemapped(uint address)
+    {
+        return Bus.Banks.Translate(address) != address;
+    }
 
     void IRecompiledExternalRoutines.Call(RecompiledMachine executing, uint target)
     {

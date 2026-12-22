@@ -8,6 +8,8 @@ public sealed class GenesisBus : IZ80Bus
     private const uint VersionRegister = 0xA10001;
     private readonly byte[] cartridge;
     private readonly bool pairedRegisterBanks;
+    private byte[]? expansionRam;
+    internal CartridgeBanks Banks { get; }
     private readonly CartridgeRegisters registers = new();
     private readonly SerialSaveMemory? serialSave;
     private uint z80Bank;
@@ -24,6 +26,7 @@ public sealed class GenesisBus : IZ80Bus
     public GenesisBus(GenesisCartridge cartridge, VideoClock clock, IVideoPorts video)
     {
         this.cartridge = cartridge.Bytes;
+        Banks = new CartridgeBanks(this.cartridge);
         pairedRegisterBanks = cartridge.HasPairedRegisterBanks();
         Clock = clock;
         Video = video;
@@ -87,9 +90,14 @@ public sealed class GenesisBus : IZ80Bus
     public byte ReadByte(uint address, M68000AccessKind kind, bool supervisor)
     {
         address &= 0xFFFFFF;
-        if (address < cartridge.Length)
+        var mapped = Banks.Translate(address);
+        if (mapped < cartridge.Length)
         {
-            return cartridge[address];
+            return cartridge[mapped];
+        }
+        if (address is >= 0x420000 and < 0x430000 && expansionRam is not null)
+        {
+            return expansionRam[address & 0xFFFF];
         }
         if (address >= 0xE00000)
         {
@@ -232,6 +240,16 @@ public sealed class GenesisBus : IZ80Bus
     {
         RejectUnobservedWrite(kind);
         address &= 0xFFFFFF;
+        if (address is >= 0x420000 and < 0x430000 && cartridge.Length == 0x20000)
+        {
+            expansionRam ??= new byte[65536];
+            expansionRam[address & 0xFFFF] = value;
+            return;
+        }
+        if (address is >= 0x400000 and < 0x800000 or >= 0xA130F3 and <= 0xA130FF)
+        {
+            Banks.Write(address, value);
+        }
         if (address is >= 0x400000 and < 0x700000 && address >= cartridge.Length)
         {
             registers.Write(address, value);
