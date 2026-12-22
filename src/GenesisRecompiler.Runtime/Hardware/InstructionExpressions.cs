@@ -63,6 +63,10 @@ public sealed class InstructionExpressions(RecompiledMachine machine, IRecompile
             Operation.BranchToSubroutine => Subroutine(Constant(instruction.Target), next),
             Operation.Return or Operation.ReturnFromException => Block(Method(name), Constant(Returned)),
             Operation.ReturnAndRestore => Block(Method(nameof(machine.ReturnAndRestoreConditionCodes)), Constant(Returned)),
+            Operation.LineA => InvokeRoutine(Method(nameof(machine.EnterException), 10, instruction.Address), next),
+            Operation.LineF => InvokeRoutine(Method(nameof(machine.EnterException), 11, instruction.Address), next),
+            Operation.DivideSigned or Operation.DivideUnsigned => Condition(Method($"Try{name}", Source(), destination.Register),
+                Constant(next), ExceptionHandler(5, next)),
             Operation.Trap => ExceptionHandler(32 + instruction.Data, next),
             Operation.TrapOnOverflow => Condition(Method(nameof(machine.Condition), RecompiledCondition.OverflowSet),
                 ExceptionHandler(7, next), Constant(next)),
@@ -70,7 +74,7 @@ public sealed class InstructionExpressions(RecompiledMachine machine, IRecompile
             Operation.Move or Operation.MovePeripheral or Operation.AddExtended or Operation.SubtractExtended => Binary(name),
             Operation.MoveQuick => Method(name, (int)source.Value, destination.Register),
             Operation.LoadEffectiveAddress or Operation.MultiplySigned or Operation.MultiplyUnsigned
-                or Operation.DivideSigned or Operation.DivideUnsigned => Method(name, Source(), destination.Register),
+                => Method(name, Source(), destination.Register),
             Operation.MoveAddress or Operation.AddAddress or Operation.SubtractAddress or Operation.CompareAddress =>
                 Method(name, size, Source(), destination.Register),
             Operation.PushEffectiveAddress or Operation.MoveToStatus or Operation.MoveToConditionCodes => Method(name, Source()),

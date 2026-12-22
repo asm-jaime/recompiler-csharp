@@ -6,6 +6,69 @@ namespace GenesisRecompiler.Tests;
 public sealed class ExceptionTests
 {
     [Test]
+    public void ram_code_should_dispatch_line_and_zero_divide_exceptions_then_resume()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Long(0x14, 0x240)
+            .Long(0x28, 0x260)
+            .Long(0x2C, 0x280)
+            .Words(0x200, 0x21FC, 0xA123, 0xFF32, 0x8000, 0x21FC, 0x80C0, 0x81C0, 0x8004)
+            .Words(0x210, 0x31FC, 0x4E75, 0x8008, 0x4EB8, 0x8000, 0x7807, 0x60FE)
+            .Words(0x240, 0x5281, 0x4E73)
+            .Words(0x260, 0x242F, 0x0002, 0x54AF, 0x0002, 0x4E73)
+            .Words(0x280, 0x262F, 0x0002, 0x54AF, 0x0002, 0x4E73);
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom.Bytes, 1);
+
+        // Assert
+        console.Machine.DataRegisters.Take(5).Should().Equal(0u, 2u, 0xFF8000u, 0xFF8002u, 7u);
+        console.Machine.AddressRegisters[7].Should().Be(0xFFFE00);
+    }
+
+    [Test]
+    public void line_a_and_line_f_should_stack_the_opcode_address_and_allow_the_handler_to_advance_it()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(4, 0x200)
+            .Long(0x28, 0x240)
+            .Long(0x2C, 0x260)
+            .Words(0x200, 0xA123, 0xFF32, 0x7403, 0x4E75)
+            .Words(0x240, 0x202F, 0x0002, 0x54AF, 0x0002, 0x4E73)
+            .Words(0x260, 0x222F, 0x0002, 0x54AF, 0x0002, 0x4E73);
+
+        // Act
+        var outcome = new ProgramComparison().Run(rom.Bytes);
+
+        // Assert
+        outcome.Difference.Should().BeNull();
+        outcome.Registers.Take(3).Should().Equal(0x200u, 0x202u, 3u);
+    }
+
+    [Test]
+    public void zero_divisors_should_trap_after_reading_the_source_once_and_resume_at_the_next_instruction()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(4, 0x200)
+            .Long(0x14, 0x240)
+            .Words(0x200, 0x207C, 0x00FF, 0x8000, 0x7007, 0x80D8, 0x81FC, 0x0000, 0x4E75)
+            .Words(0x240, 0x5281, 0x242F, 0x0002, 0x4E73);
+
+        // Act
+        var outcome = new ProgramComparison().Run(rom.Bytes);
+
+        // Assert
+        outcome.Difference.Should().BeNull();
+        outcome.Registers.Take(3).Should().Equal(7u, 2u, 0x20Eu);
+        outcome.Registers[8].Should().Be(0xFF8002);
+    }
+
+    [Test]
     public void stop_should_wait_for_an_enabled_interrupt_and_resume_after_its_immediate()
     {
         // Arrange

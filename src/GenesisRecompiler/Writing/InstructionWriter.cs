@@ -132,6 +132,18 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
                 statements.Add("}");
                 statements.AddRange(transfer.FallThrough(instruction.Next));
                 return statements;
+            case Operation.DivideUnsigned or Operation.DivideSigned:
+                statements.Add($"if (!{machine}.Try{instruction.Operation}({Location(instruction.Source!, OperandSize.Word)}, {instruction.Destination!.Register}))");
+                statements.Add("{");
+                statements.AddRange(transfer.HandleException($"{machine}.EnterException(5, 0x{instruction.Next:X})", instruction.Next).Select(Indent));
+                statements.Add("}");
+                statements.AddRange(transfer.FallThrough(instruction.Next));
+                return statements;
+            case Operation.LineA or Operation.LineF:
+                var vector = instruction.Operation switch { Operation.LineA => 10, _ => 11 };
+                statements.AddRange(transfer.HandleException($"{machine}.EnterException({vector}, 0x{instruction.Address:X})", instruction.Next));
+                statements.AddRange(transfer.FallThrough(instruction.Next));
+                return statements;
             case Operation.Trap:
                 statements.AddRange(transfer.HandleException($"{machine}.EnterException({32 + instruction.Data}, 0x{instruction.Next:X})", instruction.Next));
                 statements.AddRange(transfer.FallThrough(instruction.Next));
@@ -243,8 +255,6 @@ public sealed class InstructionWriter(string machine, IReadOnlyDictionary<Operan
             Operation.BitSet => [BitOperation("Set", instruction)],
             Operation.MultiplyUnsigned => [$"{machine}.MultiplyUnsigned({Location(source!, OperandSize.Word)}, {destination!.Register});"],
             Operation.MultiplySigned => [$"{machine}.MultiplySigned({Location(source!, OperandSize.Word)}, {destination!.Register});"],
-            Operation.DivideUnsigned => [$"{machine}.DivideUnsigned({Location(source!, OperandSize.Word)}, {destination!.Register});"],
-            Operation.DivideSigned => [$"{machine}.DivideSigned({Location(source!, OperandSize.Word)}, {destination!.Register});"],
             Operation.Link => [$"{machine}.Link({source!.Register}, {(int)destination!.Value});"],
             Operation.Unlink => [$"{machine}.Unlink({source!.Register});"],
             Operation.MoveMultiple => [MoveMultiple(instruction)],

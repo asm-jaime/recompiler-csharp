@@ -734,12 +734,12 @@ public sealed class RecompiledMachine
         LogicFlags(result, RecompiledSize.Long);
     }
 
-    public void DivideUnsigned(RecompiledLocation source, int register)
+    public bool TryDivideUnsigned(RecompiledLocation source, int register)
     {
         var divisor = Read(source, RecompiledSize.Word);
         if (divisor == 0)
         {
-            throw new NotSupportedException("Recompiled division by zero raises the 68000 zero-divide trap");
+            return false;
         }
 
         var dividend = DataRegisters[register];
@@ -748,19 +748,20 @@ public sealed class RecompiledMachine
         if (quotient > 0xFFFF)
         {
             Status |= NegativeFlag | OverflowFlag;
-            return;
+            return true;
         }
 
         DataRegisters[register] = ((dividend % divisor) << 16) | quotient;
         LogicFlags(quotient, RecompiledSize.Word);
+        return true;
     }
 
-    public void DivideSigned(RecompiledLocation source, int register)
+    public bool TryDivideSigned(RecompiledLocation source, int register)
     {
         var divisor = (short)Read(source, RecompiledSize.Word);
         if (divisor == 0)
         {
-            throw new NotSupportedException("Recompiled division by zero raises the 68000 zero-divide trap");
+            return false;
         }
 
         var dividend = (int)DataRegisters[register];
@@ -770,11 +771,12 @@ public sealed class RecompiledMachine
         if (quotient is < short.MinValue or > short.MaxValue)
         {
             Status |= NegativeFlag | OverflowFlag;
-            return;
+            return true;
         }
 
         DataRegisters[register] = ((uint)(ushort)remainder << 16) | (ushort)quotient;
         LogicFlags((uint)quotient, RecompiledSize.Word);
+        return true;
     }
 
     public bool Condition(RecompiledCondition condition)

@@ -220,7 +220,11 @@ public sealed class DiscoveryRun
         var instruction = path.Instruction;
         switch (instruction.Operation)
         {
-            case Operation.Illegal or Operation.LineA or Operation.LineF:
+            case Operation.LineA or Operation.LineF:
+                var vector = instruction.Operation switch { Operation.LineA => 10u, _ => 11u };
+                return rom.IsCodeAddress(rom.ReadLong(4 * vector) & RomImage.AddressMask)
+                    && rom.ReadWord(instruction.Address) != 0xFFFF;
+            case Operation.Illegal:
             case Operation.Return or Operation.ReturnFromException or Operation.ReturnAndRestore:
                 return false;
             case Operation.Branch when instruction.Condition == Condition.True:
