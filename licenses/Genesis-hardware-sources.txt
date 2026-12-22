@@ -32,3 +32,5 @@ CartridgeRegisters and GenesisBus
   latches registers on writes and uses no game or checksum table.
   https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/cart_hw/md_cart.c
   https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/cart_hw/sram.c
+  The three A130xx word latches follow the shifted register read
+  behavior documented in custom_regs_r in the same md_cart.c.

@@ -2,10 +2,26 @@ namespace GenesisRecompiler.Runtime.Hardware;
 
 internal sealed class CartridgeRegisters
 {
+    private readonly byte[] wordLatches = new byte[32];
     private byte? first;
     private byte? second;
     private byte? data;
     private byte mode;
+
+    public bool IsWordLatch(uint address)
+    {
+        return address is 0xA13000 or 0xA13002 or 0xA1303E;
+    }
+
+    public void WriteWord(uint address, ushort value)
+    {
+        wordLatches[(address & 0x3E) >> 1] = (byte)value;
+    }
+
+    public ushort ReadWord(uint address)
+    {
+        return (ushort)(wordLatches[(address & 0x3E) >> 1] >> 1);
+    }
 
     public void Write(uint address, byte value)
     {

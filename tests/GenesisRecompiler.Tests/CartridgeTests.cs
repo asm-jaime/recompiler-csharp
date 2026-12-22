@@ -8,6 +8,25 @@ namespace GenesisRecompiler.Tests;
 public sealed class CartridgeTests
 {
     [Test]
+    public void cartridge_word_latches_should_shift_the_written_low_byte_on_read()
+    {
+        // Arrange
+        var bus = Bus();
+
+        // Act
+        var initial = bus.ReadWord(0xA13000, M68000AccessKind.Read, true);
+        bus.WriteWord(0xA13000, 0x3456, M68000AccessKind.Write, true);
+        bus.WriteWord(0xA13002, 0x0002, M68000AccessKind.Write, true);
+        bus.WriteWord(0xA1303E, 0x003E, M68000AccessKind.Write, true);
+
+        // Assert
+        initial.Should().Be(0);
+        bus.ReadWord(0xA13000, M68000AccessKind.Read, true).Should().Be(0x2B);
+        bus.ReadWord(0xA13002, M68000AccessKind.Read, true).Should().Be(1);
+        bus.ReadWord(0xA1303E, M68000AccessKind.Read, true).Should().Be(0x1F);
+    }
+
+    [Test]
     public void download_header_should_boot_at_the_shared_startup_vector()
     {
         // Arrange

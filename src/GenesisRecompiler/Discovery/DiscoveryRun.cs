@@ -67,11 +67,15 @@ public sealed class DiscoveryRun
                 continue;
             }
 
-            var instructions = routine.Instructions.ToDictionary(instruction => instruction.Address);
-            var end = romAddress;
-            while (instructions.TryGetValue(end, out var instruction))
+            if (routine.Instructions.Any(instruction => instruction.Address < romAddress))
             {
-                end = instruction.Next;
+                continue;
+            }
+
+            var end = routine.Instructions.Max(instruction => instruction.Next);
+            if (end - romAddress > RomImage.AddressMask + 1 - ramAddress)
+            {
+                continue;
             }
 
             copies.Add(new RamCopy(ramAddress, romAddress, end - romAddress));

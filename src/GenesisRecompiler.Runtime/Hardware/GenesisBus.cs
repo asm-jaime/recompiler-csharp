@@ -198,6 +198,10 @@ public sealed class GenesisBus : IZ80Bus
 
     public ushort ReadWord(uint address, M68000AccessKind kind, bool supervisor)
     {
+        if (registers.IsWordLatch(address))
+        {
+            return registers.ReadWord(address);
+        }
         if ((address & 0xFFFF00) == 0xA11100)
         {
             var value = ReadPrefetchedWord?.Invoke() ?? BusRequestPrefetch?.Invoke() ?? 0;
@@ -357,6 +361,11 @@ public sealed class GenesisBus : IZ80Bus
     public void WriteWord(uint address, ushort value, M68000AccessKind kind, bool supervisor)
     {
         RejectUnobservedWrite(kind);
+        if (registers.IsWordLatch(address))
+        {
+            registers.WriteWord(address, value);
+            return;
+        }
         if (ReportSoundWrite(address & 0xFFFFFF, 2, value))
         {
             soundWordWriting = true;

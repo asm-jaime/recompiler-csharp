@@ -9,6 +9,25 @@ namespace GenesisRecompiler.Tests;
 public sealed class OnDemandTests
 {
     [Test]
+    public void copied_code_should_validate_instructions_after_a_branch_over_inline_data()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Words(0x200, 0x207C, 0x00FF, 0xF000, 0x227C, 0x0000, 0x0300, 0x20D9, 0x20D9)
+            .Words(0x210, 0x31FC, 0x7009, 0xF004, 0x4EB9, 0x00FF, 0xF000, 0x60FE)
+            .Words(0x300, 0x6002, 0x1234, 0x7005, 0x4E75);
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom.Bytes, 1);
+
+        // Assert
+        console.Machine.DataRegisters[0].Should().Be(9);
+        console.Machine.AddressRegisters[7].Should().Be(0xFFFE00);
+    }
+
+    [Test]
     public void nested_exceptions_should_use_guest_frames_without_growing_the_host_stack()
     {
         // Arrange
