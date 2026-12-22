@@ -1,0 +1,9 @@
+Genesis hardware references
+===========================
+
+VideoRegisters.PlaneRows
+  The vertical bits of VDP register 16 select a row mask. The pixel
+  masks are 0x0FF, 0x1FF, 0x2FF and 0x3FF. Verified against the
+  row_mask_table and register 16 handling in Genesis Plus GX.
+  https://github.com/ekeeke/Genesis-Plus-GX/blob/master/core/vdp_ctrl.c
+  The C# implementation computes the span in eight-pixel cells.

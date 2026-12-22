@@ -37,7 +37,7 @@ public sealed class VideoRegisters
     public int HorizontalScrollTable => (registers[13] & 0x3F) << 10;
     public int AutoIncrement => registers[15];
     public int PlaneColumns => PlaneCells(registers[16] & 3);
-    public int PlaneRows => PlaneCells((registers[16] >> 4) & 3);
+    public int PlaneRows => 32 * (1 + ((registers[16] >> 4) & 3));
     public int WindowColumn => registers[17] & 31;
     public bool WindowRight => (registers[17] & 0x80) != 0;
     public int WindowRow => registers[18] & 31;

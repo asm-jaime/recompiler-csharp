@@ -7,6 +7,24 @@ namespace GenesisRecompiler.Tests;
 public sealed class VideoSceneTests
 {
     [Test]
+    public void plane_height_code_two_should_ignore_row_bit_five_and_keep_bit_six()
+    {
+        // Arrange
+        var memory = new VideoMemory();
+        memory.WriteRegister(16, 0x20);
+        memory.WriteVram(0x0001, 1);
+        memory.WriteVram(0x0801, 2);
+        memory.WriteVram(0x1001, 3);
+        var plane = new VideoScene(memory).PlaneA;
+
+        // Act
+        var tiles = new[] { 0, 32, 64, 96, 128 }.Select(row => plane.Cell(0, row).Tile).ToArray();
+
+        // Assert
+        tiles.Should().Equal(1, 1, 3, 3, 1);
+    }
+
+    [Test]
     public void video_scene_should_hold_the_tiles_planes_sprites_and_palettes_a_program_writes()
     {
         // Arrange
