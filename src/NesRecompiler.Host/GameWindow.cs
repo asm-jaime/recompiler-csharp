@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using NesRecompiler.Runtime;
+using Retro.Controls;
 
 namespace NesRecompiler.Host;
 
@@ -23,9 +24,33 @@ internal sealed partial class GameWindow : IDisposable
         }
     }
 
-    private const string Title = "Enter Start   M Select   Arrows Move   Z A   X B   Space Pause   F10 Sound   F11 Reset   Esc Quit";
+    private const string Title = "Change the controls in controls.json";
+    private const string PauseName = "Pause";
+    private const string SoundName = "Sound";
+    private const string ResetName = "Reset";
+    private const string QuitName = "Quit";
+    private const string SecondPlayer = "Player2";
+    private readonly string[] buttonNames = ["A", "B", "Select", "Start", "Up", "Down", "Left", "Right"];
+    private readonly HashSet<int> releasedKeys = [];
+    private readonly ControlMap controls = new ControlsFile(ControlsFile.DefaultName, Console.Error).Load(new ControlDefaults(
+        new Dictionary<string, string>
+        {
+            ["Up"] = "Up", ["Down"] = "Down", ["Left"] = "Left", ["Right"] = "Right",
+            ["A"] = "Z", ["B"] = "X", ["Select"] = "M, LeftShift, RightShift", ["Start"] = "Enter, KeypadEnter",
+            ["Player2Up"] = "W", ["Player2Down"] = "S", ["Player2Left"] = "A", ["Player2Right"] = "D",
+            ["Player2A"] = "K", ["Player2B"] = "J", ["Player2Select"] = "U", ["Player2Start"] = "I",
+            [PauseName] = "Space", [SoundName] = "F10", [ResetName] = "F11", [QuitName] = "Escape"
+        },
+        new Dictionary<string, string>
+        {
+            ["Up"] = "DpadUp, LeftStickUp", ["Down"] = "DpadDown, LeftStickDown", ["Left"] = "DpadLeft, LeftStickLeft", ["Right"] = "DpadRight, LeftStickRight",
+            ["A"] = "A, Y", ["B"] = "B, X", ["Select"] = "Back", ["Start"] = "Start"
+        }));
+
     private const int MuteScanCode = 67;
     private const int ResetScanCode = 68;
+    private const int SuborQuitScanCode = 69;
+    private const int SuborPauseScanCode = 72;
     private const int KeypadEnterScanCode = 88;
     private readonly HashSet<int> pressedThisFrame = [];
     private readonly uint[] palette = new DisplayPalette().Colors;
@@ -39,15 +64,12 @@ internal sealed partial class GameWindow : IDisposable
     public void Play(DendyConsole console, IRecompiledProgram program, int limit, TextWriter? output)
     {
         var subor = console.Keys != default;
-        var controls = subor switch
+        var controlText = subor switch
         {
             true => "Subor keyboard   Pause to pause   F10 Sound   F11 Reset   F12 Quit",
             false => Title
         };
-        var title = $"{console.RegionName}  |  {controls}";
-        var quitKey = subor switch { true => 69, false => 41 };
-        var pauseKey = subor switch { true => 72, false => 44 };
-        var resume = subor switch { true => "Pause", false => "Space" };
+        var title = $"{console.RegionName}  |  {controlText}";
         var log = output switch { null => null, _ => new InputLog(output) };
         Check(SDL_Init(0x20));
         SDL_SetHint("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "1");
@@ -85,25 +107,43 @@ internal sealed partial class GameWindow : IDisposable
         while (console.Frame < limit)
         {
             pressedThisFrame.Clear();
+            foreach (var key in releasedKeys)
+            {
+                controls.SetKey(key, false);
+            }
+            releasedKeys.Clear();
+            var reset = false;
             while (SDL_PollEvent(out var input) != 0)
             {
                 if (input.Type is 0x653 or 0x654)
                 {
                     RefreshControllers();
                 }
-                if (input.Type == 0x100 || (input.Type == 0x300 && input.ScanCode == quitKey))
+                if (input.Type == 0x100)
                 {
                     return;
+                }
+                if (input.Type == 0x301)
+                {
+                    releasedKeys.Add(input.KeyCode);
                 }
                 if (input.Type == 0x300 && input.Repeat == 0)
                 {
                     pressedThisFrame.Add(input.ScanCode);
-                    if (input.ScanCode == pauseKey)
+                    releasedKeys.Remove(input.KeyCode);
+                    controls.SetKey(input.KeyCode, true);
+                    var actions = Actions(subor, input);
+                    if (actions.Contains(QuitName))
+                    {
+                        return;
+                    }
+                    reset |= actions.Contains(ResetName);
+                    if (actions.Contains(PauseName))
                     {
                         paused = !paused;
-                        SDL_SetWindowTitle(window, paused switch { true => $"{console.RegionName}  |  Paused  |  {resume} to resume", _ => title });
+                        SDL_SetWindowTitle(window, paused switch { true => $"{console.RegionName}  |  Paused  |  same key to resume", _ => title });
                     }
-                    if (input.ScanCode == MuteScanCode)
+                    if (actions.Contains(SoundName))
                     {
                         muted = !muted;
                     }
@@ -129,20 +169,14 @@ internal sealed partial class GameWindow : IDisposable
             }
             else
             {
-                console.PlayerOne = Buttons(keys, [29, 27, 16, 40, 82, 81, 80, 79]);
-                if (KeyDown(keys, 225) || KeyDown(keys, 229))
-                {
-                    console.PlayerOne |= 4;
-                }
-                if (KeyDown(keys, KeypadEnterScanCode))
-                {
-                    console.PlayerOne |= 8;
-                }
-                console.PlayerTwo = Buttons(keys, [14, 13, 24, 12, 26, 22, 4, 7]);
+                console.PlayerOne = Buttons(controls.HeldKeys, "");
+                console.PlayerTwo = Buttons(controls.HeldKeys, SecondPlayer);
             }
-            console.PlayerOne |= ReadController(controllers[0]);
-            console.PlayerTwo |= ReadController(controllers[1]);
-            console.ResetPressed = pressedThisFrame.Contains(ResetScanCode);
+            ReadController(0);
+            ReadController(1);
+            console.PlayerOne |= Buttons(controls.HeldOn(0), "");
+            console.PlayerTwo |= Buttons(controls.HeldOn(1), "");
+            console.ResetPressed = reset;
             log?.Capture(console);
             console.RunFrame(program);
             if (!muted && device != 0)
@@ -218,12 +252,29 @@ internal sealed partial class GameWindow : IDisposable
         return pressedThisFrame.Contains(scanCode) || Marshal.ReadByte(keys, scanCode) != 0;
     }
 
-    private byte Buttons(nint keys, ReadOnlySpan<int> codes)
+    private IReadOnlyList<string> Actions(bool subor, InputEvent input)
+    {
+        if (!subor)
+        {
+            return controls.ButtonsOfKey(input.KeyCode);
+        }
+        return input.ScanCode switch
+        {
+            SuborQuitScanCode => [QuitName],
+            SuborPauseScanCode => [PauseName],
+            MuteScanCode => [SoundName],
+            ResetScanCode => [ResetName],
+            _ => []
+        };
+    }
+
+    private byte Buttons(IEnumerable<string> held, string player)
     {
         byte buttons = 0;
-        for (var index = 0; index < codes.Length; index++)
+        foreach (var name in held)
         {
-            if (KeyDown(keys, codes[index]))
+            var index = Array.FindIndex(buttonNames, button => name == player + button);
+            if (index >= 0)
             {
                 buttons |= (byte)(1 << index);
             }
@@ -275,6 +326,7 @@ internal sealed partial class GameWindow : IDisposable
         [FieldOffset(0)] public uint Type;
         [FieldOffset(13)] public byte Repeat;
         [FieldOffset(16)] public int ScanCode;
+        [FieldOffset(20)] public int KeyCode;
     }
 
     [StructLayout(LayoutKind.Sequential)]

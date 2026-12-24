@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using GenesisRecompiler.Runtime;
 using GenesisRecompiler.Runtime.Hardware;
 using GenesisRecompiler.Runtime.Video;
+using Retro.Controls;
 
 namespace GenesisRecompiler.Host;
 
@@ -14,7 +15,6 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
     private const int QueuedAudioLimit = 2048 * 4;
     private const int SaveCheckInterval = 60;
     private const string DefaultRom = "rom.bin";
-    private const string SettingsFile = "input.settings";
     private const string CrashReport = "crash.txt";
     private const string ResourcesFolder = "resources";
     private const string ShotsFolder = "shots";
@@ -156,8 +156,7 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
         }
 
         var savePath = Path.ChangeExtension(romPath, ".sram");
-        var settingsFile = new InputSettingsFile(SettingsFile);
-        var controls = new ApplicationControls { LeftStickMoves = true, Bindings = settingsFile.Load() };
+        var controls = new ApplicationControls(new ControlsFile(ControlsFile.DefaultName, Console.Error).Load(ApplicationControls.Defaults));
         Sdl.SDL_SetHint("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "1");
         using var window = new GameWindow(title, FrameWidth, FrameHeight, controls);
         using var audio = OpenAudio();

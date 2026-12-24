@@ -2,6 +2,7 @@
   <Folder Name="/reference/">
     <Project Path="reference/GenesisRecompiler.Reference/GenesisRecompiler.Reference.csproj" />
     <Project Path="reference/NesRecompiler.Reference/NesRecompiler.Reference.csproj" />
+    <Project Path="reference/Ps1Recompiler.Reference/Ps1Recompiler.Reference.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/GenesisRecompiler.Cli/GenesisRecompiler.Cli.csproj" />
@@ -14,10 +15,15 @@
     <Project Path="src/NesRecompiler.Host/NesRecompiler.Host.csproj" />
     <Project Path="src/NesRecompiler.Runtime/NesRecompiler.Runtime.csproj" />
     <Project Path="src/NesRecompiler/NesRecompiler.csproj" />
+    <Project Path="src/Ps1Recompiler.Cli/Ps1Recompiler.Cli.csproj" />
+    <Project Path="src/Ps1Recompiler.Host/Ps1Recompiler.Host.csproj" />
+    <Project Path="src/Ps1Recompiler.Runtime/Ps1Recompiler.Runtime.csproj" />
+    <Project Path="src/Ps1Recompiler/Ps1Recompiler.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/GenesisRecompiler.Tests/GenesisRecompiler.Tests.csproj" />
     <Project Path="tests/NesRecompiler.Tests/NesRecompiler.Tests.csproj" />
+    <Project Path="tests/Ps1Recompiler.Tests/Ps1Recompiler.Tests.csproj" />
     <Project Path="tests/SharedRecovery.Tests/SharedRecovery.Tests.csproj" />
   </Folder>
   <Folder Name="/tests.e2e/genesis/">

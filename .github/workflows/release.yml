@@ -1,4 +1,4 @@
-name: NES release
+name: Release
 
 on:
   push:
@@ -70,8 +70,21 @@ jobs:
           cd artifacts/release
           sha256sum --check checksums.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
-            --title "NES Recompiler $GITHUB_REF_NAME" *.zip checksums.txt --notes-file - <<EOF
-          Download the ZIP for your system and extract it. Put your .nes file in rom/ and run ./start.sh
+            --title "RetroRecompiler $GITHUB_REF_NAME" *.zip checksums.txt --notes-file - <<EOF
+          New: PlayStation games. The same command now turns NES, Sega Genesis and PlayStation
+          images into C# projects you can read, play and mod.
+
+              cd cli
+              ./nes-recompile game.chd ../MyDiscGame      (Windows: .\\nes-recompile.exe)
+
+          - Reads .chd, .cue, .bin and .iso. No BIOS dump needed, OpenBIOS is included.
+          - Writes readable C# with if, while and switch, plus map.txt and indexes of functions and memory.
+          - PlayStation support is early. Four games were tested in scripted runs, none played to the end.
+          - Every game reads keyboard and gamepad settings from controls.json.
+          - Two skills cover every console: skills/recompile.md and skills/mod.md.
+          - Every new project carries a release script for separate mods.
+
+          Mod an NES game: download the ZIP for your system and extract it. Put your .nes file in rom/ and run ./start.sh
           (Windows: powershell -ExecutionPolicy Bypass -File start.ps1). It installs whatever is missing.
           Then ask any AI agent in that folder for a change. START.txt has the details.
           EOF

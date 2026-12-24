@@ -15,7 +15,7 @@ image[16 + 0x3ffd] = 0x80
 Path('sample.nes').write_bytes(image)
 PY
     dotnet run -c Release --project "$root/src/NesRecompiler.Cli" -- sample.nes game --trace 3
-    cp -r "$root/skills/nes-recompiler/templates" "mod sources"
+    cp -r "$root/tools/nes/templates" "mod sources"
     cd game
     cp ../sample.nes rom.nes
     local target="$work/published game"
@@ -29,7 +29,7 @@ PY
     local decision="$work/mod sources/Decision/command.release.sh"
     local follow="$work/mod sources/Follow/command.release.sh"
     for script in "$decision" "$follow"; do
-        cp "$root/skills/nes-recompiler/templates/command.release.sh" "$script"
+        cp "$root/tools/nes/templates/command.release.sh" "$script"
         cp command.release.settings "$(dirname "$script")/"
     done
     "$decision" package

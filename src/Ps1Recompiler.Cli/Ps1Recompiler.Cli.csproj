@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ps1-recompile</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Ps1Recompiler/Ps1Recompiler.csproj" />
+    <ProjectReference Include="../Ps1Recompiler.Host/Ps1Recompiler.Host.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../Ps1Recompiler.Runtime/**/*.cs" Exclude="../Ps1Recompiler.Runtime/obj/**;../Ps1Recompiler.Runtime/bin/**" LogicalName="Runtime/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Ps1Recompiler.Host/*.cs" LogicalName="Host/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../GenesisRecompiler.Host/ControlsFile.cs;../GenesisRecompiler.Host/Sdl.cs;../GenesisRecompiler.Host/PngChecksum.cs" LogicalName="Host/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Ps1Recompiler.Host/Bios/*" LogicalName="Host/Bios/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="ModCommands/command.release.sh" LogicalName="Contracts/Folder/command.release.sh" />
+    <EmbeddedResource Include="Commands/*" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

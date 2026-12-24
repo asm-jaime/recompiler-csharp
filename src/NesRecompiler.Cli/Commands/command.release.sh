@@ -110,6 +110,9 @@ release() {
   echo "build: dotnet publish $program_name ($target_runtime)"
   dotnet publish "$project_dir/$program_name.csproj" -c Release -r "$target_runtime" --self-contained -o "$stage" -v quiet -nologo
   cp "$project_dir/rom.nes" "$stage/rom.nes"
+  if [[ -f $project_dir/controls.json ]]; then
+    cp "$project_dir/controls.json" "$stage/"
+  fi
   if [[ -d $stage/resources ]]; then
     (cd "$stage/resources" && find . -type f \
       \( -name '*.png' -o -name '*.txt' \) -printf '%P\n' | LC_ALL=C sort) > "$stage/resources/installed.txt"

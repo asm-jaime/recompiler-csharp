@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <Compile Include="../GenesisRecompiler.Host/ControlsFile.cs" Link="Shared/ControlsFile.cs" />
     <ProjectReference Include="../NesRecompiler.Runtime/NesRecompiler.Runtime.csproj" />
     <ProjectReference Include="../Retro.Modding/Retro.Modding.csproj" />
   </ItemGroup>

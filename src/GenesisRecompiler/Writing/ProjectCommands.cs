@@ -169,6 +169,9 @@ public sealed class ProjectCommands(string projectName, string title)
               if [[ -f $project_dir/rom.bin ]]; then
                 cp "$project_dir/rom.bin" "$stage/rom.bin"
               fi
+              if [[ -f $project_dir/controls.json ]]; then
+                cp "$project_dir/controls.json" "$stage/"
+              fi
               if [[ -d $project_dir/resources ]]; then
                 (
                   cd "$project_dir"

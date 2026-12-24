@@ -1,0 +1,100 @@
+HOW TO RECOMPILE A PLAYSTATION DISC
+===================================
+
+Recompile and play
+  nes-recompile "game.chd" ../MyGame
+  dotnet run -c Release --project ../MyGame -- "game.chd" --play
+
+  CHD, BIN, CUE and ISO images work the same way. A BIN is the raw disc.
+  A CHD is the same disc, compressed. Use the CUE when a game has audio
+  tracks. CHD files must be version 5 without the zstd codec.
+
+  Many games start with a small loader and read larger programs from the
+  disc. The command plays 3000 frames to find them. Choose another length
+  with --trace FRAMES and press buttons with --input FILE, in the format
+  below. --trace 0 turns this off.
+
+BIOS
+  Games call the console's built-in system code. The project contains
+  OpenBIOS, a free replacement, and compiles it while the game runs. To use
+  a dump of a real console pass --bios FILE_OR_FOLDER.
+
+Mods
+  Amounts the game adds to one memory field can be changed with a typed
+  mod, the same retro.gameplay/1 format as on NES and Genesis. rules.tsv
+  lists them. See Contracts/README.txt in the game project.
+
+  Everything else is a C# class that implements IGameMod. It can hook any address
+  where a block of game code starts, read and change registers and memory,
+  and keep data in one extra megabyte at 9F100000 (Ps1Console.ModMemory).
+  Its DLL goes into mods/NAME beside the game, with its data files. The
+  game runs a DLL only when trusted-mods.txt beside the game lists its
+  SHA-256. DLLs have the full permissions of the game, so approve only
+  code you trust.
+  --no-mods turns mods off. --mod NAME-VERSION uses mods/NAME-VERSION in
+  place of mods/NAME.
+
+Separate mod projects
+  Rule: every mod is its own project outside the game and has its own
+  command.release.sh, as every recompiled game has. The game project never
+  refers to a mod. A game release leaves installed mods alone.
+  Copy Contracts/Folder/command.release.sh from the game beside the
+  mod's NAME.csproj and mods/ folder. The project refers to the Game.dll of
+  a built game with Private="false". Settings in command.release.settings
+  are target_host, target_folder (the folder with the game executable),
+  target_runtime and mod_name. The script builds the DLL, copies mods/,
+  approves the DLL and writes play-NAME-VERSION launchers. It stops when
+  files in the game folder were edited. Commands are release, package and
+  show. ../uncharted-waters-gaiden-english-mod is an example.
+
+Release to another computer
+  Put the target in command.release.settings, then run
+  ./command.release.sh. Settings are target_host, target_folder, disc and
+  target_runtime (win-x64 or linux-x64).
+
+Replace files on the disc
+  Put changed files in a folder with the same names as on the disc and
+  pass --files FOLDER. Each file must keep its length. The disc image
+  is only read.
+
+  nes-recompile --target ps1 list DISC
+  nes-recompile --target ps1 extract DISC FILE OUTPUT_FILE
+
+Runs without a window
+  --frames N --shots FOLDER --every N --input FILE --wave FILE --console
+  Each input line is FRAME[-LAST] followed by buttons, for example
+  "1900 Start" or "2000-2030 Up Cross". Wave output is raw 44100 Hz
+  16-bit stereo.
+
+How it works
+  The stages are the same as for the other consoles and share
+  Recompiler.Core.
+
+  1. Discovery   CodeDiscovery follows the boot program from its entry,
+                 function starts and pointers. LoadedCodeTrace does the same
+                 for programs found in memory during the trace.
+  2. Map         ProgramDiscovery makes blocks, functions and jump tables.
+  3. Passes      Ps1Pipeline runs FixedFieldDiscovery, TableDiscovery and
+                 AmountDiscovery. To add a pass, implement IAnalysisPass and
+                 register it there.
+  4. Structure   RegionWriter turns blocks into if, while and switch. Where
+                 that would need a goto it starts another method.
+  5. Project     ProgramWriter writes the C#, GameGuide map.txt and the .tsv
+                 indexes, ModTemplate the Contracts folder.
+
+  The runtime compiles the original instructions on demand for the BIOS and
+  for code no trace reached. A generated method runs only while memory still
+  holds the instructions it was made from. A method with a mod hook inside
+  it also runs from the original instructions.
+
+  Interrupts are taken between methods and once per loop turn, so they can
+  arrive slightly later than between single blocks. Games that take random
+  numbers from timing can differ in such details.
+
+  The interpreter in reference/ is used by tests only.
+
+Limits
+  One digital pad and one memory card in slot 1. No analog sticks,
+  vibration, multi-disc switching or LibCrypt discs. Timing is
+  approximate. A loop that contains a call or another loop is not one
+  while statement. It is split into methods.

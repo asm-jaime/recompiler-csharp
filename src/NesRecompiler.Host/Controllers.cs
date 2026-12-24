@@ -4,7 +4,8 @@ namespace NesRecompiler.Host;
 
 internal sealed partial class GameWindow
 {
-    private const int StickThreshold = 12000;
+    private const int ControllerButtons = 15;
+    private const int ControllerAxes = 6;
     private readonly nint[] controllers = new nint[2];
 
     private void RefreshControllers()
@@ -43,38 +44,22 @@ internal sealed partial class GameWindow
         }
     }
 
-    private byte ReadController(nint controller)
+    private void ReadController(int slot)
     {
-        if (controller == 0)
+        if (controllers[slot] == 0)
         {
-            return 0;
+            controls.RemoveDevice(slot);
+            return;
         }
-        ReadOnlySpan<byte> masks = [1, 2, 2, 1, 4, 0, 8, 0, 0, 0, 0, 16, 32, 64, 128];
-        byte buttons = 0;
-        for (var button = 0; button < masks.Length; button++)
+        for (var button = 0; button < ControllerButtons; button++)
         {
-            if (masks[button] != 0 && SDL_GameControllerGetButton(controller, button) != 0)
-            {
-                buttons |= masks[button];
-            }
+            controls.SetButton(slot, button, SDL_GameControllerGetButton(controllers[slot], button) != 0);
         }
-        if ((buttons & 0xC0) == 0)
+        for (var axis = 0; axis < ControllerAxes; axis++)
         {
-            buttons |= StickDirection(SDL_GameControllerGetAxis(controller, 0), 64, 128);
+            controls.SetAxis(slot, axis, SDL_GameControllerGetAxis(controllers[slot], axis));
         }
-        if ((buttons & 0x30) == 0)
-        {
-            buttons |= StickDirection(SDL_GameControllerGetAxis(controller, 1), 16, 32);
-        }
-        return buttons;
     }
-
-    private byte StickDirection(short position, byte negative, byte positive) => position switch
-    {
-        <= -StickThreshold => negative,
-        >= StickThreshold => positive,
-        _ => 0
-    };
 
     [DllImport(Library)] private static extern int SDL_SetHint(string name, string value);
     [DllImport(Library)] private static extern int SDL_NumJoysticks();

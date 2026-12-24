@@ -24,7 +24,7 @@ internal sealed class ProjectFiles
             ["Usings.cs"] = UsingsFile(),
             ["Runtime/ResourceUse.cs"] = model.ReadToEnd(),
             ["Directory.Build.props"] = "<Project>\n</Project>\n",
-            [".gitignore"] = "bin/\nobj/\nartifacts/\n*.bin\n*.sram\ncrash.txt\ninput.settings\ncommand.release.settings\nresources/\n",
+            [".gitignore"] = "bin/\nobj/\nartifacts/\n*.bin\n*.sram\ncrash.txt\ncontrols.json\ncommand.release.settings\nresources/\n",
         };
         new Recompiler.Core.ModTemplate().AddTo(files, image, amounts.Targets);
         guide.Write(files, new GenesisProfile(rom), projectName, amounts);

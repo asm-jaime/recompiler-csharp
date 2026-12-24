@@ -6,26 +6,30 @@ import subprocess
 import tempfile
 import zipfile
 
+from shared_skills import write_shared_skills
+
 
 root = Path(__file__).resolve().parents[1]
-skill = root / "skills/genesis-recompiler"
+tools = root / "tools/genesis"
+top = "genesis-recompiler"
 
 
 def package_skill(destination):
     with zipfile.ZipFile(destination, "x", zipfile.ZIP_DEFLATED) as archive:
-        for name in ("SKILL.md", "VERSION", "agents/openai.yaml", "scripts/install.py"):
-            archive.write(skill / name, f"{skill.name}/{name}")
-        for path in sorted((skill / "references").glob("*.md")):
-            archive.write(path, f"{skill.name}/references/{path.name}")
+        write_shared_skills(archive, top)
+        for name in ("VERSION", "scripts/install.py"):
+            archive.write(tools / name, f"{top}/tools/genesis/{name}")
+        for path in sorted((tools / "guides").glob("*.md")):
+            archive.write(path, f"{top}/tools/genesis/guides/{path.name}")
         for kind in ("png", "wav", "z80"):
             path = root / f"resources.howto/howto.genesis-change-{kind}-resource.txt"
-            archive.write(path, f"{skill.name}/references/howto.change-{kind}-resource.txt")
+            archive.write(path, f"{top}/tools/genesis/guides/howto.change-{kind}-resource.txt")
         for template, implementation in (("sprite-mod", "tests.e2e/genesis/mods/SpriteTint/SpriteColorV1.cs"),
                                          ("controller-mod", "tests.e2e/genesis/mods/Follow/PlayerTwoV1.cs")):
             path = root / implementation
-            directory = f"{skill.name}/templates/{template}"
+            directory = f"{top}/tools/genesis/templates/{template}"
             archive.write(path, f"{directory}/{path.name}")
-            archive.write(skill / "templates/Mod.csproj", f"{directory}/{path.parent.name}.csproj")
+            archive.write(tools / "templates/Mod.csproj", f"{directory}/{path.parent.name}.csproj")
 
 
 def package_cli(destination, runtime, version):
@@ -45,9 +49,9 @@ def main():
     parser.add_argument("destination", type=Path)
     parser.add_argument("--tag", help="Require the release tag to match the skill version")
     options = parser.parse_args()
-    version = (skill / "VERSION").read_text().strip()
+    version = (tools / "VERSION").read_text().strip()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or options.tag and options.tag != "v" + version:
-        raise SystemExit("Release tag must match skills/genesis-recompiler/VERSION")
+        raise SystemExit("Release tag must match tools/genesis/VERSION")
     destination = options.destination.resolve()
     destination.mkdir(parents=True)
     package_skill(destination / "genesis-recompiler-skill.zip")

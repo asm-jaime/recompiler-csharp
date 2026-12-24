@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -29,6 +30,14 @@ def cli_should_include_instructions_for_the_extracted_archive(archive, prefix=""
     assert "nes-recompile.exe" in guide
 
 
+def skills_should_name_only_guides_in_the_archive(archive, top):
+    entries = archive.namelist()
+    for name in ("recompile.md", "mod.md"):
+        text = archive.read(f"{top}/skills/{name}").decode("utf-8")
+        for guide in re.findall(r"resources\.howto/[\w.-]+\.txt", text):
+            assert f"{top}/{guide}" in entries, f"Missing {guide}"
+
+
 def release_should_ship_two_clis_and_a_portable_skill(release, work):
     names = {f"nes-recompiler-{runtime}.zip" for runtime in ("linux-x64", "win-x64")}
     assert {p.name for p in release.iterdir()} == names | {"checksums.txt"}
@@ -45,18 +54,20 @@ def release_should_ship_two_clis_and_a_portable_skill(release, work):
             assert all(item.startswith("nes-recompiler/") for item in entries)
             assert not any(item.lower().endswith((".nes", ".sav", ".pcm", ".bin", ".pdb", "trusted-mods.txt",
                                                   "command.release.settings")) for item in entries)
-            skill = [item for item in entries if item.startswith("nes-recompiler/skills/nes-recompiler/")]
+            skill = [item for item in entries if item.startswith(("nes-recompiler/skills/", "nes-recompiler/tools/nes/"))]
             assert not any(item.endswith((".dll", ".exe")) for item in skill)
-            assert "nes-recompiler/skills/nes-recompiler/templates/command.release.sh" in entries
+            assert {item for item in skill if "/skills/" in item} == {"nes-recompiler/skills/recompile.md", "nes-recompiler/skills/mod.md"}
+            assert "nes-recompiler/tools/nes/templates/command.release.sh" in entries
             for reference in ("investigate", "mods", "graphics", "verification"):
-                assert f"nes-recompiler/skills/nes-recompiler/references/{reference}.md" in entries
+                assert f"nes-recompiler/tools/nes/guides/{reference}.md" in entries
+            skills_should_name_only_guides_in_the_archive(archive, "nes-recompiler")
             prefix = "nes-recompiler/cli/"
             cli = [item[len(prefix):] for item in entries if item.startswith(prefix)]
             assert {"genesis-recompile.dll", "Recompiler.Core.dll", "Retro.Modding.dll"} <= set(cli)
             cli_should_ship_both_no_mods_launchers(cli)
             cli_should_include_instructions_for_the_extracted_archive(archive, prefix)
             assert "Templates/Host/GameMods.cs" in cli and "Templates/Runtime/GameplayHooks.cs" in cli
-            assert {"LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT", "Roslyn-ThirdPartyNotices.rtf"} <= set(cli)
+            assert {"OpenBIOS-LICENSE.txt", "LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT", "Roslyn-ThirdPartyNotices.rtf"} <= set(cli)
             if name.endswith("win-x64.zip"):
                 assert archive.read(prefix + "nes-recompile.exe").startswith(b"MZ")
                 assert "coreclr.dll" in cli
@@ -65,7 +76,7 @@ def release_should_ship_two_clis_and_a_portable_skill(release, work):
                 assert "libcoreclr.so" in cli
                 for item in skill:
                     archive.extract(item, work / "skill download")
-    return work / "skill download/nes-recompiler/skills/nes-recompiler"
+    return work / "skill download/nes-recompiler/tools/nes"
 
 
 def kit_should_turn_the_rom_in_its_folder_into_a_ready_game_and_point_agents_to_the_skill(release, work):
@@ -88,7 +99,7 @@ def kit_should_turn_the_rom_in_its_folder_into_a_ready_game_and_point_agents_to_
     executable = "cli/nes-recompile.exe" if windows else "cli/nes-recompile"
     script, other = ("start.ps1", "start.sh") if windows else ("start.sh", "start.ps1")
     for entry in ("START.txt", "AGENTS.md", "CLAUDE.md", script, "tools/kit.py", "rom/PUT-YOUR-NES-FILE-HERE.txt",
-                  executable, "skills/nes-recompiler/SKILL.md", "skills/nes-recompiler/scripts/speed.py"):
+                  executable, "skills/mod.md", "skills/recompile.md", "tools/nes/scripts/speed.py"):
         assert f"nes-recompiler/{entry}" in entries, entry
     assert f"nes-recompiler/{other}" not in entries and "nes-recompiler/start.py" not in entries
     assert all(entry.startswith("nes-recompiler/") for entry in entries)
@@ -101,13 +112,13 @@ def kit_should_turn_the_rom_in_its_folder_into_a_ready_game_and_point_agents_to_
         assert (kit / "CLAUDE.md").is_symlink() and os.readlink(kit / "CLAUDE.md") == "AGENTS.md"
         start = [str(kit / "start.sh")]
         command_text = "./start.sh"
-    version = (kit / "skills/nes-recompiler/VERSION").read_text().strip()
+    version = (kit / "tools/nes/VERSION").read_text().strip()
     agents = (kit / "AGENTS.md").read_text(encoding="utf-8")
-    assert "skills/nes-recompiler/SKILL.md" in agents and command_text in agents and "{" not in agents
+    assert "skills/mod.md" in agents and "tools/nes/guides/start.md" in agents and command_text in agents and "{" not in agents
     guide = (kit / "START.txt").read_text(encoding="utf-8")
     assert command_text in guide and "{" not in guide
     empty = subprocess.run(start, capture_output=True, text=True)
-    subprocess.run([sys.executable, kit / "skills/nes-recompiler/scripts/make_fixture.py"], cwd=kit / "rom",
+    subprocess.run([sys.executable, kit / "tools/nes/scripts/make_fixture.py"], cwd=kit / "rom",
                    check=True, capture_output=True)
     mod = work / "Tiny.zip"
     with zipfile.ZipFile(mod, "w") as archive:
@@ -158,7 +169,7 @@ def installer_should_reject_damage_and_overwrites(release, work, skill):
     assert "already exists" in run(*install, "--from-dir", release, success=False)
     version = (skill / "VERSION").read_text().strip()
     assert run(cli, "--version") == version
-    assert version == (Path(__file__).resolve().parents[1] / "skills/nes-recompiler/VERSION").read_text().strip()
+    assert version == (Path(__file__).resolve().parents[1] / "tools/nes/VERSION").read_text().strip()
     return cli
 
 
@@ -240,7 +251,7 @@ def skill_example_should_build_change_pixels_and_restore_all_recordings(work, sk
     demo.mkdir()
     home = work / "empty home"
     home.mkdir()
-    guide = (skill / "references/example.md").read_text(encoding="utf-8")
+    guide = (skill / "guides/example.md").read_text(encoding="utf-8")
     commands = [block.split("```", 1)[0] for block in guide.split("```sh\n")[1:]]
     assert commands
     environment = dict(os.environ, HOME=str(home), skill=str(skill), cli=str(cli),
@@ -267,7 +278,7 @@ def example_table_should_find_the_value_edit_a_copy_and_check_the_change(work, s
     # Arrange
     demo = work / "table example"
     demo.mkdir()
-    guide = (skill / "references/example-table.md").read_text(encoding="utf-8")
+    guide = (skill / "guides/example-table.md").read_text(encoding="utf-8")
     commands = [block.split("```", 1)[0] for block in guide.split("```sh\n")[1:]]
     environment = dict(os.environ, HOME=str(work), skill=str(skill), cli=str(cli),
                        DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1")
@@ -290,7 +301,7 @@ def example_motion_should_find_speed_table_and_change_one_actor_type(work, skill
     demo.mkdir()
     home = work / "motion home"
     home.mkdir()
-    guide = (skill / "references/example-motion.md").read_text(encoding="utf-8")
+    guide = (skill / "guides/example-motion.md").read_text(encoding="utf-8")
     commands = [block.split("```", 1)[0] for block in guide.split("```sh\n")[1:]]
     assert commands
     environment = dict(os.environ, HOME=str(home), skill=str(skill), cli=str(cli),
@@ -652,6 +663,44 @@ def packaged_cli_should_build_a_standalone_genesis_project(work, cli):
     assert image == rom.read_bytes()
 
 
+def packaged_cli_should_build_and_run_a_standalone_playstation_project(work, cli):
+    image = bytearray(24 * 2048)
+
+    def record(offset, name, sector, length, flags):
+        size = 33 + len(name) + (len(name) + 1) % 2
+        image[offset] = size
+        image[offset + 2:offset + 6] = sector.to_bytes(4, "little")
+        image[offset + 10:offset + 14] = length.to_bytes(4, "little")
+        image[offset + 25] = flags
+        image[offset + 32] = len(name)
+        image[offset + 33:offset + 33 + len(name)] = name
+        return offset + size
+
+    image[16 * 2048:16 * 2048 + 6] = b"\x01CD001"
+    record(16 * 2048 + 156, b"\0", 20, 2048, 2)
+    settings = b"BOOT = cdrom:\\GAME.EXE;1\r\n"
+    following = record(20 * 2048, b"SYSTEM.CNF;1", 21, len(settings), 0)
+    record(following, b"GAME.EXE;1", 22, 4096, 0)
+    image[21 * 2048:21 * 2048 + len(settings)] = settings
+    header = 22 * 2048
+    image[header:header + 8] = b"PS-X EXE"
+    for offset, value in ((16, 0x80010000), (24, 0x80010000), (28, 2048), (48, 0x801FFF00)):
+        image[header + offset:header + offset + 4] = value.to_bytes(4, "little")
+    code = (0x3C088002, 0x8D091000, 0, 0x25290001, 0xAD091000, 0x08004000, 0)
+    for index, word in enumerate(code):
+        image[header + 2048 + index * 4:header + 2052 + index * 4] = word.to_bytes(4, "little")
+    disc = work / "sample disc.iso"
+    disc.write_bytes(image)
+    game = work / "PlayStation sample"
+    run(cli, disc, game, "--trace", "60")
+    assert "amount.ram-80021000.u32.add-1/1" in (game / "rules.tsv").read_text()
+    assert (game / "map.txt").exists() and (game / "Contracts/Folder/command.release.sh").exists()
+    run("dotnet", "build", game / "Game.csproj", "-c", "Release", "-warnaserror")
+    output = run("dotnet", game / "bin/Release/net10.0/Game.dll", disc, "--frames", "60")
+    assert "60 frames" in output
+    assert image == disc.read_bytes()
+
+
 def packaged_mods_should_change_and_restore_a_replay(work, skill, cli):
     image = bytearray(16 + 16384 + 8192)
     image[:6] = b"NES\x1a\x01\x01"
@@ -727,5 +776,6 @@ if __name__ == "__main__":
             example_motion_should_find_speed_table_and_change_one_actor_type(scratch, bundle, tool)
             speed_search_should_measure_each_table_byte_and_rank_the_requested_actor_first(scratch, bundle, tool)
         packaged_cli_should_build_a_standalone_genesis_project(scratch, tool)
+        packaged_cli_should_build_and_run_a_standalone_playstation_project(scratch, tool)
         packaged_mods_should_change_and_restore_a_replay(scratch, bundle, tool)
-    print("Verified release archives, installer, Genesis build, traced NES game, both mods, lookups and restored replay.")
+    print("Verified release archives, installer, Genesis and PlayStation builds, traced NES game, both mods, lookups and restored replay.")

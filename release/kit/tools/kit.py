@@ -56,7 +56,7 @@ def guide():
     print(f"  Play it:   {start} play")
     print("  Mod it:    open your AI agent in this folder and ask in plain words,")
     print('             for example "Start with 7 lives instead of 5."')
-    print("             The agent reads AGENTS.md and uses skills/nes-recompiler.")
+    print("             The agent reads AGENTS.md and uses skills/mod.md.")
     print(f"  Install a tested mod ZIP: {start} install PATH/TO/MOD.zip")
 
 

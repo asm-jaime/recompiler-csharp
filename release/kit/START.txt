@@ -13,7 +13,7 @@ NES MOD KIT
    Cursor, Grok or another) and ask in plain words, for example:
      Start with 7 lives instead of 5.
      Make the flying enemies rise faster.
-   The agent reads AGENTS.md and uses the skill in skills/nes-recompiler.
+   The agent reads AGENTS.md and uses the skills in the skills folder.
 
 5. The agent gives you a mod ZIP or a changed copy of the game:
      {start} install PATH/TO/MOD.zip    install a mod; it asks first

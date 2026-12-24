@@ -1,0 +1,32 @@
+PlayStation hardware references
+===============================
+
+The C# in src/Ps1Recompiler.Runtime was written for this project from
+documented hardware behavior. No emulator source file was copied.
+Nobody has compared it line by line with the projects below.
+
+PSX-SPX by Martin Korth and contributors
+  https://psx-spx.consoledev.net/
+  Memory map, DMA, timers, GPU commands, GTE equations and reciprocal
+  table formula, MDEC, SPU envelopes and reverb, CD-ROM commands,
+  controller and memory card protocols.
+
+OpenBIOS by the PCSX-Redux authors
+  https://github.com/pcsx-redux/nugget (openbios)
+  License: MIT, text in src/Ps1Recompiler.Host/Bios/LICENSE.txt
+  Built from source without changes and bundled as openbios.bin.
+
+CHD version 5
+  https://github.com/mamedev/mame (src/lib/util/chd.cpp, chdcodec.cpp)
+  Header, hunk map, canonical Huffman codes and CD codec layouts.
+  The C# reader was checked against images made by chdman.
+
+LZMA and FLAC
+  https://www.7-zip.org/sdk.html (LZMA specification, public domain)
+  https://www.rfc-editor.org/rfc/rfc9639 (FLAC format)
+
+Differences from the hardware
+  Voice samples use a cubic B-spline instead of the console's Gaussian
+  table. CD audio resampling is linear. DMA copies finish at once and
+  report completion later. Sector parity bytes from compressed CHD
+  hunks are left empty.

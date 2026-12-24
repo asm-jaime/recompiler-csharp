@@ -54,7 +54,8 @@ if __name__ == "__main__":
             folder = scratch / function.__name__
             folder.mkdir()
             failures += attempt(function.__name__, lambda: function(folder, bundle))
-        for function in (verify.packaged_cli_should_build_a_standalone_genesis_project,):
+        for function in (verify.packaged_cli_should_build_a_standalone_genesis_project,
+                         verify.packaged_cli_should_build_and_run_a_standalone_playstation_project):
             folder = scratch / function.__name__
             folder.mkdir()
             failures += attempt(function.__name__, lambda: function(folder, tool))

@@ -97,7 +97,7 @@ Separate mod releases
 ---------------------
 
 Give each mod its own project, unique name and settings outside the game.
-Copy templates/command.release.sh from the NES skill beside the mod's
+Copy Contracts/command.release.sh from the game project beside the mod's
 matching .csproj and .json files. Run it with Bash, zip and the .NET 10 SDK.
 The script sources command.release.settings in the mod folder. For example,
   target_host="local"

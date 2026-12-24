@@ -1,0 +1,41 @@
+NES FULL MODE AND MULTICARTS
+============================
+
+nes-recompile game.nes ../FullGame --full compiles all PRG offsets and code
+copied into RAM. It makes a compact C# project without playing the game first.
+Use --trace for editable routine maps and gameplay recovery.
+
+Edit the runtime of a full project
+  Full projects include the compiled NES runtime and its C# source. To use
+  edits in Runtime/, build from the project folder with
+
+    dotnet build Game.csproj -c Release -p:BuildRuntimeFromSource=true
+
+  Removing Contracts/NesRecompiler.Runtime.dll also selects the source build
+  for later commands.
+
+Multicarts
+  Supported multicarts split automatically with --full or the default command.
+  Each game gets a numbered folder with its own Game.csproj and rom.nes. Start
+  a game with the image from its folder.
+
+    nes-recompile collection.nes ../Games --full
+    dotnet run -c Release --project ../Games/01 -- ../Games/01/rom.nes --play
+
+  The splitter runs the menu, saves its state and tries controller inputs from
+  the same point. It follows rows and pages, then captures the selected banks,
+  startup RAM and entry point as each game takes over. If it cannot verify a
+  complete set of selections or reproduce the banking, it discards that attempt
+  and tries the cartridge extractors. The output tells which path ran.
+
+Wrong or missing header
+  Append --database /path/to/nes20db.xml after --full. The optional NES 2.0
+  database supplies board details only for matching ROM payloads. For images
+  without a header also put --target nes before the image path. The project
+  works without the database.
+
+Timing
+  Games marked NTSC or multi-region in the database or NES 2.0 header run at
+  NTSC speed. A matching database entry takes precedence. Split games inherit
+  the timing of the cartridge. Other images use the Dendy clock, including
+  PAL-only images for now.

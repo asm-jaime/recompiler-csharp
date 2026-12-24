@@ -1,8 +1,9 @@
 # NES Mod Kit
 
 For any request to change, mod, trace, play or test the game, read
-skills/nes-recompiler/SKILL.md first and follow it. In that file, SKILL means
-the skills/nes-recompiler folder in this kit. Use its full path.
+skills/mod.md first and follow it. The NES commands it names are in
+tools/nes/guides/start.md. There, TOOLS means the tools/nes folder in this kit.
+Use its full path. skills/recompile.md explains the game folder.
 
 - Run Python as `{python}`.
 - game/ holds the user's game as C#. If it is missing, ask the user to put one

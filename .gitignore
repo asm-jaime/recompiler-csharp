@@ -56,3 +56,6 @@ mods/
 !tests.e2e/genesis/mods/
 __pycache__/
 *.py[cod]
+
+# Free BIOS replacement, see its LICENSE.txt
+!src/Ps1Recompiler.Host/Bios/openbios.bin

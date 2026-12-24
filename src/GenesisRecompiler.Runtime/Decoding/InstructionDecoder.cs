@@ -677,11 +677,11 @@ public sealed class InstructionDecoder
 
     private sealed class InstructionReader(IInstructionMemory memory, uint start)
     {
-        public uint Start => start;
+        public uint Start { get; } = start;
 
         public uint Address { get; private set; } = start;
 
-        public int Length => (int)(Address - start);
+        public int Length => (int)(Address - Start);
 
         public bool Invalid { get; set; }
 

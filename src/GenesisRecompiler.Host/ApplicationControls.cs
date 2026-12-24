@@ -1,35 +1,38 @@
 using GenesisRecompiler.Runtime.Hardware;
+using Retro.Controls;
 
 namespace GenesisRecompiler.Host;
 
 internal readonly record struct ApplicationPadState(GenesisButtons Held, GenesisButtons Pressed, GenesisButtons Released);
 
-internal sealed class ApplicationControls
+internal sealed class ApplicationControls(ControlMap map)
 {
-    private const int StickDeadZone = 16000;
     private readonly HashSet<int> keys = [];
     private readonly HashSet<int> keyPresses = [];
-    private readonly Dictionary<int, HashSet<byte>> controllers = [];
-    private readonly HashSet<byte> controllerPresses = [];
-    private readonly Dictionary<(int Instance, byte Axis), GenesisButtons> sticks = [];
     private GenesisButtons previous;
 
-    public InputBindings Bindings { get; set; } = new();
-
-    public bool LeftStickMoves { get; init; }
+    public static ControlDefaults Defaults { get; } = new(
+        new Dictionary<string, string>
+        {
+            ["Up"] = "Up", ["Down"] = "Down", ["Left"] = "Left", ["Right"] = "Right",
+            ["A"] = "Z", ["B"] = "X", ["C"] = "C", ["Start"] = "Enter"
+        },
+        new Dictionary<string, string>
+        {
+            ["Up"] = "DpadUp, LeftStickUp", ["Down"] = "DpadDown, LeftStickDown", ["Left"] = "DpadLeft, LeftStickLeft", ["Right"] = "DpadRight, LeftStickRight",
+            ["A"] = "Y", ["B"] = "B", ["C"] = "A", ["Start"] = "Start"
+        });
 
     public void SetKey(int key, bool pressed)
     {
-        if (pressed)
-        {
-            if (keys.Add(key))
-            {
-                keyPresses.Add(key);
-            }
-        }
-        else
+        map.SetKey(key, pressed);
+        if (!pressed)
         {
             keys.Remove(key);
+        }
+        else if (keys.Add(key))
+        {
+            keyPresses.Add(key);
         }
     }
 
@@ -38,99 +41,36 @@ internal sealed class ApplicationControls
         return keyPresses.Remove(key);
     }
 
-    public int? TakeAnyKeyPress()
-    {
-        if (keyPresses.Count == 0)
-        {
-            return null;
-        }
-
-        var key = keyPresses.First();
-        keyPresses.Clear();
-        return key;
-    }
-
-    public int? TakeAnyControllerPress()
-    {
-        if (controllerPresses.Count == 0)
-        {
-            return null;
-        }
-
-        var button = controllerPresses.First();
-        controllerPresses.Clear();
-        return button;
-    }
-
-    public void ClearPresses()
-    {
-        keyPresses.Clear();
-        controllerPresses.Clear();
-    }
-
     public void SetControllerButton(int instance, byte button, bool pressed)
     {
-        if (controllers.TryGetValue(instance, out var buttons) is false)
-        {
-            buttons = [];
-            controllers.Add(instance, buttons);
-        }
-        if (pressed)
-        {
-            if (buttons.Add(button))
-            {
-                controllerPresses.Add(button);
-            }
-        }
-        else
-        {
-            buttons.Remove(button);
-        }
+        map.SetButton(instance, button, pressed);
     }
 
     public void SetControllerAxis(int instance, byte axis, short value)
     {
-        if (LeftStickMoves is false || axis > 1)
-        {
-            return;
-        }
-        var direction = (axis, value) switch
-        {
-            (0, < -StickDeadZone) => GenesisButtons.Left,
-            (0, > StickDeadZone) => GenesisButtons.Right,
-            (1, < -StickDeadZone) => GenesisButtons.Up,
-            (1, > StickDeadZone) => GenesisButtons.Down,
-            _ => GenesisButtons.None
-        };
-        sticks[(instance, axis)] = direction;
+        map.SetAxis(instance, axis, value);
     }
 
     public void RemoveController(int instance)
     {
-        controllers.Remove(instance);
-        sticks.Remove((instance, 0));
-        sticks.Remove((instance, 1));
+        map.RemoveDevice(instance);
     }
 
     public void LoseFocus()
     {
+        map.Clear();
         keys.Clear();
-        controllers.Clear();
-        sticks.Clear();
-        ClearPresses();
+        keyPresses.Clear();
     }
 
     public ApplicationPadState AdvanceTick()
     {
-        var held = Bindings.KeyboardButtons(keys);
-        foreach (var buttons in controllers.Values)
+        var held = GenesisButtons.None;
+        foreach (var name in map.Held)
         {
-            held |= Bindings.GamepadButtons(buttons);
+            held |= Enum.Parse<GenesisButtons>(name);
         }
-        foreach (var direction in sticks.Values)
-        {
-            held |= direction;
-        }
+
         var state = new ApplicationPadState(held, held & ~previous, previous & ~held);
         previous = held;
         return state;

@@ -1,0 +1,229 @@
+TASK  All local Sega Genesis / Mega Drive images
+STATUS  Active, 2026-12-23. Five games were the pilot. The goal is the full collection.
+
+Target
+  1052 distinct images in resources.games.genesis in the mounted Genesis
+  checkout plus 6 homebrew images in resources.roms. The additional
+  standalone ROM is a duplicate. All 1059 paths hashed, 1058 unique.
+  Previous sample fixes are in d01354d and its two preceding commits.
+
+Method
+  Build each distinct Game.csproj in Release. Run the 1011-frame
+  script.examples.txt with --original and compare against idle at
+  matching frames. Report loading, generation, build, run, picture
+  and input response separately. Unchanged pictures leave input
+  unconfirmed. A changed picture alone does not prove playability.
+
+Inventory
+  d=artifacts/nes-proof/genesis-2026-12-22
+  First sweep complete. For interim figures only, combine games.jsonl
+  by SHA-256 key, latest row wins, in order
+  fixed (first 80 on db44a0f), quick (56,57,60 with address fix),
+  live (55,76 then 80-196 on ad83b68), modes (82,83,110,113,114),
+  stack (172, modes reruns then 197-405), exceptions (211,248,292,366
+  then 406-409), ports (2,53,224,234,271,352,376,383 then 410-635),
+  boards (all earlier errors except 36 and 636-637),
+  copy (123,170,292,319,416,441,470,545 then indices 638 onward),
+  shared, banks, irq, profiles, soundbank, cdboot.
+  Exclude diagnostic runs.
+  Never mix a new CLI into a report. Use a new directory per revision.
+  Generated projects, copied inputs and captures are deleted after
+  each image. The synthetic check covered a blank run, a runtime
+  failure, a duplicate and resuming without appending another row.
+
+Next action
+  Started 06:36 local on 2026-12-23. Session genesis-inventory runs
+  bash "$d/final.sh" with 82956a5 for 1058 images, followed by the
+  full suite. See final.log, final/games.jsonl and final-suite.log.
+  Check for regressions, document counts and clean temporary files.
+
+Progress
+  Frozen d01354d baseline first 20 loaded, generated and built.
+  12 finished the script, 14 showed a picture including 2 crashes.
+  10 changed with input. Keep baseline and corrected results separate.
+  In fresh Release projects 16 Ton passed after RAM jump table and
+  conditional address discovery, 3 Ninjas passed after recovering a
+  PC-relative callback (input unconfirmed), A Ressha passed after
+  permitting returns into compiled blocks. Harimanada advanced from
+  frame 12 to 406. Reports adjust, callback, resume under d.
+  User explicitly approved on-demand 68000 recompilation for Genesis.
+  NES decision unchanged. Expression trees compile missed ROM blocks and
+  instructions in work RAM. Recheck RAM words before each use. The
+  reference CPU remains test-only. Dynamic trial passed Harimanada,
+  Activator and Real Monsters (input unconfirmed on the latter).
+  Advanced Daisenryaku ran 1011 scripted frames but overflowed the
+  stack during idle. Batman and Robin trial hit shell session limit
+  during build and was cleaned. Both are first in the persistent run.
+  Replaced tail jumps with dispatch loop. Eight new regression tests
+  pass, including 80 vectors and bounded stack on indirect jumps.
+  Suite passed. Genesis 226, shared recovery 19, NES 404+445+363,
+  1457 total, zero skipped. Full corrected run started at 12:07.
+  db44a0f fixes verified on indices 15 and 16. Daisenryaku passed
+  scripted and idle runs, Batman and Robin completed both with input
+  unconfirmed. At 12:28 all 28 checked loaded, generated, built,
+  finished and showed a picture. 22 showed visible input response.
+  All eight initial missing-target failures passed run and picture.
+  First 80 all built. On-demand ADDQ.W/SUBQ.W on address registers
+  truncated the top 16 bits and clobbered condition codes. New test
+  proved the issue. Fresh Release checks passed for B.O.B., Baby Boom
+  and Bahamut Senki after using address arithmetic. B.O.B. showed no
+  visible difference from idle. Anime Land has an odd reset vector and
+  lacks a standard header. No ROM edits. Still fails before frame 1.
+  Two 180s timeouts investigated separately. Super Monaco GP II
+  finished with an extended idle budget, repeatedly compiling RAM
+  interrupt code. Battle Mania timed out after 309 frames even with
+  a longer limit. Generated routine contained 513100 lines. Tests
+  reproduced repeated compilation of alternating RAM versions and
+  repeated emission of local target lists for indirect jumps.
+  A bounded cache of eight RAM versions passed the synthetic test but
+  Super Monaco GP II still exceeded 180s. Its RAM interrupt modifies
+  a MOVE absolute address on every transfer. Emit a live read of the
+  source extension and validate opcode and destination on each use.
+  Reused the central dispatcher for indirect jumps instead of
+  repeating all destinations at each jump. Fresh Release reruns passed
+  both scripts with input response in 27.79s and 46.98s including build.
+  First 80 combined load 80 generate 80 build 80 run 79 picture 79,
+  visible input response 58, unconfirmed 21. Sole failure index 36.
+  ad83b68 committed after all 1461 tests passed (230 Genesis, 19 shared
+  recovery, 1212 NES). No skips. Session genesis-inventory is running
+  next.sh since 13:39 with live-cli on index 80 and later.
+  Five new reports passed after enabling 240-line frames and STOP
+  and RESET in static and on-demand instruction paths. Boxing Legends
+  of the Ring input unconfirmed. Both Brian Lara games, Beast Ball
+  and Beast Wrestler responded. Screen height now stays fixed for
+  the scheduled frame during a width change. Diagnostic index 172
+  showed repeated nested calls. New recursion fixture went from
+  1571 host stack frames to under 256 at depth 512. CallSubroutine
+  transfers to Run after 32 nested calls with guest returns intact.
+  Other remaining crashes at 123,143,170 in addition to 36.
+  0f94400 committed. 235 Genesis, 19 shared recovery, 1212 NES tests
+  passed. Zero skips. All six targeted checks finished and showed a
+  picture. Commandos input unconfirmed. Through index 196 combined
+  counts load 197 generate 197 build 197 run 193 picture 195 visible
+  response 145 unconfirmed 48. Remaining.sh started at 15:33.
+  Through index 405 all 406 loaded, generated and built, 397 ran,
+  398 showed a picture including partial runs and 295 responded.
+  99 unconfirmed, 3 blank, 9 runtime failures. Line A and F exceptions
+  and division by zero failed two new tests compared with reference.
+  Both now pass. Four affected releases in progress at 18:38.
+  b97a1d3 passed 1469 tests including 238 Genesis, 19 shared recovery
+  and 1212 NES, zero skipped. Three new exception tests including RAM.
+  211,248,366 now pass with input. 292 still jumps to zero in a
+  horizontal interrupt, then vector 11 points to an odd address.
+  Private recovery.tsv diagnosis showed repeated writes to video
+  ports on the serial save error path at 271 and 352, and a Z80
+  bus acknowledgement polling loop at 234. New synthetic tests failed
+  for serial save acknowledgements and unused bits on bus reads.
+  Both passed after implementing the two-wire X24C01 transaction
+  and next opcode prefetch for Z80 bus request reads. Started ports
+  at 18:55. Indices 234 and 271 now pass with input.
+  All 8 ports targets passed with pictures and input, including 352.
+  Suite passed 1471 tests, 240 Genesis + 19 shared recovery + 1212 NES.
+  No skips. At 19:09 through index 410 all 411 built, 405 finished,
+  409 showed a picture, 305 responded and 100 input unconfirmed.
+  No blank completions. Six crashes remain at 36,123,143,170,292,319.
+  Ports revision 72970e2 reached 636 loaded, generated and built,
+  625 ran and 628 had pictures. New failures 416,441,470,471,483,
+  531,532,545. Verified four tests failed then passed after bounding
+  nested exception calls, mapping byte latches and shift registers,
+  enabling undeclared external RAM on small carts and using the
+  repeated startup vector for DNLD images with a null reset PC.
+  This is inferred from two images with the same boot code and
+  repeated 0x200 vectors. Trace evidence in trace2.log. No changes
+  to images. Targeted releases started at 22:17.
+  577bb85 passed all 1475 tests, 244 Genesis, 19 shared recovery,
+  1212 NES, no skips. Six more games pass with input on boards,
+  indices 143,416,471,483,531,532. Index 470 got past its blank loop
+  and failed an odd read at frame 10. Still a failure. Combined
+  through 635 all 636 loaded generated built, 628 ran, 632 pictures,
+  478 input confirmed, 150 unconfirmed. Eight crashes. Before 636
+  diagnostic copy of the CLI records last 96 PCs and bus accesses on
+  seven unresolved crashes in steps.log. Exclude diagnostic runs.
+  Trace 545 showed the RAM copy fast path selected a different
+  routine sharing the same prefix up to a branch over embedded data.
+  New test gave 5 instead of 9. Check full extent of reachable code.
+  Traces 123 and 441 showed accesses to shifted A130xx word latches.
+  Both synthetic tests passed after fixes. Started copy.sh at 22:37.
+  Both 441 and 545 now pass with pictures and input. All 1477 tests
+  passed, 246 Genesis + 19 shared recovery + 1212 NES, zero skips.
+  At 22:50 all 642 built, 636 ran, 639 showed pictures and 485
+  responded. Six remain at 36,123,170,292,319,470.
+  At 02:50 Dec 23 reached 937 loaded and generated, 936 built,
+  923 ran, 924 pictures, 702 confirmed and 215 unconfirmed input.
+  First build timeout at 702. Session later-diagnostics waits until
+  inventory exits, then measures source sizes for 702 and 937 and
+  traces 13 new failures via after.sh. See after.log and steps3.log.
+  Pending red test for left column blanking after the queue.
+  All 1058 distinct images checked by 04:44 on Dec 23. Staged
+  results up to copy inclusive 1058 loaded and generated, 1057 built,
+  1042 ran, 1043 pictures including 9 crashes, 1034 ran with picture.
+  793 visibly changed with input and 241 unconfirmed. 24 failures.
+  after.log measured 335843191 bytes of C# generated for index 702,
+  including 1683644 instruction calls from overlapping routines.
+  New red tests found three copies of the same instruction in a tiny
+  fixture and an unsupported VDP left-column mask. Both now pass.
+  shared.sh started 04:52 on 416,545,687,702,858,937, then full suite
+  and final diagnostic traces for 949,992,1007,1034.
+  7668599 passed 1479 tests including 248 Genesis, 19 shared recovery,
+  1212 NES. Ren and Stimpy passed with input unconfirmed in 21.23s
+  including build, down from a build timeout at 600s. Queen of Poker
+  Club passed with input. All 1058 now have a successful build.
+  Super Street Fighter II writes two 512 KiB bank selectors before
+  reading a checksum. Other traces show a 32 KiB address mask, 8 KiB
+  startup block and writable expansion RAM at 420000. Five new red
+  tests passed after decoding the bank registers, switching remapped
+  execution to on-demand code and invalidating cached blocks.
+  Session genesis-inventory running banks.sh on the remaining 22
+  failures then suite. Merge shared then banks after copy.
+  Banks Release checks passed seven more with input 319,470,660,846,
+  858,924,992. All 1058 built. See merged
+  calculation below. 15 distinct failures, 1043 run with picture.
+  Index 673 advanced from frame 2 to frame 181 reading code at 420058.
+  Banks suite 1484 passed, 253 Genesis + 19 shared + 1212 NES,
+  no skips. Merged: 1049 run, 1049 pictures including 6 crashes,
+  1043 both, 801 visible input, 242 unconfirmed. Still 9 crashes
+  36,123,170,292,673,724,753,802,1034. Six blank completions
+  647,747,755,853,949,1007. No other stages failed.
+  d26e1b8 committed. The expansion RAM test failed to compile code
+  written into the 420000 bank, then passed with mutable word checks.
+  Traces steps5.log and events2.log showed 755 enabling pending VINT,
+  jumping into its handler before clearing the busy flag, then looping
+  with the display and interrupt disabled. Index 949 polls VINT status
+  while the interrupt is being acknowledged. At 292 horizontal and
+  vertical pending sources are enabled on consecutive instructions.
+  New tests red then green for sampling the interrupt level before
+  an instruction, acknowledging the highest active source after it,
+  keeping STOP wakeup immediate. Focused tests passed including
+  comparator frame-clock check. At 05:35 session genesis-inventory
+  began irq.sh (9 releases then suite). Merge irq after banks.
+  0d6ad86 verified. Release reruns now complete with picture on
+  292,673,755,949. Full suite 1487 passed with no skips. Through
+  irq the merged total is 1058 built, 1051 runs, 1051 pictures,
+  1047 both, 804 responses, 243 unconfirmed. Eleven unresolved.
+  6aa66b7 fixed read-only cartridge ports. Both tests failed first.
+  Register profile selection by capacity on padded SEGA headers with
+  no address ranges is heuristic. Three more passes with input on
+  123,724,802. Checked 20 releases. Suite passed 1489, no skips.
+  Merged 1058 builds, 1054 runs, 1052 pictures, 1050 both, 807
+  visible input responses plus 243 unconfirmed.
+  0d0b105 fixed Z80 bank reads of cartridge registers. New test
+  failed with FF then passed. Six Release checks passed including
+  1034. Full suite 1490 passed with no skips. Through soundbank
+  1058 built, 1055 ran, 1052 pictures including 1 crash, 1051 both,
+  808 visible changes, 243 unconfirmed.
+  36 has an odd reset target 0EFEFF and an unrecognized header.
+  753 has zero reset, malformed header and an illegal word at 100.
+  170 passes 186286 (exact file size) as table base at 0E8F70,
+  then reads past EOF and attempts a long read at odd 186329.
+  853 boots into FFFF at 1FE1DE. Its exception handler loops at
+  200. No image edits or invented replacement data.
+  647 waits for SRDY at A15120. The 32X processors are absent.
+  747 and 1007 wait for the Sega CD reset register at A12001.
+  1007 expects external CD hardware and boot ROM at 400000.
+  82956a5 CD boot program memory and reset control. New regression
+  failed reading FF instead of 02, then passed. 747 finished with
+  first picture at frame 181. No visible input response. No CD
+  drive, sub CPU or external firmware supplied. Suite 1491 passed.
+  Interim total 1058 built, 1055 finished, 1053 pictures incl 170,
+  1052 both, 808 input, 244 unconfirmed. Remaining 36,170,647,
+  753,853,1007. Await independent final sweep before reporting.

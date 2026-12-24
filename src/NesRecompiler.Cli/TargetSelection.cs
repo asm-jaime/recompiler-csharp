@@ -2,16 +2,23 @@ using GenesisRecompiler.Discovery;
 
 namespace NesRecompiler.Cli;
 
+internal enum RecompileTarget
+{
+    Nes,
+    Genesis,
+    Ps1
+}
+
 internal sealed class TargetSelection
 {
-    private const string Help = "Use --target nes or --target genesis before the image path.";
+    private const string Help = "Use --target nes, --target genesis or --target ps1 before the image path.";
 
-    public (bool Genesis, string[] Arguments) Resolve(string[] arguments)
+    public (RecompileTarget Target, string[] Arguments) Resolve(string[] arguments)
     {
         string? requested = null;
         if (arguments is ["--target", var target, .. var remaining])
         {
-            if (target is not ("nes" or "genesis"))
+            if (target is not ("nes" or "genesis" or "ps1"))
             {
                 throw new ArgumentException(Help);
             }
@@ -21,7 +28,11 @@ internal sealed class TargetSelection
         if (requested == "genesis" && arguments is ["--help" or "--version" or "analyze" or "find-readers" or
             "find-writers" or "inspect-routine", ..])
         {
-            return (true, arguments);
+            return (RecompileTarget.Genesis, arguments);
+        }
+        if (requested == "ps1" || requested is null && arguments is [var candidate, _, ..] && IsDisc(candidate))
+        {
+            return (RecompileTarget.Ps1, arguments);
         }
         if (arguments.Length < 2)
         {
@@ -38,7 +49,7 @@ internal sealed class TargetSelection
         }
         if (requested == "nes" || requested is null && nes)
         {
-            return (false, arguments);
+            return (RecompileTarget.Nes, arguments);
         }
         var rom = new RomImage(image);
         if (!rom.IsCodeAddress(rom.ReadLong(4) & RomImage.AddressMask))
@@ -49,6 +60,35 @@ internal sealed class TargetSelection
         {
             throw new IOException($"Output directory must be empty to preserve edits. Choose another directory: {arguments[1]}");
         }
-        return (true, arguments);
+        return (RecompileTarget.Genesis, arguments);
+    }
+
+    private bool IsDisc(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+        if (Path.GetExtension(path).Equals(".cue", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        using var stream = File.OpenRead(path);
+        var start = new byte[16];
+        stream.ReadAtLeast(start, start.Length, false);
+        ReadOnlySpan<byte> sync = [0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0];
+        if (start.AsSpan().StartsWith("MComprHD"u8) || start.AsSpan().StartsWith(sync))
+        {
+            return true;
+        }
+        if (stream.Length < 0x8800)
+        {
+            return false;
+        }
+
+        stream.Position = 0x8001;
+        stream.ReadExactly(start, 0, 5);
+        return start.AsSpan().StartsWith("CD001"u8);
     }
 }

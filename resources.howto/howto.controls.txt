@@ -1,0 +1,42 @@
+Change the keyboard and gamepad buttons
+
+Every recompiled NES, Genesis and PlayStation game reads controls.json from
+the folder it is started in. The first start with a window writes the file.
+Edit it and start the game again. Nothing has to be compiled.
+
+  "gamepad": {
+    "Circle": "A",
+    "Up": "DpadUp, LeftStickUp"
+  }
+
+The left side is the button of the console. The right side is what you
+press. Separate several inputs with commas. An empty text turns a button
+off. A button missing from the file keeps its default. Wrong names are
+printed when the game starts. Delete the file to get the defaults back.
+
+Gamepad inputs
+  A B X Y Back Start Guide LeftShoulder RightShoulder LeftTrigger
+  RightTrigger LeftStick RightStick DpadUp DpadDown DpadLeft DpadRight
+  LeftStickUp LeftStickDown LeftStickLeft LeftStickRight
+  RightStickUp RightStickDown RightStickLeft RightStickRight
+
+Keyboard inputs
+  Letters, digits and signs as they are printed, Comma, F1 to F12, Enter,
+  Escape, Backspace, Tab, Space, Delete, Insert, Home, End, PageUp,
+  PageDown, Up, Down, Left, Right, CapsLock, LeftShift, RightShift,
+  LeftCtrl, RightCtrl, LeftAlt, RightAlt, Keypad0 to Keypad9, KeypadEnter,
+  KeypadPlus, KeypadMinus, KeypadMultiply, KeypadDivide, KeypadPeriod
+
+Consoles
+  Genesis      gamepad Y is A, B is B, A is C.
+  PlayStation  gamepad A is Cross, B is Circle. Many Japanese games confirm
+               with Circle, so swap the two for them. FastForward and Quit
+               can also be set.
+  NES          Player2 names are the keyboard of the second player. The
+               second gamepad uses the same names as the first. Subor
+               keyboard programs ignore this file.
+
+A release copies controls.json when the project folder has one.
+Genesis games made before 24 December 2026 read input.settings instead. It
+has the same sections, one input per button and other names: dpup, dpdown,
+dpleft, dpright, a, b, x, y, start, and Return for Enter.

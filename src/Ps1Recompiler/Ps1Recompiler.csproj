@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Ps1Recompiler.Runtime/Ps1Recompiler.Runtime.csproj" />
+    <ProjectReference Include="../Recompiler.Core/Recompiler.Core.csproj" />
+    <ProjectReference Include="../Retro.Modding/Retro.Modding.csproj" />
+  </ItemGroup>
+</Project>

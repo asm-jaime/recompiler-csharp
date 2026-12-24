@@ -15,7 +15,8 @@ the assignment to its rule. Check which calls run during your replay.
 Choose a different listed target if needed. Without an amount, use the
 other supported operations below or regenerate with wider trace coverage.
 
-From the copied folder run
+Contracts/command.release.sh builds, packages, installs and approves a mod.
+Put a copy beside the project file. To do it by hand, from the copied folder run
 
   dotnet build Extra/Extra.csproj -c Release -o package
 
@@ -103,8 +104,8 @@ your separate mod project and add the following to the project file.
     <Reference Include="Retro.Modding" HintPath="Retro.Modding.dll" />
   </ItemGroup>
 
-Read Rules/Amounts/AmountRules.cs for NES or Recompiled/Rules/Amounts/
-AmountRules.cs for Genesis. Each generated target covers the same field,
+Read Rules/Amounts/AmountRules.cs for NES, Recompiled/Rules/Amounts/
+AmountRules.cs for Genesis or rules.tsv for PlayStation. Each generated target covers the same field,
 width and signed change within that image. Use the exact target from
 Targets. For example, adding one to the amount of a subtraction by two
 makes it subtract three. The amount saturates at its width. The resulting
@@ -112,7 +113,8 @@ game field still wraps. An indexed target applies to every matching index.
 If the file is absent, the generator found no supported register amounts.
 
 NES profiles use the SHA-256 of the image including its header. Genesis
-profiles use the SHA-1 of the image. DLL approval uses SHA-256 for both.
+profiles use the SHA-1 of the image. PlayStation profiles use the SHA-256
+of the boot program, which map.txt prints. DLL approval always uses SHA-256.
 Use --no-mods for a baseline with edited resources or --original to also
 bypass resource edits. Remove the matching pair and obsolete approval to
 undo an installation.

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <EmbeddedResource Include="ResourceUse.cs" LogicalName="ResourceUse.cs" />
+    <EmbeddedResource Include="../../tools/nes/templates/command.release.sh" LogicalName="mod-release.sh" />
     <EmbeddedResource Include="../../resources.howto/howto.typed-mods.txt" LogicalName="typed-mods.txt" />
   </ItemGroup>
 </Project>

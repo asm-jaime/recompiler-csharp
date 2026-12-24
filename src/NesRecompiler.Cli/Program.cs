@@ -25,7 +25,9 @@ if (args is ["--help"])
         Repeat --movement-trace before --trace to find complete movement and slot action paths on separate cold boots.
         nes-recompile [--target genesis] IMAGE OUT [NAME]
         nes-recompile --target genesis --help
-        Detect iNES and SEGA headers automatically. Specify the target for ambiguous images.
+        nes-recompile [--target ps1] DISC OUT
+        nes-recompile --target ps1 --help
+        Detect iNES and SEGA headers and CHD, BIN, CUE or ISO discs automatically. Specify the target for ambiguous images.
         """);
     return 0;
 }
@@ -40,9 +42,12 @@ try
 {
     var selectedTarget = new TargetSelection().Resolve(args);
     args = selectedTarget.Arguments;
-    if (selectedTarget.Genesis)
+    switch (selectedTarget.Target)
     {
-        return new GenesisRecompiler.Cli.GenesisCommand().Run(args);
+        case RecompileTarget.Genesis:
+            return new GenesisRecompiler.Cli.GenesisCommand().Run(args);
+        case RecompileTarget.Ps1:
+            return new Ps1Recompiler.Cli.Ps1Command().Run(args);
     }
     var output = Path.GetFullPath(args[1]);
     if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())

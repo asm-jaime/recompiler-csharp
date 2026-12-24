@@ -19,9 +19,9 @@ internal sealed class GameWindow : IDisposable
     private readonly ApplicationControls controls;
     private readonly Dictionary<int, IntPtr> controllers = [];
 
-    public GameWindow(string title, int frameWidth, int frameHeight, ApplicationControls? controls = null)
+    public GameWindow(string title, int frameWidth, int frameHeight, ApplicationControls controls)
     {
-        this.controls = controls ?? new ApplicationControls();
+        this.controls = controls;
         _frameWidth = frameWidth;
         _frameHeight = frameHeight;
         placement = new FramePlacement(frameWidth, frameHeight);

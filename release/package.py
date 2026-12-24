@@ -6,28 +6,35 @@ import subprocess
 import tempfile
 import zipfile
 
+from shared_skills import write_shared_skills
+
 
 root = Path(__file__).resolve().parents[1]
-skill = root / "skills/nes-recompiler"
+tools = root / "tools/nes"
 
 
-def skill_files():
-    files = ["SKILL.md", "VERSION", "agents/openai.yaml", "scripts/install.py", "scripts/inspect_game.py",
+def tool_files():
+    files = ["VERSION", "scripts/install.py", "scripts/inspect_game.py",
              "scripts/make_fixture.py", "scripts/make_motion_fixture.py",
              "scripts/mod.py", "scripts/trial.py", "scripts/actions.py",
              "scripts/find.py", "scripts/actors.py", "scripts/edit.py", "scripts/tiles.py", "scripts/check.py",
              "scripts/proof.py", "scripts/flow.py", "scripts/speed.py",
              "templates/command.release.sh", "templates/Actions.cs"]
-    files.extend(path.relative_to(skill) for path in sorted((skill / "references").glob("*.md")))
+    files.extend(path.relative_to(tools) for path in sorted((tools / "guides").glob("*.md")))
     for name in ("Decision", "Follow"):
         files.extend([f"templates/{name}/{name}.csproj", f"templates/{name}/GameplayV1.cs"])
     return files
 
 
+def write_skills(archive, top):
+    write_shared_skills(archive, top)
+    for file in tool_files():
+        archive.write(tools / file, top / "tools/nes" / file)
+
+
 def package_skill(folder):
     with zipfile.ZipFile(folder / "nes-recompiler-skill.zip", "x", zipfile.ZIP_DEFLATED) as archive:
-        for file in skill_files():
-            archive.write(skill / file, Path(skill.name) / file)
+        write_skills(archive, Path("nes-recompiler"))
 
 
 def write_cli(archive, published, prefix):
@@ -35,6 +42,7 @@ def write_cli(archive, published, prefix):
         if path.is_file():
             archive.write(path, prefix / path.relative_to(published))
     archive.write(root / "README.md", prefix / "README.md")
+    archive.write(root / "src/Ps1Recompiler.Host/Bios/LICENSE.txt", prefix / "OpenBIOS-LICENSE.txt")
 
 
 def add(archive, name, data, mode=0o644, link=False):
@@ -68,8 +76,7 @@ def package_kit(folder, runtime, published):
         for name in ("tools/kit.py", "rom/PUT-YOUR-NES-FILE-HERE.txt"):
             add(archive, top / name, (kit / name).read_bytes())
         write_cli(archive, published, top / "cli")
-        for file in skill_files():
-            archive.write(skill / file, top / "skills" / skill.name / file)
+        write_skills(archive, top)
 
 
 def package_cli(folder, runtime):
@@ -85,9 +92,9 @@ def main():
     parser.add_argument("destination", type=Path)
     parser.add_argument("--tag", help="Check a vX.Y.Z tag against the skill and CLI version")
     args = parser.parse_args()
-    version = (skill / "VERSION").read_text().strip()
+    version = (tools / "VERSION").read_text().strip()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or args.tag and args.tag != f"v{version}":
-        parser.error("Tag must match skills/nes-recompiler/VERSION")
+        parser.error("Tag must match tools/nes/VERSION")
     output = args.destination.resolve()
     if output.exists():
         parser.error(f"Choose a fresh release directory. Already exists: {output}")

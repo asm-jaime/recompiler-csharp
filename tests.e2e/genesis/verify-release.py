@@ -1,6 +1,7 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,14 @@ def run(*arguments, success=True):
     if success:
         return result.stdout.strip()
     return result.stderr.strip()
+
+
+def skills_should_name_only_guides_in_the_archive(archive, top):
+    entries = archive.namelist()
+    for name in ("recompile.md", "mod.md"):
+        text = archive.read(f"{top}/skills/{name}").decode("utf-8")
+        for guide in re.findall(r"resources\.howto/[\w.-]+\.txt", text):
+            assert f"{top}/{guide}" in entries, f"Missing {guide}"
 
 
 def release_should_contain_two_runtimes_and_one_portable_skill(release, work):
@@ -30,14 +39,15 @@ def release_should_contain_two_runtimes_and_one_portable_skill(release, work):
             if name.endswith("skill.zip"):
                 assert all(path.startswith("genesis-recompiler/") for path in archive.namelist())
                 assert not any(path.endswith((".bin", ".dll", ".exe", ".sram")) for path in archive.namelist())
+                skills_should_name_only_guides_in_the_archive(archive, "genesis-recompiler")
                 archive.extractall(work)
             elif name.endswith("win-x64.zip"):
                 assert archive.read("genesis-recompile.exe").startswith(b"MZ")
             else:
                 assert archive.read("genesis-recompile").startswith(b"\x7fELF")
                 assert archive.getinfo("genesis-recompile").external_attr >> 16 & 0o111
-    skill = work / "genesis-recompiler"
-    assert (skill / "SKILL.md").is_file()
+    skill = work / "genesis-recompiler/tools/genesis"
+    assert {path.name for path in (work / "genesis-recompiler/skills").iterdir()} == {"recompile.md", "mod.md"}
     return skill
 
 

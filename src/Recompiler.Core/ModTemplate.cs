@@ -6,9 +6,8 @@ public sealed class ModTemplate
 {
     public void AddTo(Dictionary<string, string> files, string image, IEnumerable<string> targets)
     {
-        using var stream = typeof(ModTemplate).Assembly.GetManifestResourceStream("typed-mods.txt")!;
-        using var guide = new StreamReader(stream);
-        files["Contracts/README.txt"] = guide.ReadToEnd();
+        files["Contracts/README.txt"] = Read("typed-mods.txt");
+        files["Contracts/command.release.sh"] = Read("mod-release.sh");
         if (targets.FirstOrDefault() is not { } target)
         {
             return;
@@ -44,5 +43,11 @@ public sealed class ModTemplate
             profiles = new Dictionary<string, object> { [image.ToLowerInvariant()] = profile }
         };
         files["Contracts/Extra/Extra.json"] = JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    private string Read(string name)
+    {
+        using var reader = new StreamReader(typeof(ModTemplate).Assembly.GetManifestResourceStream(name)!);
+        return reader.ReadToEnd();
     }
 }
