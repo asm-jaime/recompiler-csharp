@@ -102,6 +102,8 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
 
     public Action? FrameCompleted { get; set; }
 
+    public Action<string>? AddressErrorHandled { get; set; }
+
     public CountingVideoPorts CountVideoAccesses()
     {
         var counting = new CountingVideoPorts(Bus.Video, Clock);
@@ -135,7 +137,20 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
         machine.AddressRegisters[7] = startup.StackPointer;
         machine.Status = PowerOnStatus;
         BeginFrame();
-        program.Run(startup.Entry, NeverReturns);
+        var address = startup.Entry;
+        while (true)
+        {
+            try
+            {
+                program.Run(address, NeverReturns);
+                return;
+            }
+            catch (RecompiledAddressError failure) when (failure.DataAddress is not null && machine.HandlesAddressErrors())
+            {
+                AddressErrorHandled?.Invoke($"{failure.Message} in {machine.ProgramCounter:X6}; the game handles it");
+                address = machine.EnterDataAddressError(failure.DataAddress.Value, failure.Writing);
+            }
+        }
     }
 
     public void EnableSound(Action<short[]> output, SoundResources? resources = null)
@@ -202,7 +217,7 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
 
     public uint Read(RecompiledMachine executing, uint address, RecompiledSize size)
     {
-        RequireAligned(address, size);
+        RequireAligned(address, size, writing: false);
         address &= 0xFFFFFF;
         executing.Profile?.Access(executing.ProgramCounter, address);
         Clock.MasterCycles = cycles;
@@ -216,7 +231,7 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
 
     public void Write(RecompiledMachine executing, uint address, RecompiledSize size, uint value)
     {
-        RequireAligned(address, size);
+        RequireAligned(address, size, writing: true);
         address &= 0xFFFFFF;
         executing.Profile?.Access(executing.ProgramCounter, address);
         Clock.MasterCycles = cycles;
@@ -295,11 +310,15 @@ public sealed class GenesisConsole : IRecompiledMemory, IRecompiledDevices, IRec
         executing.CallHandler(program, handler & 0xFFFFFF, address);
     }
 
-    private void RequireAligned(uint address, RecompiledSize size)
+    private void RequireAligned(uint address, RecompiledSize size, bool writing)
     {
         if (size != RecompiledSize.Byte && (address & 1) != 0)
         {
-            throw new RecompiledAddressError($"{size} access at odd address {address & 0xFFFFFF:X6} raises an address error");
+            throw new RecompiledAddressError($"{size} access at odd address {address & 0xFFFFFF:X6} raises an address error")
+            {
+                DataAddress = address,
+                Writing = writing
+            };
         }
     }
 

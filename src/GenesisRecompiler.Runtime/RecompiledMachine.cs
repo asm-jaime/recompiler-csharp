@@ -57,6 +57,7 @@ public readonly record struct RecompiledLocation(RecompiledLocationKind Kind, in
 
 public sealed class RecompiledMachine
 {
+    private const int AddressErrorVector = 3;
     private const ushort CarryFlag = 1;
     private const ushort OverflowFlag = 2;
     private const ushort ZeroFlag = 4;
@@ -162,7 +163,35 @@ public sealed class RecompiledMachine
         PushWord(opcode);
         PushLong(target);
         PushWord((uint)(opcode & 0xFFE0) | readFlag | functionCode);
-        return ExceptionHandler(3);
+        return ExceptionHandler(AddressErrorVector);
+    }
+
+    public bool HandlesAddressErrors()
+    {
+        var handler = ReadMemory(AddressErrorVector * 4, RecompiledSize.Long) & 0xFFFFFF;
+        return handler != 0 && (handler & 1) == 0;
+    }
+
+    public uint EnterDataAddressError(uint target, bool writing)
+    {
+        pendingTrace = false;
+        var opcode = ReadMemory(ProgramCounter, RecompiledSize.Word);
+        var access = 0x11u;
+        if (writing)
+        {
+            access = 1;
+        }
+
+        if ((Status & SupervisorFlag) != 0)
+        {
+            access |= 4;
+        }
+
+        PushExceptionFrame(ProgramCounter + 2);
+        PushWord(opcode);
+        PushLong(target);
+        PushWord((opcode & 0xFFE0) | access);
+        return ExceptionHandler(AddressErrorVector);
     }
 
     public void ReturnFromException()

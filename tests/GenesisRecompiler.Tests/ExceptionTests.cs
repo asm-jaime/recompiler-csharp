@@ -318,4 +318,40 @@ public sealed class ExceptionTests
         outcome.Registers[1].Should().Be(0x2702u);
         outcome.Registers[2].Should().Be(0x208u);
     }
+
+    [TestCase(0x3039, 0x3035, 0x2700)]
+    [TestCase(0x33C0, 0x33C5, 0x2704)]
+    public void odd_word_access_should_enter_the_address_error_handler_of_the_game(int opcode, int accessStatus, int savedStatus)
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Long(0xC, 0x240)
+            .Words(0x200, (ushort)opcode, 0x00FF, 0x8001, 0x60FE)
+            .Words(0x240, 0x3217, 0x242F, 0x0002, 0x362F, 0x0006, 0x382F, 0x0008, 0x60FE);
+
+        // Act
+        var console = new ConsoleProgram().RunFrames(rom.Bytes, 1);
+
+        // Assert
+        console.Machine.DataRegisters.Take(5).Should().Equal(0u, (uint)accessStatus, 0xFF8001u, (uint)opcode, (uint)savedStatus);
+        console.Machine.AddressRegisters[7].Should().Be(0xFFFDF2);
+    }
+
+    [Test]
+    public void odd_word_access_without_a_handler_should_still_stop_the_program()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Words(0x200, 0x3039, 0x00FF, 0x8001, 0x60FE);
+
+        // Act
+        var run = () => new ConsoleProgram().RunFrames(rom.Bytes, 1);
+
+        // Assert
+        run.Should().Throw<GenesisRecompiler.Runtime.RecompiledAddressError>();
+    }
 }

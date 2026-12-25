@@ -45,7 +45,7 @@ Separate mod projects
   target_runtime and mod_name. The script builds the DLL, copies mods/,
   approves the DLL and writes play-NAME-VERSION launchers. It stops when
   files in the game folder were edited. Commands are release, package and
-  show. ../uncharted-waters-gaiden-english-mod is an example.
+  show. ../uncharted-waters-nh2-remake.resources/uncharted-waters-gaiden-english.ps1-mod is an example.
 
 Release to another computer
   Put the target in command.release.settings, then run

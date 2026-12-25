@@ -5,6 +5,7 @@ namespace GenesisRecompiler.Runtime.Hardware;
 
 public sealed class GenesisBus : IZ80Bus
 {
+    private const uint SaveSwitch = 0xA130F1;
     private const uint VersionRegister = 0xA10001;
     private readonly byte[] cartridge;
     private readonly bool pairedRegisterBanks;
@@ -61,6 +62,7 @@ public sealed class GenesisBus : IZ80Bus
     public byte[] Ram { get; } = new byte[65536];
     public byte[] Z80Ram { get; } = new byte[8192];
     public byte[] Sram { get; } = new byte[65536];
+    private bool SaveBehindCartridge => serialSave is null && SramEnd > SramStart && SramStart < cartridge.Length;
     public bool HasSaveMemory => serialSave is not null || SramEnd > SramStart;
     public uint SramStart { get; }
     public uint SramEnd { get; }
@@ -69,6 +71,8 @@ public sealed class GenesisBus : IZ80Bus
     public SoundPortAdapter Sound { get; } = new();
     public ControllerPorts Controllers { get; } = new();
     private bool soundWordWriting;
+    private bool saveSelected;
+    private bool saveProtected;
 
     internal Z80Programs? Programs { get; set; }
     public bool Z80Running => resetReleased && busRequested is false;
@@ -98,9 +102,18 @@ public sealed class GenesisBus : IZ80Bus
         return address is >= 0x420000 and < 0x430000 && cartridge.Length == 0x20000;
     }
 
+    private bool IsSavePage(uint address)
+    {
+        return (address & 0xFF0000) == (SramStart & 0xFF0000);
+    }
+
     public byte ReadByte(uint address, M68000AccessKind kind, bool supervisor)
     {
         address &= 0xFFFFFF;
+        if (saveSelected && IsSavePage(address))
+        {
+            return Sram[address & 0xFFFF];
+        }
         var mapped = Banks.Translate(address);
         if (mapped < cartridge.Length)
         {
@@ -268,6 +281,16 @@ public sealed class GenesisBus : IZ80Bus
         {
             expansionRam ??= new byte[65536];
             expansionRam[address & 0xFFFF] = value;
+            return;
+        }
+        if (address == SaveSwitch && SaveBehindCartridge)
+        {
+            saveSelected = (value & 1) != 0;
+            saveProtected = (value & 2) != 0;
+            return;
+        }
+        if (SaveBehindCartridge && IsSavePage(address) && (saveSelected is false || saveProtected))
+        {
             return;
         }
         if (address is >= 0x400000 and < 0x800000 or >= 0xA130F3 and <= 0xA130FF)

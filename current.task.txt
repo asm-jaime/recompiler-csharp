@@ -35,8 +35,8 @@ Skills
   and Genesis scripts, templates and guides moved to tools/.
 
 Gaiden project
-  ../uncharted-waters-gaiden-as-csharp holds the recompiled game and the
-  release script. ../uncharted-waters-gaiden-english-mod holds the English
+  ../uncharted-waters-nh2-remake.resources/uncharted-waters-gaiden.ps1-recompiled holds the recompiled game and the
+  release script. ../uncharted-waters-nh2-remake.resources/uncharted-waters-gaiden-english.ps1-mod holds the English
   mod, its tests and tools. It is a patch with its own release script. It
   adds EnglishPatch.dll, text and pictures to a built game. Story lines and event dialogs of more
   than 256 bytes were shown over several pages without damage. Guild job

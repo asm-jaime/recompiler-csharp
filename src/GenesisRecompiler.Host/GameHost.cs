@@ -439,6 +439,7 @@ public sealed class GameHost(string title, string romSha1, Func<RecompiledMachin
 
     private int Run(GenesisConsole console)
     {
+        console.AddressErrorHandled = Console.Error.WriteLine;
         try
         {
             console.Run();

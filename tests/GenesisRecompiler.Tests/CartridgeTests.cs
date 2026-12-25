@@ -192,6 +192,39 @@ public sealed class CartridgeTests
         bus.ReadByte(0x200015, M68000AccessKind.Read, true).Should().Be(0xFF);
     }
 
+    [Test]
+    public void save_ram_behind_a_large_rom_should_follow_the_cartridge_switch()
+    {
+        // Arrange
+        var rom = new HandAssembledRom(0x400000)
+            .Long(0, 0xFFFE00)
+            .Long(4, 0x200)
+            .Long(0x1B0, 0x5241F820)
+            .Long(0x1B4, 0x200001)
+            .Long(0x1B8, 0x20FFFF)
+            .Words(0x200, 0x60FE)
+            .Words(0x20FFF0, 0x1274);
+        var bus = new ConsoleProgram().RunFrames(rom.Bytes, 1).Bus;
+
+        // Act
+        bus.WriteByte(0x20FFF1, 0x11, M68000AccessKind.Write, true);
+        var hidden = bus.ReadByte(0x20FFF1, M68000AccessKind.Read, true);
+        bus.WriteByte(0xA130F1, 1, M68000AccessKind.Write, true);
+        var untouched = bus.ReadByte(0x20FFF1, M68000AccessKind.Read, true);
+        bus.WriteByte(0x20FFF1, 0xAE, M68000AccessKind.Write, true);
+        bus.WriteByte(0xA130F1, 3, M68000AccessKind.Write, true);
+        bus.WriteByte(0x20FFF1, 0x55, M68000AccessKind.Write, true);
+        var protectedValue = bus.ReadByte(0x20FFF1, M68000AccessKind.Read, true);
+        bus.WriteByte(0xA130F1, 0, M68000AccessKind.Write, true);
+        var restored = bus.ReadByte(0x20FFF1, M68000AccessKind.Read, true);
+
+        // Assert
+        hidden.Should().Be(0x74);
+        untouched.Should().Be(0);
+        protectedValue.Should().Be(0xAE);
+        restored.Should().Be(0x74);
+    }
+
     private GenesisBus Bus()
     {
         var rom = new HandAssembledRom(0x400)
